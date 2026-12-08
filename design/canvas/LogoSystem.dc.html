@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Construcción del logo y firmas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1440px;height:1000px;box-sizing:border-box;padding:56px;display:flex;flex-direction:column;gap:32px;background:#ffffff;color:#000000;font-family:Inter, system-ui, sans-serif">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <p style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;color:#525252">aval desktop · logo · construcción</p>
+    <h1 style="margin:0;font-size:36px;line-height:44px;font-weight:600;letter-spacing:-0.02em">Construcción, firmas y reglas</h1>
+  </header>
+
+  <div style="display:flex;gap:48px;align-items:flex-start">
+    <section style="width:600px;display:flex;flex-direction:column;gap:24px">
+      <svg viewBox="0 0 512 512" width="520" height="520" role="img" aria-label="La marca sobre una rejilla de 512 con celdas de 64">
+        <rect width="512" height="512" fill="#f4f4f4"></rect>
+        <g stroke="#d4d4d4" stroke-width="1"><path d="M64 0V512M128 0V512M192 0V512M256 0V512M320 0V512M384 0V512M448 0V512M0 64H512M0 128H512M0 192H512M0 256H512M0 320H512M0 384H512M0 448H512"></path></g>
+        <g fill="none" stroke="#000000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g>
+        <g fill="none" stroke="#ffffff" stroke-width="1.5"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g>
+        <g fill="#ffffff"><circle cx="150" cy="300.5" r="4"></circle><circle cx="266.7" cy="386.5" r="4"></circle><circle cx="346.6" cy="125.4" r="4"></circle><circle cx="376" cy="386.5" r="4"></circle><circle cx="448" cy="386.5" r="4"></circle></g>
+        <g stroke="#525252" stroke-width="1.5" stroke-dasharray="4 4"><path d="M0 386.5H512"></path></g>
+      </svg>
+      <dl style="margin:0;display:grid;grid-template-columns:150px 1fr;row-gap:6px;column-gap:16px;font-family:'JetBrains Mono', monospace;font-size:12px;line-height:18px">
+        <dt style="color:#525252">lienzo</dt><dd style="margin:0">512 × 512, rejilla de 64</dd>
+        <dt style="color:#525252">trazo</dt><dd style="margin:0">64 = 1/8 del lienzo, extremos y uniones redondos</dd>
+        <dt style="color:#525252">anillo</dt><dd style="margin:0">centro 150, 300.5 · r 86 (aval r 112 × 0.768)</dd>
+        <dt style="color:#525252">visto</dt><dd style="margin:0">236,300.5 → 266.7,386.5 → 346.6,125.4 (aval × 0.768)</dd>
+        <dt style="color:#525252">cursor</dt><dd style="margin:0">376 → 448 sobre la línea base 386.5, a 40 del brazo</dd>
+        <dt style="color:#525252">límites</dt><dd style="margin:0">448 × 325, centrado en 256, 256</dd>
+      </dl>
+    </section>
+
+    <section style="flex:1;min-width:0;display:flex;flex-direction:column;gap:16px">
+      <div style="position:relative;height:128px;border:1px solid #d4d4d4;border-radius:12px;display:flex;align-items:center;justify-content:center">
+        <div style="padding:10px;outline:1px dashed #525252;outline-offset:0;line-height:0">
+          <svg viewBox="0 0 1594 244" width="418" height="64" role="img" aria-label="Firma horizontal sobre papel"><g transform="translate(7.2 -21.1) scale(0.4614)" fill="none" stroke="#000000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g><g transform="translate(292.7 22)" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><g stroke="#000000"><circle cx="50" cy="100" r="39"></circle><path d="M89 61V139"></path><path d="M141 61L177 139L231 11"></path><circle cx="308.5" cy="100" r="39"></circle><path d="M347.5 61V139"></path><path d="M399.5 11V139"></path></g><g stroke="#525252" transform="translate(480.5 0)"><circle cx="50" cy="100" r="39"></circle><path d="M89 11V139"></path><path d="M141 100H219A39 39 0 1 0 209.9 125.1"></path><path d="M320.1 69.3A27 19.5 0 1 0 298 100A27 19.5 0 1 1 275.9 130.7"></path><path d="M377 11V139"></path><path d="M432 61L381 104L434 139"></path><path d="M501 22V133Q501 139 515 139H525"></path><path d="M486 61H527"></path><circle cx="618" cy="100" r="39"></circle><circle cx="748" cy="100" r="39"></circle><path d="M709 61V189"></path></g></g></svg>
+        </div>
+        <span style="position:absolute;left:16px;top:12px;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:#525252">horizontal · margen = radio del anillo</span>
+      </div>
+
+      <div style="position:relative;height:128px;border-radius:12px;background:#000000;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 1594 244" width="418" height="64" role="img" aria-label="Firma horizontal sobre tinta"><g transform="translate(7.2 -21.1) scale(0.4614)" fill="none" stroke="#ffffff" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g><g transform="translate(292.7 22)" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><g stroke="#ffffff"><circle cx="50" cy="100" r="39"></circle><path d="M89 61V139"></path><path d="M141 61L177 139L231 11"></path><circle cx="308.5" cy="100" r="39"></circle><path d="M347.5 61V139"></path><path d="M399.5 11V139"></path></g><g stroke="#a3a3a3" transform="translate(480.5 0)"><circle cx="50" cy="100" r="39"></circle><path d="M89 11V139"></path><path d="M141 100H219A39 39 0 1 0 209.9 125.1"></path><path d="M320.1 69.3A27 19.5 0 1 0 298 100A27 19.5 0 1 1 275.9 130.7"></path><path d="M377 11V139"></path><path d="M432 61L381 104L434 139"></path><path d="M501 22V133Q501 139 515 139H525"></path><path d="M486 61H527"></path><circle cx="618" cy="100" r="39"></circle><circle cx="748" cy="100" r="39"></circle><path d="M709 61V189"></path></g></g></svg>
+        <span style="position:absolute;left:16px;top:12px;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:#a3a3a3">horizontal · sobre tinta · mínimo 20 px de alto</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px">
+        <div style="height:220px;border:1px solid #d4d4d4;border-radius:12px;display:flex;align-items:center;justify-content:center">
+          <svg viewBox="0 0 720 511" width="250" height="177" role="img" aria-label="Firma vertical sobre papel"><g transform="translate(154.8 -34.7) scale(0.8)" fill="none" stroke="#000000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g><g transform="translate(40 370.1) scale(0.5)" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><g stroke="#000000"><circle cx="50" cy="100" r="39"></circle><path d="M89 61V139"></path><path d="M141 61L177 139L231 11"></path><circle cx="308.5" cy="100" r="39"></circle><path d="M347.5 61V139"></path><path d="M399.5 11V139"></path></g><g stroke="#525252" transform="translate(480.5 0)"><circle cx="50" cy="100" r="39"></circle><path d="M89 11V139"></path><path d="M141 100H219A39 39 0 1 0 209.9 125.1"></path><path d="M320.1 69.3A27 19.5 0 1 0 298 100A27 19.5 0 1 1 275.9 130.7"></path><path d="M377 11V139"></path><path d="M432 61L381 104L434 139"></path><path d="M501 22V133Q501 139 515 139H525"></path><path d="M486 61H527"></path><circle cx="618" cy="100" r="39"></circle><circle cx="748" cy="100" r="39"></circle><path d="M709 61V189"></path></g></g></svg>
+        </div>
+        <div style="height:220px;border-radius:12px;background:#000000;display:flex;align-items:center;justify-content:center">
+          <svg viewBox="0 0 720 511" width="250" height="177" role="img" aria-label="Firma vertical sobre tinta"><g transform="translate(154.8 -34.7) scale(0.8)" fill="none" stroke="#ffffff" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g><g transform="translate(40 370.1) scale(0.5)" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><g stroke="#ffffff"><circle cx="50" cy="100" r="39"></circle><path d="M89 61V139"></path><path d="M141 61L177 139L231 11"></path><circle cx="308.5" cy="100" r="39"></circle><path d="M347.5 61V139"></path><path d="M399.5 11V139"></path></g><g stroke="#a3a3a3" transform="translate(480.5 0)"><circle cx="50" cy="100" r="39"></circle><path d="M89 11V139"></path><path d="M141 100H219A39 39 0 1 0 209.9 125.1"></path><path d="M320.1 69.3A27 19.5 0 1 0 298 100A27 19.5 0 1 1 275.9 130.7"></path><path d="M377 11V139"></path><path d="M432 61L381 104L434 139"></path><path d="M501 22V133Q501 139 515 139H525"></path><path d="M486 61H527"></path><circle cx="618" cy="100" r="39"></circle><circle cx="748" cy="100" r="39"></circle><path d="M709 61V189"></path></g></g></svg>
+        </div>
+      </div>
+
+      <h2 style="margin:8px 0 0;font-size:14px;line-height:20px;font-weight:600">Nunca</h2>
+      <div style="display:grid;grid-template-columns:repeat(5, minmax(0, 1fr));gap:12px">
+        <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+          <div style="height:96px;border-radius:12px;background:#f4f4f4;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 512 512" width="64" height="64" aria-hidden="true"><g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="480" height="480" rx="112" stroke-width="32"></rect><g transform="translate(64 64) scale(0.75)" stroke-width="64"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g></g></svg></div>
+          <figcaption style="font-size:12px;line-height:16px"><span style="color:#c34043">×</span> Encerrarla en un marco</figcaption>
+        </figure>
+        <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+          <div style="height:96px;border-radius:12px;background:#f4f4f4;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 512 512" width="64" height="64" aria-hidden="true"><g fill="none" stroke="#4d699b" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g></svg></div>
+          <figcaption style="font-size:12px;line-height:16px"><span style="color:#c34043">×</span> Darle un color</figcaption>
+        </figure>
+        <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+          <div style="height:96px;border-radius:12px;background:#f4f4f4;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 512 512" width="64" height="64" aria-hidden="true"><defs><linearGradient id="ls-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#000"></stop><stop offset="1" stop-color="#b4b4b4"></stop></linearGradient></defs><g fill="none" stroke="url(#ls-grad)" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g></svg></div>
+          <figcaption style="font-size:12px;line-height:16px"><span style="color:#c34043">×</span> Añadir degradado o cristal</figcaption>
+        </figure>
+        <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+          <div style="height:96px;border-radius:12px;background:#f4f4f4;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 512 512" width="64" height="64" aria-hidden="true"><g fill="none" stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="300.5" r="86"></circle><path d="M236 300.5L266.7 386.5L346.6 125.4"></path><path d="M376 386.5H448"></path></g></svg></div>
+          <figcaption style="font-size:12px;line-height:16px"><span style="color:#c34043">×</span> Adelgazar el trazo</figcaption>
+        </figure>
+        <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+          <div style="height:96px;border-radius:12px;background:#f4f4f4;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:40px;line-height:40px;font-weight:500" aria-hidden="true">a✓_</div>
+          <figcaption style="font-size:12px;line-height:16px"><span style="color:#c34043">×</span> Escribirla con una fuente</figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

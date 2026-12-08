@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cambios de git y commit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1280px;height:820px;display:flex;flex-direction:column;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;overflow:hidden">
+  <div style="height:36px;flex:none">
+    <dc-import name="TitleBar" theme="dark" tab="0" bell="3" core="ok" bell-open="false" right-open="true" hint-size="1280px,36px"></dc-import>
+  </div>
+  <div style="height:784px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none">
+      <dc-import name="Sidebar" theme="dark" active="main" hint-size="260px,772px"></dc-import>
+    </div>
+    <div style="flex:1;min-width:0;display:flex">
+<section aria-label="Terminal" style="flex:1;min-width:0;min-height:0;box-sizing:border-box;padding:12px 16px;border-radius:12px;border:1px solid #2e2e2e;background:#0b0b0b;color:#dcd7ba;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;overflow:hidden;position:relative"><div style="white-space:pre">› cargo nextest run -p app review</div><div style="white-space:pre">    <span style="color:#98bb6c">PASS</span> app::review::hunk_accept_moves_next</div><div style="white-space:pre">    <span style="color:#98bb6c">PASS</span> app::review::reject_restores_lines</div><div style="white-space:pre">    <span style="color:#98bb6c">PASS</span> app::review::comment_opens_input</div><div style="white-space:pre">3 tests run: 3 passed, 0.41 s</div><div style="white-space:pre">› git add crates/app/src/review crates/protocol/src/review.rs</div><div style="white-space:pre">› <span style="display:inline-block;width:8px;height:16px;background:#dcd7ba;vertical-align:-3px" aria-hidden="true"></span></div>
+        <div style="position:absolute;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;font-family:Inter, system-ui, sans-serif;font-size:12px;line-height:16px;color:#ffffff">
+          <section role="dialog" aria-label="Commit" style="width:520px;box-sizing:border-box;padding:20px;border-radius:16px;border:1px solid #808080;background:#141414;display:flex;flex-direction:column">
+            <div style="height:18px;display:flex;align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:4px;color:{{st.preview.fg}};font-weight:{{st.preview.w}}"><span style="font-family:'JetBrains Mono', monospace;color:{{st.preview.gc}}">{{st.preview.g}}</span>Vista previa</span><span style="color:#a3a3a3;display:flex"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m9 18 6-6-6-6"></path></svg></span><span style="display:flex;align-items:center;gap:4px;color:{{st.confirm.fg}};font-weight:{{st.confirm.w}}"><span style="font-family:'JetBrains Mono', monospace;color:{{st.confirm.gc}}">{{st.confirm.g}}</span>Decidir</span><span style="color:#a3a3a3;display:flex"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m9 18 6-6-6-6"></path></svg></span><span style="display:flex;align-items:center;gap:4px;color:{{st.run.fg}};font-weight:{{st.run.w}}"><span style="font-family:'JetBrains Mono', monospace;color:{{st.run.gc}}">{{st.run.g}}</span>Ejecutar</span><span style="color:#a3a3a3;display:flex"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m9 18 6-6-6-6"></path></svg></span><span style="display:flex;align-items:center;gap:4px;color:{{st.result.fg}};font-weight:{{st.result.w}}"><span style="font-family:'JetBrains Mono', monospace;color:{{st.result.gc}}">{{st.result.g}}</span>Resultado</span></div>
+            <h2 style="margin:14px 0 0;font-size:16px;line-height:24px;font-weight:600">{{title}}</h2>
+            <div style="margin-top:12px;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;color:#dcd7ba"><div>feat(review): accept and reject hunks</div><div style="height:20px"></div><div>Adds the hunk model, j/k/a/r keys and tests.</div></div>
+            <sc-if value="{{isConfirm}}" hint-placeholder-val="{{ true }}">
+              <div style="margin-top:12px;display:flex;flex-direction:column">
+                <div style="height:24px;display:grid;grid-template-columns:16px minmax(0,1fr) 92px 84px;align-items:center;gap:8px;font-family:'JetBrains Mono', monospace;font-size:12px"><span style="color:#a3a3a3">A</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff">crates/app/src/review/hunk.rs</span><span style="text-align:right;color:#a3a3a3">+112 −0</span><span style="display:flex;height:8px;gap:2px" aria-hidden="true"><span style="width:80px;background:#dcd7ba;border-radius:2px"></span><span style="width:0px;background:#808080;border-radius:2px"></span></span></div>
+                <div style="height:24px;display:grid;grid-template-columns:16px minmax(0,1fr) 92px 84px;align-items:center;gap:8px;font-family:'JetBrains Mono', monospace;font-size:12px"><span style="color:#a3a3a3">M</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff">crates/app/src/review/mod.rs</span><span style="text-align:right;color:#a3a3a3">+24 −6</span><span style="display:flex;height:8px;gap:2px" aria-hidden="true"><span style="width:17px;background:#dcd7ba;border-radius:2px"></span><span style="width:4px;background:#808080;border-radius:2px"></span></span></div>
+                <div style="height:24px;display:grid;grid-template-columns:16px minmax(0,1fr) 92px 84px;align-items:center;gap:8px;font-family:'JetBrains Mono', monospace;font-size:12px"><span style="color:#a3a3a3">M</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff">crates/protocol/src/review.rs</span><span style="text-align:right;color:#a3a3a3">+9 −2</span><span style="display:flex;height:8px;gap:2px" aria-hidden="true"><span style="width:7px;background:#dcd7ba;border-radius:2px"></span><span style="width:2px;background:#808080;border-radius:2px"></span></span></div>
+              </div>
+              <p style="margin:8px 0 0;color:#a3a3a3">3 archivos, 145 líneas añadidas y 8 quitadas. Los 2 archivos sin preparar se quedan fuera.</p>
+              <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
+                <button style="height:32px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;border:1px solid #2e2e2e;background:transparent;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;white-space:nowrap">Cancelar <kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;padding:1px 5px;border-radius:6px;border:1px solid #2e2e2e;color:#a3a3a3">Esc</kbd></button>
+                <button style="height:32px;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:6px;border:0;background:#ffffff;color:#000000;font-family:Inter, system-ui, sans-serif;font-size:12px;font-weight:600">Hacer commit de 3 archivos <kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;padding:1px 5px;border-radius:6px;border:1px solid #d4d4d4;color:#525252">↵</kbd></button>
+              </div>
+            </sc-if>
+            <sc-if value="{{isRun}}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top:14px;display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono', monospace;font-size:12px;color:#a3a3a3"><span>…</span><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="git" size="12" theme="dark" hint-size="12px,12px"></dc-import></span><span style="color:#dcd7ba">git commit</span><span>pasando tus comprobaciones antes del commit</span></div>
+              <div style="margin-top:10px;height:4px;border-radius:2px;background:#262626" aria-hidden="true"><div style="width:60%;height:4px;border-radius:2px;background:#ffffff"></div></div>
+              <p style="margin:12px 0 0;color:#a3a3a3">Esc oculta esta tarjeta; el commit sigue en marcha.</p>
+            </sc-if>
+            <sc-if value="{{isResult}}" hint-placeholder-val="{{ false }}">
+              <p style="margin:14px 0 0;display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px"><span style="font-family:'JetBrains Mono', monospace;font-weight:600;color:#98bb6c">√</span>Commit <span style="font-family:'JetBrains Mono', monospace">9f3c2ab</span> hecho en <span style="font-family:'JetBrains Mono', monospace">feat/review-pane</span></p>
+              <p style="margin:4px 0 0;color:#a3a3a3">3 archivos, +145 −8. No se ha hecho push.</p>
+              <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
+                <button style="height:32px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;border:1px solid #2e2e2e;background:transparent;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;white-space:nowrap">Copiar hash</button>
+                <button style="height:32px;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:6px;border:0;background:#ffffff;color:#000000;font-family:Inter, system-ui, sans-serif;font-size:12px;font-weight:600">Cerrar <kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;padding:1px 5px;border-radius:6px;border:1px solid #d4d4d4;color:#525252">Esc</kbd></button>
+              </div>
+            </sc-if>
+          </section>
+        </div></section>
+    </div>
+    <aside aria-label="Cambios" style="width:260px;height:772px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;border-radius:12px;border:1px solid #2e2e2e;background:#0b0b0b;overflow:hidden">
+      <div role="toolbar" aria-label="Secciones del panel lateral" style="height:40px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:2px;border-bottom:1px solid #2e2e2e">
+        <button aria-label="Archivos" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg></button><button aria-label="Cambios" aria-pressed="true" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:#262626;color:#ffffff"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M9 10h6"></path><path d="M12 13V7"></path><path d="M9 17h6"></path></svg></button><button aria-label="Ramas" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 6a9 9 0 0 0-9 9V3"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle></svg></button><button aria-label="Historial de git" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg></button><button aria-label="Engram" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 18V5"></path><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"></path><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"></path><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"></path><path d="M18 18a4 4 0 0 0 2-7.464"></path><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"></path><path d="M6 18a4 4 0 0 1-2-7.464"></path><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"></path></svg></button><button aria-label="Agentes" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg></button>
+        <span style="flex:1"></span>
+        <button aria-label="Cerrar panel lateral" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+      <div style="flex:1;min-height:0;overflow:hidden;box-sizing:border-box;padding:8px;display:flex;flex-direction:column">
+        <div style="height:20px;flex:none;display:flex;align-items:center;padding:0 4px"><span style="font-weight:600">Cambios</span><span style="margin-left:auto;color:#a3a3a3">5 archivos</span></div>
+        <div style="margin-top:6px;height:28px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 6a9 9 0 0 0-9 9V3"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle></svg><span style="font-family:'JetBrains Mono', monospace;color:#ffffff">feat/review-pane</span><span style="margin-left:auto">2 por delante</span></div>
+        <textarea aria-label="Mensaje del commit" rows="2" style="margin-top:8px;height:52px;flex:none;box-sizing:border-box;padding:8px 10px;resize:none;border-radius:8px;border:1px solid #2e2e2e;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;line-height:16px">feat(review): accept and reject hunks</textarea>
+        <button style="margin-top:8px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;border:0;background:#ffffff;color:#000000;font-family:Inter, system-ui, sans-serif;font-size:12px;font-weight:600">Revisar commit <kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;padding:1px 5px;border-radius:6px;border:1px solid #d4d4d4;color:#525252">⌘↵</kbd></button>
+        <div style="margin-top:12px"></div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;color:#a3a3a3"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"></path></svg><span style="font-weight:500;color:#ffffff">Preparados</span><span>3</span></div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;border-radius:6px;background:transparent">
+          <span style="width:12px;flex:none;font-family:'JetBrains Mono', monospace;font-size:12px;color:#a3a3a3">A</span>
+          <span style="flex:none">hunk.rs</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a3a3a3">crates/app/src/review</span>
+          <span style="flex:none;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">+112 −0</span>
+        </div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;border-radius:6px;background:transparent">
+          <span style="width:12px;flex:none;font-family:'JetBrains Mono', monospace;font-size:12px;color:#a3a3a3">M</span>
+          <span style="flex:none">mod.rs</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a3a3a3">crates/app/src/review</span>
+          <span style="flex:none;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">+24 −6</span>
+        </div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;border-radius:6px;background:transparent">
+          <span style="width:12px;flex:none;font-family:'JetBrains Mono', monospace;font-size:12px;color:#a3a3a3">M</span>
+          <span style="flex:none">review.rs</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a3a3a3">crates/protocol/src</span>
+          <span style="flex:none;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">+9 −2</span>
+        </div>
+        <div style="margin-top:6px"></div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;color:#a3a3a3"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"></path></svg><span style="font-weight:500;color:#ffffff">Sin preparar</span><span>2</span></div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;border-radius:6px;background:#1c1c1c">
+          <span style="width:12px;flex:none;font-family:'JetBrains Mono', monospace;font-size:12px;color:#a3a3a3">M</span>
+          <span style="flex:none">README.md</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a3a3a3"></span>
+          <button aria-label="Preparar README.md" style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #2e2e2e;background:#141414;color:#ffffff"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+        </div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;border-radius:6px;background:transparent">
+          <span style="width:12px;flex:none;font-family:'JetBrains Mono', monospace;font-size:12px;color:#a3a3a3">D</span>
+          <span style="flex:none">old_diff.rs</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a3a3a3">crates/app/src</span>
+          <span style="flex:none;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">+0 −88</span>
+        </div>
+        <div style="margin-top:6px"></div>
+        <div style="height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 4px;color:#a3a3a3"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"></path></svg><span style="font-weight:500;color:#ffffff">Historial</span><span></span></div>
+        <div role="list" style="display:flex;flex-direction:column">
+        <div role="listitem" style="height:40px;flex:none;box-sizing:border-box;padding:4px 4px 4px 22px;display:flex;flex-direction:column;justify-content:center;gap:2px;position:relative">
+          <span style="position:absolute;left:8px;top:14px;width:7px;height:7px;box-sizing:border-box;border-radius:4px;border:1.5px solid #a3a3a3" aria-hidden="true"></span>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">feat(review): render hunks with the kit diff</span>
+          <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:#a3a3a3">3e1a9c4 · hace 2 h</span>
+        </div>
+        <div role="listitem" style="height:40px;flex:none;box-sizing:border-box;padding:4px 4px 4px 22px;display:flex;flex-direction:column;justify-content:center;gap:2px;position:relative">
+          <span style="position:absolute;left:8px;top:14px;width:7px;height:7px;box-sizing:border-box;border-radius:4px;border:1.5px solid #a3a3a3" aria-hidden="true"></span>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">feat(protocol): client for review methods</span>
+          <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:#a3a3a3">8b72d10 · hace 5 h</span>
+        </div>
+        <div role="listitem" style="height:40px;flex:none;box-sizing:border-box;padding:4px 4px 4px 22px;display:flex;flex-direction:column;justify-content:center;gap:2px;position:relative">
+          <span style="position:absolute;left:8px;top:14px;width:7px;height:7px;box-sizing:border-box;border-radius:4px;border:1.5px solid #a3a3a3" aria-hidden="true"></span>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">test(core): dwindle split order</span>
+          <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:#a3a3a3">c0f4e2a · hace 1 d</span>
+        </div>
+        <div role="listitem" style="height:40px;flex:none;box-sizing:border-box;padding:4px 4px 4px 22px;display:flex;flex-direction:column;justify-content:center;gap:2px;position:relative">
+          <span style="position:absolute;left:8px;top:14px;width:7px;height:7px;box-sizing:border-box;border-radius:4px;border:1.5px solid #a3a3a3" aria-hidden="true"></span>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">docs(readme): link the accepted ADR 0008</span>
+          <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:#a3a3a3">4abb3ce · hace 2 d</span>
+        </div>
+        </div>
+      </div>
+      <div style="height:32px;flex:none;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;gap:6px;border-top:1px solid #2e2e2e;color:#a3a3a3;font-size:12px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 6a9 9 0 0 0-9 9V3"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle></svg><span style="font-family:'JetBrains Mono', monospace;color:#ffffff">feat/review-pane</span><span style="margin-left:auto;font-family:'JetBrains Mono', monospace">+148 −97</span></div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["confirm","run","result"],"default":"confirm"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const step = this.props.step || 'confirm';
+    const order = ['preview', 'confirm', 'run', 'result'];
+    const at = Math.max(1, order.indexOf(step));
+    const s = (i) => i < at
+      ? { g: '√', gc: '#98bb6c', fg: '#ffffff', w: '500' }
+      : i === at
+        ? { g: '›', gc: '#ffffff', fg: '#ffffff', w: '600' }
+        : { g: '', gc: '#a3a3a3', fg: '#a3a3a3', w: '400' };
+    const titles = { confirm: 'Commit de 3 archivos en feat/review-pane', run: 'Haciendo commit de 3 archivos', result: 'Commit hecho' };
+    return {
+      st: { preview: s(0), confirm: s(1), run: s(2), result: s(3) },
+      title: titles[step] || titles.confirm,
+      isConfirm: at === 1, isRun: at === 2, isResult: at === 3
+    };
+  }
+}
+</script>
+</body>
+</html>

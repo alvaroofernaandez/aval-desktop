@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pedir permiso y secretos en la terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1280px;height:820px;display:flex;flex-direction:column;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;overflow:hidden">
+  <div style="height:36px;flex:none"><dc-import name="TitleBar" theme="dark" tab="0" bell="3" core="ok" bell-open="false" right-open="false" hint-size="1280px,36px"></dc-import></div>
+  <div style="height:784px;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none"><dc-import name="Sidebar" theme="dark" active="agents" hint-size="260px,772px"></dc-import></div>
+    <section aria-label="Terminal 1, en pausa por Guard" style="position:relative;flex:1;min-width:0;box-sizing:border-box;border-radius:12px;border:1px solid #808080;background:#0b0b0b;padding:12px 14px;overflow:hidden">
+      <div style="font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;white-space:pre;color:#dcd7ba"><span style="color:#7fb4ca">~/code/aval-desktop</span>  <span style="color:#957fb8">main</span>
+<span style="color:#7e9cd8">›</span> claude
+  Los tests pasan tras el rebase.
+  Subo la historia reescrita.
+
+<span style="color:#7e9cd8">›</span> git push --force origin main
+  <span style="color:#e6c384">!</span> Guard lo ha pausado; te espera</div>
+      <sc-if value="{{showGuard}}" hint-placeholder-val="{{ true }}">
+        <div style="position:absolute;inset:0;background:rgba(0,0,0,0.64);display:flex;align-items:center;justify-content:center"><div role="alertdialog" aria-labelledby="f-guard-t" style="width:440px;box-sizing:border-box;padding:20px;border-radius:16px;border:1px solid #2e2e2e;background:#141414;display:flex;flex-direction:column;gap:14px">
+          <div style="height:20px;display:flex;align-items:center;gap:8px"><span style="font-family:'JetBrains Mono', monospace;font-size:14px;font-weight:600;color:#e6c384">!</span><span style="display:inline-flex;width:12px;height:12px;flex:none;overflow:hidden"><dc-import name="Brand" brand="claude" size="12" theme="dark" hint-size="12px,12px"></dc-import></span><h2 id="f-guard-t" style="margin:0;font-size:14px;line-height:20px;font-weight:600">claude quiere hacer push forzado a main</h2><span style="margin-left:auto;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">panel 1</span></div>
+          <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Para subir la historia reescrita tras el rebase.</p>
+          <div style="box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #2e2e2e;background:#000000;display:flex;flex-direction:column;gap:4px"><span style="font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px"><span style="color:#a3a3a3">›</span> git push --force origin main</span><span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:#a3a3a3">en ~/code/aval-desktop</span></div>
+          <p style="margin:0;font-size:12px;line-height:18px;color:#e6c384">Reescribe la rama main para todo el equipo. No se puede deshacer.</p>
+          <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Guard: revisa los comandos arriesgados antes de que se ejecuten.</p>
+          <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Si no lo permites, el agente lo sabe y sigue trabajando.</p>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="margin-right:auto;font-size:11px;color:#a3a3a3"><kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;padding:1px 5px;border-radius:6px;border:1px solid #2e2e2e;color:#a3a3a3">Esc</kbd> para no permitir</span>
+            <button style="height:32px;box-sizing:border-box;padding:0 14px;border-radius:8px;display:flex;align-items:center;gap:8px;font:inherit;font-size:12px;background:transparent;color:#ffffff;border:1px solid #808080;outline:2px solid #ffffff;outline-offset:2px">No permitir</button>
+            <button style="height:32px;box-sizing:border-box;padding:0 14px;border-radius:8px;display:flex;align-items:center;gap:8px;font:inherit;font-size:12px;background:#ffffff;color:#000000;border:1px solid #ffffff;font-weight:500">Permitir</button>
+          </div>
+        </div></div>
+      </sc-if>
+    </section>
+    <section aria-label="Terminal 2, pide un secreto" style="position:relative;flex:1;min-width:0;box-sizing:border-box;border-radius:12px;border:1px solid #2e2e2e;background:#0b0b0b;padding:12px 14px;overflow:hidden">
+      <div style="font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;white-space:pre;color:#dcd7ba"><span style="color:#7fb4ca">~/code/site</span>  <span style="color:#957fb8">release</span>
+<span style="color:#7e9cd8">›</span> npm publish --access public
+  npm notice Publishing to the registry
+  esperando NPM_TOKEN de aval</div>
+      <sc-if value="{{showSecret}}" hint-placeholder-val="{{ true }}">
+        <div style="position:absolute;inset:0;background:rgba(0,0,0,0.64);display:flex;align-items:center;justify-content:center"><form aria-labelledby="f-secret-t" style="margin:0;width:440px;box-sizing:border-box;padding:20px;border-radius:16px;border:1px solid #2e2e2e;background:#141414;display:flex;flex-direction:column;gap:14px">
+          <div style="height:20px;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg><h2 id="f-secret-t" style="margin:0;font-size:14px;line-height:20px;font-weight:600">El agente necesita NPM_TOKEN</h2><span style="margin-left:auto;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">panel 2</span></div>
+          <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Para publicar el paquete. Pégalo aquí, no en la terminal.</p>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="height:16px;display:flex;align-items:center;gap:6px"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="npm" size="12" theme="dark" hint-size="12px,12px"></dc-import></span><label for="secret-npm" style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:#a3a3a3">NPM_TOKEN</label></div>
+            <div style="height:34px;box-sizing:border-box;padding:0 4px 0 12px;border-radius:8px;border:1px solid #ffffff;background:#000000;display:flex;align-items:center;gap:8px">
+              <input id="secret-npm" type="password" value="placeholder-secret-value" autocomplete="off" style="flex:1;min-width:0;border:0;outline:0;background:transparent;color:#ffffff;font-family:'JetBrains Mono', monospace;font-size:13px">
+              <button type="button" aria-label="Mostrar el valor" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+            </div>
+          </div>
+          <p style="margin:0;display:flex;gap:8px;font-size:12px;line-height:18px;color:#a3a3a3"><span style="margin-top:2px;color:#ffffff"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span><span>Solo lo recibe aval. Nunca aparece en la conversación ni en la terminal.</span></p>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="margin-right:auto;font-size:11px;color:#a3a3a3"><kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;padding:1px 5px;border-radius:6px;border:1px solid #2e2e2e;color:#a3a3a3">Esc</kbd> para cancelar</span>
+            <button style="height:32px;box-sizing:border-box;padding:0 14px;border-radius:8px;display:flex;align-items:center;gap:8px;font:inherit;font-size:12px;background:transparent;color:#ffffff;border:1px solid #2e2e2e">Cancelar</button>
+            <button style="height:32px;box-sizing:border-box;padding:0 14px;border-radius:8px;display:flex;align-items:center;gap:8px;font:inherit;font-size:12px;background:#ffffff;color:#000000;border:1px solid #ffffff;font-weight:500">Enviar a aval</button>
+          </div>
+        </form></div>
+      </sc-if>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showGuard":{"editor":"boolean","default":true},"showSecret":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const on = (v, d) => v === undefined ? d : v === true || v === 'true';
+    return { showGuard: on(this.props.showGuard, true), showSecret: on(this.props.showSecret, true) };
+  }
+}
+</script>
+</body>
+</html>

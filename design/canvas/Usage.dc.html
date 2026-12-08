@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Uso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:820px;overflow:hidden;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:13px">
+  <div style="position:absolute;inset:0">
+    <dc-import name="Workspace" theme="dark" hint-size="1280px,820px"></dc-import>
+  </div>
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,0.64)" aria-hidden="true"></div>
+
+  <section role="dialog" aria-modal="true" aria-labelledby="usage-title" style="position:absolute;left:260px;top:70px;width:760px;height:680px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:16px;border:1px solid #2e2e2e;background:#141414">
+    <header style="height:52px;flex:none;box-sizing:border-box;padding:12px 20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #2e2e2e">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg>
+      <h2 id="usage-title" style="margin:0;font-size:15px;line-height:22px;font-weight:600">Uso</h2>
+      <span style="font-size:12px;line-height:16px;color:#a3a3a3">Últimos 7 días · del 2 al 8 dic</span>
+      <div style="flex:1"></div>
+      <span id="usage-billing" style="font-size:12px;line-height:16px;color:#a3a3a3">Cómo pagas</span>
+      <div role="group" aria-labelledby="usage-billing" title="Cambia cómo calcula aval el gasto" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+        <button type="button" onClick="{{act.sub}}" aria-pressed="{{rg.a.pressed}}" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:{{rg.a.bg}};color:{{rg.a.fg}};font:inherit;font-size:12px;cursor:pointer">Suscripción</button>
+        <button type="button" onClick="{{act.api}}" aria-pressed="{{rg.b.pressed}}" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:{{rg.b.bg}};color:{{rg.b.fg}};font:inherit;font-size:12px;cursor:pointer">Pago por uso</button>
+      </div>
+      <button aria-label="Cerrar uso" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      </button>
+    </header>
+
+    <div style="flex:1;min-height:0;box-sizing:border-box;padding:16px;display:flex;flex-direction:column;gap:16px">
+      <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px">
+        <div style="height:72px;box-sizing:border-box;padding:12px 16px;border-radius:12px;border:1px solid #2e2e2e;display:flex;flex-direction:column;gap:4px">
+          <span style="font-size:12px;line-height:16px;color:#a3a3a3">Gastado en 7 días</span>
+          <span style="font-family:{{k1.font}};font-size:{{k1.size}};line-height:28px;font-weight:500;color:{{k1.fg}}">{{k1.val}}</span>
+        </div>
+        <div style="height:72px;box-sizing:border-box;padding:12px 16px;border-radius:12px;border:1px solid #2e2e2e;display:flex;flex-direction:column;gap:4px">
+          <span style="font-size:12px;line-height:16px;color:#a3a3a3">{{k2.label}}</span>
+          <span style="font-family:'JetBrains Mono', monospace;font-size:20px;line-height:28px;font-weight:500">{{k2.val}}</span>
+        </div>
+        <div style="height:72px;box-sizing:border-box;padding:12px 16px;border-radius:12px;border:1px solid #2e2e2e;display:flex;flex-direction:column;gap:4px">
+          <span style="font-size:12px;line-height:16px;color:#a3a3a3">Texto procesado en 7 días</span>
+          <span style="font-family:'JetBrains Mono', monospace;font-size:20px;line-height:28px;font-weight:500">31,4 M tokens</span>
+        </div>
+      </div>
+
+      <figure style="margin:0;height:228px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid #2e2e2e;display:flex;flex-direction:column;gap:12px">
+        <figcaption style="height:20px;display:flex;align-items:center;justify-content:space-between">
+          <span style="font-size:13px;line-height:20px;font-weight:600">{{chart.title}}</span>
+          <span style="font-size:12px;line-height:16px;color:#a3a3a3">{{chart.note}}</span>
+        </figcaption>
+        <div style="height:162px;display:flex;gap:6px" role="list">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+            <div role="listitem" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center">
+              <div style="height:137px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;border-bottom:1px solid #2e2e2e">
+                <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:{{d.fg}}">{{d.val}}</span>
+                <span style="width:{{d.w}};height:{{d.h}};border-radius:4px 4px 0 0;background:{{d.bar}}" aria-hidden="true"></span>
+              </div>
+              <span style="margin-top:8px;font-size:11px;line-height:16px;color:{{d.fg}};white-space:nowrap">{{d.label}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </figure>
+
+      <div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px">
+        <section style="box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid #2e2e2e;display:flex;flex-direction:column;gap:8px">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between"><h3 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Por agente</h3><span style="font-size:12px;line-height:16px;color:#a3a3a3">{{chart.unit}}</span></div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <sc-for list="{{agents}}" as="a" hint-placeholder-count="5">
+              <div style="height:28px;display:flex;align-items:center;gap:8px">
+                <span style="width:64px;flex:none;font-family:'JetBrains Mono', monospace;font-size:13px">{{a.name}}</span>
+                <span style="flex:1;min-width:0;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{a.model}}</span>
+                <span style="width:64px;height:6px;flex:none;border-radius:3px;background:#262626;display:flex" aria-hidden="true"><span style="width:{{a.w}};height:6px;border-radius:3px;background:#a3a3a3"></span></span>
+                <span style="width:52px;flex:none;text-align:right;font-family:'JetBrains Mono', monospace;font-size:13px">{{a.cost}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <section style="box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid #2e2e2e;display:flex;flex-direction:column;gap:8px">
+          <h3 style="margin:0;height:20px;font-size:13px;line-height:20px;font-weight:600">Límites semanales</h3>
+          <div style="display:flex;flex-direction:column;gap:3px">
+            <div style="height:50px;display:flex;flex-direction:column;gap:5px">
+              <div style="height:18px;display:flex;align-items:center;justify-content:space-between"><span style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono', monospace;font-size:13px"><span style="display:inline-flex;width:14px;height:14px;flex:none"><dc-import name="Brand" brand="claude" size="14" theme="dark" hint-size="14px,14px"></dc-import></span>claude</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px">62 %</span></div>
+              <div role="meter" aria-label="Límite semanal de claude" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="height:6px;border-radius:3px;background:#262626;display:flex"><span style="width:62%;height:6px;border-radius:3px;background:#a3a3a3"></span></div>
+              <span style="font-size:11px;line-height:16px;color:#a3a3a3">Según Claude Code</span>
+            </div>
+            <div style="height:50px;display:flex;flex-direction:column;gap:5px">
+              <div style="height:18px;display:flex;align-items:center;justify-content:space-between"><span style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono', monospace;font-size:13px"><span style="display:inline-flex;width:14px;height:14px;flex:none"><dc-import name="Brand" brand="openai" size="14" theme="dark" hint-size="14px,14px"></dc-import></span>codex</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px">18 %</span></div>
+              <div role="meter" aria-label="Límite semanal de codex" aria-valuenow="18" aria-valuemin="0" aria-valuemax="100" style="height:6px;border-radius:3px;background:#262626;display:flex"><span style="width:18%;height:6px;border-radius:3px;background:#a3a3a3"></span></div>
+              <span style="font-size:11px;line-height:16px;color:#a3a3a3">Según los archivos de Codex</span>
+            </div>
+            <div style="height:50px;display:flex;flex-direction:column;gap:5px" aria-label="Límite semanal de gemini: no disponible" role="group">
+              <div style="height:18px;display:flex;align-items:center;justify-content:space-between"><span style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono', monospace;font-size:13px"><span style="display:inline-flex;width:14px;height:14px;flex:none"><dc-import name="Brand" brand="gemini" size="14" theme="dark" hint-size="14px,14px"></dc-import></span>gemini</span><span style="font-size:12px;color:#a3a3a3">No disponible</span></div>
+              <div style="height:6px;box-sizing:border-box;border-top:1px dashed #2e2e2e;margin-top:2px" aria-hidden="true"></div>
+              <span style="font-size:11px;line-height:16px;color:#a3a3a3">Gemini CLI no publica su límite.</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer style="height:44px;flex:none;box-sizing:border-box;padding:0 20px;display:flex;align-items:center;gap:12px;border-top:1px solid #2e2e2e;font-size:12px;color:#a3a3a3">
+      <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{foot}}</span>
+      <span style="display:flex;align-items:center;gap:6px"><kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;padding:1px 5px;border-radius:6px;border:1px solid #2e2e2e;color:#a3a3a3">Esc</kbd>cierra</span>
+    </footer>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"billing":{"editor":"enum","options":["subscription","api"],"default":"subscription"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  // usage.billing: subscription (aval's default) has no spend, only tokens; api prices the window.
+  billing() { return (this.state && this.state.billing) || this.props.billing || 'subscription'; }
+  // A click picks the mode until the canvas prop changes again.
+  componentDidUpdate(prev) { if (prev.billing !== this.props.billing && this.state && this.state.billing) this.setState({ billing: null }); }
+  renderVals() {
+    const api = this.billing() === 'api';
+    const es = (v, d) => v.toFixed(d).replace('.', ',');
+    const days = [['2 dic', 4.20, 6.0], ['3', 2.80, 4.0], ['4', 4.60, 6.5], ['5', 0.90, 1.3], ['6', 0.40, 0.6], ['7', 5.30, 7.5], ['Hoy', 3.90, 5.5]].map(([label, usd, mtok], i, all) => {
+      const today = i === all.length - 1;
+      const v = api ? usd / 5.30 : mtok / 7.5;
+      return {
+        label, val: api ? es(usd, 2) + ' $' : es(mtok, 1) + ' M',
+        h: Math.max(4, Math.round(v * 112)) + 'px', w: '48px',
+        bar: today ? '#ffffff' : '#808080',
+        fg: today ? '#ffffff' : '#a3a3a3'
+      };
+    });
+    const rows = [['builder', 'opus · high', 9.30, 13.2], ['reviewer', 'sonnet · medium', 6.10, 8.7], ['tests', 'sonnet · low', 3.40, 4.8], ['docs', 'haiku · low', 2.10, 3.0], ['spike', 'opus · medium', 1.20, 1.7]];
+    const agents = rows.map(([name, model, usd, mtok]) => ({
+      name, model,
+      cost: api ? es(usd, 2) + ' $' : es(mtok, 1) + ' M',
+      w: Math.round((api ? usd / 9.30 : mtok / 13.2) * 64) + 'px'
+    }));
+    const on = { pressed: 'true', bg: '#262626', fg: '#ffffff' };
+    const off = { pressed: 'false', bg: 'transparent', fg: '#a3a3a3' };
+    const pick = (billing) => () => this.setState({ billing });
+    return {
+      days, agents,
+      rg: { a: api ? off : on, b: api ? on : off },
+      act: { sub: pick('subscription'), api: pick('api') },
+      k1: api
+        ? { val: '22,10 $', font: "'JetBrains Mono', monospace", size: '20px', fg: '#ffffff' }
+        : { val: 'No disponible', font: 'Inter, system-ui, sans-serif', size: '16px', fg: '#a3a3a3' },
+      k2: api ? { label: 'Gastado hoy', val: '3,90 $' } : { label: 'Texto procesado hoy', val: '5,5 M tokens' },
+      chart: api
+        ? { title: 'Gasto por día', note: 'Hoy, resaltado · son estimaciones', unit: 'estimado' }
+        : { title: 'Texto procesado por día', note: 'Hoy, resaltado · millones de tokens', unit: 'millones de tokens' },
+      foot: api
+        ? 'Los importes son estimaciones según el texto procesado. Cada proveedor fija sus límites.'
+        : 'Con suscripción no hay importe: ves el texto procesado y el límite de cada proveedor.'
+    };
+  }
+}
+</script>
+</body>
+</html>

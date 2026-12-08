@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Espacio de trabajo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1280px;height:820px;display:flex;flex-direction:column;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;overflow:hidden">
+  <div style="height:36px;flex:none"><dc-import name="TitleBar" theme="{{th}}" tab="0" bell="3" core="{{coreState}}" bell-open="{{bo}}" right-open="false" hint-size="1280px,36px"></dc-import></div>
+  <div style="height:784px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none"><dc-import name="Sidebar" theme="{{th}}" active="main" hint-size="260px,772px"></dc-import></div>
+    <section aria-label="Terminal: agente" style="width:556px;height:772px;flex:none;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid {{t.strong}};background:{{t.panel}};overflow:hidden"><pre style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;white-space:pre;overflow:hidden;color:{{a.fg}}"><span style="color:{{a.blue}}">~/code/aval</span> <span style="color:{{a.violet}}">main</span>
+<span style="color:{{a.green}}">›</span> agent "Añade backoff a la reconexión con aval"
+
+  <span style="color:{{a.cyan}}">Leer</span> crates/protocol/src/link.rs <span style="color:{{a.dim}}">212 líneas</span>
+  <span style="color:{{a.cyan}}">Buscar</span> "reconnect" <span style="color:{{a.dim}}">4 coincidencias en 2 archivos</span>
+
+  Plan
+<span style="color:{{a.dim}}">  1 </span>Backoff desde 250 ms, doblando, con tope de 8 s
+<span style="color:{{a.dim}}">  2 </span>Reiniciar la cuenta tras conectar bien
+<span style="color:{{a.dim}}">  3 </span>Probar las esperas con un reloj falso
+
+  <span style="color:{{a.cyan}}">Escribir</span> crates/protocol/src/backoff.rs <span style="color:{{a.green}}">+64</span>
+<span style="color:{{a.dim}}">  │ </span><span style="color:{{a.violet}}">pub struct </span><span style="color:{{a.cyan}}">Backoff</span> { base: <span style="color:{{a.cyan}}">Duration</span>, cap: <span style="color:{{a.cyan}}">Duration</span>, n: <span style="color:{{a.cyan}}">u32</span> }
+<span style="color:{{a.dim}}">  │ </span><span style="color:{{a.violet}}">impl </span><span style="color:{{a.cyan}}">Backoff</span> {
+<span style="color:{{a.dim}}">  │ </span><span style="color:{{a.violet}}">    pub fn </span><span style="color:{{a.blue}}">next</span>(&amp;mut self) -&gt; <span style="color:{{a.cyan}}">Duration</span> {
+<span style="color:{{a.dim}}">  │ </span><span style="color:{{a.violet}}">        let</span> d = self.base * <span style="color:{{a.pink}}">2u32</span>.<span style="color:{{a.blue}}">pow</span>(self.n.<span style="color:{{a.blue}}">min</span>(<span style="color:{{a.pink}}">5</span>));
+<span style="color:{{a.dim}}">  │ </span>        self.n += <span style="color:{{a.pink}}">1</span>;
+<span style="color:{{a.dim}}">  │ </span>        d.<span style="color:{{a.blue}}">min</span>(self.cap)
+<span style="color:{{a.dim}}">  │ </span>    }
+<span style="color:{{a.dim}}">  │ </span>}
+
+  <span style="color:{{a.cyan}}">Editar</span> crates/protocol/src/link.rs <span style="color:{{a.green}}">+18</span> <span style="color:{{a.red}}">−4</span>
+  <span style="color:{{a.cyan}}">Ejecutar</span> cargo test -p protocol
+  <span style="color:{{a.green}}">√</span> 14 pasan <span style="color:{{a.dim}}">0,41 s</span>
+
+  <span style="color:{{a.cyan}}">Editar</span> crates/app/src/core_link.rs
+<span style="color:{{a.dim}}">  Trabajando · 1 min 12 s · Esc para detener</span>
+
+<span style="color:{{a.green}}">›</span> <span style="background:{{a.cur}};color:{{t.panel}}"> </span></pre></section>
+    <div style="width:440px;height:772px;flex:none;display:flex;flex-direction:column;gap:6px">
+      <section aria-label="Terminal: cargo test" style="width:440px;height:383px;flex:none;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};overflow:hidden"><pre style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;white-space:pre;overflow:hidden;color:{{a.fg}}"><span style="color:{{a.blue}}">~/code/aval</span> <span style="color:{{a.violet}}">main</span> <span style="color:{{a.green}}">›</span> cargo test -p core
+<span style="color:{{a.green}}">   Compiling</span> aval-desktop-core v0.1.0
+<span style="color:{{a.green}}">    Finished</span> test profile in 3.42 s
+<span style="color:{{a.green}}">     Running</span> unittests src/lib.rs
+
+running 9 tests
+test layout::split_right ... <span style="color:{{a.green}}">ok</span>
+test layout::split_down ... <span style="color:{{a.green}}">ok</span>
+test layout::close_last_pane ... <span style="color:{{a.green}}">ok</span>
+test layout::dwindle_three ... <span style="color:{{a.green}}">ok</span>
+test layout::resize_clamps_min ... <span style="color:{{a.green}}">ok</span>
+test layout::focus_next_wraps ... <span style="color:{{a.green}}">ok</span>
+test reduce::agent_blocked_first ... <span style="color:{{a.green}}">ok</span>
+test reduce::stale_frame_kept ... <span style="color:{{a.green}}">ok</span>
+test reduce::version_mismatch ... <span style="color:{{a.green}}">ok</span>
+
+test result: <span style="color:{{a.green}}">ok</span>. 9 passed; 0 failed; 0 ignored
+
+<span style="color:{{a.blue}}">~/code/aval</span> <span style="color:{{a.violet}}">main</span> <span style="color:{{a.green}}">›</span> <span style="box-shadow:inset 0 0 0 1px {{a.dim}}"> </span></pre></section>
+      <section aria-label="Terminal: git log" style="width:440px;height:383px;flex:none;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};overflow:hidden"><pre style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;white-space:pre;overflow:hidden;color:{{a.fg}}"><span style="color:{{a.blue}}">~/code/aval</span> <span style="color:{{a.violet}}">main</span> <span style="color:{{a.green}}">›</span> git log --oneline -10
+<span style="color:{{a.yellow}}">a41c2e9</span> feat(protocol): reconnect with backoff
+<span style="color:{{a.yellow}}">7d03b18</span> test(core): dwindle split of three panes
+<span style="color:{{a.yellow}}">e92f4a0</span> fix(app): keep the last frame on disconnect
+<span style="color:{{a.yellow}}">3b7c615</span> feat(app): title bar tabs and space chip
+<span style="color:{{a.yellow}}">c08d9e2</span> feat(core): pure layout tree with min sizes
+<span style="color:{{a.yellow}}">5f1a7b3</span> ci: cargo test on macOS and Linux
+<span style="color:{{a.yellow}}">91e6d04</span> docs(adr): choose GPUI for the desktop
+<span style="color:{{a.yellow}}">17e48de</span> merge: link the accepted ADR 0008 (#2)
+<span style="color:{{a.yellow}}">4abb3ce</span> docs(readme): link the accepted ADR 0008
+<span style="color:{{a.yellow}}">744dd97</span> ci(docs): check links and personal data
+
+<span style="color:{{a.blue}}">~/code/aval</span> <span style="color:{{a.violet}}">main</span> <span style="color:{{a.green}}">›</span> <span style="box-shadow:inset 0 0 0 1px {{a.dim}}"> </span></pre></section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"core":{"editor":"enum","options":["ok","connecting","reconnecting","mismatch"],"default":"ok"},"bellOpen":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#f2f2f2', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043' }
+    };
+    // Kanagawa ANSI on dark; on light the ANSI colours map to the light state tokens.
+    const A = {
+      dark: { fg: '#dcd7ba', dim: '#a3a3a3', blue: '#7e9cd8', violet: '#957fb8', green: '#98bb6c', yellow: '#e6c384', pink: '#d27e99', red: '#e46876', cyan: '#7fb4ca', cur: '#c8c093' },
+      light: { fg: '#000000', dim: '#525252', blue: '#000000', violet: '#000000', green: '#5a7339', yellow: '#77713f', pink: '#000000', red: '#c34043', cyan: '#525252', cur: '#000000' }
+    };
+    // Importers pass attributes as strings.
+    const on = (v) => v === true || v === 'true';
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const t = T[th], a = A[th];
+    return { t, a, th, coreState: this.props.core || 'ok', bo: on(this.props.bellOpen) ? 'true' : 'false' };
+  }
+}
+</script>
+</body>
+</html>

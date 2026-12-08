@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Adjuntos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes av-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes av-pop{0%{opacity:0;transform:translateY(12px)}70%{opacity:1;transform:translateY(-.4px)}100%{opacity:1;transform:none}}
+@keyframes av-tile{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:none}}
+@keyframes av-breathe{0%,100%{opacity:1}50%{opacity:.55}}
+.av-blink{animation:av-blink 1s steps(1,end) infinite}
+.av-pop{animation:av-pop 340ms cubic-bezier(.34,1.3,.64,1) both}
+.av-mono{font-family:'JetBrains Mono', monospace}
+.av-ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:reduce){.av-m,.av-pop,.av-blink{animation:none!important}}
+</style>
+</helmet>
+<div style="width:1440px;height:1100px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:32px;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;overflow:hidden">
+  <header style="height:70px;flex:none;display:flex;justify-content:space-between;align-items:flex-end;gap:48px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <p style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;color:{{t.muted}}">aval desktop · conversación con el agente · adjuntos</p>
+      <h1 style="margin:0;font-size:36px;line-height:44px;font-weight:600;letter-spacing:-0.02em">Adjuntos</h1>
+    </div>
+    <p style="margin:0;max-width:640px;font-size:13px;line-height:20px;color:{{t.muted}}">Cuatro formas: el clip, pegar, arrastrar desde el árbol de archivos o soltar sobre la pestaña del agente. Las imágenes van como imágenes y su miniatura muestra la foto; los demás archivos van por su ruta. Un archivo repetido deja una sola miniatura.</p>
+  </header>
+
+  <div style="height:840px;flex:none;display:flex;gap:24px">
+    <div style="width:680px;flex:none;display:flex;flex-direction:column;gap:24px">
+      <section aria-label="Velo para soltar" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">soltar</strong><span style="color:{{t.muted}}"> · al arrastrar sobre la pestaña del agente aparece un velo; suelta donde quieras</span></p>
+        <div style="position:relative;width:680px;height:260px;box-sizing:border-box;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};overflow:hidden">
+          <div aria-hidden="true" style="position:absolute;inset:0;padding:20px 24px;display:flex;flex-direction:column;gap:10px">
+            <div style="align-self:flex-end;width:260px;height:36px;border-radius:16px 16px 6px 16px;background:{{t.raised}}"></div>
+            <div style="width:520px;height:10px;border-radius:5px;background:{{t.sel}}"></div>
+            <div style="width:460px;height:10px;border-radius:5px;background:{{t.sel}}"></div>
+            <div style="flex:1"></div>
+            <div style="height:72px;border-radius:14px;border:1px solid {{t.border}};background:{{t.raised}}"></div>
+          </div>
+          <div style="position:absolute;inset:0;background:{{veil}}"></div>
+          <div role="region" aria-label="Suelta los archivos aquí" style="position:absolute;inset:12px;box-sizing:border-box;border-radius:12px;border:2px dashed {{t.strong}};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+            <span class="av-m" style="width:52px;height:52px;border-radius:50%;background:{{t.sel}};display:flex;align-items:center;justify-content:center;animation:av-breathe 1.8s ease-in-out infinite"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg></span>
+            <span style="font-size:16px;line-height:24px;font-weight:600">Suelta los archivos aquí</span>
+            <span style="font-size:13px;line-height:20px;color:{{t.muted}}">Las imágenes van como imágenes; los demás archivos, por su ruta.</span>
+          </div>
+          <div aria-hidden="true" style="position:absolute;left:418px;top:176px;display:flex;align-items:center;gap:6px">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 2l14 10-6.5 1.2L15 21l-3 1.4-3.6-7.8L4 19z" fill="{{t.fg}}" stroke="{{t.win}}" stroke-width="1.2" stroke-linejoin="round"></path></svg>
+            <span style="height:22px;padding:0 8px;border-radius:11px;background:{{t.fg}};color:{{t.win}};font-size:12px;line-height:22px;font-weight:500">+ 3 archivos</span>
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="Miniaturas en el cuadro de mensaje" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">miniaturas</strong><span style="color:{{t.muted}}"> · las imágenes muestran la foto (#1, #2) y se amplían al pasar por encima</span></p>
+        <div style="height:192px"></div>
+        <div style="width:680px;height:188px;box-sizing:border-box;padding:12px 14px 10px;border-radius:14px;border:1px solid {{t.strong}};background:{{t.raised}};display:flex;flex-direction:column;gap:12px">
+          <div role="list" aria-label="Adjuntos" style="height:64px;display:flex;gap:8px">
+            <sc-for list="{{tilesA}}" as="x" hint-placeholder-count="4">
+              <div role="listitem" aria-label="{{x.aria}}" title="{{x.tip}}" style="position:relative;width:64px;height:64px;flex:none;box-sizing:border-box;border-radius:10px;border:1px solid {{x.border}};background:{{x.bg}}">
+                <sc-if value="{{x.img}}" hint-placeholder-val="{{ true }}">
+                  <span aria-hidden="true" style="position:absolute;inset:0;border-radius:9px;overflow:hidden"><span style="position:absolute;top:0;left:-30%;width:160%;height:100%"><sc-for list="{{x.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}}"></span></sc-for></span></span>
+                  <span class="av-mono" style="position:absolute;left:4px;bottom:4px;height:16px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.66);color:#ffffff;font-size:10px;line-height:16px">{{x.n}}</span>
+                </sc-if>
+                <sc-if value="{{x.file}}" hint-placeholder-val="{{ false }}">
+                  <span style="position:absolute;inset:0;box-sizing:border-box;padding:8px 4px 0;display:flex;flex-direction:column;align-items:center;gap:3px">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{x.glyphC}}"><path d="{{x.glyph}}"></path></svg>
+                    <span class="av-mono" style="font-size:10px;line-height:12px;font-weight:500;letter-spacing:.06em;color:{{x.extC}}">{{x.ext}}</span>
+                    <span style="max-width:56px;font-size:10px;line-height:12px;white-space:nowrap;color:{{t.muted}};text-decoration:{{x.deco}}">{{x.short}}</span>
+                  </span>
+                </sc-if>
+                <sc-if value="{{x.peek}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" aria-label="{{x.remove}}" style="position:absolute;right:-6px;top:-6px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:{{t.fg}};color:{{t.win}};display:flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+                  <div role="tooltip" class="av-pop" style="position:absolute;left:-4px;bottom:calc(100% + 10px);width:208px;box-sizing:border-box;padding:8px;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:{{t.shadow}};display:flex;flex-direction:column;gap:8px">
+                    <span aria-hidden="true" style="position:relative;display:block;width:192px;height:120px;border-radius:8px;overflow:hidden"><sc-for list="{{x.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}}"></span></sc-for></span>
+                    <span style="display:flex;flex-direction:column;gap:2px;padding:0 2px">
+                      <span class="av-ell" style="font-size:12px;line-height:16px;font-weight:500">{{x.name}}</span>
+                      <span class="av-mono" style="font-size:11px;line-height:16px;color:{{t.muted}}">{{x.dims}}</span>
+                      <span style="font-size:11px;line-height:16px;color:{{t.muted}}">Haz clic para verla</span>
+                    </span>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <div role="textbox" aria-label="Mensaje para el agente" aria-multiline="true" style="height:44px;font-size:14px;line-height:22px;overflow:hidden">
+            <p style="margin:0">Compara las dos capturas con el diseño<span class="av-blink" style="display:inline-block;width:2px;height:18px;margin-left:1px;vertical-align:-4px;background:{{t.fg}}"></span></p>
+          </div>
+          <div style="height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="display:flex;align-items:center;gap:4px">
+              <button type="button" aria-label="Adjuntar archivos" style="width:28px;height:28px;padding:0;border:0;border-radius:8px;background:{{t.sel}};color:{{t.fg}};display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path></svg></button>
+              <button type="button" aria-label="Agente y modelo: Claude Code, Opus 5.5" aria-haspopup="menu" style="height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:{{t.fg}};font:inherit;font-size:12px;line-height:16px;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="claude" size="12" theme="{{th}}" hint-size="12px,12px"></dc-import></span>Opus 5.5<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}}"><path d="m6 9 6 6 6-6"></path></svg></button>
+              <button type="button" aria-label="Esfuerzo: alto" style="height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:{{t.muted}};font:inherit;font-size:12px;line-height:16px;display:inline-flex;align-items:center;gap:6px;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"></path></svg>alto</button>
+              <button type="button" aria-label="Modo: Preguntar antes" style="height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:{{t.muted}};font:inherit;font-size:12px;line-height:16px;display:inline-flex;align-items:center;gap:6px;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>Preguntar antes</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span role="img" aria-label="Al 38 %" style="display:inline-flex;align-items:center;gap:4px"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.border}}" stroke-width="2"></circle><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.fg}}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14.3 37.7" transform="rotate(-90 8 8)"></circle></svg><span class="av-mono" style="font-size:11px;line-height:16px;color:{{t.muted}}">38 %</span></span>
+              <span aria-label="Coste hasta ahora: 0,42 $" class="av-mono" style="font-size:12px;line-height:16px;color:{{t.muted}}">0,42 $</span>
+              <button type="button" aria-label="Enviar" style="width:32px;height:32px;padding:0;border:0;border-radius:999px;background:{{t.fg}};color:{{t.win}};display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 19V5"></path></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="Pegar una imagen" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">pegar</strong><span style="color:{{t.muted}}"> · una imagen del portapapeles pasa a ser la siguiente miniatura numerada</span></p>
+        <div style="height:64px;display:flex;align-items:center;gap:12px">
+          <span style="display:flex;gap:4px"><kbd class="av-mono" style="min-width:24px;height:24px;box-sizing:border-box;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid {{t.border}};background:{{t.hover}};color:{{t.muted}};font-size:12px">⌘</kbd><kbd class="av-mono" style="min-width:24px;height:24px;box-sizing:border-box;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid {{t.border}};background:{{t.hover}};color:{{t.muted}};font-size:12px">V</kbd></span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}}"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>
+          <div role="list" aria-label="Adjuntos tras pegar" style="height:64px;display:flex;gap:8px">
+            <sc-for list="{{tilesPaste}}" as="x" hint-placeholder-count="3">
+              <div role="listitem" aria-label="{{x.aria}}" class="av-m" style="position:relative;width:64px;height:64px;flex:none;box-sizing:border-box;border-radius:10px;border:1px solid {{x.border}};background:{{x.bg}};box-shadow:{{x.ring}};animation:{{x.anim}}">
+                <span aria-hidden="true" style="position:absolute;inset:0;border-radius:9px;overflow:hidden"><span style="position:absolute;top:0;left:-30%;width:160%;height:100%"><sc-for list="{{x.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}}"></span></sc-for></span></span>
+                <span class="av-mono" style="position:absolute;left:4px;bottom:4px;height:16px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.66);color:#ffffff;font-size:10px;line-height:16px">{{x.n}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <span style="display:flex;flex-direction:column;font-size:12px;line-height:16px"><span style="font-weight:500">#3 · imagen pegada</span><span class="av-mono" style="color:{{t.muted}}">1.440 × 900 · 312 KB</span></span>
+        </div>
+      </section>
+    </div>
+
+    <div style="width:680px;flex:none;display:flex;flex-direction:column;gap:24px">
+      <section aria-label="Rechazados" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">rechazados</strong><span style="color:{{t.muted}}"> · no se adjunta nada; un aviso dice por qué y se va solo a los 6 s</span></p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{refused}}" as="r" hint-placeholder-count="4">
+            <div role="status" style="height:40px;box-sizing:border-box;padding:0 6px 0 12px;border-radius:10px;border:1px solid {{r.bg}};background:{{r.bg}};display:flex;align-items:center;gap:10px;font-size:13px;line-height:20px">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{r.c}}"><path d="{{r.icon}}"></path></svg>
+              <span class="av-ell" style="min-width:0">{{r.say}}</span>
+              <span class="av-mono av-ell" style="flex:1;min-width:0;font-size:11px;line-height:16px;color:{{t.muted}}">{{r.detail}}</span>
+              <button type="button" aria-label="Cerrar aviso" style="width:28px;height:28px;flex:none;padding:0;border:0;border-radius:8px;background:transparent;color:{{t.muted}};display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-label="Borrado antes de enviar" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">borrado</strong><span style="color:{{t.muted}}"> · si un archivo adjunto ya no existe, no se envía nada; tu texto se queda</span></p>
+        <div role="alert" style="height:40px;box-sizing:border-box;padding:0 6px 0 12px;border-radius:10px;border:1px solid {{t.failBg}};background:{{t.failBg}};display:flex;align-items:center;gap:10px;font-size:13px;line-height:20px">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.fail}}"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"></path></svg>
+          <span>No se envió: se borró un archivo.</span>
+          <span class="av-mono av-ell" style="flex:1;min-width:0;font-size:11px;line-height:16px;color:{{t.muted}}">notes/today.md</span>
+          <button type="button" style="height:28px;flex:none;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};background:{{t.raised}};color:{{t.fg}};font:inherit;font-size:12px;line-height:16px;font-weight:500;cursor:pointer">Quitarlo</button>
+        </div>
+        <div style="width:680px;height:188px;box-sizing:border-box;padding:12px 14px 10px;border-radius:14px;border:1px solid {{t.strong}};background:{{t.raised}};display:flex;flex-direction:column;gap:12px">
+          <div role="list" aria-label="Adjuntos" style="height:64px;display:flex;gap:8px">
+            <sc-for list="{{tilesGone}}" as="x" hint-placeholder-count="3">
+              <div role="listitem" aria-label="{{x.aria}}" style="position:relative;width:64px;height:64px;flex:none;box-sizing:border-box;border-radius:10px;border:1px solid {{x.border}};background:{{x.bg}}">
+                <sc-if value="{{x.img}}" hint-placeholder-val="{{ false }}">
+                  <span aria-hidden="true" style="position:absolute;inset:0;border-radius:9px;overflow:hidden"><span style="position:absolute;top:0;left:-30%;width:160%;height:100%"><sc-for list="{{x.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}}"></span></sc-for></span></span>
+                  <span class="av-mono" style="position:absolute;left:4px;bottom:4px;height:16px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.66);color:#ffffff;font-size:10px;line-height:16px">{{x.n}}</span>
+                </sc-if>
+                <sc-if value="{{x.file}}" hint-placeholder-val="{{ true }}">
+                  <span style="position:absolute;inset:0;box-sizing:border-box;padding:8px 4px 0;display:flex;flex-direction:column;align-items:center;gap:3px">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{x.glyphC}}"><path d="{{x.glyph}}"></path></svg>
+                    <span class="av-mono" style="font-size:10px;line-height:12px;font-weight:500;letter-spacing:.06em;color:{{x.extC}}">{{x.ext}}</span>
+                    <span style="max-width:56px;font-size:10px;line-height:12px;white-space:nowrap;color:{{t.muted}};text-decoration:{{x.deco}}">{{x.short}}</span>
+                  </span>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <div role="textbox" aria-label="Mensaje para el agente" aria-multiline="true" style="height:44px;font-size:14px;line-height:22px;overflow:hidden">
+            <p style="margin:0">Haz un resumen de las dos notas para la reunión diaria<span class="av-blink" style="display:inline-block;width:2px;height:18px;margin-left:1px;vertical-align:-4px;background:{{t.fg}}"></span></p>
+          </div>
+          <div style="height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="display:flex;align-items:center;gap:4px">
+              <button type="button" aria-label="Adjuntar archivos" style="width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:{{t.muted}};display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path></svg></button>
+              <button type="button" aria-label="Agente y modelo: Claude Code, Opus 5.5" aria-haspopup="menu" style="height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:{{t.fg}};font:inherit;font-size:12px;line-height:16px;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="claude" size="12" theme="{{th}}" hint-size="12px,12px"></dc-import></span>Opus 5.5<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}}"><path d="m6 9 6 6 6-6"></path></svg></button>
+              <button type="button" aria-label="Esfuerzo: alto" style="height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:{{t.muted}};font:inherit;font-size:12px;line-height:16px;display:inline-flex;align-items:center;gap:6px;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"></path></svg>alto</button>
+              <button type="button" aria-label="Modo: Preguntar antes" style="height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:{{t.muted}};font:inherit;font-size:12px;line-height:16px;display:inline-flex;align-items:center;gap:6px;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>Preguntar antes</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span role="img" aria-label="Al 38 %" style="display:inline-flex;align-items:center;gap:4px"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.border}}" stroke-width="2"></circle><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.fg}}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14.3 37.7" transform="rotate(-90 8 8)"></circle></svg><span class="av-mono" style="font-size:11px;line-height:16px;color:{{t.muted}}">38 %</span></span>
+              <span aria-label="Coste hasta ahora: 0,42 $" class="av-mono" style="font-size:12px;line-height:16px;color:{{t.muted}}">0,42 $</span>
+              <button type="button" aria-label="Enviar" style="width:32px;height:32px;padding:0;border:0;border-radius:999px;background:{{t.fg}};color:{{t.win}};display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 19V5"></path></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="En el mensaje enviado" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">enviado</strong><span style="color:{{t.muted}}"> · el mensaje conserva sus miniaturas; cada una abre la imagen o el archivo</span></p>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <div role="list" aria-label="Adjuntos enviados" style="height:64px;display:flex;gap:8px">
+            <sc-for list="{{tilesSent}}" as="x" hint-placeholder-count="3">
+              <div role="listitem" aria-label="{{x.aria}}" style="position:relative;width:64px;height:64px;flex:none;box-sizing:border-box;border-radius:10px;border:1px solid {{x.border}};background:{{x.bg}}">
+                <sc-if value="{{x.img}}" hint-placeholder-val="{{ true }}">
+                  <span aria-hidden="true" style="position:absolute;inset:0;border-radius:9px;overflow:hidden"><span style="position:absolute;top:0;left:-30%;width:160%;height:100%"><sc-for list="{{x.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}}"></span></sc-for></span></span>
+                  <span class="av-mono" style="position:absolute;left:4px;bottom:4px;height:16px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.66);color:#ffffff;font-size:10px;line-height:16px">{{x.n}}</span>
+                </sc-if>
+                <sc-if value="{{x.file}}" hint-placeholder-val="{{ false }}">
+                  <span style="position:absolute;inset:0;box-sizing:border-box;padding:8px 4px 0;display:flex;flex-direction:column;align-items:center;gap:3px">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{x.glyphC}}"><path d="{{x.glyph}}"></path></svg>
+                    <span class="av-mono" style="font-size:10px;line-height:12px;font-weight:500;letter-spacing:.06em;color:{{x.extC}}">{{x.ext}}</span>
+                    <span style="max-width:56px;font-size:10px;line-height:12px;white-space:nowrap;color:{{t.muted}};text-decoration:{{x.deco}}">{{x.short}}</span>
+                  </span>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <div style="max-width:520px;box-sizing:border-box;padding:10px 14px;border-radius:16px 16px 6px 16px;background:{{t.raised}};font-size:14px;line-height:22px">Compara las dos capturas con el diseño. El hueco bajo la barra de título no está bien.</div>
+        </div>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Lo que recibe el agente: el texto, las dos imágenes (#1, #2) y el archivo por su ruta</span>
+          <pre class="av-mono" style="margin:0;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid {{t.border}};background:{{t.panel}};font-size:12px;line-height:18px;white-space:pre-wrap;color:{{t.fg}}">Compara las dos capturas con el diseño. El hueco bajo la barra de título no está bien.
+
+<span style="color:{{t.muted}}">Archivos adjuntos:</span>
+~/code/aval-desktop/docs/specs/core-link-v2.pdf</pre>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div style="height:60px;flex:none;max-width:1384px;display:flex;flex-direction:column;font-size:12px;line-height:20px;color:{{t.muted}}">
+    <p style="margin:0">Al hacer clic se abre el visor de imágenes (tablero ImagePreview). Los rechazos dicen primero qué pasó; el nombre del archivo va después, más pequeño.</p>
+    <p style="margin:0">Para el desarrollo: comportamiento de la app de referencia (docs/features.md, Attachments). Las imágenes van como contenido de imagen ACP solo si el agente anuncia promptCapabilities.image; si no, sale el aviso «no ve imágenes». (propuesto) el límite de 20 MB, BMP y TIFF a PNG, y el aviso de 6 s.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876', shadow: '0 12px 32px rgba(0,0,0,.5)' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#e6e6e6', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043', shadow: '0 12px 32px rgba(0,0,0,.12)' }
+    };
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const base = T[th];
+    const rgba = (hex, al) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ',' + al + ')';
+    const tint = th === 'dark' ? 0.12 : 0.1;
+    const t = { ...base, failBg: rgba(base.fail, tint), warnBg: rgba(base.warn, tint) };
+
+    const ic = {
+      file: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8',
+      alert: 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01',
+      folder: 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
+      image: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4M21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21',
+      terminal: 'M7 11l2-2-2-2M11 13h4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z'
+    };
+
+    // Pictures are drawn as layers in a 16:10 frame (percent units), so one recipe paints the 64 px tile (cropped) and the peek.
+    // Their colours belong to the picture, so they do not follow the theme.
+    const L = (l, tp, w, h, bg, r = '0', clip = 'none') => ({ l, t: tp, w, h, bg, r, clip });
+    const pics = {
+      app: [
+        L('0', '0', '100%', '100%', '#101114'),
+        L('0', '0', '100%', '12%', '#1c1d22'),
+        L('2.5%', '3.6%', '2.4%', '3.84%', '#ff5f57', '50%'), L('6%', '3.6%', '2.4%', '3.84%', '#febc2e', '50%'), L('9.5%', '3.6%', '2.4%', '3.84%', '#28c840', '50%'),
+        L('0', '12%', '20%', '88%', '#16171b'),
+        L('3%', '20%', '13%', '4%', '#3a3d45', '2px'), L('3%', '28%', '13%', '4%', '#6e8efb', '2px'), L('3%', '36%', '11%', '4%', '#3a3d45', '2px'), L('3%', '44%', '12%', '4%', '#3a3d45', '2px'),
+        L('25%', '19%', '28%', '6%', '#e8e8ea', '2px'),
+        L('25%', '31%', '22%', '24%', '#1f2128', '4%'), L('49.5%', '31%', '22%', '24%', '#1f2128', '4%'), L('74%', '31%', '22%', '24%', '#1f2128', '4%'),
+        L('27%', '35%', '9%', '5%', '#98bb6c', '2px'), L('51.5%', '35%', '9%', '5%', '#e6c384', '2px'), L('76%', '35%', '9%', '5%', '#7fb4ca', '2px'),
+        L('25%', '60%', '71%', '33%', '#1f2128', '4%'),
+        L('29%', '78%', '4%', '11%', '#6e8efb', '1px'), L('35%', '70%', '4%', '19%', '#6e8efb', '1px'), L('41%', '74%', '4%', '15%', '#6e8efb', '1px'), L('47%', '66%', '4%', '23%', '#6e8efb', '1px'),
+        L('53%', '72%', '4%', '17%', '#6e8efb', '1px'), L('59%', '68%', '4%', '21%', '#6e8efb', '1px'), L('65%', '76%', '4%', '13%', '#6e8efb', '1px'), L('71%', '64%', '4%', '25%', '#98bb6c', '1px')
+      ],
+      photo: [
+        L('0', '0', '100%', '100%', 'linear-gradient(180deg,#232a5c 0%,#6b4a8e 38%,#d9707a 66%,#f6b26b 86%,#f8d28a 100%)'),
+        L('57%', '44%', '16%', '25.6%', 'radial-gradient(circle,#fff6d5 0%,#ffd479 45%,rgba(255,212,121,0) 70%)', '50%'),
+        L('0', '52%', '100%', '48%', '#5a4378', '0', 'polygon(0 55%, 14% 22%, 30% 50%, 48% 8%, 66% 46%, 82% 20%, 100% 42%, 100% 100%, 0 100%)'),
+        L('0', '66%', '100%', '34%', '#2c2244', '0', 'polygon(0 35%, 20% 0, 38% 42%, 60% 12%, 80% 50%, 100% 24%, 100% 100%, 0 100%)'),
+        L('0', '86%', '100%', '14%', 'linear-gradient(180deg,#3a2f57,#1a1530)')
+      ],
+      web: [
+        L('0', '0', '100%', '100%', '#f7f7f5'),
+        L('0', '0', '100%', '11%', '#ffffff'),
+        L('4%', '3.2%', '3%', '4.8%', '#4d699b', '50%'), L('9%', '4.4%', '10%', '2.4%', '#2b2b2b', '2px'),
+        L('62%', '4.4%', '7%', '2.4%', '#b5b5b5', '2px'), L('72%', '4.4%', '7%', '2.4%', '#b5b5b5', '2px'), L('82%', '3%', '12%', '5.2%', '#4d699b', '3px'),
+        L('6%', '22%', '42%', '7%', '#161616', '2px'), L('6%', '32%', '34%', '7%', '#161616', '2px'),
+        L('6%', '44%', '38%', '3.2%', '#9a9a9a', '2px'), L('6%', '50%', '30%', '3.2%', '#9a9a9a', '2px'),
+        L('6%', '59%', '15%', '7.5%', '#4d699b', '4px'), L('23%', '59%', '13%', '7.5%', '#e4e4e0', '4px'),
+        L('54%', '19%', '40%', '52%', 'linear-gradient(135deg,#9fb5d9 0%,#c8d6ea 45%,#f2d9a6 100%)', '6px'),
+        L('6%', '78%', '27%', '16%', '#ecece8', '4px'), L('36.5%', '78%', '27%', '16%', '#ecece8', '4px'), L('67%', '78%', '27%', '16%', '#ecece8', '4px')
+      ]
+    };
+    const blank = { img: false, file: false, peek: false, n: '', ext: '', short: '', name: '', dims: '', tip: '', remove: '', layers: [], glyph: ic.file, glyphC: t.muted, extC: t.fg, deco: 'none', ring: 'none', anim: 'none' };
+    const img = (n, pic, name, dims, extra = {}) => ({ ...blank, img: true, n, name, dims, layers: pics[pic], aria: 'Imagen ' + n + ', ' + name, tip: name + ' · ' + dims, border: t.border, bg: t.panel, ...extra });
+    const file = (ext, short, path, size, extra = {}) => ({ ...blank, file: true, ext, short, aria: path + ', ' + size, tip: path + ' · ' + size, border: t.border, bg: t.panel, ...extra });
+
+    const tilesA = [
+      img('#1', 'app', 'dashboard.png', '1.280 × 800 · 240 KB', { peek: true, border: t.strong, remove: 'Quitar la imagen #1' }),
+      img('#2', 'photo', 'IMG_2041.jpg', '4.032 × 3.024 · 2,1 MB'),
+      file('PDF', 'core…v2.pdf', 'docs/specs/core-link-v2.pdf', '1,4 MB'),
+      file('MD', 'reco…off.md', 'odd/tasks/reconnect-backoff.md', '6 KB')
+    ];
+    const tilesPaste = [
+      img('#1', 'app', 'dashboard.png', '1.280 × 800 · 240 KB'),
+      img('#2', 'photo', 'IMG_2041.jpg', '4.032 × 3.024 · 2,1 MB'),
+      img('#3', 'web', 'Imagen pegada', '1.440 × 900 · 312 KB', { aria: 'Imagen #3, recién pegada', ring: '0 0 0 2px ' + t.fg, anim: 'av-tile 340ms cubic-bezier(.34,1.3,.64,1) both' })
+    ];
+    const tilesGone = [
+      file('MD', 'note…day.md', 'notes/yesterday.md', '3 KB'),
+      file('MD', 'note…day.md', 'notes/today.md, borrado', 'ya no existe', { border: t.fail, bg: t.failBg, glyph: ic.alert, glyphC: t.fail, extC: t.fail, deco: 'line-through' }),
+      img('#1', 'web', 'landing.png', '1.440 × 900 · 312 KB')
+    ];
+    const tilesSent = [
+      img('#1', 'app', 'dashboard.png', '1.280 × 800 · 240 KB'),
+      img('#2', 'photo', 'IMG_2041.jpg', '4.032 × 3.024 · 2,1 MB'),
+      file('PDF', 'core…v2.pdf', 'docs/specs/core-link-v2.pdf', '1,4 MB')
+    ];
+
+    const refused = [
+      [t.fail, ic.folder, 'No se pueden adjuntar carpetas.', 'src/'],
+      [t.fail, ic.image, 'Demasiado grande para enviar (24 MB). El límite es 20 MB.', 'screen-recording.png'],
+      [t.warn, ic.image, 'Este modelo no ve imágenes. Elige otro modelo o quita la imagen.', '#1'],
+      [t.warn, ic.terminal, 'Los comandos de terminal no admiten adjuntos.', '!cargo test']
+    ].map(([c, icon, say, detail]) => ({ c, icon, say, detail, bg: c === t.fail ? t.failBg : t.warnBg }));
+
+    const veil = th === 'dark' ? 'rgba(0,0,0,.78)' : 'rgba(240,240,240,.86)';
+    return { t, th, veil, tilesA, tilesPaste, tilesGone, tilesSent, refused };
+  }
+}
+</script>
+</body>
+</html>

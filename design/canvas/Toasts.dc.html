@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Avisos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:820px;overflow:hidden;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:13px">
+  <div style="position:absolute;inset:0">
+    <dc-import name="Workspace" theme="dark" hint-size="1280px,820px"></dc-import>
+  </div>
+
+  <aside aria-label="Nota de diseño" style="position:absolute;right:400px;bottom:20px;width:300px;box-sizing:border-box;padding:12px 14px;display:flex;flex-direction:column;gap:6px;border-radius:12px;border:1px dashed #808080;background:#0b0b0b">
+    <span style="font-size:12px;line-height:16px;font-weight:600">Para el desarrollo: tiempos de los avisos</span>
+    <ul style="margin:0;padding:0 0 0 14px;display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:18px;color:#a3a3a3">
+      <li>Entra con un fundido de 0,12 s y sube 8 px; sale con un fundido de 0,12 s.</li>
+      <li>Dura 6 s. «Agente terminado» se queda hasta que lo leas. Pasar el puntero pausa el tiempo.</li>
+      <li>Tres como máximo, el más nuevo abajo. Los anteriores pasan a la campana.</li>
+      <li>Con movimiento reducido: sin fundido ni subida, mismos tiempos.</li>
+    </ul>
+  </aside>
+
+  <div role="region" aria-label="Avisos" aria-live="polite" style="position:absolute;right:20px;bottom:20px;width:360px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px">
+    <sc-if value="{{show.copy}}" hint-placeholder-val="{{ true }}">
+      <div style="height:62px;box-sizing:border-box;padding:12px 14px;display:flex;align-items:center;gap:10px;border-radius:12px;border:1px solid #2e2e2e;background:#141414">
+        <span style="width:22px;height:22px;flex:none;border-radius:6px;background:#262626;display:flex;align-items:center;justify-content:center;color:#ffffff" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <span style="font-size:13px;line-height:18px;font-weight:500">Resultado copiado</span>
+          <span style="font-size:12px;line-height:16px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">12 filas de la tabla del panel 2</span>
+        </div>
+        <button aria-label="Cerrar" style="width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+    </sc-if>
+    <sc-if value="{{show.agent}}" hint-placeholder-val="{{ true }}">
+      <div style="height:62px;box-sizing:border-box;padding:12px 14px;display:flex;align-items:center;gap:10px;border-radius:12px;border:1px solid #2e2e2e;background:#141414">
+        <span style="width:22px;height:22px;flex:none;border-radius:6px;background:#262626;display:flex;align-items:center;justify-content:center;color:#98bb6c;font-family:'JetBrains Mono', monospace;font-size:13px;font-weight:600" aria-label="Terminado">√</span>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <span style="font-size:13px;line-height:18px;font-weight:500"><span style="font-family:'JetBrains Mono', monospace">builder</span> ha terminado</span>
+          <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">4 archivos · 2 min · 0,62 $</span>
+        </div>
+        <button style="height:28px;flex:none;padding:0 10px;border-radius:8px;border:1px solid #2e2e2e;background:transparent;color:#ffffff;font:inherit;font-size:12px">Revisar</button>
+        <button aria-label="Cerrar" style="width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+    </sc-if>
+    <div style="height:62px;box-sizing:border-box;padding:12px 14px;display:flex;align-items:center;gap:10px;border-radius:12px;border:1px solid #2e2e2e;background:#141414">
+      <span style="width:22px;height:22px;flex:none;border-radius:6px;background:#262626;display:flex;align-items:center;justify-content:center;color:#ffffff" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z"></path><path d="M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0"></path></svg></span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:13px;line-height:18px;font-weight:500">Hora de beber agua</span>
+        <span style="font-size:12px;line-height:16px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Último vaso hace 45 min</span>
+      </div>
+      <button style="height:28px;flex:none;padding:0 10px;border-radius:8px;border:1px solid #2e2e2e;background:transparent;color:#ffffff;font:inherit;font-size:12px">Posponer 15 min</button>
+      <button aria-label="Cerrar" style="width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"count":{"editor":"int","min":1,"max":3,"default":3},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const n = Number(this.props.count ?? 3);
+    return { show: { agent: n >= 2, copy: n >= 3 } };
+  }
+}
+</script>
+</body>
+</html>

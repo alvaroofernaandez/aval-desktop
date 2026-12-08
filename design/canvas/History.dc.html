@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Conversaciones anteriores</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes av-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes av-pop{0%{opacity:0;transform:translateY(12px)}70%{opacity:1;transform:translateY(-.4px)}100%{opacity:1;transform:none}}
+.av-blink{animation:av-blink 1s steps(1,end) infinite}
+.av-pop{animation:av-pop 340ms cubic-bezier(.34,1.3,.64,1) both}
+.av-mono{font-family:'JetBrains Mono', monospace}
+.av-ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av-kbd{min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:1}
+@media (prefers-reduced-motion:reduce){.av-m,.av-pop,.av-blink{animation:none!important}}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:820px;overflow:hidden;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;font-size:12px">
+  <div style="position:absolute;left:0;top:0;width:1280px;height:820px;pointer-events:none"><dc-import name="Workspace" theme="{{th}}" core="ok" bell-open="false" hint-size="1280px,820px"></dc-import></div>
+  <div aria-hidden="true" style="position:absolute;left:0;top:0;width:1280px;height:820px;background:{{t.scrim}}"></div>
+
+  <div role="dialog" aria-modal="true" aria-label="Conversaciones anteriores" style="position:absolute;left:300px;top:120px;width:680px;height:560px;box-sizing:border-box;border-radius:16px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:{{t.shadow}};display:flex;flex-direction:column;overflow:hidden">
+    <div style="height:56px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid {{t.border}}">
+      <span style="color:{{t.muted}};display:flex"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"></path></svg></span>
+      <div role="searchbox" aria-label="Buscar en conversaciones anteriores" style="flex:1;display:flex;align-items:center;font-size:15px;line-height:20px;color:{{t.fg}}">
+        <sc-if value="{{hasQuery}}" hint-placeholder-val="{{ false }}"><span>{{query}}</span></sc-if>
+        <span class="av-blink" aria-hidden="true" style="width:2px;height:18px;margin-left:1px;background:{{t.fg}}"></span>
+        <sc-if value="{{noQuery}}" hint-placeholder-val="{{ true }}"><span style="margin-left:2px;color:{{t.muted}}">Buscar en conversaciones anteriores</span></sc-if>
+      </div>
+    </div>
+
+    <div role="listbox" aria-label="Conversaciones" style="position:relative;flex:1;min-height:0;overflow:hidden;padding:4px 6px;box-sizing:border-box">
+      <sc-for list="{{items}}" as="r" hint-placeholder-count="9">
+        <sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}">
+          <div style="height:28px;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:12px;line-height:16px;font-weight:500;color:{{t.muted}}"><span>{{r.title}}</span><span style="font-weight:400">{{r.sub}}</span>
+            <sc-if value="{{r.ext}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{r.banner}}" hint-placeholder-val="{{ false }}">
+          <div role="note" style="margin:6px 6px 0;height:40px;box-sizing:border-box;padding:0 12px;border-radius:8px;background:{{t.warnBg}};display:flex;align-items:center;gap:10px;font-size:12px;line-height:16px">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.warn}}"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"></path></svg>
+            <span>{{r.text}}</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{r.row}}" hint-placeholder-val="{{ true }}">
+          <div role="option" aria-selected="{{r.selA}}" aria-label="{{r.aria}}" style="position:relative;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 10px 0 12px;border-radius:8px;background:{{r.bg}}">
+            <span aria-hidden="true" style="position:absolute;left:0;top:14px;width:3px;height:28px;border-radius:2px;background:{{r.bar}}"></span>
+            <span style="width:28px;height:28px;flex:none;box-sizing:border-box;border-radius:8px;border:1px solid {{t.border}};background:{{t.hover}};display:flex;align-items:center;justify-content:center"><span style="display:inline-flex;width:16px;height:16px"><dc-import name="Brand" brand="{{r.brand}}" size="16" theme="{{th}}" hint-size="16px,16px"></dc-import></span></span>
+            <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+              <sc-if value="{{r.view}}" hint-placeholder-val="{{ true }}">
+                <span style="height:20px;display:flex;align-items:center;gap:6px;min-width:0">
+                  <sc-if value="{{r.other}}" hint-placeholder-val="{{ false }}"><span class="av-mono" style="height:18px;flex:none;padding:0 5px;border-radius:5px;background:{{t.sel}};font-size:11px;line-height:18px;color:{{t.muted}}">{{r.project}}</span></sc-if>
+                  <span class="av-ell" style="min-width:0;font-size:13px;line-height:20px;font-weight:500">{{r.title}}</span>
+                  <sc-if value="{{r.noResume}}" hint-placeholder-val="{{ false }}"><span style="height:18px;flex:none;padding:0 6px;border-radius:5px;background:{{t.warnBg}};color:{{t.warn}};font-size:11px;line-height:18px;white-space:nowrap">no se puede reanudar</span></sc-if>
+                </span>
+              </sc-if>
+              <sc-if value="{{r.edit}}" hint-placeholder-val="{{ false }}">
+                <span role="textbox" aria-label="Nombre de la conversación" style="height:24px;box-sizing:border-box;padding:0 7px;border-radius:6px;border:1px solid {{t.strong}};background:{{t.win}};display:flex;align-items:center;font-size:13px;line-height:20px;font-weight:500"><span style="background:{{t.selText}}">{{r.title}}</span><span class="av-blink" aria-hidden="true" style="width:2px;height:16px;margin-left:1px;background:{{t.fg}}"></span></span>
+              </sc-if>
+              <span class="av-ell" style="font-size:12px;line-height:16px;color:{{t.muted}}"><sc-for list="{{r.parts}}" as="p" hint-placeholder-count="1"><span style="font-weight:{{p.fw}};color:{{p.c}}">{{p.s}}</span></sc-for></span>
+            </span>
+            <sc-if value="{{r.meta}}" hint-placeholder-val="{{ true }}">
+              <span style="width:84px;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="av-mono" style="font-size:11px;line-height:16px;color:{{t.muted}};white-space:nowrap">{{r.when}}</span><span style="font-size:11px;line-height:16px;color:{{t.muted}}">{{r.turns}}</span></span>
+            </sc-if>
+            <sc-if value="{{r.actions}}" hint-placeholder-val="{{ false }}">
+              <span style="display:flex;gap:2px">
+                <button type="button" aria-label="{{r.renameA}}" title="Renombrar" style="width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:{{t.muted}};display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4"></path></svg></button>
+                <button type="button" aria-label="{{r.deleteA}}" title="Eliminar" style="width:28px;height:28px;padding:0;border:0;border-radius:8px;background:{{r.trashBg}};color:{{r.trashC}};display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+              </span>
+            </sc-if>
+          </div>
+        </sc-if>
+      </sc-for>
+
+      <sc-if value="{{scroll}}" hint-placeholder-val="{{ true }}">
+        <span aria-hidden="true" style="position:absolute;right:3px;top:8px;width:4px;height:44px;border-radius:2px;background:{{t.border}}"></span>
+      </sc-if>
+
+      <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center">
+          <span style="width:48px;height:48px;box-sizing:border-box;border-radius:12px;border:1px solid {{t.border}};background:{{t.hover}};display:flex;align-items:center;justify-content:center;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"></path></svg></span>
+          <span style="font-size:15px;line-height:22px;font-weight:600">Ninguna conversación coincide con «kanban arrastrar»</span>
+          <span style="max-width:460px;font-size:13px;line-height:20px;color:{{t.muted}}">Cada palabra tiene que coincidir: entera, por el principio, dentro de otra o con una letra mal. Solo se buscan tus mensajes, no las respuestas.</span>
+          <button type="button" style="margin-top:4px;height:28px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:12px;line-height:16px;font-weight:500;cursor:pointer">Borrar búsqueda</button>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="height:44px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:0 8px 0 16px;border-top:1px solid {{t.border}}">
+      <sc-for list="{{foot}}" as="f" hint-placeholder-count="1">
+        <span style="display:flex;align-items:center;gap:6px"><kbd class="av-kbd" style="border:1px solid {{t.border}};background:{{t.hover}};color:{{t.muted}}">{{f.k}}</kbd><span style="color:{{t.muted}}">{{f.label}}</span></span>
+      </sc-for>
+      <span style="flex:1"></span>
+      <span class="av-mono" style="font-size:11px;line-height:16px;color:{{t.muted}}">{{count}}</span>
+      <sc-if value="{{showLoad}}" hint-placeholder-val="{{ true }}">
+        <button type="button" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:12px;line-height:16px;font-weight:500;cursor:pointer">Cargar anteriores</button>
+      </sc-if>
+    </div>
+  </div>
+
+  <sc-if value="{{isDelete}}" hint-placeholder-val="{{ false }}">
+    <div aria-hidden="true" style="position:absolute;left:0;top:0;width:1280px;height:820px;background:{{t.scrim2}}"></div>
+    <div role="alertdialog" aria-modal="true" aria-labelledby="hs-del-title" aria-describedby="hs-del-body" class="av-pop" style="position:absolute;left:410px;top:290px;width:460px;box-sizing:border-box;padding:20px;border-radius:14px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:{{t.shadow}};display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        <span style="width:36px;height:36px;flex:none;border-radius:10px;background:{{t.failBg}};color:{{t.fail}};display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+        <div style="min-width:0;display:flex;flex-direction:column;gap:2px">
+          <h2 id="hs-del-title" style="margin:0;font-size:15px;line-height:22px;font-weight:600">¿Eliminar «Revisar cómo se guarda la clave»?</h2>
+          <span class="av-mono" style="font-size:11px;line-height:16px;color:{{t.muted}}">Codex · aval-desktop · 6 turnos · ayer, 18:40</span>
+        </div>
+      </div>
+      <p id="hs-del-body" style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">No se puede deshacer. Si está abierta en una pestaña o sigue trabajando, se elimina cuando se cierre.</p>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button type="button" style="height:32px;padding:0 14px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:13px;line-height:20px;font-weight:500;box-shadow:{{t.focus}};cursor:pointer">Cancelar</button>
+        <button type="button" style="height:32px;padding:0 14px;border-radius:8px;border:0;background:{{t.fail}};color:{{t.onFail}};font:inherit;font-size:13px;line-height:20px;font-weight:500;cursor:pointer">Eliminar conversación</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"scene":{"editor":"enum","options":["list","search","rename","delete","empty"],"default":"list"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876', scrim: 'rgba(0,0,0,.60)', scrim2: 'rgba(0,0,0,.40)', shadow: '0 24px 64px rgba(0,0,0,.5)', selText: 'rgba(255,255,255,.22)', onFail: '#000000' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#e6e6e6', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043', scrim: 'rgba(0,0,0,.32)', scrim2: 'rgba(0,0,0,.20)', shadow: '0 24px 64px rgba(0,0,0,.16)', selText: 'rgba(0,0,0,.14)', onFail: '#ffffff' }
+    };
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const base = T[th];
+    const rgba = (hex, al) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ',' + al + ')';
+    const tint = th === 'dark' ? 0.12 : 0.1;
+    const t = { ...base, warnBg: rgba(base.warn, tint), failBg: rgba(base.fail, tint), focus: '0 0 0 2px ' + base.raised + ', 0 0 0 4px ' + base.fg };
+    const scene = ['list', 'search', 'rename', 'delete', 'empty'].includes(this.props.scene) ? this.props.scene : 'list';
+
+    const plain = (s) => [{ s, fw: 400, c: t.muted }];
+    // A prompt line; odd pieces are the words the search matched, in bold ink.
+    const hit = (...bits) => bits.map((b, i) => ({ s: b, fw: i % 2 ? 600 : 400, c: i % 2 ? t.fg : t.muted }));
+    const agentName = { claude: 'Claude Code', openai: 'Codex', opencode: 'opencode', gemini: 'Gemini CLI' };
+    const head = (title, sub, ext) => ({ head: true, title, sub, ext });
+    const here = head('aval-desktop', '· este espacio de trabajo', false);
+    const away = head('Otros proyectos', '· se abren en otra pestaña', true);
+
+    const mine = [
+      { brand: 'claude', title: 'Reconectar con aval tras la suspensión', parts: plain('Listo. Reintenta hasta 30 s y luego te avisa; pasan 14 tests.'), when: 'hace 12 min', turns: '14 turnos' },
+      { brand: 'claude', title: 'Chips sobre el cuadro de mensaje', parts: plain('El chip Cambios ya se actualiza cuando el agente termina.'), when: 'hace 2 h', turns: '9 turnos' },
+      { brand: 'openai', title: 'Revisar cómo se guarda la clave', parts: plain('Dos hallazgos: la clave guardada la puede leer cualquier usuario, y…'), when: 'ayer, 18:40', turns: '6 turnos' },
+      { brand: 'claude', title: 'Planificar el deck de lanzamiento', parts: plain('El deck se genera; a la diapositiva 4 le falta maquetar.'), when: '5 dic', turns: '21 turnos' }
+    ];
+    const others = [
+      { brand: 'claude', project: 'aval', title: 'Resúmenes de relay más cortos', parts: plain('Los resúmenes ocupan ahora una cuarta parte.'), when: '4 dic', turns: '32 turnos' },
+      { brand: 'opencode', project: 'gentle-site', title: 'Pasar el blog a Astro', parts: plain('41 entradas movidas; ahora toca el feed RSS.'), when: '24 nov', turns: '11 turnos', noResume: true },
+      { brand: 'gemini', project: 'notes-app', title: 'Esbozar cómo se sincronizan las notas', parts: plain('Tres tablas y un registro de cambios; borrador en docs/.'), when: '17 nov', turns: '7 turnos' }
+    ];
+    const found = [
+      here,
+      { brand: 'claude', title: 'Arreglar el fallo al volver de la suspensión', parts: hit('tú: el ', 'error', ' de ', 'acceso', ' vuelve tras suspender el equipo'), when: 'ayer, 11:02', turns: '8 turnos' },
+      away,
+      { brand: 'claude', project: 'aval', title: 'Fallo al entrar en el hub', parts: hit('tú: el hub da ', 'error', ' de ', 'acceso', ' tras actualizar'), when: '4 dic', turns: '32 turnos' },
+      { brand: 'opencode', project: 'gentle-site', title: 'Texto de la página de acceso', parts: hit('tú: escribe la página de ', 'error', ' de ', 'acceso', ' del blog'), when: '24 nov', turns: '4 turnos', noResume: true }
+    ];
+
+    const row = (r, i, look) => {
+      const sel = look.sel === i, hover = look.hover === i, edit = look.edit === i, other = !!r.project;
+      return {
+        project: '', noResume: false, ...r, row: true, other,
+        selA: sel ? 'true' : 'false', bg: sel || edit ? t.sel : hover ? t.hover : 'transparent', bar: sel || edit ? t.fg : 'transparent',
+        view: !edit, edit, meta: !hover && !edit, actions: hover,
+        trashBg: look.pressed === i ? t.failBg : 'transparent', trashC: look.pressed === i ? t.fail : t.muted,
+        renameA: 'Renombrar «' + r.title + '»', deleteA: 'Eliminar «' + r.title + '»',
+        aria: r.title + ', ' + agentName[r.brand] + (other ? ', ' + r.project : '') + ', ' + r.when + ', ' + r.turns + (r.noResume ? ', no se puede reanudar' : '')
+      };
+    };
+    // Rows are numbered in order, skipping the group heads.
+    const rows = (list, look) => {
+      let n = 0;
+      return list.map((r) => (r.head ? r : row(r, n++, look)));
+    };
+    const listing = (look) => rows([here, ...mine, away, ...others], look);
+
+    let items = [], foot = [{ k: '↵', label: 'Reanudar' }], count = '50 de 214', showLoad = true, query = '';
+    if (scene === 'list') items = listing({ sel: 0, hover: 2 });
+    if (scene === 'delete') items = listing({ sel: 0, hover: 2, pressed: 2 });
+    if (scene === 'rename') { items = listing({ edit: 1 }); foot = [{ k: '↵', label: 'Guardar' }, { k: 'Esc', label: 'Cancelar' }]; }
+    if (scene === 'search') {
+      query = 'eror acces';
+      items = rows(found, { sel: 2 });
+      items.push({ banner: true, text: 'opencode no puede reanudar conversaciones. Enter empieza una nueva con este mensaje.' });
+      foot = [{ k: '↵', label: 'Nueva conversación con este mensaje' }];
+      count = '3 resultados';
+      showLoad = false;
+    }
+    if (scene === 'empty') { query = 'kanban arrastrar'; foot = [{ k: 'Esc', label: 'Cerrar' }]; count = '0 resultados'; showLoad = false; }
+    const blank = {
+      head: false, banner: false, row: false, title: '', sub: '', ext: false, text: '', brand: 'claude', project: '', parts: [], when: '', turns: '',
+      selA: 'false', aria: '', bg: 'transparent', bar: 'transparent', view: false, edit: false, meta: false, actions: false, other: false,
+      noResume: false, trashBg: 'transparent', trashC: t.muted, renameA: '', deleteA: ''
+    };
+    items = items.map((x) => ({ ...blank, ...x }));
+
+    return {
+      t, th, items, foot, count, showLoad, query,
+      hasQuery: !!query, noQuery: !query,
+      scroll: scene === 'list' || scene === 'rename' || scene === 'delete',
+      isEmpty: scene === 'empty', isDelete: scene === 'delete'
+    };
+  }
+}
+</script>
+</body>
+</html>

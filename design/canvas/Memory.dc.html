@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Búsqueda en memoria</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1280px;height:820px;display:flex;flex-direction:column;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;overflow:hidden">
+  <div style="height:36px;flex:none">
+    <dc-import name="TitleBar" theme="dark" tab="0" bell="3" core="ok" bell-open="false" right-open="true" hint-size="1280px,36px"></dc-import>
+  </div>
+  <div style="height:784px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none">
+      <dc-import name="Sidebar" theme="dark" active="main" hint-size="260px,772px"></dc-import>
+    </div>
+    <div style="flex:1;min-width:0;display:flex">
+<section aria-label="Terminal" style="flex:1;min-width:0;min-height:0;box-sizing:border-box;padding:12px 16px;border-radius:12px;border:1px solid #2e2e2e;background:#0b0b0b;color:#dcd7ba;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;overflow:hidden;position:relative"><div style="white-space:pre">› cargo nextest run -p protocol link</div><div style="white-space:pre">    <span style="color:#e46876">FAIL</span> protocol::link::reconnect_after_restart</div><div style="white-space:pre">      timed out after 30 s waiting for the handshake</div><div style="white-space:pre">› rg -n "backoff" crates/protocol/src</div><div style="white-space:pre"><a href="#" style="color:#dcd7ba;text-decoration:underline;text-decoration-color:#808080;text-underline-offset:3px">crates/protocol/src/link.rs:42</a>:    let backoff = Backoff::capped(secs(30));</div><div style="white-space:pre"><a href="#" style="color:#dcd7ba;text-decoration:underline;text-decoration-color:#808080;text-underline-offset:3px">crates/protocol/src/link.rs:77</a>:        sleep(backoff.next()).await;</div><div style="white-space:pre">› <span style="display:inline-block;width:8px;height:16px;background:#dcd7ba;vertical-align:-3px" aria-hidden="true"></span></div></section>
+    </div>
+    <aside aria-label="Engram" style="width:260px;height:772px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;border-radius:12px;border:1px solid #2e2e2e;background:#0b0b0b;overflow:hidden">
+      <div role="toolbar" aria-label="Secciones del panel lateral" style="height:40px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:2px;border-bottom:1px solid #2e2e2e">
+        <button aria-label="Archivos" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg></button><button aria-label="Cambios" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M9 10h6"></path><path d="M12 13V7"></path><path d="M9 17h6"></path></svg></button><button aria-label="Ramas" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 6a9 9 0 0 0-9 9V3"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle></svg></button><button aria-label="Historial de git" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg></button><button aria-label="Engram" aria-pressed="true" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:#262626;color:#ffffff"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 18V5"></path><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"></path><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"></path><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"></path><path d="M18 18a4 4 0 0 0 2-7.464"></path><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"></path><path d="M6 18a4 4 0 0 1-2-7.464"></path><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"></path></svg></button><button aria-label="Agentes" aria-pressed="false" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg></button>
+        <span style="flex:1"></span>
+        <button aria-label="Cerrar panel lateral" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+      <div style="flex:1;min-height:0;overflow:hidden;box-sizing:border-box;padding:8px;display:flex;flex-direction:column">
+        <div style="height:20px;flex:none;display:flex;align-items:center;padding:0 4px"><span style="font-weight:600">Memoria</span><span style="margin-left:auto;color:#a3a3a3">Engram · todos los proyectos</span></div>
+        <label style="margin-top:8px;height:34px;flex:none;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:8px;border:1px solid #ffffff;background:#000000;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg><input type="search" aria-label="Buscar en la memoria" value="reconexión" style="flex:1;min-width:0;border:0;outline:0;background:transparent;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px"></label>
+        <div role="group" aria-label="Tipo" style="margin-top:10px;flex:none;display:flex;flex-wrap:wrap;gap:6px">
+          <sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
+            <button aria-pressed="{{c.pressed}}" style="height:24px;box-sizing:border-box;padding:0 8px;border-radius:6px;border:1px solid {{c.bd}};background:{{c.bg}};color:{{c.fg}};font-family:Inter, system-ui, sans-serif;font-size:12px">{{c.label}}</button>
+          </sc-for>
+        </div>
+        <div style="margin-top:10px;height:16px;flex:none;padding:0 4px;color:#a3a3a3">{{count}} · recientes primero</div>
+        <div role="list" aria-label="Resultados" style="margin-top:6px;display:flex;flex-direction:column;gap:2px">
+          <sc-for list="{{list}}" as="r" hint-placeholder-count="6">
+            <div role="listitem" style="flex:none;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid {{r.bd}};background:{{r.bg}};display:flex;flex-direction:column;gap:4px">
+              <span style="font-size:13px;line-height:18px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.title}}</span>
+              <span style="font-size:11px;line-height:14px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.kind}} · {{r.project}} · {{r.date}}</span>
+              <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+                <p style="margin:4px 0 0;font-size:12px;line-height:18px;color:#a3a3a3;white-space:pre-line">{{r.body}}</p>
+                <div style="margin-top:4px;display:flex;gap:6px"><button style="height:24px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;border:1px solid #2e2e2e;background:transparent;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;white-space:nowrap">Copiar</button><button style="height:24px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;border:1px solid #2e2e2e;background:transparent;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;white-space:nowrap">Abrir en panel</button></div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div style="height:32px;flex:none;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;gap:6px;border-top:1px solid #2e2e2e;color:#a3a3a3;font-size:12px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 6a9 9 0 0 0-9 9V3"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle></svg><span style="font-family:'JetBrains Mono', monospace;color:#ffffff">feat/review-pane</span><span style="margin-left:auto;font-family:'JetBrains Mono', monospace">+148 −97</span></div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"filter":{"editor":"enum","options":["all","decision","bug","pattern","discovery"],"default":"all"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const f = this.props.filter || 'all';
+    const KIND = { decision: 'decisión', bug: 'error', pattern: 'patrón', discovery: 'hallazgo' };
+    const all = [
+      { title: 'Reconectar espera cada vez más', type: 'decision', project: 'aval-desktop', date: '7 dic',
+        body: 'Qué: reintenta tras 1, 2, 4 y 8 s, con tope de 30 s.\nPor qué: aval se reinicia al actualizarse; los paneles conservan lo último que mostraban.\nDónde: crates/protocol/src/link.rs' },
+      { title: 'El temporizador no se paraba', type: 'bug', project: 'aval-desktop', date: '3 dic',
+        body: 'Qué: el temporizador de reconexión seguía activo tras cerrar.\nArreglo: la conexión es dueña del temporizador y lo libera.\nDónde: crates/protocol/src/link.rs' },
+      { title: 'Al conectar se mira la versión', type: 'decision', project: 'aval', date: '1 dic',
+        body: 'Qué: la app envía su versión y aval rechaza una que no encaja, con un error claro.\nDónde: aval ADR 0008' },
+      { title: 'Los tests usan un reloj manual', type: 'pattern', project: 'aval-desktop', date: '29 nov',
+        body: 'Qué: los tests mueven el reloj a mano y nunca esperan de verdad.\nPor qué: los tiempos de CI los volvían inestables.' },
+      { title: 'Los avisos vienen de aval', type: 'decision', project: 'aval', date: '27 nov',
+        body: 'Qué: aval envía los avisos y los sonidos; la app solo los lista.' },
+      { title: 'Los paneles aguantan sin aval', type: 'discovery', project: 'aval-desktop', date: '25 nov',
+        body: 'Qué: la rejilla sigue legible durante una reconexión; lo que escribas se guarda hasta que vuelva la conexión.' }
+    ];
+    const list = all.filter((r) => f === 'all' || r.type === f).map((r, i) => ({
+      ...r, kind: KIND[r.type], open: i === 0, bg: i === 0 ? '#141414' : 'transparent', bd: i === 0 ? '#2e2e2e' : 'transparent'
+    }));
+    const chips = ['all', 'decision', 'bug', 'pattern', 'discovery'].map((k) => ({
+      label: k === 'all' ? 'Todo' : KIND[k],
+      pressed: k === f ? 'true' : 'false',
+      bg: k === f ? '#262626' : 'transparent',
+      fg: k === f ? '#ffffff' : '#a3a3a3',
+      bd: k === f ? '#808080' : '#2e2e2e'
+    }));
+    return { list, chips, count: list.length + (list.length === 1 ? ' resultado' : ' resultados') };
+  }
+}
+</script>
+</body>
+</html>
