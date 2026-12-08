@@ -91,3 +91,11 @@ windows with GPUI's `TestAppContext` and emulates terminals with
   Fonts.
 - A call the protocol lacks is added in aval first. See "How it relates to
   aval" in the [README](../../README.md).
+
+## Amendments
+
+- 2026-12-08: [ADR 0002](0002-core-over-its-unix-socket.md) replaces the
+  transport. `crates/protocol` speaks core's unix socket with JSON lines,
+  protocol `1`, not JSON-RPC over stdio. The bullet "aval's ADRs win over a
+  board note" no longer applies to the transport: the Workspace note was
+  right.

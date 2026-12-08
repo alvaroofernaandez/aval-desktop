@@ -52,9 +52,10 @@ The first code is spike
 
 ## How it relates to aval
 
-aval desktop is a client of `aval core`. It starts the `aval` binary and talks
-to it over a versioned JSON-RPC protocol on stdio; it never imports aval's Go
-code.
+aval desktop is a client of `aval core`. It connects to core's unix socket,
+starts `aval ctl serve` when no core is running, and speaks its versioned
+JSON-lines protocol ([ADR 0002](docs/adr/0002-core-over-its-unix-socket.md)).
+It never imports aval's Go code.
 
 | Question | Answer |
 | :--- | :--- |

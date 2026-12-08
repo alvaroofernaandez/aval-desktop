@@ -25,7 +25,7 @@ bienvenida → conexión con aval → espacio de trabajo → ajustes → actuali
 
 [`CoreStates.dc.html`](canvas/CoreStates.dc.html) · 1280 × 820 · state: reconnecting, connecting, mismatch
 
-> #4 conexión con aval. La app arranca aval y le habla JSON-RPC por stdio. Conectando, reconectando con esperas que crecen, y aval desactualizado se ven como un chip en la barra de título más un aviso; los paneles conservan lo último que mostraban.
+> #4 conexión con aval. La app se conecta a aval core y lo arranca si no está en marcha; al cerrarla, aval core sigue en marcha. Conectando, reconectando con esperas que crecen, y aval desactualizado se ven como un chip en la barra de título más un aviso; los paneles conservan lo último que mostraban.
 
 ### 1.4 Espacio de trabajo · oscuro
 
