@@ -147,3 +147,36 @@ evidence given.
 
 - App code, and building the core methods in aval.
 - New boards (D12 specifies undrawn states in the issues instead).
+
+## Result (2026-12-08)
+
+- Tasks 1 to 4: commits ae47ce1 (ADR 0002), 2f50e4a (core contract),
+  d788495 (build conventions) and d374c84 (light hover and warnBg).
+- Task 5: aval issues alvaroofernaandez/aval#409 to #419, one per gap.
+- Task 6: milestones `v0.5.0 · aval desktop MVP`, `Native conversation`,
+  `aval hub` and `Later`; every issue has one `type:`, `area:`, `size:` and
+  `status:` label.
+- Task 7: #3 to #26 rewritten, #30 to #52 created. 48 open issues: 17 MVP,
+  9 Native conversation, 9 aval hub, 12 Later, plus the index. #3 is the only
+  `status:ready` spec.
+- Task 8: #27 is the index, with the build order, one Mermaid graph, the
+  decisions and the core prerequisites.
+- Task 9: `python3 -I scripts/check-issues.py .` prints
+  `0 failures; 66/66 boards named; 48 open issues`.
+
+Owner questions the bodies leave as `hypothesis:`:
+
+- #37: the quit modal reads "se detiene todo esto" on the AppLife board, but
+  quitting never stops core. The body proposes "Seguirán en marcha en aval.
+  Vuelve a abrir la app para verlos."
+- #31: "aval no responde" has no string on the CoreStates board.
+- #32: the Settings board draws "Idioma de la app" and the water switch on;
+  the defaults stay `system` and off.
+- #41: the history index lives in the desktop, since core has no history read.
+- #13 and #18 follow their boards: GitHub-style Kanban columns, and native
+  Mermaid with no download.
+- Empty and error copy the boards do not draw was written for D12; check it
+  against `design/copy.md`.
+- Board errors found while drafting: ModalsDestructive says `aval sandbox`
+  (the CLI is `aval dev`); ReleaseFlow shows `cargo test --workspace` (the
+  aval release gate runs `go test ./...`).
