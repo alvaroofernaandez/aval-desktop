@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.3404bd94.svg">
-  <img src="docs/assets/hero-light.b7bf7afc.svg" alt="aval desktop. A native window over aval core. Not started." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.765c704d.svg">
+  <img src="docs/assets/hero-light.94623b0c.svg" alt="aval desktop. A native window over aval core. Not started." width="100%">
 </picture>
 
 <br/>
@@ -26,15 +26,16 @@
 ## What aval desktop is
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mark-dark.872815f5.svg">
-  <img src="docs/assets/mark-light.7d1e149d.svg" alt="The aval desktop mark: the aval mark inside an app frame, followed by a terminal cursor" width="96" align="right">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mark-dark.bc1ce591.svg">
+  <img src="docs/assets/mark-light.217f89a7.svg" alt="The aval desktop mark: the aval prompt, a ring, a check and a cursor, lit as dots on a terminal tile" width="96" align="right">
 </picture>
 
 aval desktop is a native window over [`aval core`](https://github.com/alvaroofernaandez/aval)
 with an embedded terminal: one lightweight app that is shell, multiplexer and
 agent workspace at once. It is the last stage of the aval roadmap, the piece
-that replaces the terminal emulator. Its mark is the aval mark inside an app
-frame, followed by a terminal cursor.
+that replaces the terminal emulator. Its mark is the aval mark redrawn as a
+prompt, followed by a cursor and lit as a dot matrix, the way a terminal draws
+its cells.
 
 <br/>
 
