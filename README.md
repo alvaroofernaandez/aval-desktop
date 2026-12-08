@@ -41,9 +41,11 @@ frame, followed by a terminal cursor.
 ## Status
 
 **Not started.** This repository holds no code yet, and nothing here is
-installable. The GUI toolchain is undecided; choosing it is the first task
-([issue #1](https://github.com/alvaroofernaandez/aval-desktop/issues/1)), and
-no code is written before that decision is recorded as an ADR.
+installable. The toolchain is decided: Rust and GPUI, in three crates
+([ADR 0001](docs/adr/0001-gpui-app-in-three-crates.md)), following aval
+[ADR 0011](https://github.com/alvaroofernaandez/aval/blob/main/docs/adr/0011-gpui-desktop-before-the-tui.md).
+The first code is spike
+[#3](https://github.com/alvaroofernaandez/aval-desktop/issues/3).
 
 <br/>
 
@@ -58,18 +60,18 @@ code.
 | Where does the decision live? | aval ADR 0008, [a process boundary between core, memory and desktop](https://github.com/alvaroofernaandez/aval/blob/main/docs/adr/0008-process-boundary-core-memory-desktop.md), accepted on 2026-11-24. |
 | Who owns the protocol? | aval. The specification and its conformance suite live in the aval repository. |
 | What if desktop needs a new call? | Two pull requests, one per repository, linked by protocol version. Never a shared commit. |
-| When does it ship? | Roadmap milestone [v0.9.0](https://github.com/alvaroofernaandez/aval/milestone/5), after aval core (v0.6.0) and the aval TUI (v0.7.0). |
+| When does it ship? | Roadmap milestone [v0.5.0](https://github.com/alvaroofernaandez/aval/milestone/5), right after aval core ([v0.4.0](https://github.com/alvaroofernaandez/aval/milestone/3)). The aval TUI comes later, per aval ADR 0011. |
 
 <br/>
 
 ## Next steps
 
-1. **Spike: choose the GUI toolchain** ([issue #1](https://github.com/alvaroofernaandez/aval-desktop/issues/1)),
-   recorded as `docs/adr/0001-*.md`.
+1. **Spike: a GPUI window over one core PTY**, measured against Herdr
+   ([issue #3](https://github.com/alvaroofernaandez/aval-desktop/issues/3)).
+   It chooses the terminal emulation library.
 2. Wait for the protocol from aval core (milestone
-   [v0.6.0](https://github.com/alvaroofernaandez/aval/milestone/3)): this
+   [v0.4.0](https://github.com/alvaroofernaandez/aval/milestone/3)): this
    repository follows it, it does not lead it.
-3. A first window that starts `aval` and renders one embedded terminal.
 
 Every screen to build is already drawn: see [design/](design/README.md) for the
 boards, the tokens and how to check that the app matches them.

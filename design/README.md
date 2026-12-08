@@ -75,14 +75,10 @@ unless the board is: then fix the board first.
 
 ## Open decisions
 
-- **Toolchain, ADR 0001.** The board notes assume GPUI:
-  - Components maps each piece to gpui-kit;
-  - Motion gives the GPUI calls;
-  - Workspace names the crates.
+The toolchain is decided: Rust and GPUI, in three crates
+([ADR 0001](../docs/adr/0001-gpui-app-in-three-crates.md)). Each board is
+rebuilt with gpui-kit and checked against its PNGs.
 
-  It is not decided until the ADR records it. The boards are HTML and CSS, so a
-  webview toolchain could reuse them almost as they are. A native one rebuilds
-  them and checks the result against the PNGs.
 - **Light hover.** `tokens.json` uses `#f2f2f2`, as the Tokens board does, but
   28 boards use `#e6e6e6`, the selected fill, as `specs/SPEC.md` asked. Both
   are listed under `drift` in `tokens.json`. Pick one, then align the boards.
