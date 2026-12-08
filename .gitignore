@@ -3,3 +3,6 @@
 
 # Agent notes stay local
 .agents/
+
+# Reference images, made by design/tools/shoot.mjs
+design/out/
