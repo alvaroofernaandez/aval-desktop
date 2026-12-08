@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vista del plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1280px;height:820px;display:flex;flex-direction:column;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:12px;overflow:hidden">
+  <div style="height:36px;flex:none"><dc-import name="TitleBar" theme="dark" tab="0" bell="3" core="ok" bell-open="false" right-open="false" hint-size="1280px,36px"></dc-import></div>
+  <div style="height:784px;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none"><dc-import name="Sidebar" theme="dark" active="main" hint-size="260px,772px"></dc-import></div>
+    <section aria-label="Plan, odd/tasks/review-send.md" style="width:540px;flex:none;box-sizing:border-box;border-radius:12px;border:1px solid #808080;background:#0b0b0b;padding:16px 20px;display:flex;flex-direction:column">
+      <div style="height:20px;display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M13 5h8"></path><path d="M13 12h8"></path><path d="M13 19h8"></path><path d="m3 17 2 2 4-4"></path><path d="m3 7 2 2 4-4"></path></svg><span>odd/tasks/review-send.md</span><span style="margin-left:auto;display:flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>En vivo, solo lectura</span></div>
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:4px">
+        <h1 style="margin:0;font-size:18px;line-height:26px;font-weight:600">Enviar la revisión al agente</h1>
+        <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">{{summary}}</p>
+      </div>
+      <div style="margin-top:12px;height:4px;display:flex;gap:4px" aria-hidden="true">
+        <sc-for list="{{tasks}}" as="task" hint-placeholder-count="7"><span style="flex:1;height:4px;border-radius:2px;background:{{task.bar}}"></span></sc-for>
+      </div>
+      <div role="list" style="margin-top:16px;border-top:1px solid #2e2e2e">
+        <sc-for list="{{tasks}}" as="task" hint-placeholder-count="7">
+          <div role="listitem" style="height:52px;box-sizing:border-box;padding:0 8px;border-bottom:1px solid #2e2e2e;display:flex;align-items:center;gap:12px;background:{{task.bg}}">
+            <span style="width:14px;flex:none;text-align:center;font-family:'JetBrains Mono', monospace;font-size:14px;font-weight:600;color:{{task.gc}}">{{task.glyph}}</span>
+            <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+              <span style="font-size:13px;line-height:18px;color:{{task.tc}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{task.title}}</span>
+              <span style="font-size:11px;line-height:16px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{task.meta}}</span>
+            </span>
+            <span style="font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">{{task.hash}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="flex:1"></div>
+      <section style="display:flex;flex-direction:column;gap:8px">
+        <h2 style="margin:0;font-size:12px;line-height:16px;font-weight:500;color:#a3a3a3">Últimos commits en review-send</h2>
+        <sc-if value="{{noCommits}}" hint-placeholder-val="{{ false }}"><p style="margin:0;font-size:12px;line-height:22px;color:#a3a3a3">Aún no hay commits.</p></sc-if>
+        <sc-for list="{{commits}}" as="cm" hint-placeholder-count="3">
+          <div style="height:22px;display:flex;align-items:center;gap:10px;font-size:12px"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="3"></circle><line x1="3" x2="9" y1="12" y2="12"></line><line x1="15" x2="21" y1="12" y2="12"></line></svg><span style="font-family:'JetBrains Mono', monospace;font-size:11px;color:#a3a3a3">{{cm.hash}}</span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{cm.msg}}</span><span style="color:#a3a3a3">{{cm.ago}}</span></div>
+        </sc-for>
+      </section>
+      <p style="margin:12px 0 0;font-size:12px;line-height:18px;color:#a3a3a3">Una tarea se marca cuando llega su commit. Esta vista solo lee el plan: edita el archivo para cambiarlo.</p>
+    </section>
+    <section aria-label="Terminal, agente en review-send" style="flex:1;min-width:0;box-sizing:border-box;border-radius:12px;border:1px solid #2e2e2e;background:#0b0b0b;padding:12px 14px;overflow:hidden">
+      <div style="font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;white-space:pre;color:#dcd7ba"><span style="color:#7fb4ca">~/code/aval-desktop</span>  <span style="color:#957fb8">review-send</span>
+<span style="color:#7e9cd8">›</span> git log --oneline -4
+<span style="color:#e6c384">52d3f9b</span> feat(review): send comments on cmd+enter
+<span style="color:#e6c384">b71e5a0</span> feat(review): keys j, k, c and esc
+<span style="color:#e6c384">8c04d7e</span> feat(core): map diff hunks to rows
+<span style="color:#e6c384">3f9a1c2</span> feat(core): review state in the tree
+
+<span style="color:#7e9cd8">›</span> cargo test -p app review::send
+   <span style="color:#98bb6c">Compiling</span> protocol v0.1.0 (crates/protocol)
+   <span style="color:#98bb6c">Compiling</span> app v0.1.0 (crates/app)
+    <span style="color:#98bb6c">Finished</span> test profile in 6.08s
+     <span style="color:#98bb6c">Running</span> unittests src/lib.rs (app)
+
+running 9 tests
+test review::send::builds_payload ... <span style="color:#98bb6c">ok</span>
+test review::send::keeps_hunk_order ... <span style="color:#98bb6c">ok</span>
+test review::send::includes_comments ... <span style="color:#98bb6c">ok</span>
+test review::send::skips_empty ... <span style="color:#98bb6c">ok</span>
+test review::send::esc_cancels ... <span style="color:#98bb6c">ok</span>
+test review::send::preview_first ... <span style="color:#98bb6c">ok</span>
+test review::send::waits_for_core ... <span style="display:inline-block;width:8px;height:16px;vertical-align:-3px;background:#dcd7ba"></span></div>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"done":{"editor":"int","min":0,"max":7,"default":4},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = [
+      ['Añadir el estado de revisión al árbol de paneles', 'crates/core · 4 tests', '3f9a1c2'],
+      ['Llevar cada bloque de cambios a una fila de revisión', 'crates/core · 6 tests', '8c04d7e'],
+      ['Teclas j, k, c y Esc en la vista de revisión', 'crates/app · 5 tests', 'b71e5a0'],
+      ['Campo de comentario que envía con Cmd+Intro', 'crates/app · 3 tests', '52d3f9b'],
+      ['Enviar la revisión al agente', 'crates/protocol y crates/app · 9 tests', 'e09c4a1'],
+      ['Mostrar el resultado en la sección Agentes', 'crates/app · 4 tests', '61b2f8d'],
+      ['Documentación y changelog', 'docs · sin tests', 'a7d3e05']
+    ];
+    const done = Math.max(0, Math.min(7, Number(this.props.done ?? 4)));
+    const tasks = T.map(([title, meta, hash], i) => i < done
+      ? { glyph: '√', gc: '#98bb6c', tc: '#ffffff', title, meta, hash, bar: '#ffffff', bg: 'transparent' }
+      : i === done
+        ? { glyph: '›', gc: '#ffffff', tc: '#ffffff', title, meta: 'Trabajando · pasan 6 de 9 tests', hash: '', bar: '#808080', bg: '#141414' }
+        : { glyph: '·', gc: '#808080', tc: '#a3a3a3', title, meta, hash: '', bar: '#2e2e2e', bg: 'transparent' });
+    const ago = ['hace 2 min', 'hace 18 min', 'hace 41 min'];
+    const commits = T.slice(0, done).reverse().slice(0, 3).map(([msg, , hash], k) => ({ hash, msg, ago: ago[k] }));
+    const summary = done === 7 ? 'Las 7 tareas, terminadas' : done + ' de 7 tareas terminadas · la tarea ' + (done + 1) + ' está en marcha';
+    return { tasks, commits, noCommits: commits.length === 0, summary };
+  }
+}
+</script>
+</body>
+</html>

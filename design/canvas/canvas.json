@@ -1,0 +1,1223 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Agents.dc.html": {
+      "h": 820,
+      "title": "3.9 Agentes · confirmar antes de detener",
+      "w": 1280,
+      "x": 11164,
+      "y": 4740
+    },
+    "AppIcons.dc.html": {
+      "h": 1000,
+      "title": "A.3 Logo · icono de la app y tamaños",
+      "w": 1440,
+      "x": 3040,
+      "y": 21560
+    },
+    "Components.dc.html": {
+      "h": 1540,
+      "title": "B.2 Componentes · equivalencias con gpui-kit",
+      "w": 1440,
+      "x": 1520,
+      "y": 23660
+    },
+    "CoreStates.dc.html": {
+      "h": 820,
+      "title": "1.3 Estados de conexión con aval",
+      "w": 1280,
+      "x": 2880,
+      "y": 0
+    },
+    "Decks.dc.html": {
+      "h": 820,
+      "title": "6.2 aval hub · planes y decks",
+      "w": 1280,
+      "x": 1360,
+      "y": 13500,
+      "is_interactive": true
+    },
+    "Forms.dc.html": {
+      "h": 820,
+      "title": "5.5 Pedir permiso y secretos en la terminal",
+      "w": 1280,
+      "x": 5760,
+      "y": 10420
+    },
+    "Git.dc.html": {
+      "h": 820,
+      "title": "7.2 Panel de git",
+      "w": 1280,
+      "x": 1360,
+      "y": 14960
+    },
+    "Inbox.dc.html": {
+      "h": 820,
+      "title": "2.4 Bandeja de avisos",
+      "w": 1280,
+      "x": 4080,
+      "y": 3180
+    },
+    "Kanban.dc.html": {
+      "h": 820,
+      "title": "6.3 Tablero kanban",
+      "w": 1280,
+      "x": 2720,
+      "y": 13500
+    },
+    "Leader.dc.html": {
+      "h": 820,
+      "title": "2.3 Tecla líder",
+      "w": 1280,
+      "x": 2720,
+      "y": 3180
+    },
+    "LogoSystem.dc.html": {
+      "h": 1000,
+      "title": "A.2 Logo · vector maestro y firmas",
+      "w": 1440,
+      "x": 1520,
+      "y": 21560
+    },
+    "Main.dc.html": {
+      "h": 1000,
+      "title": "A.1 Logo · matriz de puntos",
+      "w": 1440,
+      "x": 0,
+      "y": 21560
+    },
+    "Memory.dc.html": {
+      "h": 820,
+      "title": "9.4 Búsqueda en memoria",
+      "w": 1280,
+      "x": 4080,
+      "y": 20000
+    },
+    "Mermaid.dc.html": {
+      "h": 820,
+      "title": "9.5 Diagramas Mermaid",
+      "w": 1280,
+      "x": 5440,
+      "y": 20000
+    },
+    "Onboarding.dc.html": {
+      "h": 820,
+      "title": "1.1 Bienvenida · prototipo",
+      "w": 1280,
+      "x": 0,
+      "y": 0,
+      "is_interactive": true
+    },
+    "Palette.dc.html": {
+      "h": 820,
+      "title": "2.1 Paleta de comandos",
+      "w": 1280,
+      "x": 0,
+      "y": 3180
+    },
+    "Plan.dc.html": {
+      "h": 820,
+      "title": "6.1 Lista del plan",
+      "w": 1280,
+      "x": 0,
+      "y": 13500
+    },
+    "Review.dc.html": {
+      "h": 820,
+      "title": "7.1 Revisar el diff",
+      "w": 1280,
+      "x": 0,
+      "y": 14960
+    },
+    "Settings.dc.html": {
+      "h": 820,
+      "title": "1.6 Ajustes",
+      "w": 1280,
+      "x": 6960,
+      "y": 0
+    },
+    "Sidebar.dc.html": {
+      "h": 775,
+      "title": "B.5 Componente · Sidebar, barra lateral",
+      "w": 263,
+      "x": 4560,
+      "y": 23820
+    },
+    "TablePins.dc.html": {
+      "h": 820,
+      "title": "5.6 Tablas, enlaces y fijados",
+      "w": 1280,
+      "x": 7120,
+      "y": 10420
+    },
+    "TitleBar.dc.html": {
+      "h": 40,
+      "title": "B.4 Componente · TitleBar, barra de título",
+      "w": 1280,
+      "x": 4560,
+      "y": 23660
+    },
+    "Toasts.dc.html": {
+      "h": 820,
+      "title": "2.5 Avisos y recordatorio de agua",
+      "w": 1280,
+      "x": 5440,
+      "y": 3180
+    },
+    "Tokens.dc.html": {
+      "h": 1240,
+      "title": "B.1 Tokens · color, tipografía, espacio, movimiento",
+      "w": 1440,
+      "x": 0,
+      "y": 23660
+    },
+    "Usage.dc.html": {
+      "h": 820,
+      "title": "2.7 Uso",
+      "w": 1280,
+      "x": 8160,
+      "y": 3180
+    },
+    "Workspace.dc.html": {
+      "h": 820,
+      "title": "1.4 Espacio de trabajo · oscuro",
+      "w": 1280,
+      "x": 4240,
+      "y": 0
+    },
+    "WorkspaceLight.dc.html": {
+      "h": 820,
+      "title": "1.5 Espacio de trabajo · claro",
+      "w": 1280,
+      "x": 5600,
+      "y": 0
+    },
+    "Session.dc.html": {
+      "h": 820,
+      "title": "3.2 Conversación con el agente · prototipo",
+      "w": 1280,
+      "x": 1360,
+      "y": 4740,
+      "is_interactive": true
+    },
+    "SessionPermission.dc.html": {
+      "h": 820,
+      "title": "3.3 Conversación con el agente · permiso",
+      "w": 1280,
+      "x": 2720,
+      "y": 4740,
+      "is_interactive": true
+    },
+    "SessionDone.dc.html": {
+      "h": 820,
+      "title": "3.5 Conversación con el agente · terminada",
+      "w": 1280,
+      "x": 5440,
+      "y": 4740,
+      "is_interactive": true
+    },
+    "SessionNew.dc.html": {
+      "h": 820,
+      "title": "3.1 Conversación con el agente · nueva",
+      "w": 1280,
+      "x": 0,
+      "y": 4740
+    },
+    "SessionShell.dc.html": {
+      "h": 820,
+      "title": "3.4 Conversación con el agente · terminal",
+      "w": 1280,
+      "x": 4080,
+      "y": 4740,
+      "is_interactive": true
+    },
+    "SessionLight.dc.html": {
+      "h": 820,
+      "title": "3.6 Conversación con el agente · tema claro",
+      "w": 1280,
+      "x": 6800,
+      "y": 4740,
+      "is_interactive": true
+    },
+    "Composer.dc.html": {
+      "h": 112,
+      "title": "4.7 Componente · cuadro de mensaje",
+      "w": 680,
+      "x": 8960,
+      "y": 7200
+    },
+    "Led.dc.html": {
+      "h": 72,
+      "title": "4.8 Componente · LED del agente",
+      "w": 88,
+      "x": 8960,
+      "y": 7600
+    },
+    "ComposerStates.dc.html": {
+      "h": 1160,
+      "title": "4.1 Estados del cuadro de mensaje",
+      "w": 1440,
+      "x": 0,
+      "y": 7200
+    },
+    "Motion.dc.html": {
+      "h": 1240,
+      "title": "4.5 Movimiento · estados del agente",
+      "w": 1440,
+      "x": 5920,
+      "y": 7200
+    },
+    "Transcript.dc.html": {
+      "h": 2585,
+      "title": "4.6 Elementos de la transcripción · cada tipo y estado",
+      "w": 1440,
+      "x": 7440,
+      "y": 7200
+    },
+    "Brands.dc.html": {
+      "h": 1422,
+      "title": "A.4 Marcas · logos oficiales",
+      "w": 1440,
+      "x": 4560,
+      "y": 21560
+    },
+    "Brand.dc.html": {
+      "h": 64,
+      "title": "B.6 Componente · Marca",
+      "w": 64,
+      "x": 4903,
+      "y": 23820
+    },
+    "CoreMap.dc.html": {
+      "h": 2466,
+      "title": "8.1 aval core · qué cubre la app",
+      "w": 1440,
+      "x": 0,
+      "y": 16480
+    },
+    "DecisionQueue.dc.html": {
+      "h": 820,
+      "title": "5.1 Decisiones · cola entre agentes",
+      "w": 1280,
+      "x": 0,
+      "y": 10420,
+      "is_interactive": true
+    },
+    "HubOverview.dc.html": {
+      "h": 820,
+      "title": "8.2 aval hub · resumen",
+      "w": 1280,
+      "x": 1520,
+      "y": 16480
+    },
+    "HubGuard.dc.html": {
+      "h": 820,
+      "title": "8.4 aval hub · guard",
+      "w": 1280,
+      "x": 4400,
+      "y": 16480,
+      "is_interactive": true
+    },
+    "HubSecrets.dc.html": {
+      "h": 820,
+      "title": "8.5 aval hub · secretos",
+      "w": 1280,
+      "x": 5760,
+      "y": 16480
+    },
+    "HubRelay.dc.html": {
+      "h": 820,
+      "title": "9.1 aval hub · relay",
+      "w": 1280,
+      "x": 0,
+      "y": 20000
+    },
+    "HubNotes.dc.html": {
+      "h": 820,
+      "title": "9.2 aval hub · notes y lecciones",
+      "w": 1280,
+      "x": 1360,
+      "y": 20000
+    },
+    "HubBackups.dc.html": {
+      "h": 820,
+      "title": "8.7 aval hub · copias de seguridad",
+      "w": 1280,
+      "x": 8640,
+      "y": 16480,
+      "is_interactive": true
+    },
+    "HubRelease.dc.html": {
+      "h": 820,
+      "title": "7.3 aval hub · versiones",
+      "w": 1280,
+      "x": 2720,
+      "y": 14960
+    },
+    "AsksAgent.dc.html": {
+      "h": 2405,
+      "title": "5.2 Decisiones · lo que pregunta un agente",
+      "w": 1440,
+      "x": 1360,
+      "y": 10420
+    },
+    "Panels.dc.html": {
+      "h": 1820,
+      "title": "5.3 Paneles del agente",
+      "w": 1440,
+      "x": 2880,
+      "y": 10420
+    },
+    "ModalsDestructive.dc.html": {
+      "h": 2234,
+      "title": "8.6 Decisiones · destructivas",
+      "w": 1440,
+      "x": 7120,
+      "y": 16480
+    },
+    "ModalsMaintenance.dc.html": {
+      "h": 2860,
+      "title": "8.3 Decisiones · mantenimiento",
+      "w": 1440,
+      "x": 2880,
+      "y": 16480
+    },
+    "ReleaseFlow.dc.html": {
+      "h": 834,
+      "title": "7.4 Versión · vista previa, confirmar, ejecutar, resultado",
+      "w": 1440,
+      "x": 4080,
+      "y": 14960,
+      "is_interactive": true
+    },
+    "Modals.dc.html": {
+      "h": 2178,
+      "title": "B.3 Decisiones · sistema de diálogos",
+      "w": 1440,
+      "x": 3040,
+      "y": 23660
+    },
+    "OnboardingStory.dc.html": {
+      "h": 2540,
+      "title": "1.2 Bienvenida · guion de movimiento",
+      "w": 1440,
+      "x": 1360,
+      "y": 0
+    },
+    "Water.dc.html": {
+      "h": 820,
+      "title": "2.6 Agua · recordatorio animado",
+      "w": 1280,
+      "x": 6800,
+      "y": 3180,
+      "is_interactive": true
+    },
+    "Subagents.dc.html": {
+      "h": 820,
+      "title": "3.7 Ayudantes · prototipo",
+      "w": 1280,
+      "x": 8160,
+      "y": 4740,
+      "is_interactive": true
+    },
+    "SubagentStates.dc.html": {
+      "h": 1830,
+      "title": "3.8 Ayudantes · estados",
+      "w": 1564,
+      "x": 9520,
+      "y": 4740
+    },
+    "SessionChips.dc.html": {
+      "h": 1080,
+      "title": "4.2 Chips de la conversación",
+      "w": 1440,
+      "x": 1520,
+      "y": 7200
+    },
+    "Attachments.dc.html": {
+      "h": 1100,
+      "title": "4.3 Adjuntos",
+      "w": 1440,
+      "x": 3040,
+      "y": 7200
+    },
+    "History.dc.html": {
+      "h": 820,
+      "title": "2.2 Conversaciones anteriores",
+      "w": 1280,
+      "x": 1360,
+      "y": 3180
+    },
+    "AppLife.dc.html": {
+      "h": 2532,
+      "title": "1.7 Vida de la app",
+      "w": 1440,
+      "x": 8320,
+      "y": 0
+    },
+    "HubSkills.dc.html": {
+      "h": 820,
+      "title": "9.3 aval hub · Skills y herramientas",
+      "w": 1280,
+      "x": 2720,
+      "y": 20000,
+      "is_interactive": true
+    },
+    "ImagePreview.dc.html": {
+      "h": 820,
+      "title": "4.4 Imágenes · antes y después de enviar",
+      "w": 1280,
+      "x": 4560,
+      "y": 7200,
+      "is_interactive": true
+    },
+    "DesignPreview.dc.html": {
+      "h": 820,
+      "title": "5.4 Diseño · propuestas que puedes ver",
+      "w": 1280,
+      "x": 4400,
+      "y": 10420,
+      "is_interactive": true
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-08T10:54:05.652Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "n-Agents",
+    "n-CoreStates",
+    "n-Decks",
+    "n-Forms",
+    "n-Git",
+    "n-Inbox",
+    "n-Kanban",
+    "n-Leader",
+    "n-Memory",
+    "n-Mermaid",
+    "n-Onboarding",
+    "n-Palette",
+    "n-Plan",
+    "n-Review",
+    "n-Settings",
+    "n-TablePins",
+    "n-Toasts",
+    "n-Usage",
+    "n-Workspace",
+    "n-WorkspaceLight",
+    "n-Session",
+    "n-SessionPermission",
+    "n-SessionDone",
+    "n-SessionNew",
+    "n-SessionShell",
+    "n-SessionLight",
+    "n-Composer",
+    "n-Led",
+    "n-ComposerStates",
+    "n-Motion",
+    "n-Transcript",
+    "n-Brands",
+    "n-CoreMap",
+    "n-DecisionQueue",
+    "n-HubOverview",
+    "n-HubGuard",
+    "n-HubSecrets",
+    "n-HubRelay",
+    "n-HubNotes",
+    "n-HubBackups",
+    "n-HubRelease",
+    "n-AsksAgent",
+    "n-Panels",
+    "n-ModalsDestructive",
+    "n-ModalsMaintenance",
+    "n-ReleaseFlow",
+    "n-Modals",
+    "t-f1",
+    "t-f2",
+    "t-f3",
+    "t-f4",
+    "t-f5",
+    "t-f6",
+    "t-f7",
+    "t-f8",
+    "t-f9",
+    "t-fa",
+    "t-fb",
+    "n-OnboardingStory",
+    "n-Water",
+    "n-Subagents",
+    "n-SubagentStates",
+    "n-SessionChips",
+    "n-Attachments",
+    "n-History",
+    "n-AppLife",
+    "n-HubSkills",
+    "n-ImagePreview",
+    "n-DesignPreview",
+    "n-AppIcons",
+    "n-LogoSystem",
+    "n-Main",
+    "n-Brand"
+  ],
+  "notes": {
+    "n-Agents": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#5 agentes. Barra lateral derecha, pestaña Agentes. Primero los que te esperan, luego los que trabajan, los terminados y los que están por empezar. Coste por agente y total. Detener sigue: vista previa, confirmar, detener y resultado.\nPara el desarrollo: el estado viene de aval (agent.state, OSC 7501). Los avisos y sonidos los manda aval (aval#215); los sonidos vienen apagados.",
+      "w": 1280,
+      "x": 11164,
+      "y": 5600
+    },
+    "n-CoreStates": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#4 conexión con aval. La app arranca aval y le habla JSON-RPC por stdio. Conectando, reconectando con esperas que crecen, y aval desactualizado se ven como un chip en la barra de título más un aviso; los paneles conservan lo último que mostraban.",
+      "w": 1280,
+      "x": 2880,
+      "y": 860
+    },
+    "n-Decks": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Prototipo. Planes y decks: cada plan de odd/tasks con su deck, un PDF corto que aval crea en tu equipo. Cambia entre Deck, Revisar y Crear; elige un plan o una diapositiva; cada error lleva a su diapositiva. reconnect-backoff.md aún no tiene deck, así que su plan no puede empezar.",
+      "w": 1280,
+      "x": 1360,
+      "y": 14360
+    },
+    "n-Forms": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#14 formularios. Guard pide permiso: aval pausa el comando y la app dice quién lo pide, para qué, el comando exacto y el riesgo; el foco está en No permitir. Secreto: campo oculto; el valor va solo a aval y nunca entra en la conversación. Todas las decisiones están en el flujo 5 (un agente pregunta) y el flujo 8 (lo empiezas tú).",
+      "w": 1280,
+      "x": 5760,
+      "y": 11280
+    },
+    "n-Git": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#19 git. Sección Cambios de la barra lateral derecha: archivos preparados y sin preparar, rama e historial. El commit pasa por vista previa, decidir, ejecutar y resultado.",
+      "w": 1280,
+      "x": 1360,
+      "y": 15820
+    },
+    "n-Inbox": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#10 bandeja. Campana con los avisos sin leer en la barra de título; ventana de 380 px, lo más nuevo arriba. Los repetidos se juntan en una fila con un contador; un aviso se borra solo cuando se resuelve su causa. La bandeja nunca manda alertas del sistema: las manda aval (aval#215).",
+      "w": 1280,
+      "x": 4080,
+      "y": 4040
+    },
+    "n-Kanban": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#13 kanban. Issues y tareas de agentes por estado. Mover una tarjeta pregunta antes de escribir en GitHub.",
+      "w": 1280,
+      "x": 2720,
+      "y": 14360
+    },
+    "n-Leader": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#8 tecla líder. La tecla líder abre la isla which-key abajo en el centro: celdas de 156 px, tecla más etiqueta, Esc cancela. Un solo archivo de teclas sirve a la tecla líder, la paleta y los menús.",
+      "w": 1280,
+      "x": 2720,
+      "y": 4040
+    },
+    "n-Memory": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#20 memoria. La memoria de aval (su propio almacén SQLite, ADR 0015 de aval; Engram opcional) en la barra lateral derecha: búsqueda, filtros por tipo y resultados con proyecto y fecha.",
+      "w": 1280,
+      "x": 4080,
+      "y": 20860
+    },
+    "n-Mermaid": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#18 Mermaid. Los bloques de diagrama se dibujan como trazos nativos de GPUI, en monocromo, con el código a una tecla. Sin vista web.",
+      "w": 1280,
+      "x": 5440,
+      "y": 20860
+    },
+    "n-Onboarding": {
+      "fill": "gray",
+      "size": 24,
+      "w": 1280,
+      "x": 0,
+      "y": 860,
+      "text": "#24 bienvenida. Prototipo, solo en el primer inicio; reproduce toda la bienvenida solo (unos 25 s, en bucle) hasta que tomas el control. Una pantalla de matriz de puntos despierta: parpadea un LED de cursor, un anillo de luz enciende la rejilla, 24 puntos forman la marca y se escribe «aval desktop». La marca se acopla a la izquierda y se conecta con aval core mientras pasan cuatro comprobaciones (aval está instalado, versión al día, funciona con esta app, aval responde). Después un puntero fantasma recorre la configuración: conectar, tema y teclas (Claro se extiende desde su tarjeta, Probar abre la isla de la tecla líder) y primer espacio. Abrir espacio lleva los puntos al LED del aviso y aparece el espacio de trabajo. Tomar el control, o tocar cualquier control, te lo cede; Saltar intro y Saltar configuración están siempre. Con movimiento reducido no hay intro ni recorrido, y la configuración abre ya conectada."
+    },
+    "n-Palette": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#8 paleta. 680 × 560, radio 16: fila de búsqueda de 56 px, categorías de 28 px, filas de 44 px con una barra de tinta de 3 × 22 en la fila elegida y un pie de 44 px con las teclas. Aparece cada acción del mapa de teclas con su atajo.",
+      "w": 1280,
+      "x": 0,
+      "y": 4040
+    },
+    "n-Plan": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#11 plan. El plan odd/tasks del espacio, en vivo: cada tarea se marca cuando llega su commit. Solo lectura.",
+      "w": 1280,
+      "x": 0,
+      "y": 14360
+    },
+    "n-Review": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#6 revisión. El diff a la izquierda; bloques y comentarios a la derecha. j/k mueve, c o Intro comenta la línea, Esc cancela y ⌘Intro envía la revisión al agente. Si el agente está trabajando, tus comentarios se guardan hasta que te espere.\nPara el desarrollo: gpui-component diff, Input multilínea, Kbd y Button. Necesita los métodos de revisión de aval#216.",
+      "w": 1280,
+      "x": 0,
+      "y": 15820
+    },
+    "n-Settings": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Cada fila dice qué hace por ti. Agua añade Verlo ahora. Para el desarrollo: settings.toml; sonidos y alertas del sistema desde aval core (aval#215); fundidos de 120 ms; cursor 500/500 ms; Estrecho = barra de 42 px.",
+      "w": 1280,
+      "x": 6960,
+      "y": 860
+    },
+    "n-TablePins": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#15 tablas y #16 enlaces y fijados. La salida de una herramienta se ve como tabla ordenable; un archivo:línea en cualquier terminal es un enlace; lo que fijas, una línea o un resultado, queda en la barra de fijados.",
+      "w": 1280,
+      "x": 7120,
+      "y": 11280
+    },
+    "n-Toasts": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#26 agua + avisos. Avisos abajo a la derecha: recordatorio de agua (donde se queda la animación de Agua al terminar), agente terminado y resultado copiado. Una acción como máximo.\nPara el desarrollo: componente Notification del kit.",
+      "w": 1280,
+      "x": 5440,
+      "y": 4040
+    },
+    "n-Usage": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#23 uso. Últimos 7 días: texto procesado (o gasto, con pago por uso) por día y por agente, y el límite semanal de cada proveedor y de dónde sale; «no disponible» cuando el proveedor no lo publica. «Cómo pagas» cambia entre Suscripción (por defecto, sin importe) y Pago por uso. Pantalla superpuesta, 760 de ancho.\nPara el desarrollo: método usage (solo 7 días; spend_usd y share_percent pueden ser null) · por día: aval usage --by day --json (CLI) · por agente: método agents · usage.billing = api|subscription.",
+      "w": 1280,
+      "x": 8160,
+      "y": 4040
+    },
+    "n-Workspace": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#3 prueba + #4 ventana. Espacios en la barra lateral izquierda, pestañas en la barra de título, paneles en mosaico dwindle, una rejilla alacritty_terminal 0.26 por panel, alimentada por aval core por su socket unix, líneas JSON, protocolo v1 (aval docs/core-protocol.md; el ADR 0008 aún dice stdio).\nWidgets: h_flex/v_flex, Icon, Button ghost xsmall, Tooltip. La barra de título, las pestañas, la barra lateral y las divisiones están hechas a mano, como en gentle-shell-gpui.\nCrates: core (árbol de distribución puro, tests unitarios), protocol (líneas JSON por el socket del core, sin GPUI), app (vistas, #[gpui::test]).",
+      "w": 1280,
+      "x": 4240,
+      "y": 860
+    },
+    "n-WorkspaceLight": {
+      "fill": "gray",
+      "size": 24,
+      "text": "#9 tokens. El mismo árbol de vistas en tema claro. Texto a 4,5:1 o más; glifos y anillos de foco a 3:1 o más (ratios en Sistema > Tokens). El ANSI del terminal usa los tokens de estado claros.",
+      "w": 1280,
+      "x": 5600,
+      "y": 860
+    },
+    "n-Session": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Un turno nativo, no una terminal: razonamiento, pasos, plan y la respuesta mientras llega. El comando corre en una terminal real de aval desktop; «Abrir en la terminal» o «Terminal ⌃`» la abre para que tomes el control. Pulsa Permitir o No permitir; «Repetir la demo» vuelve a empezar. El ajuste scene salta a thinking, working, permission, done, new o shell.\nPara el desarrollo: llega por ACP con aval acp (ADR 0017 de aval, sin verificar): agent_thought_chunk, tool_call y tool_call_update, plan, agent_message_chunk y terminal/create.",
+      "w": 1280,
+      "x": 1360,
+      "y": 5600
+    },
+    "n-SessionPermission": {
+      "fill": "gray",
+      "size": 24,
+      "text": "La petición se acopla sobre el cuadro de mensaje: «Claude Code quiere ejecutar los tests», con Por qué, Lo que hará y tres botones: Permitir, Permitir siempre en esta carpeta y No permitir. Arriba sigue abierta la edición que se va a probar. Al pulsar un botón, la demo sigue desde ahí.\nPara el desarrollo: session/request_permission con allow_once, allow_always y reject_once; Esc = cancelled.",
+      "w": 1280,
+      "x": 2720,
+      "y": 5600
+    },
+    "n-SessionDone": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Los pasos terminados se pliegan en una línea; cada paso abre su tarjeta (los cambios o la terminal). La respuesta se ve con formato y el pie enlaza a Revisar.\nPara el desarrollo: la terminal llega por terminal/output; la respuesta es markdown.",
+      "w": 1280,
+      "x": 5440,
+      "y": 5600
+    },
+    "n-SessionNew": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Conversación vacía: el LED por empezar, tres ideas para empezar, el chip de Claude Code y la rama de git.",
+      "w": 1280,
+      "x": 0,
+      "y": 5600
+    },
+    "n-SessionShell": {
+      "fill": "gray",
+      "size": 24,
+      "text": "La terminal del comando pasa a un panel completo bajo la conversación, donde puedes escribir; «Volver a la tarjeta» la devuelve. Es la misma terminal que la de cualquier otro panel.\nPara el desarrollo: la misma rejilla alacritty_terminal.",
+      "w": 1280,
+      "x": 4080,
+      "y": 5600
+    },
+    "n-SessionLight": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Tema claro, trabajando: la terminal en vivo va dentro de la tarjeta del comando, la línea de actividad nombra el paso y el campo de puntos se mueve a los lados.",
+      "w": 1280,
+      "x": 6800,
+      "y": 5600
+    },
+    "n-Composer": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Cuadro de mensaje de 680×112 con 8 estados. Los menús de comandos, de archivos y de agente y modelo se abren encima del cuadro.",
+      "w": 680,
+      "x": 8960,
+      "y": 7352
+    },
+    "n-Led": {
+      "fill": "gray",
+      "size": 24,
+      "text": "La cara del agente: los 24 puntos encendidos del icono de la app en una rejilla de 11×9. Estados: por empezar, pensando, trabajando en un paso, te espera, terminado y falló. Tres tamaños: 22×18, 33×27 y 88×72.\nPara el desarrollo: props state (idle, thinking, tool, waiting, done, error) y size (sm, md, lg).",
+      "w": 520,
+      "x": 8960,
+      "y": 7712
+    },
+    "n-ComposerStates": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Cada estado del cuadro de mensaje. Intro envía; mientras el agente trabaja, lo que escribes queda en cola; Esc dos veces lo detiene.\nPara el desarrollo: el menú / sale de available_commands_update, el chip de modo de current_mode_update, y Esc dos veces envía session/cancel.",
+      "w": 1440,
+      "x": 0,
+      "y": 8400
+    },
+    "n-Motion": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Los 6 estados del LED, 8 tokens de movimiento con demos en vivo, el barrido del campo de puntos, los 3 tamaños del LED y las llamadas de GPUI equivalentes (with_animation, ease_out_quint, pulsating_between). Todo se detiene con movimiento reducido.",
+      "w": 1440,
+      "x": 5920,
+      "y": 8480
+    },
+    "n-Transcript": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Cada elemento de la transcripción: tu mensaje, razonamiento, pasos (9 tipos, 4 estados), pasos agrupados, tarjetas de edición y de comando, plan, petición de permiso, respuesta mientras llega, pie del turno y avisos.\nPara el desarrollo: cada uno con la actualización de ACP que lo alimenta.",
+      "w": 1440,
+      "x": 7440,
+      "y": 9825
+    },
+    "n-Brands": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Logos de Simple Icons 16.40.0 (datos CC0) y de los archivos de sus dueños (OpenAI, ACP, Windows); siguen siendo marcas de sus dueños. Un logo lleva su color solo si llega a 3:1 sobre el fondo; si no, va en tinta. Sin logo de Apple (no permite usarlo): macOS usa su nombre. Nunca dentro de texto de terminal o de código. ACP ya no aparece en la app, solo en notas para el desarrollo.",
+      "w": 1440,
+      "x": 4560,
+      "y": 23022
+    },
+    "n-CoreMap": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Cada capacidad y decisión de aval core (28 filas), el tablero que la muestra y cómo llega la app: hoy, solo CLI o propuesto. Incluye lo nuevo tras v0.5.0: conversaciones anteriores, preparar un proyecto, actualizar con comprobación y vuelta atrás, uso con «no disponible» y los comandos que solo viven en la terminal. Abajo, P1–P4: P1, que los hooks pregunten a través de la app; P2, métodos de lectura para el hub; P3, cambios que solo hace una persona, en una terminal de la app (pregunta abierta); P4, la documentación del protocolo se contradice (hallazgo).\nPara el desarrollo: repo de aval leído el 8 dic 2026, tras v0.5.0 (PR #349–#407): docs/cli.md, docs/usage-limits.md, docs/core-protocol.md.",
+      "w": 1440,
+      "x": 0,
+      "y": 18986
+    },
+    "n-DecisionQueue": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Prototipo. El contador de decisiones de la barra de título abre la cola (380 de ancho), de la más antigua a la más nueva; ⌘J salta a la siguiente. Al pulsar una fila se resalta el panel de ese agente y su tarjeta se acopla sobre el cuadro de texto (al ancho del panel, porque hay dos). Permitir, Permitir siempre o No permitir la convierten en un recibo y el contador baja a 2. Repetir vuelve a empezar.",
+      "w": 1280,
+      "x": 0,
+      "y": 11280
+    },
+    "n-HubOverview": {
+      "fill": "gray",
+      "size": 24,
+      "text": "El hub se abre desde el chip de aval: una hoja sobre el espacio de trabajo, con el menú en Estado, Seguridad, Contexto y Entrega. Resumen: versión y actualización, conexión con aval, hooks y doctor (2 por arreglar, 7 bien, «Arreglar 2»).",
+      "w": 1280,
+      "x": 1520,
+      "y": 17340
+    },
+    "n-HubGuard": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Prototipo. Guard: 11 tipos de comando, cada uno con Bloquear, Preguntar o Permitir. Cambiar uno pide confirmación; si guard pasa a vigilar menos, el aviso es rojo y el foco va a Cancelar. La fila que fija el proyecto y las reglas mínimas no se pueden relajar.",
+      "w": 1280,
+      "x": 4400,
+      "y": 17340
+    },
+    "n-HubSecrets": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Secretos: solo nombres y estados, nunca valores; ningún agente ve un valor. Poner un valor lo hace siempre una persona.",
+      "w": 1280,
+      "x": 5760,
+      "y": 17340
+    },
+    "n-HubRelay": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Relay: estado, nota de traspaso opcional (viene desactivada; aquí, activada), cuándo actúa, qué hace si algo falla (niveles 0 a 4) y el historial de los últimos relevos: cuánto tardó cada uno, cuáles dejaron nota y cómo siguió el agente después.\nPara el desarrollo: aval relay log (relay_ms, freed_pct; calidad = calls, rereads, repeats en los 5 primeros pasos) · relay.note = on: nota solo antes de vaciar en un límite, máx. 300 palabras, línea note con state y cost_usd · cápsula 8k, aviso 160k, límite 200k tokens.",
+      "w": 1280,
+      "x": 0,
+      "y": 20860
+    },
+    "n-HubNotes": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Izquierda: notas del proyecto (siguiente paso, trampa, decisión) con su archivo y sus límites; añadir una nota rechaza algo que parece una clave. Derecha: arriba, las lecciones que propone Insights (Revisar abre su diálogo en 8.3); debajo, lecciones, una abierta con lo que recibe el agente y un borrador con sus dos errores.",
+      "w": 1280,
+      "x": 1360,
+      "y": 20860
+    },
+    "n-HubBackups": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Prototipo. Copias guardadas y entornos de prueba (estos no tienen copia). Cada Restaurar… abre el diálogo para confirmar y luego el resultado; Cancelar, Cerrar o el fondo lo cierran.",
+      "w": 1280,
+      "x": 8640,
+      "y": 17340
+    },
+    "n-HubRelease": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Versiones: última etiqueta, commits sin publicar y canal; el tipo de versión y «Preparar versión…», que abre el flujo de versión. Notas agrupadas, revisiones antes de publicar, CI del último commit y etiquetas de npm.",
+      "w": 1280,
+      "x": 2720,
+      "y": 15820
+    },
+    "n-AsksAgent": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Lo que pregunta un agente, acoplado sobre su cuadro de texto (680 de ancho): Guard pide permiso y bloquea (lo mantienen las reglas del proyecto), plan sin deck al día, pedir un secreto, dónde guardar el deck, conversación casi llena, comprobar antes de terminar y, como referencia, los permisos del propio agente. Ante un comando arriesgado el foco está en No permitir, nunca a un Enter de ejecutarlo. Los hooks solo llegan a la app cuando exista P1 (propuesto).",
+      "w": 1440,
+      "x": 1360,
+      "y": 12865
+    },
+    "n-Panels": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Los cinco paneles con los que un agente te pregunta hoy: formulario, revisión, lista, tablero y tabla. La respuesta del formulario está verificada; las demás son propuestas. Abajo, cuándo una respuesta ya no sirve: la pregunta cambió, se acabó el tiempo, se respondió en otra ventana, ya estaba respondida o no hay conexión con aval.",
+      "w": 1440,
+      "x": 2880,
+      "y": 12280
+    },
+    "n-ModalsDestructive": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Ventanas que empiezas tú, con las fases de aval: aflojar una regla de Guard (y cuando el proyecto la mantiene), eliminar un secreto, eliminar la copia de una tarea (y los dos casos en que no se puede: cambios sin commit y terminales en marcha), restablecer y eliminar el entorno de pruebas, desinstalar y restaurar una copia. Cada diálogo dice qué se puede deshacer; en los destructivos el foco está en Cancelar.",
+      "w": 1440,
+      "x": 7120,
+      "y": 18754
+    },
+    "n-ModalsMaintenance": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Mantenimiento: reparar desde Salud (vista previa, en curso, resultado), aplicar ajustes como tarjeta en línea, actualizar (normal, terminado con vuelta a la anterior, descarga que no coincide, vuelta atrás si Salud falla y cambios sin commit), preparar un proyecto, pasar un .env al Llavero, enviar secretos a Dokploy y aplicar las lecciones que propone Insights. Cada uno dice cómo deshacerlo, o que no se puede.",
+      "w": 1440,
+      "x": 2880,
+      "y": 19380
+    },
+    "n-ReleaseFlow": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Prototipo. aval release paso a paso: vista previa, confirmar, ejecutar y resultado. Reproducir recorre los pasos; a la derecha, lo que ves si falla la subida. Una etiqueta subida no se puede retirar, y el aviso lo dice.",
+      "w": 1440,
+      "x": 4080,
+      "y": 15834
+    },
+    "n-Modals": {
+      "fill": "gray",
+      "size": 24,
+      "text": "El sistema de diálogos: los dos sitios (una tarjeta acoplada para un agente, una ventana para la app), la anatomía con 10 llamadas, las fases y estados (vista previa, confirmar, ejecutar, resultado, bloqueado, rechazado), lo que queda tras responder y las reglas del texto: título corto, 1 o 2 frases, botones con verbo, el foco en el botón seguro y lo técnico en «Ver detalles». La rejilla de fases va a 325 de ancho; la anatomía y la tarjeta, a tamaño real.",
+      "w": 1440,
+      "x": 3040,
+      "y": 25878
+    },
+    "t-f1": {
+      "kind": "title1",
+      "maxW": 9760,
+      "text": "1 · Abrir aval desktop: bienvenida → conexión con aval → espacio de trabajo → ajustes → actualizar, salir, reabrir",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t-f2": {
+      "kind": "title1",
+      "maxW": 9440,
+      "text": "2 · Moverse por la app: paleta → conversaciones anteriores → tecla leader → bandeja de avisos → avisos → agua → uso",
+      "w": 240,
+      "x": 0,
+      "y": 2880
+    },
+    "t-f3": {
+      "kind": "title1",
+      "maxW": 12444,
+      "text": "3 · Trabajar con un agente: conversación nueva → turno → permiso → terminal → terminado → ayudantes → varios agentes",
+      "w": 240,
+      "x": 0,
+      "y": 4440
+    },
+    "t-f4": {
+      "kind": "title1",
+      "maxW": 9640,
+      "text": "4 · De qué está hecha una conversación: cuadro de mensaje, chips, adjuntos, visor de imágenes, LED, movimiento, transcripción",
+      "w": 240,
+      "x": 0,
+      "y": 6900
+    },
+    "t-f5": {
+      "kind": "title1",
+      "maxW": 8400,
+      "text": "5 · Un agente te pregunta o te enseña algo: cola → tarjeta acoplada → panel → vista del diseño → formulario y tabla a pantalla completa",
+      "w": 240,
+      "x": 0,
+      "y": 10120
+    },
+    "t-f6": {
+      "kind": "title1",
+      "maxW": 4000,
+      "text": "6 · Planear y ejecutar: lista del plan → deck → kanban",
+      "w": 240,
+      "x": 0,
+      "y": 13200
+    },
+    "t-f7": {
+      "kind": "title1",
+      "maxW": 5520,
+      "text": "7 · Revisar y publicar: diff → git → versión → publicar una versión",
+      "w": 240,
+      "x": 0,
+      "y": 14660
+    },
+    "t-f8": {
+      "kind": "title1",
+      "maxW": 9920,
+      "text": "8 · Mantener aval sano y seguro: mapa de cobertura → hub → mantenimiento → guard → secretos → acciones destructivas → copias de seguridad",
+      "w": 240,
+      "x": 0,
+      "y": 16180
+    },
+    "t-f9": {
+      "kind": "title1",
+      "maxW": 6720,
+      "text": "9 · Contexto y memoria: relay → notas y lecciones → skills y herramientas → memoria → diagramas",
+      "w": 240,
+      "x": 0,
+      "y": 19700
+    },
+    "t-fa": {
+      "kind": "title1",
+      "maxW": 6000,
+      "text": "A · Marca: logo de matriz de puntos → vector maestro → icono de la app → marcas oficiales",
+      "w": 240,
+      "x": 0,
+      "y": 21260
+    },
+    "t-fb": {
+      "kind": "title1",
+      "maxW": 5840,
+      "text": "B · Sistema: tokens → componentes → sistema de modales → componentes compartidos",
+      "w": 240,
+      "x": 0,
+      "y": 23360
+    },
+    "n-OnboardingStory": {
+      "fill": "gray",
+      "size": 24,
+      "w": 1440,
+      "x": 1360,
+      "y": 2580,
+      "text": "La bienvenida como guion: once fotogramas del prototipo en vivo, cada uno fijo en un momento, del cursor a la llegada; la cronología del recorrido automático con el tiempo y la curva de cada momento (del tablero Movimiento); y cómo lo dibuja GPUI: un único elemento propio para el campo y los puntos."
+    },
+    "n-Water": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Interactivo. Una lluvia de luz de 6 s cae sobre el espacio de trabajo atenuado (28 gotas con gravedad, onda y salpicadura, como en drops.rs) y llena un vaso de puntos; luego la tarjeta vuela a la esquina y queda como aviso de agua. Se repite cada 9 s; Verlo ahora lo reproduce una vez. Si un agente te necesita, el recordatorio espera. Con Reducir movimiento solo aparece la tarjeta. Para el desarrollo: cada 45 min desde el último cierre.",
+      "w": 1280,
+      "x": 6800,
+      "y": 4040
+    },
+    "n-Subagents": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Interactivo. builder inicia tres ayudantes: cada punto sale de su LED y vuela al chip Ayudantes; al acabar vuelve y abre la tarjeta del resultado. El puntero abre la tarjeta del chip, entra en a11y-auditor y lo detiene; antes pide confirmación, con Cancelar enfocado. Toma el control para probar ↑ ↓, Intro, Esc y Detener.",
+      "w": 1280,
+      "x": 8160,
+      "y": 5600
+    },
+    "n-SubagentStates": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Los seis estados de un ayudante: Por empezar, Trabajando, Te espera, Terminado, Falló y Detenido. Se ven en la tarjeta de la conversación, en la fila lateral y en las tarjetas Ayudantes y Procesos. Incluye su actividad, Detener con confirmación, el permiso que builder pide por un ayudante, el ajuste de segundo plano (propuesto) y el aviso al salir.",
+      "w": 1564,
+      "x": 9520,
+      "y": 6610
+    },
+    "n-SessionChips": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Ayudantes, Procesos, Cambios y Tareas van sobre el cuadro de mensaje y solo aparecen si tienen algo. El anillo abre \"Esta conversación está al 38 %\", con Hacer sitio, Hacer sitio automáticamente y relay. Cambios abre los archivos en Review, cada proceso abre su salida y Tareas abre la lista del Plan.",
+      "w": 1440,
+      "x": 1520,
+      "y": 8320
+    },
+    "n-Attachments": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Clip, pegar, arrastrar o soltar. Las miniaturas muestran la foto; al pasar por encima se amplían con el nombre y el tamaño, y al hacer clic se abre el visor (ImagePreview). Los rechazos se explican con palabras sencillas. Un archivo borrado frena el envío, y el mensaje enviado conserva sus miniaturas.",
+      "w": 1440,
+      "x": 3040,
+      "y": 8340
+    },
+    "n-History": {
+      "fill": "gray",
+      "size": 24,
+      "text": "⌘⇧O: primero las de este espacio de trabajo y luego las de otros proyectos, que se abren en otra pestaña. La búsqueda tolera erratas, como `aval history`. Al pasar por encima puedes renombrar o eliminar; eliminar pide confirmación y deja el foco en Cancelar.",
+      "w": 1280,
+      "x": 1360,
+      "y": 4040
+    },
+    "n-AppLife": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Actualizar, salir, cerrar y reabrir, y una pestaña cuya carpeta ya no está. Propone una sección nueva, Ajustes › App, para las actualizaciones; en el tablero aparece como «Ajustes › App (sección nueva)». Reiniciar pasa por la misma comprobación que Salir.",
+      "w": 1440,
+      "x": 8320,
+      "y": 2572
+    },
+    "n-HubSkills": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Interactivo. Activar o desactivar skills y herramientas de otras apps. Lo que ocupa cada una se muestra como parte de cada conversación. Antes de desactivar, una vista previa enseña qué cambia; Comprobar costes mide lo que ocupa cada herramienta y sugiere qué desactivar. Para el desarrollo: `aval skills`, `aval mcp`, tokens y llamadas en 30 días.",
+      "w": 1280,
+      "x": 2720,
+      "y": 20860
+    },
+    "n-ImagePreview": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Interactivo. Adjunta capturas y míralas antes de enviar: miniaturas numeradas (#1, #2), un vistazo con el tamaño al pasar el puntero y un visor con flechas, Ajustar y zoom del 10 % al 800 %. Después ves la imagen en tu mensaje y la que te devuelve el agente. Si algo no se puede enviar, el aviso dice por qué y qué hacer. El ajuste scene salta a compose, peek, viewer, zoom, sent, agent o refused.\nPara el desarrollo: como el visor de gentle-shell-gpui (crates/core/src/image_viewer.rs): PNG, JPEG, WebP, ICO y SVG; límite de 20 MB por imagen.",
+      "w": 1280,
+      "x": 4560,
+      "y": 8060
+    },
+    "n-DesignPreview": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Interactivo. Se reproduce sola (unos 20 s); «Tomar el control» y «Repetir» como en la bienvenida. El agente propone tres pantallas con vista previa real. Ábrelas en una tarjeta flotante que puedes mover, maximizar u ocultar en la barra de título; comenta sobre la página y builder la cambia al momento. Funciona aparte, sin internet ni acceso a tus archivos, y los enlaces piden permiso. El ajuste scene salta a proposal, open, comment, updating, maximized, tray o link.\nAlcance: el 8 dic 2026 el dueño revirtió parte de issues.md #27; sigue sin navegación general ni simuladores.\nPara el desarrollo: como Gentle Design de gentle-shell-gpui; la página va en un web view aislado.",
+      "w": 1280,
+      "x": 4400,
+      "y": 11280
+    },
+    "n-AppIcons": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Icono por defecto, claro y tintado; tramos de tamaño; Dock y barra de tareas.",
+      "w": 1440,
+      "x": 3040,
+      "y": 22600
+    },
+    "n-LogoSystem": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Construcción, firmas horizontal y vertical, y lo que nunca se hace.",
+      "w": 1440,
+      "x": 1520,
+      "y": 22600
+    },
+    "n-Main": {
+      "fill": "gray",
+      "size": 24,
+      "text": "La marca a✓_ en puntos, como texto en una terminal. Tinta por defecto.",
+      "w": 1440,
+      "x": 0,
+      "y": 22600
+    },
+    "n-Brand": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Logos oficiales en claro y oscuro.",
+      "w": 520,
+      "x": 4903,
+      "y": 23924
+    }
+  },
+  "order": [
+    "Onboarding.dc.html",
+    "OnboardingStory.dc.html",
+    "CoreStates.dc.html",
+    "Workspace.dc.html",
+    "WorkspaceLight.dc.html",
+    "Settings.dc.html",
+    "AppLife.dc.html",
+    "Palette.dc.html",
+    "History.dc.html",
+    "Leader.dc.html",
+    "Inbox.dc.html",
+    "Toasts.dc.html",
+    "Water.dc.html",
+    "Usage.dc.html",
+    "SessionNew.dc.html",
+    "Session.dc.html",
+    "SessionPermission.dc.html",
+    "SessionShell.dc.html",
+    "SessionDone.dc.html",
+    "SessionLight.dc.html",
+    "Subagents.dc.html",
+    "SubagentStates.dc.html",
+    "Agents.dc.html",
+    "ComposerStates.dc.html",
+    "SessionChips.dc.html",
+    "Attachments.dc.html",
+    "ImagePreview.dc.html",
+    "Motion.dc.html",
+    "Transcript.dc.html",
+    "Composer.dc.html",
+    "Led.dc.html",
+    "DecisionQueue.dc.html",
+    "AsksAgent.dc.html",
+    "Panels.dc.html",
+    "DesignPreview.dc.html",
+    "Forms.dc.html",
+    "TablePins.dc.html",
+    "Plan.dc.html",
+    "Decks.dc.html",
+    "Kanban.dc.html",
+    "Review.dc.html",
+    "Git.dc.html",
+    "HubRelease.dc.html",
+    "ReleaseFlow.dc.html",
+    "CoreMap.dc.html",
+    "HubOverview.dc.html",
+    "ModalsMaintenance.dc.html",
+    "HubGuard.dc.html",
+    "HubSecrets.dc.html",
+    "ModalsDestructive.dc.html",
+    "HubBackups.dc.html",
+    "HubRelay.dc.html",
+    "HubNotes.dc.html",
+    "HubSkills.dc.html",
+    "Memory.dc.html",
+    "Mermaid.dc.html",
+    "Main.dc.html",
+    "LogoSystem.dc.html",
+    "AppIcons.dc.html",
+    "Brands.dc.html",
+    "Tokens.dc.html",
+    "Components.dc.html",
+    "Modals.dc.html",
+    "TitleBar.dc.html",
+    "Sidebar.dc.html",
+    "Brand.dc.html"
+  ],
+  "pages": [],
+  "title": "aval desktop · diseño completo y logo"
+}

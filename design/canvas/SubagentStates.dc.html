@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ayudantes · estados</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes av-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.av-pulse{animation:av-pulse 1.4s ease-in-out infinite}
+.av-kbd{font-family:'JetBrains Mono',monospace;font-size:11px;line-height:16px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;background:rgba(128,128,128,.22);flex:none}
+@media (prefers-reduced-motion: reduce){.av-pulse{animation:none!important}}
+</style>
+</helmet>
+<div style="width:1564px;height:1830px;box-sizing:border-box;padding:40px;display:flex;flex-direction:column;gap:28px;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;font-size:13px">
+  <header style="flex:none;display:flex;flex-direction:column;gap:4px">
+    <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Ayudantes · estados</h1>
+    <p style="margin:0;max-width:1060px;font-size:13px;line-height:20px;color:{{t.muted}}">Un ayudante es un agente al que builder le pasa una parte del encargo para hacerla en paralelo. Cada estado se ve igual en la conversación, en la barra lateral y en las tarjetas sobre el cuadro de mensaje: el mismo LED y la misma palabra.</p>
+  </header>
+
+  <div style="flex:none;display:flex;gap:32px;align-items:flex-start">
+    <!-- Column 1: the conversation -->
+    <section aria-label="En la conversación" style="width:680px;flex:none;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">En la conversación</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Cada ayudante es una tarjeta. La segunda línea dice qué hace ahora o cómo acabó; un clic abre su actividad.</p>
+      </div>
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="height:18px;display:flex;align-items:center;gap:8px;font-size:12px;line-height:18px;white-space:nowrap">
+            <strong style="font-weight:600;color:{{c.l2.color}}">{{c.word}}</strong>
+            <span style="color:{{t.muted}}">{{c.note}}</span>
+          </div>
+          <div aria-label="{{c.aria}}" style="width:680px;height:60px;flex:none;box-sizing:border-box;padding:8px 10px;display:flex;flex-direction:column;gap:6px;border-radius:10px;border:1px solid {{c.bd}};background:{{t.raised}}">
+            <span style="height:20px;width:100%;display:flex;align-items:center;gap:8px">
+              <span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="{{c.led}}" size="sm" hint-size="22px,18px"></dc-import></span>
+              <span style="height:18px;padding:0 6px;border-radius:4px;background:{{t.sel}};font-family:'JetBrains Mono', monospace;font-size:11px;line-height:18px;flex:none">{{c.type}}</span>
+              <span style="flex:1;min-width:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.label}}</span>
+              <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}};flex:none">{{c.meta}}</span>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="{{ic.chevronRight}}"></path></svg>
+            </span>
+            <span style="height:18px;width:100%;box-sizing:border-box;padding-left:30px;display:flex;align-items:center;gap:6px;font-size:12px">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{c.l2.color}}"><path d="{{c.l2.icon}}"></path></svg>
+              <span style="flex:none;color:{{c.l2.color}}">{{c.l2.title}}</span>
+              <span style="min-width:0;font-family:{{c.l2.ff}};font-size:{{c.l2.fs}};color:{{t.muted}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.l2.subj}}</span>
+            </span>
+          </div>
+        </div>
+      </sc-for>
+
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Al acabar</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">El resultado llega como una tarjeta con el nombre del ayudante y cómo acabó. Un detenido no deja tarjeta.</p>
+      </div>
+      <sc-for list="{{results}}" as="r" hint-placeholder-count="2">
+        <article aria-label="{{r.aria}}" style="width:680px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;border-radius:10px;border:1px solid {{t.border}};background:{{t.panel}};overflow:hidden">
+          <div style="height:30px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:12px;border-bottom:1px solid {{t.border}}">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{r.color}}"><path d="{{r.icon}}"></path></svg>
+            <span style="font-family:'JetBrains Mono', monospace;font-weight:600;flex:none">{{r.type}}</span>
+            <span style="color:{{r.color}};flex:none">{{r.word}}</span>
+            <span style="flex:1;min-width:0;color:{{t.muted}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.summary}}</span>
+            <span style="color:{{t.muted}};flex:none">Ver actividad</span>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="{{ic.chevronRight}}"></path></svg>
+          </div>
+          <div style="box-sizing:border-box;padding:8px 12px 10px;display:flex;flex-direction:column;font-size:13px;line-height:20px">
+            <sc-for list="{{r.lines}}" as="l" hint-placeholder-count="2">
+              <div style="height:20px;flex:none;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden">
+                <sc-if value="{{l.hasChip}}" hint-placeholder-val="{{ true }}"><span style="height:18px;box-sizing:border-box;padding:0 6px;border-radius:4px;border:1px solid {{l.tone}};color:{{l.tone}};font-size:11px;line-height:16px;flex:none">{{l.chip}}</span></sc-if>
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;color:{{l.color}}">{{l.text}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </article>
+      </sc-for>
+
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Detener un ayudante</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Detener pregunta antes, dentro de la actividad. Cancelar tiene el foco, así que Intro y Esc no detienen nada.</p>
+      </div>
+      <div style="display:flex;gap:24px;align-items:flex-start">
+        <sc-for list="{{stops}}" as="p" hint-placeholder-count="2">
+          <figure style="margin:0;width:260px;flex:none;display:flex;flex-direction:column;gap:8px">
+            <div style="width:260px;height:{{p.h}}px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:12px;border:1px solid {{t.strong}};background:{{t.panel}};overflow:hidden">
+              <div style="height:36px;flex:none;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:6px">
+                <span style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:{{t.muted}};flex:none"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.chevronLeft}}"></path></svg></span>
+                <span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="{{p.led}}" size="sm" hint-size="22px,18px"></dc-import></span>
+                <span style="font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap">a11y-auditor</span>
+                <span style="flex:1"></span>
+                <sc-if value="{{p.canStop}}" hint-placeholder-val="{{ true }}">
+                  <span style="width:80px;height:28px;flex:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;border:1px solid {{t.border}};font-size:12px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.circleStop}}"></path></svg>Detener</span>
+                </sc-if>
+                <sc-if value="{{p.ended}}" hint-placeholder-val="{{ false }}"><span style="padding-right:4px;font-size:12px;color:{{t.muted}};flex:none">Detenido</span></sc-if>
+              </div>
+              <div style="height:24px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;font-size:12px;color:{{t.muted}};white-space:nowrap">{{p.meta}}</div>
+              <sc-if value="{{p.canStop}}" hint-placeholder-val="{{ true }}">
+                <div role="group" aria-labelledby="ss-ct" style="height:128px;flex:none;margin:6px 6px 0;box-sizing:border-box;padding:10px;display:flex;flex-direction:column;gap:4px;border-radius:8px;border:1px solid {{t.border}};background:{{t.hover}}">
+                  <strong id="ss-ct" style="font-size:12px;line-height:18px;font-weight:600">¿Detener a11y-auditor?</strong>
+                  <p style="margin:0;font-size:12px;line-height:16px;color:{{t.muted}}">Se detiene tras el paso en curso. builder se queda con lo que ha encontrado y sigue.</p>
+                  <div style="margin-top:auto;height:28px;flex:none;display:flex;justify-content:flex-end;gap:10px">
+                    <span style="width:90px;height:28px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;border:1px solid {{t.border}};font-size:12px;outline:2px solid {{t.fg}};outline-offset:2px">Cancelar<span class="av-kbd" style="color:{{t.muted}}">esc</span></span>
+                    <span style="width:112px;height:28px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:{{t.fg}};color:{{t.panel}};font-size:12px;font-weight:500">Detener ayudante</span>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{p.ended}}" hint-placeholder-val="{{ false }}">
+                <p role="status" style="margin:6px 12px 0;display:flex;gap:6px;font-size:12px;line-height:18px"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:3px;color:{{t.ok}}"><path d="{{ic.check}}"></path></svg><span>Detenido. builder se queda con lo que ha encontrado.</span></p>
+              </sc-if>
+            </div>
+            <figcaption style="font-size:12px;line-height:18px;color:{{t.muted}}"><strong style="font-weight:600;color:{{t.fg}}">{{p.when}}</strong> {{p.caption}}</figcaption>
+          </figure>
+        </sc-for>
+      </div>
+
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Al salir de la app</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">El aviso de salir cuenta los ayudantes junto al agente que los inició.</p>
+      </div>
+      <div role="alertdialog" aria-labelledby="ss-quit" style="width:480px;box-sizing:border-box;padding:20px;display:flex;flex-direction:column;gap:12px;border-radius:14px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:0 16px 48px {{t.shadow}}">
+        <h3 id="ss-quit" style="margin:0;font-size:16px;line-height:24px;font-weight:600">¿Salir de aval desktop?</h3>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <span style="height:20px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500"><span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="tool" size="sm" hint-size="22px,18px"></dc-import></span>builder y 2 de sus ayudantes siguen trabajando.</span>
+          <span style="padding-left:30px;font-size:12px;line-height:18px;color:{{t.muted}}">Si sales ahora, se detienen. Lo que ya encontraron se queda en la conversación.</span>
+          <span style="height:18px;padding-left:30px;display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono', monospace;font-size:12px;white-space:nowrap">review-risk, general-purpose<span style="font-family:Inter, sans-serif;color:{{t.muted}}">· de builder</span></span>
+        </div>
+        <div style="height:32px;display:flex;justify-content:flex-end;gap:8px">
+          <span style="height:32px;box-sizing:border-box;padding:0 14px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid {{t.border}};font-size:13px;outline:2px solid {{t.fg}};outline-offset:2px">Cancelar</span>
+          <span style="height:32px;box-sizing:border-box;padding:0 14px;display:inline-flex;align-items:center;border-radius:8px;background:{{t.fg}};color:{{t.panel}};font-size:13px;font-weight:500">Salir de todos modos</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Column 2: the side panel -->
+    <section aria-label="En la barra lateral" style="width:260px;flex:none;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">En la barra lateral</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">En Agentes, dentro de builder: todos sus ayudantes. Una fila abre su actividad.</p>
+      </div>
+      <div aria-label="Ayudantes de builder" style="width:260px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:12px;border:1px solid {{t.strong}};background:{{t.panel}};overflow:hidden">
+        <div style="height:36px;flex:none;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:6px">
+          <span style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:{{t.muted}};flex:none"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.chevronLeft}}"></path></svg></span>
+          <h3 style="margin:0;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap">Ayudantes de builder</h3>
+        </div>
+        <div style="height:24px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;font-size:12px;color:{{t.muted}};white-space:nowrap">6 ayudantes · 1 te espera</div>
+        <div style="box-sizing:border-box;padding:6px;display:flex;flex-direction:column;gap:2px">
+          <sc-for list="{{rows}}" as="w" hint-placeholder-count="6">
+            <div aria-label="{{w.aria}}" style="width:100%;height:72px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 10px;border-radius:8px;background:{{w.bg}}">
+              <span style="height:18px;width:100%;display:flex;align-items:center;gap:6px">
+                <span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="{{w.led}}" size="sm" hint-size="22px,18px"></dc-import></span>
+                <span style="font-family:'JetBrains Mono', monospace;font-size:13px;font-weight:500">{{w.type}}</span>
+                <span style="margin-left:auto;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">{{w.time}}</span>
+              </span>
+              <span style="height:18px;width:100%;font-size:12px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{w.label}}</span>
+              <span style="height:16px;width:100%;font-size:12px;line-height:16px;color:{{w.color}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{w.line}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Su actividad</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Lo que se le pidió, cada paso y el resultado.</p>
+      </div>
+      <div aria-label="Actividad de review-risk" style="width:260px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:12px;border:1px solid {{t.strong}};background:{{t.panel}};overflow:hidden">
+        <div style="height:36px;flex:none;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:6px">
+          <span style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:{{t.muted}};flex:none"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.chevronLeft}}"></path></svg></span>
+          <span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="done" size="sm" hint-size="22px,18px"></dc-import></span>
+          <h3 style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap">review-risk</h3>
+          <span style="margin-left:auto;padding-right:4px;font-size:12px;color:{{t.ok}};flex:none">Terminado</span>
+        </div>
+        <div style="height:24px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;font-size:12px;color:{{t.muted}};white-space:nowrap">Terminado · 6 pasos · 50 s</div>
+        <div style="box-sizing:border-box;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:11px;line-height:16px;font-weight:500;color:{{t.muted}}">Encargo</span>
+          <p style="margin:0;font-size:12px;line-height:18px">Revisa cómo se conecta la app a aval: quién más podría conectarse y qué se comprueba cuando lo hace. Valora cada hallazgo.</p>
+          <span style="margin-top:6px;font-size:11px;line-height:16px;font-weight:500;color:{{t.muted}}">Pasos</span>
+          <sc-for list="{{steps}}" as="st" hint-placeholder-count="6">
+            <div style="height:20px;flex:none;display:flex;align-items:center;gap:6px;font-size:12px;color:{{t.muted}}">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{st.icon}}"></path></svg>
+              <span style="flex:none">{{st.verb}}</span>
+              <span style="min-width:0;font-family:'JetBrains Mono', monospace;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{st.subj}}</span>
+            </div>
+          </sc-for>
+          <span style="margin-top:6px;font-size:11px;line-height:16px;font-weight:500;color:{{t.muted}}">Resultado</span>
+          <sc-for list="{{findings}}" as="vl" hint-placeholder-count="2">
+            <div style="display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:18px">
+              <span style="height:18px;box-sizing:border-box;padding:0 5px;border-radius:4px;border:1px solid {{vl.tone}};color:{{vl.tone}};font-size:11px;line-height:16px;flex:none">{{vl.chip}}</span>
+              <span>{{vl.text}}</span>
+            </div>
+          </sc-for>
+          <span style="margin-top:6px;font-size:11px;line-height:16px;font-weight:500;color:{{t.muted}}">Detalles</span>
+          <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Sonnet · esfuerzo alto</span>
+          <span style="font-size:12px;line-height:16px;color:{{t.muted}}">31,2k tokens</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Column 3: over the message box, the permission, the setting -->
+    <section aria-label="Sobre el cuadro de mensaje" style="width:480px;flex:none;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Sobre el cuadro de mensaje</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Dos chips: Procesos, los comandos en segundo plano, y Ayudantes. Cada uno abre su tarjeta; ↑ ↓ eligen e Intro abre.</p>
+      </div>
+      <div style="height:28px;display:flex;align-items:center;gap:8px;font-size:12px">
+        <span style="width:104px;height:28px;flex:none;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:14px;border:1px solid {{t.border}};background:{{t.raised}}"><span class="av-pulse" style="width:6px;height:6px;border-radius:3px;background:{{t.fg}};flex:none"></span><span>Procesos</span><span style="margin-left:auto;font-family:'JetBrains Mono', monospace;color:{{t.muted}}">1</span></span>
+        <span aria-label="Ayudantes: 2 sin acabar de 3" style="width:172px;height:28px;flex:none;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:14px;border:1px solid {{t.border}};background:{{t.sel}}">
+          <span aria-hidden="true" style="display:inline-flex;gap:3px;flex:none"><span class="av-pulse" style="width:6px;height:6px;border-radius:3px;background:{{t.fg}}"></span><span style="width:6px;height:6px;border-radius:3px;background:{{t.warn}}"></span><span style="width:6px;height:6px;border-radius:3px;background:{{t.ok}}"></span></span>
+          <span>Ayudantes</span><span style="font-family:'JetBrains Mono', monospace;color:{{t.muted}}">2/3</span>
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:auto;flex:none;color:{{t.muted}}"><path d="{{ic.chevronUp}}"></path></svg>
+        </span>
+      </div>
+      <sc-for list="{{cardsOver}}" as="k" hint-placeholder-count="2">
+        <div role="dialog" aria-label="{{k.title}}" style="width:440px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:0 16px 48px {{t.shadow}};overflow:hidden">
+          <div style="height:36px;flex:none;box-sizing:border-box;padding:0 4px 0 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid {{t.border}}">
+            <strong style="font-size:13px;font-weight:600;white-space:nowrap">{{k.title}}</strong>
+            <span style="font-size:12px;color:{{t.muted}};white-space:nowrap">{{k.sub}}</span>
+            <span style="flex:1"></span>
+            <span style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.x}}"></path></svg></span>
+          </div>
+          <div role="listbox" aria-label="{{k.title}}" style="padding:4px;display:flex;flex-direction:column">
+            <sc-for list="{{k.opts}}" as="o" hint-placeholder-count="3">
+              <div role="option" aria-selected="{{o.sel}}" style="height:48px;flex:none;box-sizing:border-box;padding:6px 8px;border-radius:8px;display:flex;flex-direction:column;justify-content:center;gap:2px;background:{{o.bg}}">
+                <span style="height:18px;display:flex;align-items:center;gap:8px">
+                  <span class="{{o.dotCls}}" style="width:7px;height:7px;flex:none;border-radius:4px;background:{{o.dot}}"></span>
+                  <span style="font-family:'JetBrains Mono', monospace;font-size:12px;font-weight:500;flex:none">{{o.type}}</span>
+                  <span style="flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{o.label}}</span>
+                  <span style="font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};flex:none">{{o.time}}</span>
+                </span>
+                <span style="height:16px;padding-left:15px;font-size:12px;line-height:16px;color:{{o.color}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{o.line}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="height:28px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:6px;border-top:1px solid {{t.border}};font-size:11px;color:{{t.muted}}">
+            <span class="av-kbd">↑</span><span class="av-kbd">↓</span><span>para elegir,</span><span class="av-kbd">↵</span><span>{{k.enter}}</span>
+          </div>
+        </div>
+      </sc-for>
+
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Te espera: un permiso para un ayudante</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">El ayudante no te pregunta directamente: builder te lo pide con el aviso de siempre y dice qué ayudante lo necesita.</p>
+      </div>
+      <div role="alertdialog" aria-label="builder quiere ejecutar los tests" style="width:480px;box-sizing:border-box;padding:14px;border-radius:14px;border:1px solid {{t.warn}};background:{{t.warnBg}};display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:flex-start;gap:10px">
+          <span style="width:22px;height:18px;margin-top:1px;flex:none"><dc-import name="Led" theme="{{th}}" state="waiting" size="sm" hint-size="22px,18px"></dc-import></span>
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:14px;line-height:20px;font-weight:600">builder quiere ejecutar los tests</span>
+            <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Para su ayudante <span style="font-family:'JetBrains Mono', monospace;color:{{t.fg}}">general-purpose</span></span>
+            <span style="font-size:12px;line-height:16px;color:{{t.muted}}"><span style="color:{{t.fg}};font-weight:500">Por qué:</span> para comprobar que todo compila tras el cambio.</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:11px;line-height:16px;font-weight:500;color:{{t.muted}}">Lo que hará</span><div style="box-sizing:border-box;padding:8px 10px;border-radius:8px;background:{{t.panel}};border:1px solid {{t.border}};font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;display:flex;gap:12px"><span style="flex:1"><span style="color:{{t.muted}}">$ </span>cargo test -p protocol</span><span style="font-size:12px;color:{{t.muted}}">en ~/code/aval</span></div></div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="height:30px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-radius:8px;background:{{t.fg}};color:{{t.win}};font-size:12px;font-weight:500;white-space:nowrap">Permitir<span class="av-kbd">1</span></span>
+          <span style="height:30px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-radius:8px;border:1px solid {{t.strong}};font-size:12px;white-space:nowrap">Permitir siempre en esta carpeta<span class="av-kbd">2</span></span>
+          <span style="height:30px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-radius:8px;font-size:12px;white-space:nowrap">No permitir<span class="av-kbd">3</span></span>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:2px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Ajuste: ayudantes en segundo plano</h2>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">En Ajustes › Agentes. Dice si builder sigue contigo mientras sus ayudantes trabajan.</p>
+      </div>
+      <div style="width:480px;box-sizing:border-box;padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}}">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:13px;line-height:20px;font-weight:500">Ayudantes en segundo plano</span>
+            <span style="font-size:12px;line-height:18px;color:{{t.muted}}">Encendido: builder te responde mientras ellos trabajan. Apagado: espera a que acaben.</span>
+          </div>
+          <div role="radiogroup" aria-label="Ayudantes en segundo plano" style="height:28px;flex:none;box-sizing:border-box;padding:2px;display:flex;gap:2px;border-radius:8px;border:1px solid {{t.border}};background:{{t.win}};font-size:12px">
+            <span role="radio" aria-checked="true" style="height:22px;box-sizing:border-box;padding:0 10px;display:inline-flex;align-items:center;border-radius:6px;background:{{t.sel}};font-weight:500">Apagado</span>
+            <span role="radio" aria-checked="false" style="height:22px;box-sizing:border-box;padding:0 10px;display:inline-flex;align-items:center;border-radius:6px;color:{{t.muted}}">Encendido</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid {{t.border}}">
+          <span style="font-size:11px;line-height:16px;font-weight:500;color:{{t.muted}}">Lo decide el primero que esté puesto</span>
+          <sc-for list="{{sources}}" as="so" hint-placeholder-count="4">
+            <div style="height:24px;display:flex;align-items:center;gap:8px;font-size:12px;color:{{so.color}}">
+              <span style="width:12px;flex:none;color:{{t.ok}}">{{so.mark}}</span>
+              <span style="flex:none;font-weight:{{so.weight}}">{{so.name}}</span>
+              <span style="min-width:0;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{so.where}}</span>
+              <span style="margin-left:auto;flex:none">{{so.value}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer style="flex:none;display:flex;flex-direction:column;gap:6px;max-width:1200px">
+    <p style="margin:0;font-size:12px;line-height:18px;color:{{t.muted}}">Textos, tiempos y archivos de ejemplo. El chip Ayudantes 2/3 cuenta los que aún no han acabado (trabajando o esperándote) de todos los que builder inició en este turno; los puntos llevan el color de cada estado.</p>
+    <p style="margin:0;font-size:12px;line-height:18px;color:{{t.muted}}">Para el desarrollo: un ayudante llega por aval acp como un paso de tipo Task con sus pasos anidados, agrupados por el id del paso padre (sin verificar). Modelo, esfuerzo y tokens de cada ayudante solo si el adaptador los envía (sin verificar); si no, se muestran tiempo y pasos. Detener cancela el ayudante en el agente, no solo en la vista (sin verificar). El ajuste de segundo plano, sus fuentes y su orden (propuesto). Un proceso que falla guarda su código de salida en los detalles de su salida.</p>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1564,"height":1830}}'>
+class Component extends DCLogic {
+  k() {
+    if (this._k) return this._k;
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876', shadow: 'rgba(0,0,0,.5)', warnBg: 'rgba(230,195,132,.08)' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#f2f2f2', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043', shadow: 'rgba(0,0,0,.16)', warnBg: 'rgba(119,113,63,.08)' }
+    };
+    const ic = {
+      search: 'M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
+      x: 'M18 6 6 18M6 6l12 12',
+      chevronUp: 'M18 15l-6-6-6 6',
+      chevronRight: 'M9 18l6-6-6-6',
+      chevronLeft: 'M15 18l-6-6 6-6',
+      check: 'M20 6 9 17l-5-5',
+      circleStop: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M10 9h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1z',
+      circleAlert: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M12 8v4M12 16h.01',
+      fileText: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8',
+      squareTerminal: 'M7 11l2-2-2-2M11 13h4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z',
+      loader: 'M21 12a9 9 0 1 1-6.219-8.56'
+    };
+    // One helper per state, the same six everywhere on the sheet: [state, led, type, label, time, steps].
+    const H = [
+      ['queued', 'idle', 'Explore', 'Buscar los tests de la conexión', '', 0],
+      ['running', 'tool', 'review-risk', 'Revisar quién se conecta a aval', '18 s', 3],
+      ['waiting', 'waiting', 'general-purpose', 'Comprobar que todo compila', '41 s', 4],
+      ['done', 'done', 'Explore', 'Buscar dónde se conecta a aval', '30 s', 5],
+      ['failed', 'error', 'design-reviewer', 'Revisar el diseño propuesto', '12 s', 2],
+      ['stopped', 'idle', 'a11y-auditor', 'Revisar el foco del teclado', '1 min 19 s', 7]
+    ].map(([state, led, type, label, time, steps]) => ({ state, led, type, label, time, steps }));
+    this._k = { T, ic, H };
+    return this._k;
+  }
+
+  renderVals() {
+    const K = this.k();
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const t = K.T[th];
+    const ic = K.ic;
+    const mono = { ff: "'JetBrains Mono', monospace", fs: '11px' };
+    const prose = { ff: 'Inter, sans-serif', fs: '12px' };
+    const pasos = (n) => `${n} paso${n === 1 ? '' : 's'}`;
+
+    // Status word, its colour, and what the second line of a card says, per state.
+    const S = {
+      queued: { word: 'Por empezar', color: t.muted, icon: ic.loader, subj: '', font: prose, line: 'Por empezar', note: 'builder lo ha creado; aún no ha dado ningún paso.' },
+      running: { word: 'Trabajando', color: t.fg, icon: ic.fileText, title: 'Leyendo', subj: 'handshake.rs', font: mono, line: 'Trabajando · Leyendo handshake.rs', note: 'La segunda línea es el paso en curso.' },
+      waiting: { word: 'Te espera', color: t.warn, icon: ic.circleAlert, subj: 'quiere ejecutar los tests', font: prose, line: 'Te espera · quiere ejecutar los tests', note: 'Necesita tu permiso; builder te lo pide en la conversación.' },
+      done: { word: 'Terminado', color: t.ok, icon: ic.check, subj: '6 sitios en 4 archivos', font: prose, line: 'Terminado · 6 sitios en 4 archivos', note: 'Su resultado llega como una tarjeta debajo.' },
+      failed: { word: 'Falló', color: t.fail, icon: ic.x, subj: 'No se pudo abrir el archivo de diseño: se movió.', font: prose, line: 'Falló · no pudo abrir el diseño', note: 'No pudo acabar; dice por qué en una línea.' },
+      stopped: { word: 'Detenido', color: t.muted, icon: ic.circleStop, subj: 'por ti tras 7 pasos', font: prose, line: 'Detenido por ti · tras 7 pasos', note: 'Lo detuviste tú; builder se queda con lo que encontró.' }
+    };
+
+    const cards = K.H.map((h) => {
+      const s = S[h.state];
+      return {
+        word: s.word, note: s.note, led: h.led, type: h.type, label: h.label,
+        meta: h.steps ? `${h.time} · ${pasos(h.steps)}` : '',
+        bd: h.state === 'waiting' ? t.warn : t.border,
+        aria: `${h.type}: ${h.label}. ${s.word}`,
+        l2: { icon: s.icon, color: s.color, title: s.title || s.word, subj: s.subj, ...s.font }
+      };
+    });
+
+    const results = [
+      { icon: ic.check, color: t.ok, type: 'review-risk', word: 'Terminado', summary: '2 hallazgos', aria: 'review-risk ha terminado: 2 hallazgos',
+        lines: [['Alta', t.fail, 'Cualquiera en este Mac puede conectarse si falta la carpeta privada.', t.fg], ['Media', t.warn, 'aval no comprueba quién abrió la conexión.', t.fg]] },
+      { icon: ic.x, color: t.fail, type: 'design-reviewer', word: 'Falló', summary: 'no pudo abrir el diseño', aria: 'design-reviewer falló: no pudo abrir el diseño',
+        lines: [['', '', 'No se pudo abrir el archivo de diseño: se movió a otra carpeta.', t.fg], ['', '', 'builder sigue sin esta revisión. Puedes pedírsela otra vez cuando el archivo vuelva.', t.muted]] }
+    ].map((r) => ({ ...r, lines: r.lines.map(([chip, tone, text, color]) => ({ chip, tone, text, color, hasChip: !!chip })) }));
+
+    const stops = [
+      { h: 200, led: 'tool', canStop: true, ended: false, meta: 'Trabajando · 6 pasos · 1 min 12 s', when: 'Antes.', caption: 'Detener abre la pregunta; Cancelar ya tiene el foco.' },
+      { h: 200, led: 'idle', canStop: false, ended: true, meta: 'Detenido · 7 pasos · 1 min 19 s', when: 'Después.', caption: 'El aviso se queda en su actividad; la tarjeta dice Detenido.' }
+    ];
+
+    const rows = K.H.map((h) => {
+      const s = S[h.state];
+      return {
+        led: h.led, type: h.type, label: h.label, time: h.time, line: s.line,
+        color: h.state === 'running' || h.state === 'stopped' || h.state === 'queued' ? t.muted : s.color,
+        bg: h.state === 'waiting' ? t.hover : 'transparent',
+        aria: `${h.type}: ${h.label}. ${s.word}`
+      };
+    });
+
+    const STEP = { search: ['Buscando', ic.search], read: ['Leyendo', ic.fileText], run: ['Ejecutando', ic.squareTerminal] };
+    const steps = [
+      ['search', 'UnixStream::connect'], ['read', 'connect.rs'], ['read', 'handshake.rs'],
+      ['search', 'runtime_dir'], ['run', 'stat -f %Lp aval.sock'], ['read', 'core-protocol.md']
+    ].map(([kind, subj]) => ({ verb: STEP[kind][0], icon: STEP[kind][1], subj }));
+    const findings = results[0].lines.map((l) => ({ chip: l.chip, tone: l.tone, text: l.text }));
+
+    const opt = (h, sel) => {
+      const s = S[h.state];
+      return {
+        sel: sel ? 'true' : 'false', bg: sel ? t.sel : 'transparent', type: h.type, label: h.label, time: h.time, line: s.line,
+        dot: h.state === 'running' ? t.fg : s.color, dotCls: h.state === 'running' ? 'av-pulse' : '',
+        color: h.state === 'waiting' || h.state === 'failed' ? s.color : t.muted
+      };
+    };
+    const job = (cmd, state, line, sel) => ({
+      sel: sel ? 'true' : 'false', bg: sel ? t.sel : 'transparent', type: cmd, label: '', time: '', line,
+      dot: state === 'running' ? t.fg : state === 'done' ? t.ok : t.fail, dotCls: state === 'running' ? 'av-pulse' : '',
+      color: state === 'failed' ? t.fail : t.muted
+    });
+    const cardsOver = [
+      { title: 'Ayudantes', sub: '1 trabajando · 1 te espera · 1 terminado', enter: 'para ver su actividad', opts: [opt(K.H[1], false), opt(K.H[2], true), opt(K.H[3], false)] },
+      { title: 'Procesos en segundo plano', sub: 'Comandos que siguen en marcha', enter: 'para ver su salida', opts: [
+        job('cargo test -p protocol', 'running', 'Trabajando · 1 min 12 s', true),
+        job('cargo build -p app', 'done', 'Terminado · 48 s', false),
+        job('cargo clippy', 'failed', 'Falló · 31 s', false)
+      ] }
+    ];
+
+    const sources = [
+      ['Un ajuste de tu terminal', 'AVAL_BACKGROUND_HELPERS', 'Sin poner', false],
+      ['Este proyecto', '.aval/config.toml', 'Apagado', true],
+      ['Todos tus proyectos', '~/.config/aval/config.toml', 'Encendido', false],
+      ['Por defecto', '', 'Apagado', false]
+    ].map(([name, where, value, on]) => ({ name, where, value, mark: on ? '✓' : '', weight: on ? 600 : 400, color: on ? t.fg : t.muted }));
+
+    return { t, th, ic, cards, results, stops, rows, steps, findings, cardsOver, sources };
+  }
+}
+</script>
+</body>
+</html>

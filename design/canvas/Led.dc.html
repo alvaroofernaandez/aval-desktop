@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>LED del agente</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@keyframes av-wave{0%,100%{opacity:.25}35%{opacity:1}}
+@keyframes av-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes av-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes av-fill{0%,8%{opacity:.18}20%,80%{opacity:1}92%,100%{opacity:.18}}
+.av-blink{animation:av-blink 1s steps(1,end) infinite}
+.led-wave{animation:av-wave 1.2s ease-in-out infinite}
+.led-fill{animation:av-fill 1.6s linear infinite}
+.led-pulse{animation:av-pulse 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.av-m,.av-blink{animation:none!important}}
+</style>
+</helmet>
+<span role="img" aria-label="{{label}}" title="{{label}}" style="display:inline-flex;width:{{w}}px;height:{{h}}px;flex:none;line-height:0"><svg viewBox="0 0 11 9" width="{{w}}" height="{{h}}" aria-hidden="true" style="display:block"><sc-for list="{{cells}}" as="c" hint-placeholder-count="99"><circle cx="{{c.cx}}" cy="{{c.cy}}" r="{{r}}" fill="{{c.fill}}" class="{{c.cls}}" style="opacity:{{c.op}};animation-delay:{{c.delay}}ms"></circle></sc-for></svg></span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"state":{"editor":"enum","options":["idle","thinking","tool","waiting","done","error"],"default":"thinking"},"size":{"editor":"enum","options":["sm","md","lg"],"default":"lg"},"$preview":{"width":88,"height":72}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      dark: { fg: '#ffffff', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876' },
+      light: { fg: '#000000', ok: '#5a7339', warn: '#77713f', fail: '#c34043' }
+    };
+    const t = T[this.props.theme === 'light' ? 'light' : 'dark'];
+    const states = ['idle', 'thinking', 'tool', 'waiting', 'done', 'error'];
+    const state = states.includes(this.props.state) ? this.props.state : 'thinking';
+    // Cell pitch and dot per size: sm 2/1.5, md 3/2.2, lg 8/6 (viewBox is in cells).
+    const S = { sm: [22, 18, 0.375], md: [33, 27, 0.367], lg: [88, 72, 0.375] };
+    const [w, h, r] = S[this.props.size] || S.lg;
+    const lit = { idle: t.fg, thinking: t.fg, tool: t.fg, waiting: t.warn, done: t.ok, error: t.fail }[state];
+    // The app icon's 16x16 dot art (a, check, cursor), cropped to rows 4-12 and cols 2-12.
+    const rows = ['..........#.....', '..........#.....', '.........#......', '.........#......', '...###...#......', '..#...#.#.......', '..#...#.#.......', '..#...##........', '...###.#..###...'].map((s) => s.slice(2, 13));
+    const cells = [];
+    let k = 0;
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      const on = ch === '#';
+      let cls = '';
+      let delay = 0;
+      if (on) {
+        const cursor = y === 8 && x >= 8;
+        if (state === 'idle' && cursor) cls = 'av-m av-blink';
+        if (state === 'thinking') { cls = 'av-m led-wave'; delay = (x + y) * 70; }
+        if (state === 'tool') { cls = 'av-m led-fill'; delay = k * 55; }
+        if (state === 'waiting') cls = 'av-m led-pulse';
+        k += 1;
+      }
+      cells.push({ cx: x + 0.5, cy: y + 0.5, fill: on ? lit : t.fg, op: on ? 1 : 0.1, cls, delay });
+    }));
+    const label = { idle: 'Agente: por empezar', thinking: 'Agente: pensando', tool: 'Agente: trabajando en un paso', waiting: 'Agente: te espera', done: 'Agente: terminado', error: 'Agente: falló' }[state];
+    return { cells, w, h, r, label };
+  }
+}
+</script>
+</body>
+</html>

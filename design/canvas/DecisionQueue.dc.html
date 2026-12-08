@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Decisiones · cola entre agentes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes av-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes av-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes av-appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes av-pop{0%{opacity:0;transform:translateY(12px)}70%{opacity:1;transform:translateY(-.4px)}100%{opacity:1;transform:none}}
+.av-appear{animation:av-appear 220ms cubic-bezier(.22,1,.36,1) both}
+.av-pop{animation:av-pop 340ms cubic-bezier(.34,1.3,.64,1) both}
+.av-blink{animation:av-blink 1s steps(1,end) infinite}
+.av-b{border:0;background:transparent;color:inherit;font:inherit;padding:0;margin:0;cursor:pointer;text-align:left}
+.av-b:focus-visible,.av-a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.av-m,.av-appear,.av-pop,.av-blink,.av-appear-b{animation:none!important}}
+@keyframes av-appear-b{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.av-appear-b{animation:av-appear-b 220ms cubic-bezier(.22,1,.36,1) both}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:820px;display:flex;flex-direction:column;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;font-size:13px;overflow:hidden">
+  <div style="height:36px;flex:none"><dc-import name="TitleBar" theme="{{th}}" tab="1" bell="3" decisions="{{count}}" core="ok" bell-open="false" right-open="false" hint-size="1280px,36px"></dc-import></div>
+  <div style="height:784px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none"><dc-import name="Sidebar" theme="{{th}}" active="main" hint-size="260px,772px"></dc-import></div>
+    <section aria-label="Agente: claude · api" aria-current="{{leftCur}}" style="position:relative;width:498px;height:772px;box-sizing:border-box;flex:none;display:flex;flex-direction:column;border-radius:12px;border:1px solid {{leftBd}};background:{{t.panel}};box-shadow:{{leftRing}};overflow:hidden">
+  <header style="height:44px;flex:none;box-sizing:border-box;padding:0 40px 0 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid {{t.border}}"><span style="display:inline-flex;width:33px;height:27px;flex:none"><dc-import name="Led" theme="{{th}}" state="{{ledState}}" size="md" hint-size="33px,27px"></dc-import></span><h2 style="margin:0;min-width:0;flex:1;font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Limpiar la caché antes del benchmark</h2><span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;padding:1px 6px;border:1px solid {{t.border}};border-radius:6px;color:{{t.muted}};white-space:nowrap;flex:none;">claude · api</span></header>
+  <div style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:0 16px 12px;overflow:hidden">
+    <div style="align-self:flex-end;max-width:360px;box-sizing:border-box;padding:10px 14px;border-radius:16px 16px 6px 16px;border:1px solid {{t.border}};background:{{t.raised}};font-size:14px;line-height:22px">Limpia la caché de build y luego lanza el benchmark.</div>
+    <div style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:8px;height:28px;font-size:13px;line-height:20px"><svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg><span>Leído</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}};min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Makefile</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}}">38 líneas</span></div>
+      <div style="display:flex;align-items:center;gap:8px;height:28px;font-size:13px;line-height:20px"><svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="m7 11 2-2-2-2"></path><path d="M11 13h4"></path><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect></svg><span>Ejecutado</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}};min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">du -sh target ~/.cache/docker</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}}">41,2 GB</span></div>
+      <div style="display:flex;align-items:center;gap:8px;height:28px;font-size:13px;line-height:20px"><svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="m7 11 2-2-2-2"></path><path d="M11 13h4"></path><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect></svg><span>Ejecutado</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}};min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">docker system df</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}}">0,31 s</span></div>
+    </div>
+    <p style="margin:0;font-size:14px;line-height:22px">La caché ocupa 41 GB, casi todo imágenes y volúmenes de Docker. Limpiarla libera ese espacio, pero también borra los volúmenes sin usar, así que te pregunto antes.</p>
+    <sc-if value="{{answered}}" hint-placeholder-val="{{ false }}">
+  <div class="av-appear" role="status" style="display:flex;align-items:center;gap:8px;height:28px;font-size:13px;line-height:20px">
+    <sc-if value="{{rcpt.ok}}" hint-placeholder-val="{{ true }}"><svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.ok}}"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+    <sc-if value="{{rcpt.no}}" hint-placeholder-val="{{ false }}"><svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.fail}}"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg></sc-if>
+    <span>{{rcpt.label}}</span><span style="font-size:12px;color:{{t.muted}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">· borrar datos de Docker sin usar</span>
+  </div>
+</sc-if>
+  </div>
+  <div style="flex:none;box-sizing:border-box;padding:0 16px 16px;display:flex;flex-direction:column">
+    <sc-if value="{{showCard}}" hint-placeholder-val="{{ true }}">
+  <section role="dialog" aria-labelledby="dq-card" class="av-pop" style="margin-bottom:10px;box-sizing:border-box;padding:14px 16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:inset 3px 0 0 {{t.warn}},{{t.cardShadow}};display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:8px;height:24px"><span style="display:inline-flex;width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="waiting" size="sm" hint-size="22px,18px"></dc-import></span><span id="dq-card" style="font-size:13px;line-height:20px;font-weight:600">claude · api</span><span style="font-size:12px;line-height:16px;color:{{t.muted}};white-space:nowrap">Te espera</span><span style="flex:1"></span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.border}}" stroke-width="2"></circle><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.warn}}" stroke-width="2" stroke-linecap="round" stroke-dasharray="34.2 37.7" transform="rotate(-90 8 8)"></circle></svg><span style="font-family:'JetBrains Mono', monospace;font-size:12px" aria-label="quedan 4 min 32 s">4:32</span></div>
+    <div style="font-size:14px;line-height:22px;font-weight:600">claude · api quiere borrar datos de Docker sin usar</div>
+    <div style="font-size:13px;line-height:20px;color:{{t.muted}}">Para liberar 41 GB antes del benchmark.</div>
+    <div style="box-sizing:border-box;padding:8px 12px;border-radius:8px;background:{{t.panel}};border:1px solid {{t.border}};font-family:'JetBrains Mono', monospace;font-size:12px;line-height:18px;word-break:break-all"><span style="color:{{t.muted}}">$ </span>docker system prune -af --volumes</div>
+    <div style="display:flex;align-items:flex-start;gap:6px;font-size:13px;line-height:20px;color:{{t.warn}}"><svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;flex:none;margin-top:3px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><span>También borra los volúmenes sin usar. No se puede deshacer.</span></div>
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:4px"><button type="button" class="av-b" onClick="{{deny}}" style="height:32px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;flex:none;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};outline:2px solid {{t.fg}};outline-offset:2px;">No permitir</button><button type="button" class="av-b" onClick="{{always}}" style="height:32px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;flex:none;border:0;background:transparent;color:{{t.fg}};">Permitir siempre</button><button type="button" class="av-b" onClick="{{once}}" style="height:32px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;flex:none;border:0;background:{{t.fg}};color:{{t.panel}};">Permitir</button></div>
+  </section>
+</sc-if>
+    <div style="box-sizing:border-box;height:84px;padding:12px 14px 10px;border-radius:14px;border:1px solid {{t.border}};background:{{t.raised}};opacity:{{composerOp}};display:flex;flex-direction:column;justify-content:space-between">
+      <span style="font-size:14px;line-height:22px;color:{{t.muted}}">{{placeholder}}</span>
+      <div style="display:flex;justify-content:flex-end"><span style="width:32px;height:32px;border-radius:16px;background:{{t.sel}};color:{{t.muted}};display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></span></div>
+    </div>
+  </div>
+</section>
+    <section aria-label="Terminal: codex · web" aria-current="{{rightCur}}" style="position:relative;width:498px;height:772px;box-sizing:border-box;flex:none;padding:10px 12px;border-radius:12px;border:1px solid {{rightBd}};background:{{t.panel}};box-shadow:{{rightRing}};overflow:hidden">
+  <pre style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;white-space:pre;overflow:hidden;color:{{a.fg}}"><span style="color:{{a.blue}}">~/code/aval-desktop/web</span> <span style="color:{{a.violet}}">main</span>
+<span style="color:{{a.green}}">›</span> codex "Haz que pasen los tests de checkout"
+
+  <span style="color:{{a.cyan}}">Leído</span> tests/checkout.spec.ts <span style="color:{{a.dim}}">88 líneas</span>
+  <span style="color:{{a.cyan}}">Leído</span> src/pay/stripe.ts <span style="color:{{a.dim}}">54 líneas</span>
+  <span style="color:{{a.cyan}}">Ejecutado</span> npm test -- checkout
+  <span style="color:{{a.red}}">×</span> 2 fallan <span style="color:{{a.dim}}">1,8 s</span>
+
+  <span style="color:{{a.yellow}}">!</span> Falta STRIPE_SECRET_KEY <span style="color:{{a.dim}}">(entorno dev)</span>
+  <span style="color:{{a.dim}}">$ </span>aval secrets request STRIPE_SECRET_KEY \
+      "para la API de pruebas de Stripe"
+
+  <span style="color:{{a.dim}}">Esperando el valor · 6 min</span>
+<span style="background:{{a.cur}};color:{{t.panel}}"> </span></pre>
+  <div role="status" style="position:absolute;left:12px;right:12px;bottom:12px;height:28px;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:8px;border:1px solid {{t.warnBd}};background:{{t.warnBg}};color:{{t.warn}};font-size:12px;line-height:16px"><svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg><span>Te espera: necesita un secreto · <span style="font-family:'JetBrains Mono', monospace;">STRIPE_SECRET_KEY</span></span></div>
+</section>
+  </div>
+  <div role="dialog" aria-label="Decisiones pendientes" class="av-pop" style="position:absolute;left:744px;top:40px;width:380px;box-sizing:border-box;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:{{t.dlgShadow}};overflow:hidden;z-index:5">
+  <div style="height:40px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px"><span style="font-size:13px;line-height:20px;font-weight:600">Decisiones pendientes</span><span style="flex:1"></span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.warn}}">{{count}} pendientes</span></div>
+  <div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+      <button type="button" class="av-b {{r.cls}}" onClick="{{r.pick}}" aria-label="{{r.aria}}" style="width:100%;height:56px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:10px;background:{{r.bg}};border-top:1px solid {{t.border}}">
+  <span style="display:inline-flex;width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="waiting" size="sm" hint-size="22px,18px"></dc-import></span>
+  <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+    <span style="display:flex;align-items:baseline;gap:8px;white-space:nowrap"><span style="font-size:13px;line-height:18px;font-weight:600">{{r.agent}}</span><span style="font-size:12px;line-height:16px;color:{{t.muted}}">{{r.kind}}</span></span>
+    <span style="font-size:12px;line-height:16px;color:{{t.muted}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.ctx}}</span>
+  </span>
+  <span style="width:72px;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span style="font-family:'JetBrains Mono', monospace;font-size:12px;line-height:16px;color:{{r.timeC}}">{{r.time}}</span><span style="font-size:11px;line-height:14px;color:{{t.muted}}">{{r.sub}}</span></span>
+  <svg  viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+    </sc-for>
+  </div>
+  <div style="height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px;border-top:1px solid {{t.border}};font-size:11px;line-height:16px;color:{{t.muted}}"><kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;background:{{t.sel}};color:{{t.muted}};flex:none">⌘J</kbd><span>siguiente</span><span style="flex:1"></span><span>{{foot}}</span></div>
+</div>
+  <button type="button" class="av-b" onClick="{{reset}}" style="position:absolute;right:20px;bottom:8px;height:20px;padding:0 6px;border-radius:6px;font-size:12px;line-height:20px;color:{{t.muted}};text-decoration:underline;z-index:6">Repetir</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  // No timers: the countdown is a still frame. Everything moves on a click.
+  start() { return { answer: null, focus: null, gen: 0 }; }
+  cur() { return this.state && this.state.ready ? this.state : { ...this.start(), ready: true }; }
+  act(patch) { this.setState({ ...this.cur(), ...patch, ready: true }); }
+  reset() { const s = this.cur(); this.setState({ ...this.start(), gen: s.gen + 1, ready: true }); }
+  decide(answer) { const s = this.cur(); this.act({ answer, gen: s.gen + 1, focus: s.focus === 'claude' ? null : s.focus }); }
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876', onFail: '#000000', scrim: 'rgba(0,0,0,0.60)', dlgShadow: '0 24px 64px rgba(0,0,0,.5)', cardShadow: '0 12px 32px rgba(0,0,0,.45)' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#e6e6e6', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043', onFail: '#ffffff', scrim: 'rgba(0,0,0,0.32)', dlgShadow: '0 24px 64px rgba(0,0,0,.18)', cardShadow: '0 12px 32px rgba(0,0,0,.14)' }
+    };
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const t = { ...T[th] };
+    const rgb = (h, a) => 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',' + a + ')';
+    const al = th === 'dark' ? 0.12 : 0.10;
+    t.okBg = rgb(t.ok, al); t.failBg = rgb(t.fail, al); t.warnBg = rgb(t.warn, al);
+    t.warnBd = rgb(t.warn, 0.4); t.failBd = rgb(t.fail, 0.35);
+    // Kanagawa ANSI on dark; on light the ANSI colours map to the light state tokens.
+    const A = {
+      dark: { fg: '#dcd7ba', dim: '#a3a3a3', blue: '#7e9cd8', violet: '#957fb8', green: '#98bb6c', yellow: '#e6c384', red: '#e46876', cyan: '#7fb4ca', cur: '#c8c093' },
+      light: { fg: '#000000', dim: '#525252', blue: '#000000', violet: '#000000', green: '#5a7339', yellow: '#77713f', red: '#c34043', cyan: '#525252', cur: '#000000' }
+    };
+    const a = A[th];
+    const s = this.cur();
+    const answered = s.answer !== null;
+    // Oldest first: the secret request (6m), the plan gate (1m), then the guard ask (28 s old, 4:32 left of 5:00).
+    const all = [
+      { id: 'codex', agent: 'codex · web', kind: 'necesita un secreto', ctx: 'STRIPE_SECRET_KEY', time: '6 min', timeC: t.muted, sub: 'sin límite', pane: 'codex' },
+      { id: 'docs', agent: 'claude · docs', kind: 'plan por revisar', ctx: 'El plan cambió desde su deck', time: '1 min', timeC: t.muted, sub: 'sin límite', pane: 'docs' },
+      { id: 'claude', agent: 'claude · api', kind: 'pide permiso', ctx: 'Borrar datos de Docker sin usar', time: '4:32', timeC: t.warn, sub: 'quedan', pane: 'claude' }
+    ].filter((r) => !(answered && r.id === 'claude'));
+    const rows = all.map((r) => ({
+      ...r,
+      aria: r.agent + ', ' + r.kind + ', ' + r.ctx + ', ' + r.time + ' ' + r.sub + '. Ir a su panel',
+      bg: s.focus === r.pane ? t.sel : 'transparent',
+      cls: answered ? (s.gen % 2 ? 'av-appear' : 'av-appear-b') : '',
+      pick: () => this.act({ focus: r.pane })
+    }));
+    const ring = '0 0 0 2px ' + t.fg;
+    const L = s.focus === 'claude', R = s.focus === 'codex';
+    const rc = { once: ['Permitido una vez', true], always: ['Permitido siempre', true], deny: ['No permitido', false] }[s.answer] || ['', true];
+    const labelFor = { codex: 'codex · web', docs: 'claude · docs (otra pestaña)', claude: 'claude · api' };
+    return {
+      t, th, a, rows,
+      count: rows.length,
+      answered, showCard: !answered,
+      rcpt: { label: rc[0], ok: rc[1], no: !rc[1] },
+      ledState: !answered ? 'waiting' : s.answer === 'deny' ? 'thinking' : 'tool',
+      composerOp: answered ? 1 : 0.55,
+      placeholder: answered ? 'Escribe al agente. @ añade un archivo, / ejecuta un comando' : 'Responde a la pregunta de arriba para seguir',
+      leftBd: L ? t.fg : t.border, leftRing: L ? ring : 'none', leftCur: L ? 'true' : 'false',
+      rightBd: R ? t.fg : t.border, rightRing: R ? ring : 'none', rightCur: R ? 'true' : 'false',
+      foot: s.focus ? 'Viendo: ' + labelFor[s.focus] : 'Pulsa una para ir a ella',
+      once: () => this.decide('once'), always: () => this.decide('always'), deny: () => this.decide('deny'),
+      reset: () => this.reset()
+    };
+  }
+}
+</script>
+</body>
+</html>

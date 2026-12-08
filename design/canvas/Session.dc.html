@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Conversación con el agente</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes av-wave{0%,100%{opacity:.25}35%{opacity:1}}
+@keyframes av-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes av-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes av-fill{0%,8%{opacity:.18}20%,80%{opacity:1}92%,100%{opacity:.18}}
+@keyframes av-shimmer{0%{background-position:130% 0}100%{background-position:-30% 0}}
+@keyframes av-appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes av-pop{0%{opacity:0;transform:translateY(12px)}70%{opacity:1;transform:translateY(-.4px)}100%{opacity:1;transform:none}}
+@keyframes av-spin{to{transform:rotate(360deg)}}
+@keyframes av-orbit{to{transform:rotate(360deg)}}
+@keyframes av-sweep{0%{background-position:0 120%}100%{background-position:0 -120%}}
+@keyframes av-attn{0%{box-shadow:0 0 0 0 rgba(230,195,132,.40)}100%{box-shadow:0 0 0 10px rgba(230,195,132,0)}}
+.av-appear{animation:av-appear 220ms cubic-bezier(.22,1,.36,1) both}
+.av-pop{animation:av-pop 340ms cubic-bezier(.34,1.3,.64,1) both}
+.av-spin{animation:av-spin 800ms linear infinite;transform-origin:50% 50%}
+.av-blink{animation:av-blink 1s steps(1,end) infinite}
+.av-pulse{animation:av-pulse 1.4s ease-in-out infinite}
+.av-attn{animation:av-pop 340ms cubic-bezier(.34,1.3,.64,1) both,av-attn 1.2s ease-out 340ms 2}
+.av-shimmer{font-weight:500;background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 40%,var(--fg) 50%,var(--muted) 60%,var(--muted) 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:av-shimmer 2s linear infinite}
+.av-sweep{background-size:100% 45%;background-repeat:no-repeat;animation:av-sweep 3.6s linear infinite;-webkit-mask-image:radial-gradient(circle,#000 1.1px,transparent 1.7px);mask-image:radial-gradient(circle,#000 1.1px,transparent 1.7px);-webkit-mask-size:12px 12px;mask-size:12px 12px}
+.av-line{transition:opacity 500ms ease-out}
+.av-b{border:0;background:transparent;color:inherit;font:inherit;padding:0;margin:0;cursor:pointer;text-align:left}
+.av-b:focus-visible,.av-a:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.av-h:hover{background:var(--hover)!important}
+.av-ans .av-actions{opacity:0;transition:opacity 150ms}
+.av-ans:hover .av-actions,.av-ans:focus-within .av-actions{opacity:1}
+.av-kbd{font-family:'JetBrains Mono',monospace;font-size:11px;line-height:16px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;background:rgba(128,128,128,.22);flex:none}
+@media (prefers-reduced-motion:reduce){.av-m,.av-appear,.av-pop,.av-spin,.av-blink,.av-attn,.av-pulse,.av-shimmer,.av-sweep{animation:none!important}.av-line{transition:none}}
+</style>
+</helmet>
+<div style="width:1280px;height:820px;display:flex;flex-direction:column;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;overflow:hidden;--fg:{{t.fg}};--muted:{{t.muted}};--hover:{{t.hover}}">
+  <div style="height:36px;flex:none"><dc-import name="TitleBar" theme="{{th}}" tab="0" bell="3" core="ok" bell-open="false" right-open="false" hint-size="1280px,36px"></dc-import></div>
+  <div style="height:784px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none"><dc-import name="Sidebar" theme="{{th}}" active="main" hint-size="260px,772px"></dc-import></div>
+    <div style="width:1002px;height:772px;flex:none;display:flex;flex-direction:column;gap:6px">
+      <section aria-label="Conversación con el agente" style="width:1002px;height:{{paneH}}px;flex:none;box-sizing:border-box;position:relative;display:flex;flex-direction:column;background:{{t.panel}};border:1px solid {{t.border}};border-radius:12px;overflow:hidden">
+
+        <header style="height:44px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid {{t.border}}">
+          <div style="width:33px;height:27px;flex:none"><dc-import name="Led" theme="{{th}}" state="{{ledState}}" size="md" hint-size="33px,27px"></dc-import></div>
+          <h1 style="margin:0;font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{title}}</h1>
+          <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;border:1px solid {{t.border}};flex:none">
+            <span style="display:inline-flex;width:14px;height:14px;flex:none"><dc-import name="Brand" brand="claude" size="14" theme="{{th}}" hint-size="14px,14px"></dc-import></span>
+            <span style="font-size:12px;font-weight:500">Claude Code</span>
+          </span>
+          <div style="flex:1"></div>
+          <a class="av-a av-h" href="Review.dc.html" style="height:28px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;color:{{changesColor}};text-decoration:none;font-size:13px;flex:none">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.fileDiff}}"></path></svg>
+            <span>Cambios</span>
+            <sc-if value="{{hasChanges}}" hint-placeholder-val="{{ true }}"><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.ok}}">+{{plus}}</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.fail}}">−{{minus}}</span></sc-if>
+          </a>
+          <button type="button" class="av-b av-h" onClick="{{toggleShell}}" aria-pressed="{{shell}}" style="height:28px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;font-size:13px;flex:none;background:{{shellBtnBg}}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.squareTerminal}}"></path></svg>
+            <span>Terminal</span><span class="av-kbd" style="color:{{t.muted}}">⌃`</span>
+          </button>
+          <button type="button" class="av-b av-h" aria-label="Más" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;flex:none;color:{{t.muted}}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.ellipsis}}"></path></svg>
+          </button>
+        </header>
+
+        <sc-if value="{{isNew}}" hint-placeholder-val="{{ false }}">
+          <div style="flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding-bottom:12px">
+            <div class="av-appear" style="width:88px;height:72px"><dc-import name="Led" theme="{{th}}" state="idle" size="lg" hint-size="88px,72px"></dc-import></div>
+            <h2 style="margin:8px 0 0;font-size:20px;line-height:28px;font-weight:600">¿En qué trabajamos?</h2>
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px;line-height:20px;color:{{t.muted}}">
+              <span>Claude Code en</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px">~/code/aval</span><span>en la rama</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 6px;border-radius:6px;background:{{t.sel}}"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="git" size="12" theme="{{th}}" hint-size="12px,12px"></dc-import></span><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.fg}}">main</span></span>
+            </div>
+            <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Sus comandos se abren en una terminal real de la que puedes tomar el control.</p>
+            <div style="width:480px;display:flex;flex-direction:column;gap:6px;margin-top:10px">
+              <sc-for list="{{suggestions}}" as="g" hint-placeholder-count="3">
+                <button type="button" class="av-b av-h av-appear" style="height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:10px;border:1px solid {{t.border}};font-size:13px;animation-delay:{{g.delay}}ms">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}};flex:none"><path d="{{g.icon}}"></path></svg>
+                  <span style="flex:1">{{g.text}}</span>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}};flex:none"><path d="{{ic.arrowRight}}"></path></svg>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{hasTranscript}}" hint-placeholder-val="{{ true }}">
+          <div style="flex:1;min-height:0;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:center">
+            <sc-if value="{{sweep}}" hint-placeholder-val="{{ false }}">
+              <div aria-hidden="true" style="position:absolute;left:24px;top:24px;bottom:16px;width:112px;background-image:radial-gradient(circle, {{dotDim}} 1.1px, transparent 1.7px);background-size:12px 12px"></div>
+              <div aria-hidden="true" class="av-sweep av-m" style="position:absolute;left:24px;top:24px;bottom:16px;width:112px;background-image:linear-gradient(to top, transparent 0%, {{dotLit}} 50%, transparent 100%)"></div>
+              <div aria-hidden="true" style="position:absolute;right:30px;top:24px;bottom:16px;width:112px;background-image:radial-gradient(circle, {{dotDim}} 1.1px, transparent 1.7px);background-size:12px 12px"></div>
+              <div aria-hidden="true" class="av-sweep av-m" style="position:absolute;right:30px;top:24px;bottom:16px;width:112px;background-image:linear-gradient(to top, transparent 0%, {{dotLit}} 50%, transparent 100%);animation-delay:-1.2s"></div>
+            </sc-if>
+
+            <div role="log" aria-label="Conversación" style="width:680px;flex:none;box-sizing:border-box;padding:56px 0 16px;display:flex;flex-direction:column;gap:16px;position:relative">
+
+              <div style="display:flex;flex-direction:column;align-items:flex-end">
+                <div style="max-width:560px;box-sizing:border-box;padding:10px 14px;border-radius:16px 16px 6px 16px;background:{{t.raised}};border:1px solid {{t.border}};font-size:14px;line-height:22px">¿Dónde se reconecta la app de escritorio con aval?</div>
+              </div>
+              <div style="height:28px;display:flex;align-items:center;gap:8px;font-size:13px;color:{{t.muted}}">
+                <span style="display:flex;align-items:center">
+                  <span style="width:20px;height:20px;border-radius:999px;background:{{t.panel}};display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.search}}"></path></svg></span>
+                  <span style="width:20px;height:20px;margin-left:-4px;border-radius:999px;background:{{t.panel}};display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.fileText}}"></path></svg></span>
+                </span>
+                <span>Buscó 2 veces · Leyó 1 archivo</span>
+                <span style="font-family:'JetBrains Mono', monospace;font-size:12px">9 s</span>
+              </div>
+              <p style="margin:0;font-size:14px;line-height:22px">En <code style="font-family:'JetBrains Mono', monospace;font-size:13px;background:{{t.sel}};border-radius:4px;padding:0 4px">crates/app/src/core_link.rs</code>. <code style="font-family:'JetBrains Mono', monospace;font-size:13px;background:{{t.sel}};border-radius:4px;padding:0 4px">CoreLink::run</code> reintenta al instante en un bucle cerrado: si aval no responde, recibe un intento de conexión nuevo cada pocos milisegundos.</p>
+
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+                <div style="max-width:560px;box-sizing:border-box;padding:10px 14px;border-radius:16px 16px 6px 16px;background:{{t.raised}};border:1px solid {{t.border}};font-size:14px;line-height:22px">Añade un backoff exponencial a la reconexión con aval: empieza en 250 ms, dobla en cada intento, con tope de 8 s, y reinicia tras un handshake limpio. Pruébalo con un reloj falso.</div>
+                <div style="display:flex;gap:6px">
+                  <span style="height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:6px;background:{{t.sel}};font-family:'JetBrains Mono', monospace;font-size:12px">@ crates/protocol</span>
+                  <span style="height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:6px;background:{{t.sel}};font-family:'JetBrains Mono', monospace;font-size:12px">@ crates/app/src/core_link.rs</span>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:4px">
+                <sc-if value="{{thoughtLive}}" hint-placeholder-val="{{ false }}">
+                  <div style="height:28px;display:flex;align-items:center;gap:8px;font-size:13px">
+                    <span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="thinking" size="sm" hint-size="22px,18px"></dc-import></span>
+                    <span class="av-shimmer av-m">Pensando</span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{thoughtDone}}" hint-placeholder-val="{{ true }}">
+                  <button type="button" class="av-b av-h" onClick="{{toggleThought}}" aria-expanded="{{thoughtOpen}}" style="height:28px;width:calc(100% + 20px);margin:0 -10px;padding:0 10px;box-sizing:border-box;border-radius:6px;display:flex;align-items:center;gap:8px;color:{{t.muted}}">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.sparkle}}"></path></svg>
+                    <span style="font-size:13px;font-style:italic">Pensó</span>
+                    <span style="font-family:'JetBrains Mono', monospace;font-size:12px">2 s</span>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{thoughtChev}}"></path></svg>
+                  </button>
+                </sc-if>
+                <sc-if value="{{thoughtOpen}}" hint-placeholder-val="{{ false }}">
+                  <p style="margin:0 0 0 6px;padding-left:12px;border-left:1px solid {{t.border}};font-size:13px;line-height:20px;font-style:italic;color:{{t.muted}}">{{thoughtText}}<sc-if value="{{thoughtLive}}" hint-placeholder-val="{{ false }}"><span class="av-blink av-m" style="display:inline-block;width:2px;height:14px;margin-left:2px;vertical-align:-2px;background:{{t.muted}}"></span></sc-if></p>
+                </sc-if>
+              </div>
+
+              <sc-if value="{{showRun}}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;flex-direction:column;gap:2px">
+                  <sc-if value="{{grouped}}" hint-placeholder-val="{{ false }}">
+                    <button type="button" class="av-b av-h av-appear" onClick="{{toggleGroup}}" aria-expanded="{{groupOpen}}" style="height:28px;width:calc(100% + 20px);margin:0 -10px;padding:0 10px;box-sizing:border-box;border-radius:6px;display:flex;align-items:center;gap:8px;color:{{t.muted}}">
+                      <span style="display:flex;align-items:center;flex:none">
+                        <sc-for list="{{groupIcons}}" as="gi" hint-placeholder-count="4">
+                          <span style="width:20px;height:20px;margin-left:{{gi.ml}}px;border-radius:999px;background:{{t.panel}};display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{gi.d}}"></path></svg></span>
+                        </sc-for>
+                      </span>
+                      <span style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{groupText}}</span>
+                      <span style="font-family:'JetBrains Mono', monospace;font-size:12px;flex:none">38 s</span>
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{groupChev}}"></path></svg>
+                    </button>
+                  </sc-if>
+                  <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+                    <div class="av-appear" style="padding-left:{{s.indent}}px;margin:{{s.my}}px 0">
+                      <div style="margin:0 -11px;border-radius:10px;border:1px solid {{s.cardBorder}};overflow:hidden">
+                        <div style="height:{{s.rowH}}px;display:flex;align-items:center;gap:6px;padding-right:{{s.padR}}px;background:{{s.rowBg}}">
+                          <button type="button" class="av-b av-h" onClick="{{s.toggle}}" aria-expanded="{{s.open}}" style="flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:8px;padding:0 10px">
+                            <sc-if value="{{s.spin}}" hint-placeholder-val="{{ false }}"><svg class="av-spin av-m" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="En curso" role="img" style="flex:none;color:{{t.fg}}"><path d="{{ic.loader}}"></path></svg></sc-if>
+                            <sc-if value="{{s.pending}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Te espera" role="img" style="flex:none;color:{{t.warn}}"><path d="{{ic.hourglass}}"></path></svg></sc-if>
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="{{s.icon}}"></path></svg>
+                            <span style="font-size:13px;line-height:20px;flex:none">{{s.title}}</span>
+                            <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{s.subjColor}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1">{{s.subj}}</span>
+                            <sc-for list="{{s.metas}}" as="m" hint-placeholder-count="1"><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{m.c}};flex:none">{{m.s}}</span></sc-for>
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{t.muted}}"><path d="{{s.chev}}"></path></svg>
+                          </button>
+                          <sc-if value="{{s.paneBtn}}" hint-placeholder-val="{{ false }}">
+                            <button type="button" class="av-b av-h" onClick="{{openShell}}" style="height:28px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;font-size:12px;flex:none">
+                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.externalLink}}"></path></svg>Abrir en la terminal
+                            </button>
+                          </sc-if>
+                        </div>
+
+                        <sc-if value="{{s.showDiff}}" hint-placeholder-val="{{ false }}">
+                          <div style="position:relative;border-top:1px solid {{t.border}};padding:6px 0;font-family:'JetBrains Mono', monospace;font-size:12px;line-height:18px">
+                            <sc-for list="{{s.diff}}" as="l" hint-placeholder-count="12">
+                              <div style="display:flex;background:{{l.bg}}"><span style="width:32px;box-sizing:border-box;padding-right:8px;text-align:right;color:{{t.muted}};flex:none">{{l.n}}</span><span style="width:16px;color:{{l.sc}};flex:none">{{l.sign}}</span><span style="white-space:pre">{{l.s}}</span></div>
+                            </sc-for>
+                            <div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:28px;height:36px;background:linear-gradient({{panelClear}}, {{t.panel}})"></div>
+                            <div style="height:22px;display:flex;align-items:center;padding-left:48px;font-family:Inter, system-ui, sans-serif;font-size:12px;color:{{t.muted}}">{{s.more}}</div>
+                          </div>
+                        </sc-if>
+
+                        <sc-if value="{{s.showExec}}" hint-placeholder-val="{{ false }}">
+                          <div role="log" aria-label="Salida de la terminal: cargo test -p protocol" style="height:162px;box-sizing:border-box;padding:8px 12px;background:{{termBg}};border-top:1px solid {{t.border}};font-family:'JetBrains Mono', monospace;font-size:12px;line-height:18px;color:{{a.fg}};display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden">
+                            <sc-for list="{{termTail}}" as="ln" hint-placeholder-count="8">
+                              <div style="height:18px;white-space:pre;flex:none"><sc-for list="{{ln.segs}}" as="g" hint-placeholder-count="2"><span style="color:{{g.c}}">{{g.s}}</span></sc-for><sc-if value="{{ln.cursor}}" hint-placeholder-val="{{ false }}"><span class="av-blink av-m" style="display:inline-block;width:7px;height:14px;vertical-align:-2px;background:{{a.cur}}"></span></sc-if></div>
+                            </sc-for>
+                          </div>
+                          <div style="height:28px;display:flex;align-items:center;gap:8px;padding:0 10px;border-top:1px solid {{t.border}};font-size:12px">
+                            <sc-if value="{{runLive}}" hint-placeholder-val="{{ true }}">
+                              <svg class="av-spin av-m" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.loader}}"></path></svg>
+                              <span>Trabajando</span>
+                            </sc-if>
+                            <sc-if value="{{runDone}}" hint-placeholder-val="{{ false }}">
+                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.ok}}"><path d="{{ic.check}}"></path></svg>
+                              <span>Terminado</span>
+                            </sc-if>
+                            <span style="font-family:'JetBrains Mono', monospace;color:{{t.muted}}">{{runMeta}}</span>
+                            <span style="flex:1"></span>
+                            <span style="color:{{t.muted}}">Se ejecuta en una terminal real que puedes abrir</span>
+                          </div>
+                        </sc-if>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+                <div class="av-appear" style="height:28px;display:flex;align-items:center;gap:8px;font-size:13px;color:{{t.muted}}">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.circleStop}}"></path></svg>
+                  <span>No lo permitiste</span><span style="font-family:'JetBrains Mono', monospace;font-size:12px">cargo test -p protocol</span>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{showAnswer}}" hint-placeholder-val="{{ true }}">
+                <div class="av-ans" style="position:relative;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:22px">
+                  <div aria-hidden="true" class="av-line" style="position:absolute;left:-14px;top:3px;bottom:3px;width:2px;border-radius:1px;background:{{t.strong}};opacity:{{lineOpacity}}"></div>
+                  <sc-for list="{{blocks}}" as="b" hint-placeholder-count="3">
+                    <sc-if value="{{b.isPara}}" hint-placeholder-val="{{ true }}">
+                      <p style="margin:0"><sc-for list="{{b.segs}}" as="g" hint-placeholder-count="3"><sc-if value="{{g.code}}" hint-placeholder-val="{{ false }}"><code style="font-family:'JetBrains Mono', monospace;font-size:13px;background:{{t.sel}};border-radius:4px;padding:0 4px">{{g.s}}</code></sc-if><sc-if value="{{g.text}}" hint-placeholder-val="{{ true }}">{{g.s}}</sc-if></sc-for></p>
+                    </sc-if>
+                    <sc-if value="{{b.isLive}}" hint-placeholder-val="{{ false }}">
+                      <p style="margin:0;white-space:pre-wrap">{{b.text}}<span class="av-blink av-m" style="display:inline-block;width:2px;height:16px;margin-left:2px;vertical-align:-3px;background:{{t.fg}}"></span></p>
+                    </sc-if>
+                    <sc-if value="{{b.isCode}}" hint-placeholder-val="{{ false }}">
+                      <div class="av-appear" style="border:1px solid {{t.border}};border-radius:10px;overflow:hidden">
+                        <div style="height:32px;display:flex;align-items:center;gap:8px;padding:0 6px 0 10px;border-bottom:1px solid {{t.border}}">
+                          <span style="height:20px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:999px;background:{{t.sel}};font-size:12px"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="rust" size="12" theme="{{th}}" hint-size="12px,12px"></dc-import></span>Rust</span>
+                          <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}};flex:1">crates/protocol/src/backoff.rs</span>
+                          <button type="button" class="av-b av-h" aria-label="Copiar código" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.copy}}"></path></svg></button>
+                        </div>
+                        <div style="padding:10px 14px;background:{{t.raised}};font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;color:{{a.fg}}">
+                          <sc-for list="{{b.lines}}" as="cl" hint-placeholder-count="5"><div style="white-space:pre;min-height:20px"><sc-for list="{{cl.segs}}" as="g" hint-placeholder-count="3"><span style="color:{{g.c}}">{{g.s}}</span></sc-for></div></sc-for>
+                        </div>
+                      </div>
+                    </sc-if>
+                  </sc-for>
+                  <sc-if value="{{answerDone}}" hint-placeholder-val="{{ true }}">
+                    <div class="av-actions" style="display:flex;gap:4px;margin:-4px 0 0 -8px">
+                      <button type="button" class="av-b av-h" style="height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;font-size:12px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.copy}}"></path></svg>Copiar</button>
+                      <button type="button" class="av-b av-h" style="height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;font-size:12px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.gitFork}}"></path></svg>Bifurcar desde aquí</button>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{showFooter}}" hint-placeholder-val="{{ true }}">
+                <div class="av-appear" style="height:28px;display:flex;align-items:center;gap:8px;font-size:12px;border-top:1px solid {{t.border}};padding-top:8px">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}}"><path d="{{ic.fileDiff}}"></path></svg>
+                  <span>Cambió 2 archivos</span>
+                  <span style="font-family:'JetBrains Mono', monospace"><span style="color:{{t.ok}}">+82</span> <span style="color:{{t.fail}}">−4</span></span>
+                  <a class="av-a" href="Review.dc.html" style="color:{{t.fg}};font-weight:500;text-decoration:underline;text-underline-offset:3px;text-decoration-color:{{t.strong}}">Revisar</a>
+                  <span style="flex:1"></span>
+                  <span style="font-family:'JetBrains Mono', monospace;color:{{t.muted}}">{{turnMeta}}</span>
+                </div>
+              </sc-if>
+            </div>
+
+            <div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:48px;background:linear-gradient({{t.panel}}, {{panelClear}});pointer-events:none"></div>
+          </div>
+        </sc-if>
+
+        <div style="flex:none;display:flex;justify-content:center;padding-bottom:16px">
+          <div style="width:680px;display:flex;flex-direction:column">
+            <sc-if value="{{askPermission}}" hint-placeholder-val="{{ false }}">
+              <div role="alertdialog" aria-label="Claude Code quiere ejecutar los tests" class="av-attn" style="margin-bottom:10px;box-sizing:border-box;padding:14px;border-radius:14px;border:1px solid {{t.warn}};background:{{warnBg}};display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;align-items:flex-start;gap:10px">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.warn}};flex:none;margin-top:2px"><path d="{{ic.shield}}"></path></svg>
+                  <div style="display:flex;flex-direction:column;gap:2px">
+                    <span style="font-size:14px;line-height:20px;font-weight:600">Claude Code quiere ejecutar los tests</span>
+                    <span style="font-size:12px;line-height:16px;color:{{t.muted}}"><span style="color:{{t.fg}};font-weight:500">Por qué:</span> para comprobar que funcionan las nuevas esperas de reconexión.</span>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:11px;line-height:16px;font-weight:500;color:{{t.muted}}">Lo que hará</span><div style="box-sizing:border-box;padding:8px 10px;border-radius:8px;background:{{t.panel}};border:1px solid {{t.border}};font-family:'JetBrains Mono', monospace;font-size:13px;line-height:20px;display:flex;gap:12px"><span style="flex:1"><span style="color:{{t.muted}}">$ </span>cargo test -p protocol</span><span style="font-size:12px;color:{{t.muted}}">en ~/code/aval</span></div></div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <button type="button" class="av-b" onClick="{{allowOnce}}" style="height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-radius:8px;background:{{t.fg}};color:{{t.win}};font-size:13px;font-weight:500">Permitir<span class="av-kbd">1</span></button>
+                  <button type="button" class="av-b av-h" onClick="{{allowAlways}}" style="height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-radius:8px;border:1px solid {{t.strong}};box-sizing:border-box;font-size:13px">Permitir siempre en esta carpeta<span class="av-kbd">2</span></button>
+                  <button type="button" class="av-b av-h" onClick="{{deny}}" style="height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-radius:8px;font-size:13px">No permitir<span class="av-kbd">3</span></button>
+                </div>
+              </div>
+            </sc-if>
+
+            <div style="height:24px;margin-bottom:4px;display:flex;align-items:center;gap:8px;font-size:12px;color:{{t.muted}}">
+              <sc-if value="{{actWorking}}" hint-placeholder-val="{{ false }}">
+                <span style="font-family:'JetBrains Mono', monospace">{{clock}}</span>
+                <span style="width:1px;height:12px;background:{{t.border}}"></span>
+                <span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="{{ledState}}" size="sm" hint-size="22px,18px"></dc-import></span>
+                <span class="av-shimmer av-m">{{actVerb}}</span>
+                <span style="font-family:'JetBrains Mono', monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1">{{actTool}}</span>
+                <span class="av-kbd">esc</span><span>para detener</span>
+              </sc-if>
+              <sc-if value="{{actWaiting}}" hint-placeholder-val="{{ false }}">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.warn}}"><path d="{{ic.shield}}"></path></svg>
+                <span style="color:{{t.fg}}">Te espera</span>
+                <span style="flex:1"></span>
+                <span>Pulsa 1, 2 o 3</span>
+              </sc-if>
+              <sc-if value="{{actReplay}}" hint-placeholder-val="{{ false }}">
+                <span style="flex:1"></span>
+                <button type="button" class="av-b av-h" onClick="{{replay}}" style="height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border-radius:999px;border:1px dashed {{t.strong}};box-sizing:border-box;font-size:12px;color:{{t.muted}}">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.refreshCw}}"></path></svg>Repetir la demo
+                </button>
+              </sc-if>
+            </div>
+
+            <div style="width:680px;height:112px;flex:none"><dc-import name="Composer" theme="{{th}}" state="{{composerState}}" hint-size="680px,112px"></dc-import></div>
+          </div>
+        </div>
+
+        <sc-if value="{{hasTranscript}}" hint-placeholder-val="{{ true }}">
+          <div aria-hidden="true" style="position:absolute;right:0;top:44px;bottom:156px;width:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+            <span style="width:2px;height:10px;border-radius:1px;background:{{t.border}}"></span>
+            <span style="width:2px;height:10px;border-radius:1px;background:{{t.fg}}"></span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showPlan}}" hint-placeholder-val="{{ true }}">
+          <div style="position:absolute;top:56px;right:30px;display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+            <button type="button" class="av-b av-h av-appear" onClick="{{togglePlan}}" aria-expanded="{{planOpen}}" aria-label="Plan, {{planDone}} de 3 hechos" style="height:36px;box-sizing:border-box;border-radius:18px;background:{{t.raised}};border:1px solid {{t.border}};padding:0 14px 0 12px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 18px {{shadow}}">
+              <span aria-hidden="true" style="display:flex;align-items:flex-end;gap:2px;height:12px">
+                <sc-for list="{{planBars}}" as="pb" hint-placeholder-count="3"><span class="{{pb.cls}}" style="width:3px;height:{{pb.h}}px;border-radius:1px;background:{{pb.c}}"></span></sc-for>
+              </span>
+              <span style="font-size:12px;font-weight:600">Plan</span>
+              <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}}">{{planDone}} / 3</span>
+            </button>
+            <sc-if value="{{planOpen}}" hint-placeholder-val="{{ false }}">
+              <div role="list" aria-label="Plan" class="av-pop" style="width:320px;box-sizing:border-box;padding:8px 12px;border-radius:12px;background:{{t.raised}};border:1px solid {{t.border}};box-shadow:0 10px 28px {{shadow}}">
+                <sc-for list="{{plan}}" as="p" hint-placeholder-count="3">
+                  <div role="listitem" style="min-height:26px;display:flex;align-items:center;gap:8px">
+                    <sc-if value="{{p.done}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Hecho" role="img" style="flex:none;color:{{t.ok}}"><path d="{{ic.check}}"></path></svg></sc-if>
+                    <sc-if value="{{p.active}}" hint-placeholder-val="{{ true }}"><svg class="av-spin av-m" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="En curso" role="img" style="flex:none"><path d="{{ic.loader}}"></path></svg></sc-if>
+                    <sc-if value="{{p.todo}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Pendiente" role="img" style="flex:none;color:{{t.muted}}"><path d="{{ic.circle}}"></path></svg></sc-if>
+                    <span style="font-size:13px;line-height:18px;flex:1;color:{{p.c}};font-weight:{{p.w}}">{{p.text}}</span>
+                    <sc-if value="{{p.high}}" hint-placeholder-val="{{ false }}"><span style="font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">alta</span></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </section>
+
+      <sc-if value="{{shell}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Terminal: cargo test -p protocol" class="av-appear" style="width:1002px;height:330px;flex:none;box-sizing:border-box;border-radius:12px;border:1px solid {{t.strong}};background:{{t.panel}};overflow:hidden;display:flex;flex-direction:column">
+          <div style="height:32px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-bottom:1px solid {{t.border}};font-size:12px">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}}"><path d="{{ic.squareTerminal}}"></path></svg>
+            <span style="font-family:'JetBrains Mono', monospace">cargo test -p protocol</span>
+            <span style="color:{{t.muted}}">la abrió el agente · ~/code/aval · escribe para tomar el control</span>
+            <span style="flex:1"></span>
+            <button type="button" class="av-b av-h" onClick="{{closeShell}}" style="height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.undo2}}"></path></svg>Volver a la tarjeta</button>
+            <button type="button" class="av-b av-h" onClick="{{closeShell}}" aria-label="Cerrar la terminal" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.x}}"></path></svg></button>
+          </div>
+          <div role="log" aria-label="Salida de la terminal" style="flex:1;min-height:0;box-sizing:border-box;padding:10px 12px;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;color:{{a.fg}};display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden">
+            <sc-for list="{{paneLines}}" as="ln" hint-placeholder-count="14">
+              <div style="height:18px;white-space:pre;flex:none"><sc-for list="{{ln.segs}}" as="g" hint-placeholder-count="2"><span style="color:{{g.c}}">{{g.s}}</span></sc-for><sc-if value="{{ln.cursor}}" hint-placeholder-val="{{ false }}"><span class="av-blink av-m" style="display:inline-block;width:8px;height:15px;vertical-align:-3px;background:{{a.cur}}"></span></sc-if></div>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"scene":{"editor":"enum","options":["play","thinking","working","permission","done","new","shell"],"default":"play"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.reset(); }
+  componentDidUpdate(prev) { if (prev.scene !== this.props.scene) this.reset(); }
+  componentWillUnmount() { this.stop(); }
+
+  scene() {
+    const v = this.props.scene;
+    return ['play', 'thinking', 'working', 'permission', 'done', 'new', 'shell'].includes(v) ? v : 'play';
+  }
+  reset() {
+    this.stop();
+    this.setState({ ...this.preset(this.scene()), ready: true });
+    if (this.scene() === 'play') this.start();
+  }
+  cur() { return this.state && this.state.ready ? this.state : this.preset(this.scene()); }
+  start() { if (!this.timer) this.timer = setInterval(() => this.setState(this.advance(this.cur())), 45); }
+  stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+  act(patch) { this.setState({ ...this.cur(), ...patch, ready: true }); }
+
+  // Scene snapshots. ms counts inside the phase; clock is the turn's wall time.
+  preset(scene) {
+    const D = this.D();
+    const base = { phase: 'thinking', ms: 0, clock: 0, nSteps: 0, decision: null, nLines: 0, nWords: 0, grouped: false, thoughtOpen: true, groupOpen: false, planOpen: false, shell: false, open: {} };
+    const done = { ...base, phase: 'done', nSteps: 4, decision: 'once', nLines: D.term.length, nWords: this.units('once'), grouped: true, thoughtOpen: false, clock: 108000 };
+    if (scene === 'thinking') return { ...base, ms: 1500, clock: 1500 };
+    if (scene === 'working') return { ...base, phase: 'running', nSteps: 4, decision: 'once', ms: 2300, nLines: 10, thoughtOpen: false, clock: 72000 };
+    if (scene === 'permission') return { ...base, phase: 'permission', nSteps: 4, thoughtOpen: false, open: { 3: true }, clock: 64000 };
+    if (scene === 'done') return done;
+    if (scene === 'shell') return { ...done, shell: true };
+    if (scene === 'new') return { ...base, phase: 'new' };
+    return base;
+  }
+
+  // One 45 ms tick of the play timeline (ACP session/update events, replayed).
+  advance(s) {
+    const D = this.D();
+    const n = { ...s, ms: s.ms + 45, clock: s.clock + 45 };
+    if (s.phase === 'thinking') {
+      if (n.ms >= 2400) Object.assign(n, { phase: 'steps', ms: 0, nSteps: 1, thoughtOpen: false });
+    } else if (s.phase === 'steps') {
+      n.nSteps = Math.min(4, 1 + Math.floor(n.ms / 700));
+      if (n.ms >= 2800) Object.assign(n, { phase: 'permission', ms: 0, open: { 3: true } });
+    } else if (s.phase === 'running') {
+      n.nLines = Math.min(D.term.length, 1 + Math.floor(n.ms / 250));
+      if (n.ms >= D.term.length * 250 + 700) Object.assign(n, { phase: 'answer', ms: 0, nWords: 0, grouped: true, open: {} });
+    } else if (s.phase === 'answer') {
+      const total = this.units(s.decision);
+      n.nWords = Math.min(total, 1 + Math.floor(n.ms / 45));
+      if (n.ms >= total * 45 + 400) Object.assign(n, { phase: 'done', ms: 0, nWords: total });
+    } else {
+      this.stop();
+      return s;
+    }
+    if (n.phase === 'permission' || n.phase === 'done') this.stop();
+    return n;
+  }
+
+  answerOf(decision) { return this.D().answer[decision === 'deny' ? 'deny' : 'ok']; }
+  units(decision) { return this.answerOf(decision).reduce((u, b) => u + (b.code ? 10 : b.words.length), 0); }
+
+  D() {
+    if (this._d) return this._d;
+    const para = (...segs) => {
+      const g = segs.map((x) => (typeof x === 'string' ? { s: x, code: false, text: true } : { s: x[0], code: true, text: false }));
+      return { segs: g, words: g.map((x) => (x.code ? '`' + x.s + '`' : x.s)).join('').split(' ') };
+    };
+    const p1 = para('Ahora las reconexiones esperan: 250 ms, el doble en cada intento, con tope de 8 s. Un handshake limpio reinicia la cuenta, así que tras un corte breve vuelve a intentarlo rápido.');
+    const p2 = para('El nuevo tipo ', ['Backoff'], ' está en ', ['crates/protocol/src/backoff.rs'], ' y recibe el reloj como parámetro, así que los tests avanzan el tiempo sin esperar:');
+    const code = { code: true };
+    const okEnd = para('Pasan los 14 tests de protocol. Por ahora el tope es una constante; puedo llevarlo a Ajustes si quieres cambiarlo.');
+    const denyEnd = para('No ejecuté los tests porque no permitiste ', ['cargo test -p protocol'], '. Puedes ejecutarlos tú desde el botón Terminal.');
+    const tests = ['backoff::starts_at_base', 'backoff::doubles_each_try', 'backoff::caps_at_eight_seconds', 'backoff::resets_after_handshake', 'backoff::no_overflow_after_many_tries', 'frame::round_trips_hello', 'frame::rejects_unknown_version', 'frame::splits_partial_reads', 'link::waits_before_reconnect', 'link::handshake_resets_backoff', 'link::gives_up_on_version_mismatch', 'link::keeps_last_frame_on_drop', 'rpc::matches_reply_ids', 'rpc::times_out_after_deadline'];
+    const term = [
+      [['   Compiling', 'green'], [' aval-protocol v0.4.0 (crates/protocol)', 'fg']],
+      [['    Finished', 'green'], [' `test` profile in 2.41 s', 'fg']],
+      [['     Running', 'green'], [' unittests src/lib.rs', 'fg']],
+      [['', 'fg']],
+      [['running 14 tests', 'fg']],
+      ...tests.map((x) => [['test ' + x + ' ... ', 'fg'], ['ok', 'green']]),
+      [['', 'fg']],
+      [['test result: ', 'fg'], ['ok', 'green'], ['. 14 passed; 0 failed; 0 ignored', 'fg']]
+    ];
+    const codeLines = [
+      [['pub fn ', 'violet'], ['next', 'blue'], ['(&mut self) -> ', 'fg'], ['Duration', 'cyan'], [' {', 'fg']],
+      [['    let ', 'violet'], ['d = self.base * ', 'fg'], ['2u32', 'pink'], ['.', 'fg'], ['pow', 'blue'], ['(self.n.', 'fg'], ['min', 'blue'], ['(', 'fg'], ['5', 'pink'], ['));', 'fg']],
+      [['    self.n += ', 'fg'], ['1', 'pink'], [';', 'fg']],
+      [['    d.', 'fg'], ['min', 'blue'], ['(self.cap)', 'fg']],
+      [['}', 'fg']]
+    ];
+    const add = (n, s) => ({ n: String(n), sign: '+', s });
+    const ctx = (n, s) => ({ n: String(n), sign: '', s });
+    const del = (n, s) => ({ n: String(n), sign: '−', s });
+    const diffs = {
+      backoff: { more: '52 líneas más', lines: [
+        add(1, 'use std::time::Duration;'), add(2, ''), add(3, '/// Reconnect delays: 250 ms, doubling, capped.'), add(4, 'pub struct Backoff {'),
+        add(5, '    base: Duration,'), add(6, '    cap: Duration,'), add(7, '    n: u32,'), add(8, '}'), add(9, ''),
+        add(10, 'impl Backoff {'), add(11, '    pub fn new(base: Duration, cap: Duration) -> Self {'), add(12, '        Self { base, cap, n: 0 }')
+      ] },
+      link: { more: '10 líneas más', lines: [
+        ctx(41, '        loop {'), ctx(42, '            match self.connect().await {'),
+        del(43, '                Ok(conn) => return Ok(conn),'), del(44, '                Err(_) => continue,'),
+        add(43, '                Ok(conn) => {'), add(44, '                    self.backoff.reset();'), add(45, '                    return Ok(conn);'), add(46, '                }'),
+        add(47, '                Err(err) => {'), add(48, '                    let wait = self.backoff.next();'), add(49, '                    tracing::warn!(?err, ?wait, "core link down");'), add(50, '                    self.clock.sleep(wait).await;')
+      ] }
+    };
+    const steps = [
+      { kind: 'read', title: 'Lectura', subj: 'crates/app/src/core_link.rs', meta: [['188 líneas', 'muted']] },
+      { kind: 'search', title: 'Búsqueda', subj: '"reconnect" en crates/', meta: [['4 resultados', 'muted']] },
+      { kind: 'edit', title: 'Edición', subj: 'crates/protocol/src/backoff.rs', meta: [['+64', 'ok']], diff: 'backoff' },
+      { kind: 'edit', title: 'Edición', subj: 'crates/app/src/core_link.rs', meta: [['+18', 'ok'], ['−4', 'fail']], diff: 'link' },
+      { kind: 'execute', title: 'Comando', subj: 'cargo test -p protocol', meta: [] }
+    ];
+    const thought = 'El bucle de reconexión de CoreLink::run reintenta al instante, sin espera. Un tipo Backoff pequeño en el crate protocol deja la política fácil de probar: next() devuelve la espera y sube la cuenta, reset() la pone a cero tras un handshake limpio. Hay que inyectar el reloj para que los tests avancen el tiempo sin esperar.';
+    this._d = { term, codeLines, diffs, steps, thought, answer: { ok: [p1, p2, code, okEnd], deny: [p1, p2, code, denyEnd] } };
+    return this._d;
+  }
+
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#e6e6e6', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043' }
+    };
+    // Kanagawa ANSI on dark; on light the ANSI colours map to the light state tokens.
+    const A = {
+      dark: { fg: '#dcd7ba', dim: '#a3a3a3', blue: '#7e9cd8', violet: '#957fb8', green: '#98bb6c', yellow: '#e6c384', pink: '#d27e99', red: '#e46876', cyan: '#7fb4ca', cur: '#c8c093' },
+      light: { fg: '#000000', dim: '#525252', blue: '#000000', violet: '#000000', green: '#5a7339', yellow: '#77713f', pink: '#000000', red: '#c34043', cyan: '#525252', cur: '#000000' }
+    };
+    // Lucide icons flattened to one path each (viewBox 24, stroke 2).
+    const ic = {"search":"M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0","x":"M18 6 6 18M6 6l12 12","chevronDown":"M6 9l6 6 6-6","check":"M20 6 9 17l-5-5","circleStop":"M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M10 9h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1z","fileText":"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8","fileDiff":"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM9 10h6M12 13V7M9 17h6","messageSquare":"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z","shield":"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z","externalLink":"M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6","refreshCw":"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5","hourglass":"M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2","undo2":"M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11","arrowRight":"M5 12h14M12 5l7 7-7 7","sparkle":"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z","chevronUp":"M18 15l-6-6-6 6","squareTerminal":"M7 11l2-2-2-2M11 13h4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z","ellipsis":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","loader":"M21 12a9 9 0 1 1-6.219-8.56","circle":"M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0","copy":"M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2zM4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2","gitFork":"M9 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9M12 12v3"};
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const t = T[th], a = A[th];
+    const rgba = (hex, al) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ',' + al + ')';
+    const tint = th === 'dark' ? 0.12 : 0.1;
+    const D = this.D();
+    const s = this.cur();
+    const ph = s.phase;
+    const isNew = ph === 'new';
+    const denied = s.decision === 'deny';
+    const pastSteps = ['permission', 'running', 'answer', 'done'].includes(ph);
+    const shell = !!s.shell && !isNew;
+    const col = { muted: t.muted, ok: t.ok, fail: t.fail, warn: t.warn, fg: t.fg };
+    const seg = (line) => line.map(([x, c]) => ({ s: x, c: a[c] }));
+    const kindIcon = { read: ic.fileText, search: ic.search, edit: ic.fileDiff, execute: ic.squareTerminal };
+
+    // Tool steps (ACP tool_call / tool_call_update).
+    const nShown = pastSteps ? 4 : s.nSteps;
+    const execVisible = pastSteps && !denied;
+    const running = ph === 'running';
+    const list = [];
+    for (let i = 0; i < nShown; i++) list.push(i);
+    if (execVisible) list.push(4);
+    const showChildren = !s.grouped || s.groupOpen;
+    const steps = !showChildren ? [] : list.map((i) => {
+      const d = D.steps[i];
+      const isExec = i === 4;
+      const live = (!isExec && ph === 'steps' && i === nShown - 1) || (isExec && running);
+      const pending = isExec && ph === 'permission';
+      const userOpen = s.open[i];
+      const open = isExec ? !shell && (userOpen === undefined ? running : userOpen) && !pending : !!d.diff && !!userOpen;
+      let metas = d.meta.map(([x, c]) => ({ s: x, c: col[c] }));
+      if (isExec) {
+        if (pending) metas = [{ s: 'Te espera', c: t.warn }];
+        else if (shell) metas = [{ s: 'en la terminal de abajo', c: t.muted }];
+        else if (open) metas = [{ s: '~/code/aval', c: t.muted }];
+        else metas = [{ s: running ? 'Trabajando' : 'Terminado · 5,3 s', c: t.muted }];
+      }
+      const card = open;
+      const diff = card && d.diff ? D.diffs[d.diff] : null;
+      return {
+        icon: kindIcon[d.kind],
+        title: d.title,
+        subj: d.subj,
+        subjColor: isExec ? t.fg : t.muted,
+        metas,
+        spin: live,
+        pending,
+        open: card,
+        chev: card ? ic.chevronUp : ic.chevronDown,
+        toggle: () => this.act({ open: { ...this.cur().open, [i]: !card } }),
+        indent: s.grouped ? 22 : 0,
+        my: card ? 6 : 0,
+        cardBorder: card ? t.border : 'transparent',
+        rowH: card ? 32 : 28,
+        rowBg: card ? t.raised : 'transparent',
+        padR: card && isExec ? 6 : 0,
+        paneBtn: card && isExec,
+        showDiff: !!diff,
+        diff: diff ? diff.lines.map((l) => ({ ...l, bg: l.sign === '+' ? rgba(t.ok, tint) : l.sign === '−' ? rgba(t.fail, tint) : 'transparent', sc: l.sign === '+' ? t.ok : t.fail })) : [],
+        more: diff ? diff.more : '',
+        showExec: card && isExec
+      };
+    });
+
+    // The embedded terminal (ACP terminal/output): a real PTY the client owns.
+    const nLines = running ? s.nLines : D.term.length;
+    const shown = D.term.slice(0, nLines).map((l) => ({ segs: seg(l), cursor: false }));
+    const termTail = shown.slice(-8);
+    if (running && termTail.length) termTail[termTail.length - 1] = { ...termTail[termTail.length - 1], cursor: true };
+    const ps1 = [{ s: '~/code/aval', c: a.blue }, { s: ' main', c: a.violet }, { s: ' › ', c: a.green }];
+    const cmdLine = { segs: [...ps1, { s: 'cargo test -p protocol', c: a.fg }], cursor: false };
+    // The pane is the same PTY: live output while it runs, then a prompt you can type into.
+    const paneLines = running
+      ? [cmdLine, ...shown.map((l, k) => ({ ...l, cursor: k === shown.length - 1 }))]
+      : [cmdLine, ...shown, { segs: [], cursor: false }, { segs: ps1, cursor: true }];
+
+    // Answer (agent_message_chunk): finished paragraphs as markdown, the live one as text plus caret.
+    const ans = this.answerOf(s.decision);
+    const k = ph === 'done' ? Infinity : ph === 'answer' ? s.nWords : 0;
+    let cum = 0;
+    const blocks = [];
+    ans.forEach((b, bi) => {
+      const u = b.code ? 10 : b.words.length;
+      if (k > cum) {
+        const last = bi === ans.length - 1;
+        if (b.code) {
+          const nl = Math.min(D.codeLines.length, Math.ceil(((k - cum) / u) * D.codeLines.length));
+          blocks.push({ isCode: true, lines: D.codeLines.slice(0, nl).map((l) => ({ segs: seg(l) })) });
+        } else if (k >= cum + u && (!last || ph === 'done')) blocks.push({ isPara: true, segs: b.segs });
+        else blocks.push({ isLive: true, text: b.words.slice(0, k - cum).join(' ') });
+      }
+      cum += u;
+    });
+
+    // Plan (ACP plan entries).
+    const st = (x) => ({ done: x === 2, active: x === 1, todo: x === 0 });
+    let ps = [0, 0, 0];
+    if (ph === 'steps') ps = s.nSteps >= 4 ? [2, 1, 0] : [1, 0, 0];
+    if (ph === 'permission' || ph === 'running') ps = [2, 2, 1];
+    if (ph === 'answer' || ph === 'done') ps = denied ? [2, 2, 0] : [2, 2, 2];
+    const planText = [['Añadir un tipo Backoff con un reloj inyectable', true], ['Usarlo en CoreLink::run y reiniciar tras el handshake', false], ['Probar las esperas con un reloj falso', true]];
+    const plan = planText.map(([text, high], i) => ({ text, high, ...st(ps[i]), c: ps[i] === 1 ? t.fg : t.muted, w: ps[i] === 1 ? 500 : 400 }));
+    const planBars = ps.map((x, i) => ({ h: [7, 12, 9][i], c: x === 2 ? t.ok : x === 1 ? t.fg : t.border, cls: x === 1 ? 'av-pulse av-m' : '' }));
+
+    const working = ['thinking', 'steps', 'running', 'answer'].includes(ph);
+    const sec = Math.floor(s.clock / 1000);
+    const cur = ph === 'steps' ? D.steps[Math.max(0, s.nSteps - 1)] : null;
+    const plus = pastSteps ? 82 : s.nSteps >= 4 ? 64 : 0;
+    const thoughtWords = D.thought.split(' ');
+    const nThought = ph === 'thinking' ? Math.max(1, Math.ceil((s.ms / 2400) * thoughtWords.length)) : thoughtWords.length;
+    const thoughtOpen = ph === 'thinking' || !!s.thoughtOpen;
+
+    return {
+      t, a, th, ic,
+      title: isNew ? 'Conversación nueva' : 'Añadir backoff a la reconexión con aval',
+      isNew,
+      hasTranscript: !isNew,
+      paneH: shell ? 436 : 772,
+      
+      shell,
+      shellBtnBg: shell ? t.sel : 'transparent',
+      toggleShell: () => this.act({ shell: !this.cur().shell }),
+      openShell: () => this.act({ shell: true }),
+      closeShell: () => this.act({ shell: false }),
+      hasChanges: plus > 0,
+      plus,
+      minus: pastSteps ? 4 : 0,
+      changesColor: plus > 0 ? t.fg : t.muted,
+      ledState: { thinking: 'thinking', steps: 'tool', permission: 'waiting', running: 'tool', answer: 'thinking', done: 'done', new: 'idle' }[ph],
+      composerState: isNew || ph === 'done' ? 'idle' : ph === 'permission' ? 'permission' : 'running',
+      sweep: working,
+      dotDim: rgba(t.fg, 0.07),
+      dotLit: rgba(t.fg, 0.55),
+      panelClear: rgba(t.panel, 0),
+      shadow: th === 'dark' ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.08)',
+      warnBg: rgba(t.warn, tint),
+      termBg: th === 'dark' ? '#0b0b0b' : '#ffffff',
+      thoughtLive: ph === 'thinking',
+      thoughtDone: ph !== 'thinking' && !isNew,
+      thoughtOpen,
+      thoughtChev: thoughtOpen ? ic.chevronUp : ic.chevronDown,
+      thoughtText: thoughtWords.slice(0, nThought).join(' '),
+      toggleThought: () => this.act({ thoughtOpen: !this.cur().thoughtOpen }),
+      showRun: nShown > 0,
+      grouped: !!s.grouped,
+      groupOpen: !!s.groupOpen,
+      groupChev: s.groupOpen ? ic.chevronUp : ic.chevronDown,
+      groupText: denied ? 'Leyó 1 archivo · Buscó 1 vez · Editó 2 archivos' : 'Leyó 1 archivo · Buscó 1 vez · Editó 2 archivos · Ejecutó 1 comando',
+      groupIcons: (denied ? ['fileText', 'search', 'fileDiff'] : ['fileText', 'search', 'fileDiff', 'squareTerminal']).map((n, i) => ({ d: ic[n], ml: i ? -4 : 0 })),
+      toggleGroup: () => this.act({ groupOpen: !this.cur().groupOpen }),
+      steps,
+      termTail,
+      paneLines,
+      runLive: running,
+      runDone: !running,
+      runMeta: running ? (s.ms / 1000).toFixed(1).replace('.', ',') + ' s' : '5,3 s',
+      denied: denied && (ph === 'answer' || ph === 'done'),
+      showAnswer: ph === 'answer' || ph === 'done',
+      blocks,
+      lineOpacity: ph === 'answer' ? 1 : 0,
+      answerDone: ph === 'done',
+      showFooter: ph === 'done',
+      turnMeta: (sec >= 60 ? Math.floor(sec / 60) + ' min ' + (sec % 60) + ' s' : sec + ' s') + ' · 0,42 $',
+      askPermission: ph === 'permission',
+      allowOnce: () => this.decide('once'),
+      allowAlways: () => this.decide('always'),
+      deny: () => this.decide('deny'),
+      actWorking: working,
+      actWaiting: ph === 'permission',
+      actReplay: this.scene() === 'play' && ph === 'done',
+      replay: () => { this.stop(); this.setState({ ...this.preset('play'), ready: true }); this.start(); },
+      clock: Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'),
+      actVerb: ph === 'thinking' ? 'Pensando' : ph === 'answer' ? 'Escribiendo' : 'Trabajando',
+      actTool: cur ? cur.title + ' ' + cur.subj : running ? 'cargo test -p protocol' : '',
+      showPlan: !isNew && ph !== 'thinking',
+      planOpen: !!s.planOpen,
+      togglePlan: () => this.act({ planOpen: !this.cur().planOpen }),
+      planDone: ps.filter((x) => x === 2).length,
+      plan,
+      planBars,
+      suggestions: [['messageSquare', 'Explica cómo funciona el handshake con aval'], ['search', 'Encuentra los tests inestables de crates/core'], ['fileText', 'Redacta el ADR 0009 a partir de las issues abiertas']].map(([n, text], i) => ({ icon: ic[n], text, delay: 80 + i * 60 }))
+    };
+  }
+
+  // ACP session/request_permission outcome: allow_once, allow_always or reject_once.
+  decide(kind) {
+    if (this.cur().phase !== 'permission') return;
+    if (kind === 'deny') this.act({ phase: 'answer', decision: 'deny', ms: 0, nWords: 0, grouped: true, open: {} });
+    else this.act({ phase: 'running', decision: kind, ms: 0, nLines: 0, open: {} });
+    this.start();
+  }
+}
+</script>
+</body>
+</html>

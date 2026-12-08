@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>aval hub · skills y herramientas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes av-appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes av-pop{0%{opacity:0;transform:translateY(12px)}70%{opacity:1;transform:translateY(-.4px)}100%{opacity:1;transform:none}}
+@keyframes av-fade{from{opacity:0}to{opacity:1}}
+@keyframes av-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.av-appear{animation:av-appear 220ms cubic-bezier(.22,1,.36,1) both}
+.av-pop{animation:av-pop 340ms cubic-bezier(.34,1.3,.64,1) both}
+.av-fade{animation:av-fade 150ms ease-out both}
+.av-pulse{animation:av-pulse 1.4s ease-in-out infinite}
+.av-b{border:0;background:transparent;color:inherit;font:inherit;padding:0;margin:0;cursor:pointer;text-align:left}
+.av-b:focus-visible,.av-i:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.av-h:hover{background:var(--hover)!important}
+.av-kbd{font-family:'JetBrains Mono',monospace;font-size:11px;line-height:16px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;background:rgba(128,128,128,.22);color:var(--muted);flex:none}
+.av-mono{font-family:'JetBrains Mono',monospace}
+.av-ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (prefers-reduced-motion:reduce){.av-appear,.av-pop,.av-fade,.av-pulse{animation:none!important}}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:820px;overflow:hidden;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;font-size:13px;--fg:{{t.fg}};--muted:{{t.muted}};--hover:{{t.hover}}">
+  <div style="position:absolute;left:0;top:0;width:1280px;height:36px"><dc-import name="TitleBar" theme="{{th}}" tab="0" bell="3" core="ok" bell-open="false" right-open="false" decisions="0" hint-size="1280px,36px"></dc-import></div>
+  <div style="position:absolute;left:6px;top:42px;width:260px;height:772px"><dc-import name="Sidebar" theme="{{th}}" active="main" hint-size="260px,772px"></dc-import></div>
+  <div style="position:absolute;left:272px;top:42px;width:1002px;height:772px;box-sizing:border-box;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}}"></div>
+  <div aria-hidden="true" style="position:absolute;left:0;top:0;width:1280px;height:820px;background:{{t.scrim}}"></div>
+
+  <section role="dialog" aria-modal="true" aria-labelledby="hub-title" aria-label="aval hub" style="position:absolute;left:48px;top:56px;width:1184px;height:744px;border-radius:14px;overflow:hidden;background:{{t.panel}};box-shadow:{{t.shadow}};display:flex;flex-direction:column">
+    <header style="height:52px;flex:none;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid {{t.border}}">
+      <span id="hub-title" style="font-size:15px;line-height:22px;font-weight:600">aval</span>
+      <span style="font-size:12px;color:{{t.muted}}">versión 0.4.2 · aval-desktop</span>
+      <div style="flex:1"></div>
+      <label style="width:260px;height:30px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:6px;border-radius:8px;border:1px solid {{t.border}};background:{{t.raised}};color:{{t.muted}}">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+        <input class="av-i" aria-label="Buscar en aval" placeholder="Buscar en aval" style="flex:1;min-width:0;border:0;outline:0;background:transparent;color:{{t.fg}};font:inherit;font-size:12px">
+        <span class="av-kbd">⌘K</span>
+      </label>
+      <button type="button" class="av-b av-h" aria-label="Cerrar" style="height:30px;box-sizing:border-box;padding:0 6px;display:flex;align-items:center;gap:6px;border-radius:8px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg><span class="av-kbd">esc</span></button>
+    </header>
+    <div style="flex:1;min-height:0;display:flex">
+      <nav aria-label="Secciones de aval hub" style="width:220px;flex:none;box-sizing:border-box;padding:12px 8px;display:flex;flex-direction:column;gap:2px;border-right:1px solid {{t.border}}">
+<div style="padding:12px 8px 4px;font-size:11px;line-height:16px;color:{{t.muted}}">Estado</div><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg><span class="av-ell" style="flex:1">Resumen</span><span style="height:16px;padding:0 6px;display:inline-flex;align-items:center;border-radius:8px;font-size:11px;line-height:16px;font-weight:500;color:{{t.warn}};background:{{t.warnBg}};flex:none">2 por arreglar</span></button><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect width="20" height="5" x="2" y="3" rx="1"></rect><path d="M4 8v11a2 2 0 0 0 2 2h2"></path><path d="M20 8v11a2 2 0 0 1-2 2h-2"></path><path d="m9 15 3-3 3 3"></path><path d="M12 12v9"></path></svg><span class="av-ell" style="flex:1">Copias de seguridad</span></button>
+<div style="padding:12px 8px 4px;font-size:11px;line-height:16px;color:{{t.muted}}">Seguridad</div><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg><span class="av-ell" style="flex:1">Guard</span><span style="height:16px;padding:0 6px;display:inline-flex;align-items:center;border-radius:8px;font-size:11px;line-height:16px;font-weight:500;color:{{t.warn}};background:{{t.warnBg}};flex:none">1 te espera</span></button><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg><span class="av-ell" style="flex:1">Secretos</span><span style="height:16px;padding:0 6px;display:inline-flex;align-items:center;border-radius:8px;font-size:11px;line-height:16px;font-weight:500;color:{{t.warn}};background:{{t.warnBg}};flex:none">1 te espera</span></button>
+<div style="padding:12px 8px 4px;font-size:11px;line-height:16px;color:{{t.muted}}">Contexto</div><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg><span class="av-ell" style="flex:1">Relay</span></button><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"></path><path d="M2 6h4"></path><path d="M2 10h4"></path><path d="M2 14h4"></path><path d="M2 18h4"></path><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"></path></svg><span class="av-ell" style="flex:1">Notes y lecciones</span></button><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12 18V5"></path><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"></path><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"></path><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"></path><path d="M18 18a4 4 0 0 0 2-7.464"></path><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"></path><path d="M6 18a4 4 0 0 1-2-7.464"></path><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"></path></svg><span class="av-ell" style="flex:1">Memoria</span></button><button type="button" class="av-b av-h" aria-current="page" style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.fg}};background:{{t.sel}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12 22v-5"></path><path d="M15 8V2"></path><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"></path><path d="M9 8V2"></path></svg><span class="av-ell" style="flex:1">Skills y herramientas</span></button>
+<div style="padding:12px 8px 4px;font-size:11px;line-height:16px;color:{{t.muted}}">Entrega</div><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M2 3h20"></path><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"></path><path d="m7 21 5-5 5 5"></path></svg><span class="av-ell" style="flex:1">Decks</span><span style="height:16px;padding:0 6px;display:inline-flex;align-items:center;border-radius:8px;font-size:11px;line-height:16px;font-weight:500;color:{{t.warn}};background:{{t.warnBg}};flex:none">1 desfasado</span></button><button type="button" class="av-b av-h"  style="height:32px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500;color:{{t.muted}};background:transparent"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"></path><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"></circle></svg><span class="av-ell" style="flex:1">Versiones</span></button>
+      </nav>
+      <main style="width:964px;height:692px;flex:none;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;overflow:hidden">
+        <div style="flex:none;display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><h1 style="margin:0;font-size:20px;line-height:28px;font-weight:600">Skills y herramientas</h1><p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">{{lede}}</p></div><div role="tablist" aria-label="Skills o herramientas de otras apps" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid {{t.border}};background:{{t.panel}};flex:none">
+  <sc-for list="{{tabs}}" as="b" hint-placeholder-count="2"><button type="button" role="tab" class="av-b" onClick="{{b.click}}" aria-selected="{{b.on}}" style="height:22px;padding:0 10px;border-radius:6px;font-size:12px;white-space:nowrap;background:{{b.bg}};color:{{b.fg}}">{{b.label}}</button></sc-for>
+</div></div>
+        <div style="flex:1;min-height:0;margin-top:16px;display:flex;overflow:hidden">
+<div style="width:620px;flex:none;display:flex;flex-direction:column;gap:8px"><div style="height:32px;flex:none;display:flex;align-items:center;gap:8px">
+  <sc-if value="{{rcpt.show}}" hint-placeholder-val="{{ false }}"><span class="av-appear" role="status" style="height:24px;max-width:100%;box-sizing:border-box;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border-radius:12px;background:{{rcpt.bg}};color:{{rcpt.fg}};font-size:12px;font-weight:500;min-width:0"><span style="display:flex"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="av-ell">{{rcpt.text}}</span></span></sc-if>
+  <sc-if value="{{rcpt.hide}}" hint-placeholder-val="{{ true }}"><span class="av-ell" style="font-size:12px;color:{{t.muted}}">{{hint}}</span></sc-if>
+  <span style="flex:1"></span>
+  <sc-if value="{{isMcp}}" hint-placeholder-val="{{ false }}"><button type="button" class="av-b av-h" onClick="{{probe}}" aria-disabled="{{probed}}" style="height:28px;box-sizing:border-box;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border-radius:8px;border:1px solid {{t.border}};font-size:13px;font-weight:500;white-space:nowrap;flex:none;color:{{probeFg}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg>{{probeLabel}}</button></sc-if>
+</div><div style="display:flex;flex-direction:column"><sc-if value="{{isSkills}}" hint-placeholder-val="{{ true }}">
+  <section aria-label="Skills" style="flex:none;box-sizing:border-box;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};overflow:hidden">
+    <div aria-hidden="true" style="height:28px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:11px;color:{{t.muted}}"><span style="flex:1;min-width:0;">Nombre</span><span style="width:92px;flex:none;">Proyectos</span><span style="width:84px;flex:none;">Estado</span><span style="width:56px;flex:none;">Ocupa</span><span style="width:48px;flex:none;text-align:right">Usos</span><span style="width:8px;flex:none;"></span><span style="width:32px;flex:none;"></span></div>
+    <ul style="margin:0;padding:0;list-style:none">
+      <sc-for list="{{skills}}" as="r" hint-placeholder-count="9">
+      <li style="height:40px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px;border-top:1px solid {{t.border}}">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+        <span class="av-mono av-ell" style="font-size:12px;line-height:16px;color:{{r.nameFg}}">{{r.name}}</span>
+        <span class="av-mono av-ell" style="font-size:11px;line-height:14px;color:{{t.muted}}">{{r.path}}</span>
+      </div>
+      <span style="width:92px;flex:none;font-size:12px;color:{{t.muted}}">{{r.scope}}</span>
+      <span style="width:84px;flex:none"><span style="height:18px;box-sizing:border-box;padding:0 6px;display:inline-flex;align-items:center;border-radius:9px;font-size:11px;white-space:nowrap;color:{{r.stFg}};background:{{r.stBg}};box-shadow:{{r.stRing}}">{{r.state}}</span></span>
+      <span style="width:56px;flex:none;display:flex"><span role="img" aria-label="{{r.sizeLabel}}" title="{{r.sizeLabel}}" style="width:48px;height:6px;border-radius:3px;background:{{t.sel}};display:flex;overflow:hidden"><span style="width:{{r.bar}}px;background:{{r.tokFg}}"></span></span></span>
+      <span class="av-mono" style="width:48px;flex:none;text-align:right;font-size:12px;color:{{r.callFg}}">{{r.calls}}</span>
+      <span style="width:8px;flex:none"></span>
+      <sc-if value="{{r.free}}" hint-placeholder-val="{{ true }}"><button type="button" role="switch" class="av-b" aria-checked="{{r.on}}" aria-label="{{r.name}}" title="{{r.swTitle}}" onClick="{{r.toggle}}" style="position:relative;width:32px;height:18px;flex:none;border-radius:9px;background:{{r.track}}"><span style="position:absolute;top:3px;left:{{r.knob}}px;width:12px;height:12px;border-radius:6px;background:{{r.knobBg}};transition:left 160ms cubic-bezier(.22,1,.36,1)"></span></button></sc-if>
+      <sc-if value="{{r.locked}}" hint-placeholder-val="{{ false }}"><button type="button" class="av-b" onClick="{{r.toggle}}" aria-disabled="true" aria-label="{{r.name}} se gestiona en claude.ai" title="Se gestiona en claude.ai" style="width:32px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:9px;color:{{t.muted}};box-shadow:inset 0 0 0 1px {{t.border}};cursor:not-allowed"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></button></sc-if>
+    </li>
+      </sc-for>
+    </ul>
+    <div style="height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px;border-top:1px solid {{t.border}};background:{{t.panel}};font-size:12px">
+      <span style="flex:1;color:{{t.muted}}">En total ocupan, en cada conversación</span>
+      <span class="av-mono">{{skillPct}}</span><span class="av-mono" style="font-size:11px;color:{{t.muted}}">· {{skillTotal}} tokens</span>
+    </div>
+  </section>
+  <p style="margin:10px 0 0;font-size:12px;line-height:18px;color:{{t.muted}}">Los usos cuentan los últimos 30 días.</p>
+</sc-if><sc-if value="{{isMcp}}" hint-placeholder-val="{{ false }}">
+  <section aria-label="Herramientas de otras apps" style="flex:none;box-sizing:border-box;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};overflow:hidden">
+    <div aria-hidden="true" style="height:28px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:11px;color:{{t.muted}}"><span style="flex:1;min-width:0;">Nombre</span><span style="width:92px;flex:none;">Proyectos</span><span style="width:84px;flex:none;">Se ejecuta</span><span style="width:112px;flex:none;">Ocupa</span><span style="width:44px;flex:none;text-align:right">Usos</span><span style="width:4px;flex:none;"></span><span style="width:32px;flex:none;"></span></div>
+    <ul style="margin:0;padding:0;list-style:none">
+      <sc-for list="{{servers}}" as="r" hint-placeholder-count="8">
+      <li style="height:44px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:8px;border-top:1px solid {{t.border}}">
+      <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px">
+        <sc-if value="{{r.isGithub}}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;width:14px;height:14px;flex:none"><dc-import name="Brand" brand="github" size="14" theme="{{th}}" hint-size="14px,14px"></dc-import></span></sc-if>
+        <sc-if value="{{r.isClaude}}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;width:14px;height:14px;flex:none"><dc-import name="Brand" brand="anthropic" size="14" theme="{{th}}" hint-size="14px,14px"></dc-import></span></sc-if>
+        <span class="av-mono av-ell" style="font-size:12px;line-height:16px;color:{{r.nameFg}}">{{r.name}}</span>
+      </div>
+      <span title="{{r.scopeTitle}}" style="width:92px;flex:none;font-size:12px;color:{{t.muted}}">{{r.scope}}</span>
+      <span style="width:84px;flex:none;font-size:12px;color:{{t.muted}};white-space:nowrap">{{r.runs}}</span>
+      <div style="width:112px;flex:none;display:flex;flex-direction:column">
+        <span class="av-mono av-ell" style="font-size:12px;line-height:16px;color:{{r.costFg}}">{{r.costMain}}</span>
+        <span class="av-ell" title="{{r.costTitle}}" style="font-size:11px;line-height:14px;color:{{t.muted}}">{{r.costSub}}</span>
+      </div>
+      <span class="av-mono" style="width:44px;flex:none;text-align:right;font-size:12px;color:{{r.callFg}}">{{r.calls}}</span>
+      <span style="width:4px;flex:none"></span>
+      <sc-if value="{{r.free}}" hint-placeholder-val="{{ true }}"><button type="button" role="switch" class="av-b" aria-checked="{{r.on}}" aria-label="{{r.name}}" title="{{r.swTitle}}" onClick="{{r.toggle}}" style="position:relative;width:32px;height:18px;flex:none;border-radius:9px;background:{{r.track}}"><span style="position:absolute;top:3px;left:{{r.knob}}px;width:12px;height:12px;border-radius:6px;background:{{r.knobBg}};transition:left 160ms cubic-bezier(.22,1,.36,1)"></span></button></sc-if>
+      <sc-if value="{{r.locked}}" hint-placeholder-val="{{ false }}"><button type="button" class="av-b" onClick="{{r.toggle}}" aria-disabled="true" aria-label="{{r.name}} se gestiona en claude.ai" title="Se gestiona en claude.ai" style="width:32px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:9px;color:{{t.muted}};box-shadow:inset 0 0 0 1px {{t.border}};cursor:not-allowed"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></button></sc-if>
+    </li>
+      </sc-for>
+    </ul>
+  </section>
+  <p style="margin:10px 0 0;font-size:12px;line-height:18px;color:{{t.muted}}">Lo que ocupa es una estimación. Los usos cuentan los últimos 30 días.</p>
+</sc-if></div></div><div style="width:284px;flex:none;margin-left:12px;display:flex;flex-direction:column;gap:8px"><sc-if value="{{isSkills}}" hint-placeholder-val="{{ true }}">
+  <section aria-label="Lo que ocupan las skills" style="box-sizing:border-box;padding:16px;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};height:122px;flex:none;padding:12px 16px;"><div style="height:22px;display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1;min-width:0;font-size:13px;line-height:20px;font-weight:600">Lo que ocupan</h3></div><div style="margin-top:6px;display:flex;align-items:baseline;gap:6px"><span class="av-mono" style="font-size:24px;line-height:32px;font-weight:500">{{skillPct}}</span><span style="font-size:13px;color:{{t.muted}}">de cada conversación</span></div><div style="font-size:12px;line-height:18px;color:{{t.muted}}">Cuentan {{skillLoads}} de 9: la desactivada no.</div><div class="av-mono av-ell" style="font-size:11px;line-height:16px;color:{{t.muted}}">{{skillTotal}} tokens</div></section>
+  <section aria-label="Qué hace el interruptor" style="box-sizing:border-box;padding:16px;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};height:184px;flex:none;padding:12px 16px;"><div style="height:22px;display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1;min-width:0;font-size:13px;line-height:20px;font-weight:600">Qué hace el interruptor</h3></div><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></span><span style="flex:1;min-width:0">Lo anota en tus ajustes de Claude Code.<div class="av-mono av-ell" style="font-size:11px;line-height:16px;color:{{t.muted}}">~/.claude/settings.json</div></span></div>
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span><span style="flex:1;min-width:0">Antes guarda una copia de seguridad.</span></div>
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg></span><span style="flex:1;min-width:0">Si la vuelves a activar, queda como estaba.</span></div>
+  </div></section>
+  <section aria-label="Cómo se calcula" style="box-sizing:border-box;padding:16px;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};flex:1;min-height:0;padding:12px 16px;"><div style="height:22px;display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1;min-width:0;font-size:13px;line-height:20px;font-weight:600">Cómo se calcula</h3></div><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg></span><span style="flex:1;min-width:0">Ocupa: el nombre y la descripción de cada skill. La lista va de mayor a menor.</span></div>
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg></span><span style="flex:1;min-width:0">Usos: los últimos 30 días.</span></div>
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span><span style="flex:1;min-width:0">Desactivar una skill no borra sus archivos.</span></div>
+  </div></section>
+</sc-if><sc-if value="{{isMcp}}" hint-placeholder-val="{{ false }}">
+  <section aria-label="Lo que ocupan las herramientas" style="box-sizing:border-box;padding:16px;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};height:122px;flex:none;padding:12px 16px;"><div style="height:22px;display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1;min-width:0;font-size:13px;line-height:20px;font-weight:600">Lo que ocupan</h3></div><div style="margin-top:6px;display:flex;align-items:baseline;gap:6px"><span class="av-mono" style="font-size:24px;line-height:32px;font-weight:500">{{mcpPct}}</span><span style="font-size:13px;color:{{t.muted}}">de cada conversación</span></div><div class="av-ell" style="font-size:12px;line-height:18px;color:{{t.muted}}">{{unknownLine}}</div><div class="av-mono av-ell" style="font-size:11px;line-height:16px;color:{{t.muted}}">{{mcpKnown}} tokens medidos</div></section>
+  <section aria-label="Qué desactivar" style="box-sizing:border-box;padding:16px;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};height:200px;flex:none;padding:12px 16px;"><div style="height:22px;display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1;min-width:0;font-size:13px;line-height:20px;font-weight:600">Qué desactivar</h3></div><p style="margin:6px 0 6px;font-size:12px;line-height:17px;color:{{t.muted}}">Sin usos en 30 días, de mayor a menor ahorro:</p>
+    <ul style="margin:0;padding:0;list-style:none"><sc-for list="{{rec}}" as="x" hint-placeholder-count="2"><li style="height:48px;box-sizing:border-box;display:flex;align-items:center;gap:8px;border-top:1px solid {{t.border}}">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="av-mono av-ell" style="font-size:12px">{{x.name}}</span><span style="font-size:11px;color:{{t.ok}}">{{x.saves}}</span></div>
+      <button type="button" class="av-b av-h" onClick="{{x.open}}" aria-label="Revisar qué cambia al desactivar {{x.name}}" style="height:26px;box-sizing:border-box;padding:0 10px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid {{t.border}};font-size:12px;font-weight:500;flex:none">Revisar</button>
+    </li></sc-for></ul>
+    <sc-if value="{{noRec}}" hint-placeholder-val="{{ false }}"><p style="margin:4px 0 0;font-size:12px;line-height:17px">Nada que sugerir por ahora.</p><p style="margin:6px 0 0;font-size:12px;line-height:17px;color:{{t.muted}}">{{noRecLine}}</p></sc-if></section>
+  <section aria-label="Comprobar costes" style="box-sizing:border-box;padding:16px;border-radius:10px;border:1px solid {{t.border}};background:{{t.raised}};flex:1;min-height:0;padding:12px 16px;"><div style="height:22px;display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1;min-width:0;font-size:13px;line-height:20px;font-weight:600">Comprobar costes</h3></div><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg></span><span style="flex:1;min-width:0">Mide lo que ocupa cada herramienta. Tarda unos segundos.</span></div>
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span style="flex:1;min-width:0">Guarda el resultado para la próxima vez.</span></div>
+    <div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px"><span style="display:flex;color:{{t.muted}};padding-top:1px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span><span style="flex:1;min-width:0">Nunca muestra tus claves ni contraseñas.</span></div>
+  </div></section>
+</sc-if></div>
+        </div>
+        <div class="av-mono av-ell" style="flex:none;height:16px;margin-top:12px;font-size:12px;line-height:16px;color:{{t.muted}}">Para el desarrollo: aval skills --json · aval mcp --json --probe --recommend (MCP) · % de 200.000 tokens · P3, propuesto</div>
+      </main>
+    </div>
+    <div aria-hidden="true" style="position:absolute;left:0;top:0;width:1184px;height:744px;box-sizing:border-box;border-radius:14px;border:1px solid {{t.border}};pointer-events:none"></div>
+  </section>
+<sc-if value="{{dlg.open}}" hint-placeholder-val="{{ true }}">
+  <div class="av-fade" style="position:absolute;left:48px;top:56px;width:1184px;height:744px;border-radius:14px;background:{{t.scrim}};display:flex;align-items:center;justify-content:center">
+    <section class="av-pop" role="{{dlg.role}}" aria-modal="true" aria-labelledby="sk-title" aria-describedby="sk-sub" style="width:540px;box-sizing:border-box;padding:20px;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:{{t.shadow}};display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;background:{{dlg.tileBg}};color:{{dlg.tileFg}}">
+          <sc-if value="{{dlg.used}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></sc-if>
+          <sc-if value="{{dlg.idle}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12 2v10"></path><path d="M18.4 6.6a9 9 0 1 1-12.77.04"></path></svg></sc-if>
+        </span>
+        <div style="flex:1;min-width:0"><h2 id="sk-title" style="margin:0;font-size:16px;line-height:24px;font-weight:600">{{dlg.title}}</h2><div id="sk-sub" style="font-size:13px;line-height:20px;color:{{t.muted}}">{{dlg.sub}}</div></div>
+        <span style="padding:2px 6px;border-radius:6px;border:1px solid {{t.border}};font-size:11px;color:{{t.muted}};flex:none">Vista previa</span>
+      </div>
+      <div style="font-size:12px;line-height:16px;font-weight:600">Qué cambia</div>
+      <sc-if value="{{dlg.known}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:baseline;gap:8px;font-size:12px"><span style="flex:1;color:{{t.muted}}">{{dlg.ctx}}</span><span class="av-mono">{{dlg.before}} → {{dlg.after}}</span></div>
+          <div role="img" aria-label="{{dlg.ctx}}: de {{dlg.before}} a {{dlg.after}}" style="height:8px;border-radius:4px;background:{{t.sel}};display:flex;overflow:hidden"><span style="width:{{dlg.keep}}%;background:{{t.fg}}"></span><span style="width:{{dlg.cut}}%;background:repeating-linear-gradient(135deg,{{dlg.cutBg}} 0 3px,transparent 3px 6px)"></span></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{dlg.unknown}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;align-items:center;font-size:12px;line-height:17px;color:{{t.muted}}"><span style="display:flex"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg></span><span>Aún no se sabe cuánto ahorra. Cancela y pulsa Comprobar costes, o desactívala igualmente.</span></div></sc-if>
+      <div style="display:flex;flex-direction:column;gap:2px"><sc-for list="{{dlg.facts}}" as="f" hint-placeholder-count="4"><div style="display:flex;gap:8px;font-size:12px;line-height:18px"><span style="width:72px;flex:none;color:{{t.muted}}">{{f.k}}</span><span class="av-ell" style="flex:1">{{f.v}}</span></div></sc-for></div>
+      <sc-if value="{{dlg.used}}" hint-placeholder-val="{{ false }}"><div style="box-sizing:border-box;padding:8px 10px;display:flex;gap:8px;align-items:center;border-radius:8px;background:{{t.warnBg}};font-size:12px;line-height:17px"><span style="display:flex;color:{{t.warn}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span><span>{{dlg.usedLine}}</span></div></sc-if>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:{{t.muted}}"><span style="display:flex;color:{{t.ok}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg></span><span>{{dlg.undo}}</span></div>
+      <div aria-label="Detalles" style="box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column"><sc-for list="{{dlg.details}}" as="d" hint-placeholder-count="5"><span class="av-mono av-ell" style="font-size:11px;line-height:16px;color:{{t.muted}}">{{d}}</span></sc-for></div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:4px">
+        <span style="flex:1;display:flex;align-items:center;gap:6px;font-size:11px;color:{{t.muted}}"><span class="av-kbd">esc</span>para cancelar</span>
+        <button type="button" class="av-b av-h" onClick="{{cancel}}" style="height:32px;box-sizing:border-box;padding:0 14px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid {{t.border}};font-size:13px;font-weight:500;outline:{{dlg.cancelRing}};outline-offset:2px">Cancelar</button>
+        <button type="button" class="av-b" onClick="{{confirm}}" style="height:32px;box-sizing:border-box;padding:0 14px;display:inline-flex;align-items:center;border-radius:8px;font-size:13px;font-weight:500;background:{{dlg.okBg}};color:{{dlg.okFg}};outline:{{dlg.okRing}};outline-offset:2px">Desactivar</button>
+      </div>
+    </section>
+  </div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"scene":{"editor":"enum","options":["skills","mcp","probed","preview","preview-used"],"default":"skills"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.setState(this.initial()); }
+  componentDidUpdate(prev) { if (prev.scene !== this.props.scene) this.setState(this.initial()); }
+  k() {
+    if (this._k) return this._k;
+    const SKILLS = [
+      ['aval-plan-deck', 'global', 'on', 212, 41, '~/.claude/skills/aval-plan-deck'],
+      ['aval-herdr', 'global', 'on', 198, 0, '~/.claude/skills/aval-herdr'],
+      ['engram:memory', 'plugin', 'on', 176, 128, 'del plugin engram'],
+      ['aval-tdd', 'global', 'on', 154, 63, '~/.claude/skills/aval-tdd'],
+      ['aval-pr', 'global', 'on', 131, 9, '~/.claude/skills/aval-pr'],
+      ['aval-work-units', 'global', 'on', 102, 17, '~/.claude/skills/aval-work-units'],
+      ['accessibility', 'project', 'on', 96, 4, '.claude/skills/accessibility'],
+      ['aval-skill-creator', 'global', 'name-only', 88, 2, '~/.claude/skills/aval-skill-creator'],
+      ['session-report', 'plugin', 'off', 70, 0, 'del plugin session-report'],
+    ].map(([name, scope, state, tokens, calls, path]) => ({ name, scope, state, tokens, calls, path }));
+    // cost: [tokens, tools] or null; cached: known before a probe; probe: measured by Comprobar costes.
+    const MCP = [
+      ['engram', 'user', 'stdio', true, [3120, 18], 212, 'cached'],
+      ['github', 'user', 'http', true, [3890, 26], 9, 'cached'],
+      ['playwright', 'user', 'stdio', true, [4960, 21], 0, 'probe'],
+      ['context7', 'user', 'http', true, [1480, 2], 37, 'cached'],
+      ['fetch', 'local', 'stdio', true, [620, 1], 0, 'probe'],
+      ['aval-ui', 'project', 'stdio', true, [860, 4], 12, 'cached'],
+      ['sqlite', 'local', 'stdio', false, [1240, 6], 0, 'cached'],
+      ['claude.ai Gmail', 'connector', 'claude.ai', true, null, 3, 'never'],
+    ].map(([name, scope, transport, on, cost, calls, how]) => ({ name, scope, transport, on, cost, calls, how }));
+    const STATE = { on: 'Activa', 'name-only': 'Solo nombre', off: 'Desactivada' };
+    const SCOPE = { global: 'Todos', plugin: 'Todos', user: 'Todos', connector: 'Todos', project: 'Solo este', local: 'Solo este' };
+    const SCOPE_TITLE = { user: 'Todos tus proyectos', local: 'Solo este proyecto, solo para ti', project: 'Este proyecto, compartida con tu equipo', connector: 'Tu cuenta de claude.ai, en todos los proyectos' };
+    const RUNS = { stdio: 'En tu equipo', http: 'En internet', 'claude.ai': 'En claude.ai' };
+    return (this._k = { SKILLS, MCP, STATE, SCOPE, SCOPE_TITLE, RUNS, PROJECT: '~/code/aval-desktop', MIN: 500, ROOM: 200000 });
+  }
+  initial() {
+    const sc = this.props.scene || 'skills';
+    const K = this.k();
+    const skill = {};
+    for (const d of K.SKILLS) skill[d.name] = d.state;
+    const on = {};
+    for (const m of K.MCP) on[m.name] = m.on;
+    const pending = sc === 'preview' ? { kind: 'mcp', name: 'playwright' } : sc === 'preview-used' ? { kind: 'skill', name: 'aval-tdd' } : null;
+    return { tab: sc === 'skills' || sc === 'preview-used' ? 'skills' : 'mcp', probed: sc === 'probed' || sc === 'preview', skill, on, pending, receipt: null, ready: true };
+  }
+  cur() { return this.state && this.state.ready ? this.state : this.initial(); }
+  act(patch) { this.setState({ ...this.cur(), ...patch, ready: true }); }
+
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876', okBg: 'rgba(152,187,108,.12)', warnBg: 'rgba(230,195,132,.12)', failBg: 'rgba(228,104,118,.12)', scrim: 'rgba(0,0,0,.60)', shadow: '0 24px 64px rgba(0,0,0,.5)', onFail: '#000000' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#e6e6e6', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043', okBg: 'rgba(90,115,57,.10)', warnBg: 'rgba(119,113,63,.10)', failBg: 'rgba(195,64,67,.10)', scrim: 'rgba(0,0,0,.32)', shadow: '0 24px 64px rgba(0,0,0,.18)', onFail: '#ffffff' }
+    };
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const t = T[th];
+    const s = this.cur();
+    const K = this.k();
+    // de-DE groups 4-digit numbers too (1.157); es-ES starts at 10.000.
+    const n = (x) => x.toLocaleString('de-DE');
+    // Share of one conversation's room, one decimal, es-ES style: "0,6 %".
+    const pct = (x) => (Math.round((x * 1000) / K.ROOM) / 10).toFixed(1).replace('.', ',') + ' %';
+    const isSkills = s.tab === 'skills';
+    const swOn = (on) => ({ on, track: on ? t.fg : t.sel, knob: on ? 17 : 3, knobBg: on ? t.panel : t.strong });
+    const pill = (st) => ({ stFg: st === 'on' ? t.fg : t.muted, stBg: st === 'off' ? 'transparent' : t.sel, stRing: st === 'off' ? 'inset 0 0 0 1px ' + t.border : 'none' });
+    const tabs = [['skills', 'Skills'], ['mcp', 'Herramientas de otras apps']].map(([key, label]) => ({
+      label, on: s.tab === key, bg: s.tab === key ? t.sel : 'transparent', fg: s.tab === key ? t.fg : t.muted,
+      click: () => this.act({ tab: key }),
+    }));
+
+    const loads = (d) => s.skill[d.name] !== 'off';
+    const skillTotal = K.SKILLS.filter(loads).reduce((a, d) => a + d.tokens, 0);
+    const maxTok = Math.max(...K.SKILLS.map((d) => d.tokens));
+    const skills = K.SKILLS.map((d) => {
+      const st = s.skill[d.name];
+      const l = st !== 'off';
+      return {
+        name: d.name, scope: K.SCOPE[d.scope], path: d.path, state: K.STATE[st], calls: n(d.calls),
+        sizeLabel: 'Ocupa ' + n(d.tokens) + ' tokens', bar: Math.round((d.tokens / maxTok) * 48),
+        ...pill(st), ...swOn(l), nameFg: l ? t.fg : t.muted, tokFg: l ? t.fg : t.muted, callFg: d.calls ? t.fg : t.muted,
+        free: true, locked: false, swTitle: (l ? 'Desactivar ' : 'Activar ') + d.name,
+        toggle: () => l
+          ? this.act({ pending: { kind: 'skill', name: d.name } })
+          : this.act({ skill: { ...this.cur().skill, [d.name]: 'on' }, receipt: { text: d.name + ' activada', ok: true } }),
+      };
+    });
+
+    const known = (m) => !!m.cost && (m.how === 'cached' || s.probed);
+    const live = K.MCP.filter((m) => s.on[m.name]);
+    const mcpKnown = live.filter(known).reduce((a, m) => a + m.cost[0], 0);
+    const unknown = live.filter((m) => !known(m)).length;
+    const applies = ' Reinicia Claude Code para aplicarlo.';
+    const servers = K.MCP.map((m) => {
+      const en = s.on[m.name];
+      const kn = known(m);
+      const conn = m.scope === 'connector';
+      return {
+        name: m.name, scope: K.SCOPE[m.scope], scopeTitle: K.SCOPE_TITLE[m.scope], runs: K.RUNS[m.transport], calls: n(m.calls),
+        ...pill(en ? 'on' : 'off'), ...swOn(en), nameFg: en ? t.fg : t.muted, callFg: m.calls ? t.fg : t.muted,
+        costMain: kn ? pct(m.cost[0]) : 'Sin medir',
+        costSub: kn ? m.cost[1] + (m.cost[1] === 1 ? ' herramienta' : ' herramientas') : conn && s.probed ? 'No se puede medir' : 'Comprobar costes',
+        costTitle: kn ? n(m.cost[0]) + ' tokens' : conn && s.probed ? 'La carga claude.ai; aval no puede medirla' : 'Pulsa Comprobar costes para medirla',
+        costFg: kn ? (en ? t.fg : t.muted) : t.muted,
+        isGithub: m.name === 'github', isClaude: conn, free: !conn, locked: conn, swTitle: (en ? 'Desactivar ' : 'Activar ') + m.name,
+        toggle: () => {
+          if (conn) return this.act({ receipt: { text: m.name + ' se gestiona en claude.ai', ok: false } });
+          if (en) return this.act({ pending: { kind: 'mcp', name: m.name } });
+          this.act({ on: { ...this.cur().on, [m.name]: true }, receipt: { text: m.name + ' activada.' + applies, ok: true } });
+        },
+      };
+    });
+    const rec = K.MCP.filter((m) => s.on[m.name] && m.calls === 0 && known(m) && m.cost[0] >= K.MIN)
+      .sort((a, b) => b.cost[0] - a.cost[0])
+      .map((m) => ({ name: m.name, saves: 'Ahorra ' + pct(m.cost[0]), open: () => this.act({ pending: { kind: 'mcp', name: m.name } }) }));
+
+    const p = s.pending;
+    let dlg = { open: false, role: 'dialog', used: false, idle: true, known: false, unknown: false, title: '', sub: '', cmd: '', ctx: '', before: '', after: '', keep: 0, cut: 0, cutBg: t.strong, facts: [], details: [], usedLine: '', undo: '', tileBg: t.sel, tileFg: t.fg, okBg: t.fg, okFg: t.panel, cancelRing: 'none', okRing: 'none' };
+    if (p) {
+      const isSkill = p.kind === 'skill';
+      const d = isSkill ? K.SKILLS.find((x) => x.name === p.name) : K.MCP.find((x) => x.name === p.name);
+      const used = d.calls > 0;
+      const kn = isSkill || known(d);
+      const save = isSkill ? d.tokens : kn ? d.cost[0] : 0;
+      const before = isSkill ? skillTotal : mcpKnown;
+      const here = d.scope === 'project';
+      const settings = here ? '.claude/settings.json' : '~/.claude/settings.json';
+      const key = here ? 'disabledMcpjsonServers' : 'disabledMcpServers';
+      const cmd = (isSkill ? 'aval skills off ' : 'aval mcp off ') + d.name;
+      const uses = n(d.calls) + ' en 30 días';
+      const facts = isSkill ? [
+        ['Ahorra', pct(d.tokens) + ' de cada conversación'],
+        ['Usos', uses],
+        ['Afecta a', here ? 'Solo este proyecto' : 'Todos tus proyectos'],
+      ] : [
+        ['Ahorra', kn ? pct(d.cost[0]) + ' de cada conversación' : 'Sin medir'],
+        ['Usos', uses],
+        ['Afecta a', 'Solo este proyecto'],
+        ['Se aplica', 'Al reiniciar Claude Code'],
+      ];
+      const details = isSkill ? [
+        cmd, settings + ' › skillOverrides', 'copia: ' + settings + '.aval-skills.bak', n(d.tokens) + ' tokens', 'deshacer: aval skills on ' + d.name,
+      ] : [
+        cmd + ' (MCP, ' + K.PROJECT + ')', '~/.claude.json › projects › ' + key, 'copia: ~/.claude.json.aval-mcp.bak',
+        kn ? n(d.cost[0]) + ' tokens en ' + d.cost[1] + ' herramientas' : 'tokens: sin medir', 'deshacer: aval mcp on ' + d.name,
+      ];
+      dlg = {
+        open: true, role: used ? 'alertdialog' : 'dialog', used, idle: !used, known: kn, unknown: !kn,
+        title: '¿Desactivar ' + d.name + '?',
+        sub: isSkill ? (here ? 'Skill de este proyecto' : 'Skill de todos tus proyectos') : 'Herramienta de otra app · ' + K.RUNS[d.transport].toLowerCase(),
+        cmd,
+        ctx: isSkill ? 'Skills, en cada conversación' : 'Herramientas medidas, en cada conversación',
+        before: pct(before), after: pct(before - save),
+        keep: before ? Math.round(((before - save) / before) * 1000) / 10 : 0, cut: before ? Math.round((save / before) * 1000) / 10 : 0,
+        cutBg: used ? t.warn : t.strong,
+        facts: facts.map(([k, v]) => ({ k, v })), details,
+        usedLine: 'Los agentes la usaron ' + n(d.calls) + ' veces en 30 días. No podrán usarla hasta que la vuelvas a activar.',
+        undo: 'Para deshacerlo, vuelve a activarla aquí.',
+        tileBg: used ? t.warnBg : t.sel, tileFg: used ? t.warn : t.fg,
+        okBg: used ? t.fail : t.fg, okFg: used ? t.onFail : t.panel,
+        cancelRing: used ? '2px solid ' + t.fg : 'none', okRing: used ? 'none' : '2px solid ' + t.fg,
+      };
+    }
+    const r = s.receipt;
+    const rcpt = { show: !!r, hide: !r, text: r ? r.text : '', fg: r && r.ok ? t.ok : t.muted, bg: r && r.ok ? t.okBg : t.sel };
+    return {
+      t, th, tabs, isSkills, isMcp: !isSkills, rcpt,
+      lede: isSkills ? 'Skills: instrucciones que el agente carga cuando las necesita.' : 'Herramientas de otras apps que el agente puede usar, como GitHub o el navegador.',
+      hint: isSkills ? 'Antes de desactivar una, verás qué cambia.' : 'Activar o desactivar solo afecta a este proyecto.',
+      skills, skillTotal: n(skillTotal), skillPct: pct(skillTotal), skillLoads: K.SKILLS.filter(loads).length,
+      servers, mcpKnown: n(mcpKnown), mcpPct: pct(mcpKnown),
+      unknownLine: !unknown ? 'Todas las activas están medidas.' : s.probed ? unknown + ' sin medir: claude.ai no lo permite.' : unknown + ' sin medir todavía.',
+      rec, noRec: rec.length === 0,
+      noRecLine: s.probed ? 'Las demás se usan o ya están desactivadas.' : 'Pulsa Comprobar costes para medir las que faltan.',
+      probed: s.probed, probeLabel: s.probed ? 'Costes comprobados' : 'Comprobar costes', probeFg: s.probed ? t.muted : t.fg,
+      probe: () => { if (!this.cur().probed) this.act({ probed: true, receipt: { text: '2 herramientas medidas. La de claude.ai no se puede medir.', ok: true } }); },
+      dlg,
+      cancel: () => this.act({ pending: null }),
+      confirm: () => {
+        const q = this.cur().pending;
+        if (!q) return;
+        if (q.kind === 'skill') this.act({ skill: { ...this.cur().skill, [q.name]: 'off' }, pending: null, receipt: { text: q.name + ' desactivada', ok: true } });
+        else this.act({ on: { ...this.cur().on, [q.name]: false }, pending: null, receipt: { text: q.name + ' desactivada.' + applies, ok: true } });
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

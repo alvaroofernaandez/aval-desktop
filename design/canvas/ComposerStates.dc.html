@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Estados del cuadro de mensaje</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1440px;height:1160px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:32px;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;overflow:hidden">
+  <header style="height:70px;flex:none;display:flex;justify-content:space-between;align-items:flex-end;gap:48px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <p style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;color:{{t.muted}}">aval desktop · conversación con el agente · cuadro de mensaje</p>
+      <h1 style="margin:0;font-size:36px;line-height:44px;font-weight:600;letter-spacing:-0.02em">Cuadro de mensaje: sus estados</h1>
+    </div>
+    <p style="margin:0;max-width:640px;font-size:13px;line-height:20px;color:{{t.muted}}">Un cuadro de 680 px bajo la transcripción. Intro envía; mientras el agente trabaja, lo que escribes queda en cola.<br>Para el desarrollo: available_commands_update, current_mode_update y session/cancel.</p>
+  </header>
+
+  <div style="height:1000px;flex:none;display:flex;gap:24px">
+    <div style="width:680px;flex:none;display:flex;flex-direction:column;gap:24px">
+      <section aria-label="Cuadro de mensaje: vacío" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">vacío</strong><span style="color:{{t.muted}}"> · texto de ayuda; Enviar sigue apagado hasta que escribes</span></p>
+        <div style="width:680px;height:112px"><dc-import name="Composer" theme="{{th}}" state="idle" hint-size="680px,112px"></dc-import></div>
+      </section>
+      <section aria-label="Cuadro de mensaje: escribiendo" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">escribiendo</strong><span style="color:{{t.muted}}"> · el borde se marca y Enviar se enciende</span></p>
+        <div style="width:680px;height:112px"><dc-import name="Composer" theme="{{th}}" state="typing" hint-size="680px,112px"></dc-import></div>
+      </section>
+      <section aria-label="Cuadro de mensaje: comandos" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">comandos</strong><span style="color:{{t.muted}}"> · / al principio filtra los comandos del agente; el menú mide 256 px como máximo</span></p>
+        <div style="width:680px;height:336px;display:flex;flex-direction:column;justify-content:flex-end"><div style="width:680px;height:112px;flex:none"><dc-import name="Composer" theme="{{th}}" state="slash" hint-size="680px,112px"></dc-import></div></div>
+      </section>
+      <section aria-label="Cuadro de mensaje: trabajando" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">trabajando</strong><span style="color:{{t.muted}}"> · Enviar pasa a Detener con una órbita de 2,4 s; lo que escribes queda en cola</span></p>
+        <div style="width:680px;height:112px"><dc-import name="Composer" theme="{{th}}" state="running" hint-size="680px,112px"></dc-import></div>
+      </section>
+      <section aria-label="Cuadro de mensaje: permiso" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">permiso</strong><span style="color:{{t.muted}}"> · se atenúa al 55 % mientras hay una petición encima</span></p>
+        <div style="width:680px;height:112px"><dc-import name="Composer" theme="{{th}}" state="permission" hint-size="680px,112px"></dc-import></div>
+      </section>
+    </div>
+
+    <div style="width:680px;flex:none;display:flex;flex-direction:column;gap:24px">
+      <section aria-label="Cuadro de mensaje: mención" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">mención</strong><span style="color:{{t.muted}}"> · @ busca archivos del proyecto; ↵ añade el archivo como chip</span></p>
+        <div style="width:680px;height:288px;display:flex;flex-direction:column;justify-content:flex-end"><div style="width:680px;height:112px;flex:none"><dc-import name="Composer" theme="{{th}}" state="mention" hint-size="680px,112px"></dc-import></div></div>
+      </section>
+      <section aria-label="Cuadro de mensaje: modelo" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">modelo</strong><span style="color:{{t.muted}}"> · el chip abre agente y modelo; cada agente muestra su logo</span></p>
+        <div style="width:680px;height:480px;display:flex;flex-direction:column;justify-content:flex-end"><div style="width:680px;height:112px;flex:none"><dc-import name="Composer" theme="{{th}}" state="model" hint-size="680px,112px"></dc-import></div></div>
+      </section>
+      <section aria-label="Cuadro de mensaje: sin conexión" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap"><strong style="font-weight:600">sin conexión</strong><span style="color:{{t.muted}}"> · no se puede conectar con aval: el texto se queda y Enviar espera a reconectar</span></p>
+        <div style="width:680px;height:112px"><dc-import name="Composer" theme="{{th}}" state="offline" hint-size="680px,112px"></dc-import></div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', fg: '#ffffff', muted: '#a3a3a3' },
+      light: { win: '#f0f0f0', fg: '#000000', muted: '#525252' }
+    };
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    return { t: T[th], th };
+  }
+}
+</script>
+</body>
+</html>

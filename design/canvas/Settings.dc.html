@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajustes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:820px;overflow:hidden;background:#000000;color:#ffffff;font-family:Inter, system-ui, sans-serif;font-size:13px">
+  <div style="position:absolute;inset:0">
+    <dc-import name="Workspace" theme="dark" hint-size="1280px,820px"></dc-import>
+  </div>
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,0.64)" aria-hidden="true"></div>
+
+  <section role="dialog" aria-modal="true" aria-labelledby="set-title" style="position:absolute;left:160px;top:50px;width:960px;height:720px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:16px;border:1px solid #2e2e2e;background:#141414">
+    <header style="height:52px;flex:none;box-sizing:border-box;padding:12px 20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #2e2e2e">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      <h2 id="set-title" style="margin:0;font-size:15px;line-height:22px;font-weight:600">Ajustes</h2>
+      <div style="flex:1"></div>
+      <label style="width:240px;height:28px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:6px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b;color:#a3a3a3">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+        <input aria-label="Buscar ajustes" placeholder="Buscar ajustes" style="flex:1;min-width:0;border:0;outline:0;background:transparent;color:#ffffff;font:inherit;font-size:12px">
+      </label>
+      <button aria-label="Cerrar ajustes" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:#a3a3a3">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      </button>
+    </header>
+
+    <div style="flex:1;min-height:0;display:flex">
+      <nav aria-label="Secciones de ajustes" style="width:220px;flex:none;box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:2px;border-right:1px solid #2e2e2e">
+        <button aria-current="{{nav.appearance.cur}}" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;border:0;background:{{nav.appearance.bg}};color:{{nav.appearance.fg}};font:inherit;text-align:left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>Apariencia
+        </button>
+        <button aria-current="false" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:#a3a3a3;font:inherit;text-align:left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"></path><path d="M12 12h.01"></path><path d="M14 8h.01"></path><path d="M16 12h.01"></path><path d="M18 8h.01"></path><path d="M6 8h.01"></path><path d="M7 16h10"></path><path d="M8 12h.01"></path><rect width="20" height="16" x="2" y="4" rx="2"></rect></svg>Teclado
+        </button>
+        <button aria-current="{{nav.language.cur}}" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;border:0;background:{{nav.language.bg}};color:{{nav.language.fg}};font:inherit;text-align:left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>Idioma
+        </button>
+        <button aria-current="{{nav.motion.cur}}" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;border:0;background:{{nav.motion.bg}};color:{{nav.motion.fg}};font:inherit;text-align:left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path></svg>Movimiento
+        </button>
+        <button aria-current="{{nav.notices.cur}}" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;border:0;background:{{nav.notices.bg}};color:{{nav.notices.fg}};font:inherit;text-align:left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg>Avisos
+        </button>
+        <button aria-current="{{nav.water.cur}}" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;border:0;background:{{nav.water.bg}};color:{{nav.water.fg}};font:inherit;text-align:left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z"></path><path d="M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0"></path></svg>Agua
+        </button>
+        <button aria-current="false" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:#a3a3a3;font:inherit;text-align:left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"></path><path d="M15 8V2"></path><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"></path><path d="M9 8V2"></path></svg>Conexión
+        </button>
+      </nav>
+
+      <div style="flex:1;min-width:0;box-sizing:border-box;padding:20px 24px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{is.appearance}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <h3 style="margin:0;font-size:15px;line-height:22px;font-weight:600">Apariencia</h3>
+            <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Cómo se ve aval desktop. Los cambios se aplican al momento.</p>
+          </div>
+          <div style="display:flex;flex-direction:column">
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Diseño</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Estrecho deja solo iconos en los lados. Enfoque oculta los paneles.</div></div>
+              <div role="group" aria-label="Diseño" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+                <button aria-pressed="true" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:#262626;color:#ffffff;font:inherit;font-size:12px">Completo</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">Estrecho</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">Enfoque</button>
+              </div>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Tema</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Sistema sigue el modo claro u oscuro de tu equipo.</div></div>
+              <div role="group" aria-label="Tema" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+                <button aria-pressed="true" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:#262626;color:#ffffff;font:inherit;font-size:12px">Oscuro</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">Claro</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">Sistema</button>
+              </div>
+            </div>
+            <div style="height:96px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Colores</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Tinta deja la app en grises y usa el color solo para estados. Kanagawa añade color a las terminales.</div></div>
+              <div role="radiogroup" aria-label="Colores" style="display:flex;gap:8px">
+                <button role="radio" aria-checked="true" style="width:148px;height:64px;box-sizing:border-box;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;border-radius:8px;border:1px solid #ffffff;background:#0b0b0b;color:#ffffff;font:inherit;text-align:left">
+                  <span style="display:flex;align-items:center;justify-content:space-between;width:100%;font-size:12px;line-height:16px;font-weight:500">Tinta<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                  <span style="display:flex;gap:3px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:6px;background:#000000;box-shadow:inset 0 0 0 1px #808080"></span><span style="width:12px;height:12px;border-radius:6px;background:#2e2e2e"></span><span style="width:12px;height:12px;border-radius:6px;background:#525252"></span><span style="width:12px;height:12px;border-radius:6px;background:#808080"></span><span style="width:12px;height:12px;border-radius:6px;background:#a3a3a3"></span><span style="width:12px;height:12px;border-radius:6px;background:#ffffff"></span></span>
+                </button>
+                <button role="radio" aria-checked="false" style="width:148px;height:64px;box-sizing:border-box;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b;color:#a3a3a3;font:inherit;text-align:left">
+                  <span style="font-size:12px;line-height:16px;font-weight:500">Kanagawa</span>
+                  <span style="display:flex;gap:3px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:6px;background:#dcd7ba"></span><span style="width:12px;height:12px;border-radius:6px;background:#7e9cd8"></span><span style="width:12px;height:12px;border-radius:6px;background:#957fb8"></span><span style="width:12px;height:12px;border-radius:6px;background:#98bb6c"></span><span style="width:12px;height:12px;border-radius:6px;background:#e6c384"></span><span style="width:12px;height:12px;border-radius:6px;background:#d27e99"></span><span style="width:12px;height:12px;border-radius:6px;background:#e46876"></span><span style="width:12px;height:12px;border-radius:6px;background:#7fb4ca"></span></span>
+                </button>
+              </div>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Tamaño de letra en la terminal</div><div style="display:flex;align-items:center;gap:6px;font-size:12px;line-height:18px;color:#a3a3a3"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="jetbrains" size="12" theme="dark" hint-size="12px,12px"></dc-import></span>Texto más grande o más pequeño en todas las terminales.</div></div>
+              <div style="height:28px;box-sizing:border-box;display:flex;align-items:center;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+                <button aria-label="Más pequeño" style="width:28px;height:26px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:14px">−</button>
+                <span style="width:40px;text-align:center;font-family:'JetBrains Mono', monospace;font-size:12px">13 px</span>
+                <button aria-label="Más grande" style="width:28px;height:26px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:14px">+</button>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{is.language}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <h3 style="margin:0;font-size:15px;line-height:22px;font-weight:600">Idioma</h3>
+            <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Menús, mensajes y avisos. Lo que escriben los agentes y el texto de las terminales no cambian.</p>
+          </div>
+          <div style="display:flex;flex-direction:column">
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Idioma de la app</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Cambia al momento, sin reiniciar.</div></div>
+              <div role="group" aria-label="Idioma de la app" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+                <button aria-pressed="false" lang="en" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">English</button>
+                <button aria-pressed="true" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:#262626;color:#ffffff;font:inherit;font-size:12px">Español</button>
+              </div>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Fechas y números</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Cómo se escriben los costes, las horas y las fechas.</div></div>
+              <div role="group" aria-label="Fechas y números" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+                <button aria-pressed="true" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:#262626;color:#ffffff;font:inherit;font-size:12px">Idioma de la app</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">Sistema</button>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{is.motion}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <h3 style="margin:0;font-size:15px;line-height:22px;font-weight:600">Movimiento</h3>
+            <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Las animaciones son breves y nunca te estorban. Reducir movimiento las desactiva todas.</p>
+          </div>
+          <div style="display:flex;flex-direction:column">
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Reducir movimiento</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Sistema sigue a tu equipo. Siempre: nada se mueve y el cursor no parpadea.</div></div>
+              <div role="group" aria-label="Reducir movimiento" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+                <button aria-pressed="true" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:#262626;color:#ffffff;font:inherit;font-size:12px">Sistema</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">Siempre</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">Nunca</button>
+              </div>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Fundidos</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Los paneles y los avisos aparecen con suavidad en vez de saltar de golpe.</div></div>
+              <button role="switch" aria-checked="true" aria-label="Fundidos" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-end;border-radius:9px;border:1px solid #ffffff;background:#ffffff"><span style="width:12px;height:12px;border-radius:6px;background:#000000"></span></button>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Cursor parpadeante</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">El cursor parpadea en las terminales y donde escribes.</div></div>
+              <button role="switch" aria-checked="true" aria-label="Cursor parpadeante" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-end;border-radius:9px;border:1px solid #ffffff;background:#ffffff"><span style="width:12px;height:12px;border-radius:6px;background:#000000"></span></button>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Animación del logo</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Los puntos del logo se encienden en la bienvenida y en Acerca de.</div></div>
+              <button role="switch" aria-checked="true" aria-label="Animación del logo" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-end;border-radius:9px;border:1px solid #ffffff;background:#ffffff"><span style="width:12px;height:12px;border-radius:6px;background:#000000"></span></button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{is.notices}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <h3 style="margin:0;font-size:15px;line-height:22px;font-weight:600">Avisos</h3>
+            <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">aval, que ejecuta tus agentes, envía las alertas y los sonidos de tu equipo. La campana guarda aquí la lista.</p>
+          </div>
+          <div style="display:flex;flex-direction:column">
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Sonidos</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Un sonido cuando un agente te necesita o termina. Desactivado por defecto.</div></div>
+              <button role="switch" aria-checked="false" aria-label="Sonidos" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-start;border-radius:9px;border:1px solid #808080;background:transparent"><span style="width:12px;height:12px;border-radius:6px;background:#a3a3a3"></span></button>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Cuando un agente termina</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Muestra un aviso breve. Después la campana lo guarda.</div></div>
+              <button role="switch" aria-checked="true" aria-label="Cuando un agente termina" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-end;border-radius:9px;border:1px solid #ffffff;background:#ffffff"><span style="width:12px;height:12px;border-radius:6px;background:#000000"></span></button>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Avisos sin leer</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Muestra en la campana cuántos avisos no has leído.</div></div>
+              <button role="switch" aria-checked="true" aria-label="Avisos sin leer" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-end;border-radius:9px;border:1px solid #ffffff;background:#ffffff"><span style="width:12px;height:12px;border-radius:6px;background:#000000"></span></button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{is.water}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <h3 style="margin:0;font-size:15px;line-height:22px;font-weight:600">Agua</h3>
+            <p style="margin:0;font-size:12px;line-height:18px;color:#a3a3a3">Un recordatorio discreto para beber. Desactivado por defecto.</p>
+          </div>
+          <div style="display:flex;flex-direction:column">
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Recordatorio de agua</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Una lluvia de luz sobre la ventana y luego un aviso pequeño. Nunca usa las alertas de tu equipo.</div></div>
+              <button role="switch" aria-checked="true" aria-label="Recordatorio de agua" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-end;border-radius:9px;border:1px solid #ffffff;background:#ffffff"><span style="width:12px;height:12px;border-radius:6px;background:#000000"></span></button>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Recordar cada</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Se cuenta desde la última vez que lo cerraste.</div></div>
+              <div role="group" aria-label="Recordar cada" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid #2e2e2e;background:#0b0b0b">
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">30 min</button>
+                <button aria-pressed="true" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:#262626;color:#ffffff;font:inherit;font-size:12px">45 min</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">60 min</button>
+                <button aria-pressed="false" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:#a3a3a3;font:inherit;font-size:12px">90 min</button>
+              </div>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Esperar si un agente te necesita</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">El recordatorio espera a que respondas al agente.</div></div>
+              <button role="switch" aria-checked="true" aria-label="Esperar si un agente te necesita" style="width:32px;height:18px;box-sizing:border-box;padding:2px;display:flex;justify-content:flex-end;border-radius:9px;border:1px solid #ffffff;background:#ffffff"><span style="width:12px;height:12px;border-radius:6px;background:#000000"></span></button>
+            </div>
+            <div style="height:64px;box-sizing:border-box;display:flex;align-items:center;gap:24px;border-bottom:1px solid #2e2e2e">
+              <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:20px;font-weight:500">Probarlo</div><div style="font-size:12px;line-height:18px;color:#a3a3a3">Se muestra una vez. Tu próximo recordatorio sigue a su hora.</div></div>
+              <button type="button" style="height:28px;flex:none;padding:0 10px;border-radius:8px;border:1px solid #2e2e2e;background:transparent;color:#ffffff;font:inherit;font-size:12px">Verlo ahora</button>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+
+    <footer style="height:44px;flex:none;box-sizing:border-box;padding:0 20px;display:flex;align-items:center;gap:12px;border-top:1px solid #2e2e2e;font-size:12px;color:#a3a3a3">
+      <span style="flex:1">Los cambios se guardan al momento.</span>
+      <span style="display:flex;align-items:center;gap:6px"><kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;padding:1px 5px;border-radius:6px;border:1px solid #2e2e2e;color:#a3a3a3">Esc</kbd>para cerrar</span>
+    </footer>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"section":{"editor":"enum","options":["Appearance","Language","Motion","Notifications","Water"],"default":"Appearance"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const keys = { Appearance: 'appearance', Language: 'language', Motion: 'motion', Notifications: 'notices', Water: 'water' };
+    const open = keys[this.props.section] || 'appearance';
+    const nav = {};
+    const is = {};
+    for (const k of Object.values(keys)) {
+      is[k] = k === open;
+      nav[k] = k === open
+        ? { bg: '#262626', fg: '#ffffff', cur: 'page' }
+        : { bg: 'transparent', fg: '#a3a3a3', cur: 'false' };
+    }
+    return { nav, is };
+  }
+}
+</script>
+</body>
+</html>

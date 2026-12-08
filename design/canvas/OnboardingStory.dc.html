@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guion de la bienvenida</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1440px;height:2540px;box-sizing:border-box;padding:48px 64px;display:flex;flex-direction:column;gap:32px;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;font-size:13px">
+  <header style="height:76px;flex:none;display:flex;flex-direction:column;gap:4px">
+    <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Bienvenida · guion de movimiento</h1>
+    <p style="margin:0;max-width:1000px;font-size:13px;line-height:20px;color:{{t.muted}}">El primer inicio es una pantalla de puntos que se despierta. La ventana es una rejilla de LED de 20 px y los 24 puntos encendidos del icono de la app son los únicos actores: despiertan, recorren la rejilla hasta formar la marca, se conectan con aval y al final vuelan al LED del primer aviso. Cada fotograma es el propio prototipo, detenido en un momento; el tablero 1.1 lo reproduce todo en bucle.</p>
+  </header>
+
+  <div style="display:grid;grid-template-columns:repeat(3, 416px);gap:40px 32px">
+    <sc-for list="{{frames}}" as="f" hint-placeholder-count="11">
+      <figure style="margin:0;height:359px;display:flex;flex-direction:column;gap:12px">
+        <div style="position:relative;width:416px;height:267px;flex:none;overflow:hidden;box-sizing:border-box;border-radius:10px;border:1px solid {{t.border}}">
+          <div style="position:absolute;left:-1px;top:-1px;width:1280px;height:820px;transform:scale(0.325);transform-origin:0 0;pointer-events:none">
+            <dc-import name="Onboarding" scene="{{f.scene}}" theme="{{f.theme}}" hint-size="1280px,820px"></dc-import>
+          </div>
+        </div>
+        <figcaption style="height:80px;display:flex;flex-direction:column;gap:4px">
+          <div style="height:20px;display:flex;align-items:baseline;gap:8px"><span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}}">{{f.at}}</span><span style="font-size:13px;line-height:20px;font-weight:600">{{f.title}}</span></div>
+          <p style="margin:0;height:36px;font-size:12px;line-height:18px;color:{{t.muted}}">{{f.text}}</p>
+          <p style="margin:0;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:{{t.fg}}">{{f.motion}}</p>
+        </figcaption>
+      </figure>
+    </sc-for>
+    <figure style="margin:0;height:359px;display:flex;flex-direction:column;gap:12px">
+      <div style="width:416px;height:267px;flex:none;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;justify-content:center;gap:12px;border-radius:10px;border:1px dashed {{t.border}}">
+        <span style="font-size:16px;line-height:24px;font-weight:600">Velo entero</span>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">El tablero 1.1 reproduce toda la bienvenida por sí solo en unos 25 s y vuelve a empezar: la intro, los tres pasos con un puntero fantasma que hace los clics, y la llegada al espacio de trabajo.</p>
+        <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Tomar el control, o tocar cualquier botón, la detiene donde está y te la cede. Reproducir todo, o Repetir en el último aviso, la inicia de nuevo.</p>
+      </div>
+    </figure>
+  </div>
+
+  <section aria-labelledby="sb-tl" style="display:flex;flex-direction:column;gap:12px">
+    <h2 id="sb-tl" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Cronología</h2>
+    <div role="table" aria-label="Cronología de la bienvenida" style="border-radius:12px;border:1px solid {{t.border}};display:flex;flex-direction:column;overflow:hidden">
+      <div role="row" style="height:32px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:16px;background:{{t.panel}};font-size:12px;color:{{t.muted}}">
+        <span role="columnheader" style="width:64px;flex:none">Cuándo</span>
+        <span role="columnheader" style="width:112px;flex:none">Momento</span>
+        <span role="columnheader" style="flex:1">Qué se mueve</span>
+        <span role="columnheader" style="width:340px;flex:none">Movimiento</span>
+      </div>
+      <sc-for list="{{beats}}" as="b" hint-placeholder-count="17">
+        <div role="row" style="height:36px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:16px;border-top:1px solid {{t.border}}">
+          <span role="cell" style="width:64px;flex:none;font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}}">{{b.at}}</span>
+          <span role="cell" style="width:112px;flex:none;font-weight:500">{{b.name}}</span>
+          <span role="cell" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{b.what}}</span>
+          <span role="cell" style="width:340px;flex:none;font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{b.motion}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <p style="margin:0;max-width:1200px;font-size:12px;line-height:18px;color:{{t.muted}}">Para el desarrollo: en GPUI un único elemento propio pinta el campo y los 24 puntos; cada interpolación es una Animation con ease_out_quint, como en el tablero de movimiento. El cambio de tema es un círculo que crece desde el centro de la tarjeta. Con Reducir movimiento de macOS activado no hay intro, cambio de tema ni vuelo: la configuración abre en el paso 1, ya conectada.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":2540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', border: '#2e2e2e', fg: '#ffffff', muted: '#a3a3a3' },
+      light: { win: '#f0f0f0', panel: '#ffffff', border: '#d4d4d4', fg: '#000000', muted: '#525252' }
+    };
+    const t = T[this.props.theme === 'light' ? 'light' : 'dark'];
+    const frames = [
+      ['cursor', 'dark', '0,3 s', 'Cursor', 'Un LED se enciende en el centro de una rejilla oscura y parpadea. El cursor es lo primero que cobra vida.', 'parpadeo · 1 s, steps'],
+      ['wake', 'dark', '1,1 s', 'Despertar', 'Un anillo de luz se expande desde el cursor; cada uno de los otros 23 puntos se enciende cuando el anillo lo alcanza.', 'anillo 1,1 s linear · punto 220 ms spring'],
+      ['intro', 'dark', '4,5 s', 'Marca', 'Los puntos recorren la rejilla hasta formar la marca, primero x y luego y. El nombre se escribe debajo, y después la frase.', '380 ms ease_out_quint · 55 ms por letra'],
+      ['link', 'dark', '7,2 s', 'Enlace', 'La marca se acopla a la izquierda y su cursor se estira en un cable hacia la configuración; piensa mientras se comprueba todo.', 'acople 820 ms · cable 45 ms por punto'],
+      ['core', 'dark', '8,8 s', 'Conectado', 'Las cuatro comprobaciones pasan; la marca y el cable destellan en verde y luego corren paquetes por el cable.', 'verde 700 ms · paquete 2,4 s en bucle'],
+      ['theme', 'dark', '10,6 s', 'Hazlo tuyo', 'Paso 2: tarjetas de tema y teclas. Probar pulsa Ctrl y Espacio y abre el panel de la tecla líder.', 'tecla 90 ms · isla 340 ms spring'],
+      ['flood', 'dark', '12,5 s', 'Cambio de tema', 'El nuevo tema se extiende desde la tarjeta elegida por toda la rejilla; la interfaz cambia de color debajo.', 'círculo 760 ms ease_in_out · color 400 ms'],
+      ['light', 'light', '14,6 s', 'En claro', 'El mismo paso cuando el cambio se asienta: la rejilla, el panel y la isla, todo en el tema claro.', 'se asienta en 820 ms'],
+      ['space', 'light', '17,6 s', 'Primer espacio', 'Proyectos de tu carpeta personal con una semana de actividad; el puntero elige aval-desktop.', 'aparece en 260 ms'],
+      ['fly', 'light', '19,4 s', 'Vuelo', 'El panel se va, los puntos vuelan al LED del aviso y el contorno de la app se dibuja desde la marca.', 'vuelo 760 ms · contorno 900 ms'],
+      ['arrive', 'light', '20,7 s', 'Llegada', 'El espacio de trabajo aparece bajo el contorno; los puntos siguen encendidos como el LED del primer aviso.', 'fundido 600 ms · aviso 260 ms']
+    ].map(([scene, theme, at, title, text, motion]) => ({ scene, theme, at, title, text, motion }));
+    const beats = [
+      ['0,3 s', 'cursor', 'Un LED parpadea en el centro de la rejilla: el cursor de la marca.', 'parpadeo 1 s, steps(1)'],
+      ['1,1 s', 'despertar', 'Un anillo de puntos más brillantes se expande desde el cursor; 23 puntos se encienden a su paso.', 'anillo 1,1 s linear · punto 220 ms spring'],
+      ['2,3 s', 'reunión', 'Cada punto recorre la rejilla hasta su celda de la marca, primero x y luego y, el más cercano antes.', '380 ms ease_out_quint · 25 ms entre puntos'],
+      ['3,6 s', 'escritura', 'aval desktop se escribe bajo la marca; los tres puntos del cursor empiezan a parpadear.', '55 ms por letra'],
+      ['4,5 s', 'lema', 'Los agentes trabajan. Tú das el visto bueno.', 'aparece en 220 ms ease_out_quint'],
+      ['5,6 s', 'acople', 'La marca se desliza a la izquierda; sube el panel de configuración; se va Saltar intro.', '820 ms ease_out_quint · panel 420 ms'],
+      ['6,3 s', 'enlace', 'El cursor se estira en un cable de 7 puntos hacia el panel; la marca piensa mientras se comprueba todo.', '45 ms por punto · comprobaciones cada 400 ms'],
+      ['8,1 s', 'conectado', 'La marca, el cable y el puerto se ponen verdes; corren paquetes por el cable mientras hay conexión.', 'verde 700 ms · paquete 2,4 s en bucle'],
+      ['10,6 s', 'continuar', 'El puntero fantasma entra y pulsa Continuar; entra el paso 2.', 'puntero 700 ms ease_in_out · paso 260 ms'],
+      ['12,2 s', 'cambio de tema', 'El puntero elige Claro; el tema claro se extiende desde la tarjeta.', 'círculo 760 ms ease_in_out · color 400 ms'],
+      ['14,1 s', 'probar', 'Se pulsan Ctrl y Espacio; aparece el panel de la tecla líder.', 'tecla 90 ms · isla 340 ms spring'],
+      ['16,1 s', 'primer espacio', 'Continuar otra vez; paso 3, y el puntero elige aval-desktop.', 'aparece en 260 ms'],
+      ['19,1 s', 'abrir espacio', 'Sale el panel, los puntos van al LED del aviso, el contorno sale de la marca y entra el espacio de trabajo.', 'vuelo 760 ms · contorno 900 ms · fundido 600 ms'],
+      ['20,7 s', 'aviso', 'Todo listo, con los puntos en reposo como LED del aviso.', 'fundido 260 ms'],
+      ['25 s', 'bucle', 'Empieza de nuevo desde la rejilla oscura, en el tema del tablero.', 'hasta que alguien toma el control'],
+      ['siempre', 'tomar el control', 'Tomar el control, o tocar cualquier botón, detiene el recorrido donde está.', 'Reproducir todo o Repetir lo reinician'],
+      ['siempre', 'saltar', 'Saltar intro va a un paso 1 ya conectado; Saltar configuración abre el espacio de trabajo al momento.', 'los puntos igualmente se deslizan a su sitio']
+    ].map(([at, name, what, motion]) => ({ at, name, what, motion }));
+    return { t, frames, beats };
+  }
+}
+</script>
+</body>
+</html>

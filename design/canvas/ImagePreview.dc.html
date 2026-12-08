@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Imágenes: antes y después de enviar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes av-appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes av-pop{0%{opacity:0;transform:translateY(12px)}70%{opacity:1;transform:translateY(-.4px)}100%{opacity:1;transform:none}}
+@keyframes av-shimmer{0%{background-position:130% 0}100%{background-position:-30% 0}}
+@keyframes ip-in{from{opacity:0}to{opacity:1}}
+@keyframes ip-grow{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.av-appear{animation:av-appear 220ms cubic-bezier(.22,1,.36,1) both}
+.av-pop{animation:av-pop 340ms cubic-bezier(.34,1.3,.64,1) both}
+.av-shimmer{font-weight:500;background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 40%,var(--fg) 50%,var(--muted) 60%,var(--muted) 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:av-shimmer 2s linear infinite}
+.ip-back{animation:ip-in 160ms ease-out both}
+.ip-dlg{animation:ip-grow 220ms cubic-bezier(.22,1,.36,1) both}
+.ip-img{transition:left 220ms cubic-bezier(.22,1,.36,1),top 220ms cubic-bezier(.22,1,.36,1),width 220ms cubic-bezier(.22,1,.36,1),height 220ms cubic-bezier(.22,1,.36,1)}
+.av-b{border:0;background:transparent;color:inherit;font:inherit;padding:0;margin:0;cursor:pointer;text-align:left}
+.av-b:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.av-b:disabled{opacity:.35;cursor:default}
+.av-h:hover{background:var(--hover)!important}
+.av-kbd{font-family:'JetBrains Mono',monospace;font-size:11px;line-height:16px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;background:rgba(128,128,128,.22);flex:none}
+.ip-ref{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;padding:1px 4px;border-radius:4px;background:rgba(128,128,128,.2)}
+.ip-tile .ip-peek{opacity:0;visibility:hidden;transform:translateY(4px);pointer-events:none;transition:opacity 160ms ease-out,transform 220ms cubic-bezier(.22,1,.36,1),visibility 0s linear 160ms}
+.ip-tile:hover .ip-peek,.ip-tile:focus-within .ip-peek,.ip-on .ip-peek{opacity:1;visibility:visible;transform:none;transition:opacity 160ms ease-out,transform 220ms cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion:reduce){.av-appear,.av-pop,.av-shimmer,.ip-back,.ip-dlg{animation:none!important}.ip-img,.ip-tile .ip-peek{transition:none!important}}
+</style>
+</helmet>
+<div onKeyDown="{{act.key}}" style="position:relative;width:1280px;height:820px;display:flex;flex-direction:column;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;overflow:hidden;--fg:{{t.fg}};--muted:{{t.muted}};--hover:{{t.hover}}">
+  <div style="height:36px;flex:none"><dc-import name="TitleBar" theme="{{th}}" tab="0" bell="3" core="ok" bell-open="false" right-open="false" hint-size="1280px,36px"></dc-import></div>
+  <div style="height:784px;flex:none;box-sizing:border-box;padding:6px;display:flex;gap:6px">
+    <div style="width:260px;height:772px;flex:none"><dc-import name="Sidebar" theme="{{th}}" active="main" hint-size="260px,772px"></dc-import></div>
+    <section aria-label="Conversación con el agente" style="width:1002px;height:772px;flex:none;box-sizing:border-box;position:relative;display:flex;flex-direction:column;background:{{t.panel}};border:1px solid {{t.border}};border-radius:12px;overflow:hidden">
+
+      <header style="height:44px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid {{t.border}}">
+        <div style="width:33px;height:27px;flex:none"><dc-import name="Led" theme="{{th}}" state="{{head.led}}" size="md" hint-size="33px,27px"></dc-import></div>
+        <h1 style="margin:0;font-size:14px;line-height:20px;font-weight:600;white-space:nowrap">Rediseño del inicio de sesión</h1>
+        <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;border:1px solid {{t.border}};flex:none">
+          <span style="display:inline-flex;width:14px;height:14px;flex:none"><dc-import name="Brand" brand="claude" size="14" theme="{{th}}" hint-size="14px,14px"></dc-import></span>
+          <span style="font-size:12px;font-weight:500">Claude Code</span>
+        </span>
+        <span style="font-size:12px;color:{{t.muted}};white-space:nowrap">{{head.status}}</span>
+        <div style="flex:1"></div>
+        <button type="button" class="av-b av-h" aria-label="Más opciones" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:{{t.muted}}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.more}}"></path></svg>
+        </button>
+      </header>
+
+      <div style="flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;box-sizing:border-box;padding:24px 0 16px;overflow:hidden">
+        <div style="width:680px;display:flex;flex-direction:column;gap:16px">
+          <sc-if value="{{has.prior}}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;justify-content:flex-end">
+              <div style="max-width:560px;box-sizing:border-box;padding:10px 14px;border-radius:16px 16px 6px 16px;background:{{t.raised}};border:1px solid {{t.border}};font-size:14px;line-height:22px">Quiero rehacer la pantalla de inicio de sesión.</div>
+            </div>
+            <p style="margin:0;font-size:14px;line-height:22px">De acuerdo. Si tienes capturas o un diseño de referencia, adjúntalos y los miro antes de empezar.</p>
+          </sc-if>
+
+          <sc-if value="{{has.sentMsg}}" hint-placeholder-val="{{ false }}">
+            <div class="av-appear" style="display:flex;justify-content:flex-end">
+              <div style="max-width:560px;box-sizing:border-box;padding:10px 14px 12px;border-radius:16px 16px 6px 16px;background:{{t.raised}};border:1px solid {{t.border}};font-size:14px;line-height:22px;display:flex;flex-direction:column;gap:10px">
+                <span>Usa la paleta de <span class="ip-ref">#1</span> en el diseño de <span class="ip-ref">#2</span>. Me gusta el ambiente de <span class="ip-ref">#3</span> para el fondo.</span>
+                <div role="list" aria-label="Imágenes enviadas" style="display:flex;gap:8px;justify-content:flex-end">
+                  <sc-for list="{{thumbs}}" as="y" hint-placeholder-count="3">
+                    <div role="listitem" style="position:relative;width:96px;height:96px;flex:none">
+                      <button type="button" class="av-b" onClick="{{y.open}}" aria-label="{{y.aria}}" style="position:absolute;inset:0;box-sizing:border-box;border-radius:10px;border:1px solid {{t.border}};background:{{y.chk}};overflow:hidden">
+                        <span aria-hidden="true" style="position:absolute;left:{{y.c.l}};top:{{y.c.t}};width:{{y.c.w}};height:{{y.c.h}}"><sc-for list="{{y.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}};box-shadow:{{L.sh}}"></span></sc-for></span>
+                      </button>
+                      <span aria-hidden="true" style="position:absolute;left:5px;bottom:5px;height:16px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.66);color:#ffffff;font-family:'JetBrains Mono', monospace;font-size:10px;line-height:16px;pointer-events:none">{{y.n}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{has.working}}" hint-placeholder-val="{{ false }}">
+            <div class="av-appear" style="display:flex;align-items:center;gap:8px;height:22px;font-size:14px">
+              <span style="width:22px;height:18px;flex:none"><dc-import name="Led" theme="{{th}}" state="thinking" size="sm" hint-size="22px,18px"></dc-import></span>
+              <span class="av-shimmer">Mirando las 3 imágenes</span>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{has.agent}}" hint-placeholder-val="{{ false }}">
+            <div class="av-appear" style="display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:22px">
+              <p style="margin:0">He aplicado la paleta de <span class="ip-ref">#1</span> al diseño de <span class="ip-ref">#2</span>, con el fondo de <span class="ip-ref">#3</span>. He hecho una captura para que veas cómo queda:</p>
+              <div style="width:384px;box-sizing:border-box;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};overflow:hidden">
+                <button type="button" class="av-b" onClick="{{card.open}}" aria-label="{{card.aria}}" style="position:relative;display:block;width:382px;height:239px;overflow:hidden;background:{{card.chk}}">
+                  <span aria-hidden="true" style="position:absolute;left:{{card.c.l}};top:{{card.c.t}};width:{{card.c.w}};height:{{card.c.h}}"><sc-for list="{{card.layers}}" as="L" hint-placeholder-count="12"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}};box-shadow:{{L.sh}}"></span></sc-for></span>
+                </button>
+                <div style="height:52px;box-sizing:border-box;padding:0 8px 0 12px;display:flex;align-items:center;gap:10px;border-top:1px solid {{t.border}}">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}};flex:none"><path d="{{ic.image}}"></path></svg>
+                  <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+                    <span style="font-family:'JetBrains Mono', monospace;font-size:12px;line-height:16px;white-space:nowrap">{{card.name}}</span>
+                    <span style="font-size:12px;line-height:16px;color:{{t.muted}};white-space:nowrap">{{card.sub}}</span>
+                  </div>
+                  <button type="button" class="av-b av-h" onClick="{{card.open}}" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};font-size:12px;display:inline-flex;align-items:center;gap:6px;flex:none">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.open}}"></path></svg>Abrir
+                  </button>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+
+      <div style="flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 0 16px">
+        <sc-if value="{{has.notices}}" hint-placeholder-val="{{ false }}">
+          <div role="status" aria-label="Avisos de adjuntos" style="width:680px;box-sizing:border-box;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;flex-direction:column;overflow:hidden">
+            <sc-for list="{{notices}}" as="n" hint-placeholder-count="3">
+              <div class="av-appear" style="display:flex;align-items:flex-start;gap:10px;padding:12px 8px 12px 14px;border-top:1px solid {{n.line}}">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{n.c}};flex:none;margin-top:2px"><path d="{{n.ic}}"></path></svg>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:13px;line-height:20px;white-space:nowrap">{{n.text}}</span>
+                  <span style="display:flex;align-items:center;gap:8px;min-height:16px">
+                    <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:{{t.muted}};white-space:nowrap">{{n.detail}}</span>
+                    <sc-if value="{{n.acts}}" hint-placeholder-val="{{ false }}">
+                      <span style="flex:1"></span>
+                      <button type="button" class="av-b av-h" onClick="{{act.pickModel}}" style="height:26px;padding:0 10px;border-radius:8px;background:{{t.fg}};color:{{t.win}};font-size:12px;font-weight:500">Elegir otro modelo</button>
+                      <button type="button" class="av-b av-h" onClick="{{act.dropBlind}}" style="height:26px;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};font-size:12px">Quitar la imagen</button>
+                    </sc-if>
+                  </span>
+                </div>
+                <button type="button" class="av-b av-h" onClick="{{n.close}}" aria-label="Cerrar el aviso" style="width:24px;height:24px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:{{t.muted}}">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{ic.x}}"></path></svg>
+                </button>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <div style="width:680px;box-sizing:border-box;padding:12px 14px 10px;border-radius:14px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;flex-direction:column;gap:10px">
+          <sc-if value="{{has.tiles}}" hint-placeholder-val="{{ true }}">
+            <div role="list" aria-label="Imágenes del mensaje" style="display:flex;gap:10px;padding-top:2px">
+              <sc-for list="{{tiles}}" as="x" hint-placeholder-count="3">
+                <div role="listitem" class="{{x.cls}}" style="position:relative;width:64px;height:64px;flex:none;z-index:5">
+                  <button type="button" class="av-b" onClick="{{x.open}}" aria-label="{{x.aria}}" style="position:absolute;inset:0;box-sizing:border-box;border-radius:10px;border:1px solid {{x.border}};background:{{x.chk}};box-shadow:{{x.ring}};overflow:hidden">
+                    <span aria-hidden="true" style="position:absolute;left:{{x.c.l}};top:{{x.c.t}};width:{{x.c.w}};height:{{x.c.h}}"><sc-for list="{{x.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}};box-shadow:{{L.sh}}"></span></sc-for></span>
+                  </button>
+                  <span aria-hidden="true" style="position:absolute;left:4px;bottom:4px;height:16px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.66);color:#ffffff;font-family:'JetBrains Mono', monospace;font-size:10px;line-height:16px;pointer-events:none">{{x.n}}</span>
+                  <button type="button" onClick="{{x.drop}}" aria-label="{{x.dropAria}}" style="position:absolute;right:-6px;top:-6px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:{{t.fg}};color:{{t.win}};display:flex;align-items:center;justify-content:center;cursor:pointer">
+                    <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="{{ic.x}}"></path></svg>
+                  </button>
+                  <div role="tooltip" class="ip-peek" style="position:absolute;left:-4px;bottom:calc(100% + 10px);width:240px;box-sizing:border-box;padding:8px;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:0 12px 32px {{t.shadow}};display:flex;flex-direction:column;gap:8px">
+                    <span aria-hidden="true" style="position:relative;display:block;width:222px;height:139px;border-radius:8px;overflow:hidden;background:{{x.chk}}"><span style="position:absolute;left:{{x.pc.l}};top:{{x.pc.t}};width:{{x.pc.w}};height:{{x.pc.h}}"><sc-for list="{{x.layers}}" as="L" hint-placeholder-count="8"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}};box-shadow:{{L.sh}}"></span></sc-for></span></span>
+                    <span style="display:flex;flex-direction:column;gap:2px;padding:0 2px 2px">
+                      <span style="font-size:13px;line-height:18px;font-weight:500;white-space:nowrap">{{x.n}} · {{x.name}}</span>
+                      <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:{{t.muted}};white-space:nowrap">{{x.dims}}</span>
+                    </span>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <div style="min-height:22px;font-size:14px;line-height:22px">
+            <sc-if value="{{has.draft}}" hint-placeholder-val="{{ true }}">
+              <p style="margin:0">Usa la paleta de <span class="ip-ref">#1</span> en el diseño de <span class="ip-ref">#2</span>. Me gusta el ambiente de <span class="ip-ref">#3</span> para el fondo.</p>
+            </sc-if>
+            <sc-if value="{{has.blindDraft}}" hint-placeholder-val="{{ false }}">
+              <p style="margin:0">Mira esta captura y dime qué falla.</p>
+            </sc-if>
+            <sc-if value="{{has.empty}}" hint-placeholder-val="{{ false }}">
+              <p style="margin:0;color:{{t.muted}}">Pide algo a builder</p>
+            </sc-if>
+          </div>
+
+          <div style="height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="display:flex;align-items:center;gap:4px">
+              <button type="button" class="av-b av-h" aria-label="Adjuntar archivos" style="width:28px;height:28px;border-radius:8px;color:{{t.muted}};display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.clip}}"></path></svg></button>
+              <button type="button" class="av-b av-h" aria-label="{{model.aria}}" style="height:28px;padding:0 8px;border-radius:8px;background:{{model.bg}};color:{{model.fg}};font-size:12px;line-height:16px;font-weight:500;display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="{{model.brand}}" size="12" theme="{{th}}" hint-size="12px,12px"></dc-import></span>{{model.name}}<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{t.muted}}"><path d="m6 9 6 6 6-6"></path></svg></button>
+              <button type="button" class="av-b av-h" aria-label="Esfuerzo: alto" style="height:28px;padding:0 8px;border-radius:8px;color:{{t.muted}};font-size:12px;line-height:16px;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg>alto</button>
+              <button type="button" class="av-b av-h" aria-label="Modo: preguntar antes" style="height:28px;padding:0 8px;border-radius:8px;color:{{t.muted}};font-size:12px;line-height:16px;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>Preguntar antes</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span role="img" aria-label="Esta conversación está al 38 %" style="display:inline-flex;align-items:center;gap:4px"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.border}}" stroke-width="2"></circle><circle cx="8" cy="8" r="6" fill="none" stroke="{{t.fg}}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14.3 37.7" transform="rotate(-90 8 8)"></circle></svg><span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:{{t.muted}}">38 %</span></span>
+              <span aria-label="Coste hasta ahora: 0,42 $" style="font-family:'JetBrains Mono', monospace;font-size:12px;line-height:16px;color:{{t.muted}}">0,42 $</span>
+              <button type="button" onClick="{{act.send}}" disabled="{{send.off}}" aria-label="Enviar (Intro)" style="width:32px;height:32px;padding:0;border:0;border-radius:999px;background:{{send.bg}};color:{{send.fg}};display:inline-flex;align-items:center;justify-content:center;cursor:{{send.cursor}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <sc-if value="{{viewer.on}}" hint-placeholder-val="{{ false }}">
+        <div class="ip-back" onClick="{{act.close}}" style="position:absolute;inset:0;background:{{t.dim}};z-index:10"></div>
+        <div role="dialog" aria-modal="true" aria-label="{{viewer.aria}}" tabindex="-1" class="ip-dlg" style="position:absolute;left:20px;top:20px;width:960px;height:730px;box-sizing:border-box;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};box-shadow:0 24px 64px {{t.shadow}};display:flex;flex-direction:column;overflow:hidden;z-index:11">
+          <div style="height:52px;flex:none;box-sizing:border-box;padding:0 10px 0 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid {{t.border}}">
+            <span style="font-size:13px;line-height:20px;font-weight:600;white-space:nowrap">{{viewer.bar}}</span>
+            <span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:{{t.muted}};white-space:nowrap">{{viewer.sub}}</span>
+            <div style="flex:1"></div>
+            <div role="group" aria-label="Zoom" style="display:flex;align-items:center;gap:2px;height:30px;padding:0 2px;border-radius:8px;border:1px solid {{t.border}}">
+              <button type="button" class="av-b av-h" onClick="{{act.fit}}" aria-pressed="{{viewer.fitOn}}" style="height:24px;padding:0 8px;border-radius:6px;font-size:12px;background:{{viewer.fitBg}}">Ajustar</button>
+              <button type="button" class="av-b av-h" onClick="{{act.zoomOut}}" disabled="{{viewer.outOff}}" aria-label="Alejar" style="width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{ic.minus}}"></path></svg></button>
+              <span aria-live="polite" style="width:48px;text-align:center;font-family:'JetBrains Mono', monospace;font-size:12px;line-height:16px">{{viewer.pct}}</span>
+              <button type="button" class="av-b av-h" onClick="{{act.zoomIn}}" disabled="{{viewer.inOff}}" aria-label="Acercar" style="width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{ic.plus}}"></path></svg></button>
+            </div>
+            <button type="button" class="av-b av-h" onClick="{{act.close}}" aria-label="Cerrar el visor" style="width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{ic.x}}"></path></svg></button>
+          </div>
+          <div style="position:relative;flex:1;min-height:0;overflow:hidden;background:{{t.stage}}">
+            <div class="ip-img" aria-hidden="true" style="position:absolute;left:{{viewer.x}}px;top:{{viewer.y}}px;width:{{viewer.w}}px;height:{{viewer.h}}px;overflow:hidden;background:{{viewer.chk}};box-shadow:{{viewer.sh}}"><sc-for list="{{viewer.layers}}" as="L" hint-placeholder-count="12"><span style="position:absolute;left:{{L.l}};top:{{L.t}};width:{{L.w}};height:{{L.h}};background:{{L.bg}};border-radius:{{L.r}};clip-path:{{L.clip}};box-shadow:{{L.sh}}"></span></sc-for></div>
+            <sc-if value="{{viewer.nav}}" hint-placeholder-val="{{ true }}">
+              <button type="button" class="av-b av-h" onClick="{{act.prev}}" disabled="{{viewer.prevOff}}" aria-label="Imagen anterior" style="position:absolute;left:16px;top:50%;margin-top:-20px;width:40px;height:40px;border-radius:20px;border:1px solid {{t.border}};background:{{t.glass}};display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.left}}"></path></svg></button>
+              <button type="button" class="av-b av-h" onClick="{{act.next}}" disabled="{{viewer.nextOff}}" aria-label="Imagen siguiente" style="position:absolute;right:16px;top:50%;margin-top:-20px;width:40px;height:40px;border-radius:20px;border:1px solid {{t.border}};background:{{t.glass}};display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.right}}"></path></svg></button>
+            </sc-if>
+          </div>
+          <div style="height:52px;flex:none;box-sizing:border-box;padding:0 12px 0 16px;display:flex;align-items:center;gap:8px;border-top:1px solid {{t.border}};font-size:12px">
+            <span style="display:inline-flex;align-items:center;gap:6px;color:{{t.muted}};white-space:nowrap"><span class="av-kbd">Esc</span>para cerrar</span>
+            <sc-if value="{{viewer.said}}" hint-placeholder-val="{{ false }}">
+              <span role="status" class="av-appear" style="margin-left:8px;color:{{t.ok}};white-space:nowrap">{{viewer.say}}</span>
+            </sc-if>
+            <div style="flex:1"></div>
+            <sc-if value="{{viewer.before}}" hint-placeholder-val="{{ true }}">
+              <button type="button" class="av-b av-h" onClick="{{act.removeShown}}" style="height:30px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.trash}}"></path></svg>Quitar del mensaje</button>
+            </sc-if>
+            <sc-if value="{{viewer.after}}" hint-placeholder-val="{{ false }}">
+              <button type="button" class="av-b av-h" onClick="{{act.copy}}" style="height:30px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.copy}}"></path></svg>Copiar imagen</button>
+              <button type="button" class="av-b av-h" onClick="{{act.finder}}" style="height:30px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.folder}}"></path></svg>Mostrar en el Finder</button>
+            </sc-if>
+          </div>
+        </div>
+      </sc-if>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"scene":{"editor":"enum","options":["compose","peek","viewer","zoom","sent","agent","refused"],"default":"compose"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  // Images before and after you send, as gentle-shell-gpui does it: numbered tiles in the composer (#1, #2 in send order),
+  // a hover peek, the viewer (Fit never past 100 %, or 10 % to 800 % in steps of x1.25), the same images in the sent message,
+  // the agent's own image card, and refusals in plain words. Nothing runs on a timer.
+  k() {
+    if (this._k) return this._k;
+    const SCENES = ['compose', 'peek', 'viewer', 'zoom', 'sent', 'agent', 'refused'];
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876', glass: 'rgba(20,20,20,.9)', shadow: 'rgba(0,0,0,.5)', dim: 'rgba(0,0,0,.62)', stage: '#050505', chk: 'repeating-conic-gradient(#262626 0% 25%, #1a1a1a 0% 50%) 0 0 / 16px 16px', ring: '0 0 0 2px rgba(228,104,118,.35)' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#e6e6e6', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043', glass: 'rgba(255,255,255,.92)', shadow: 'rgba(0,0,0,.18)', dim: 'rgba(0,0,0,.32)', stage: '#f5f5f5', chk: 'repeating-conic-gradient(#e6e6e6 0% 25%, #f7f7f7 0% 50%) 0 0 / 16px 16px', ring: '0 0 0 2px rgba(195,64,67,.25)' }
+    };
+    // Pictures are layers in percent of the image, so one recipe paints the 64 px tile, the peek, the 96 px thumbnail and the viewer.
+    // Their colours are the image's own, so they do not follow the theme.
+    const L = (l, tp, w, h, bg, r = '0', clip = 'none', sh = 'none') => ({ l, t: tp, w, h, bg, r, clip, sh });
+    const PICS = {
+      app: [
+        L('0', '0', '100%', '100%', '#101114'),
+        L('0', '0', '100%', '12%', '#1c1d22'),
+        L('2.5%', '3.6%', '2.4%', '3.84%', '#ff5f57', '50%'), L('6%', '3.6%', '2.4%', '3.84%', '#febc2e', '50%'), L('9.5%', '3.6%', '2.4%', '3.84%', '#28c840', '50%'),
+        L('0', '12%', '20%', '88%', '#16171b'),
+        L('3%', '20%', '13%', '4%', '#3a3d45', '2px'), L('3%', '28%', '13%', '4%', '#6e8efb', '2px'), L('3%', '36%', '11%', '4%', '#3a3d45', '2px'), L('3%', '44%', '12%', '4%', '#3a3d45', '2px'),
+        L('25%', '19%', '28%', '6%', '#e8e8ea', '2px'),
+        L('25%', '31%', '22%', '24%', '#1f2128', '4%'), L('49.5%', '31%', '22%', '24%', '#1f2128', '4%'), L('74%', '31%', '22%', '24%', '#1f2128', '4%'),
+        L('27%', '35%', '9%', '5%', '#98bb6c', '2px'), L('51.5%', '35%', '9%', '5%', '#e6c384', '2px'), L('76%', '35%', '9%', '5%', '#7fb4ca', '2px'),
+        L('25%', '60%', '71%', '33%', '#1f2128', '4%'),
+        L('29%', '78%', '4%', '11%', '#6e8efb', '1px'), L('35%', '70%', '4%', '19%', '#6e8efb', '1px'), L('41%', '74%', '4%', '15%', '#6e8efb', '1px'), L('47%', '66%', '4%', '23%', '#6e8efb', '1px'),
+        L('53%', '72%', '4%', '17%', '#6e8efb', '1px'), L('59%', '68%', '4%', '21%', '#6e8efb', '1px'), L('65%', '76%', '4%', '13%', '#6e8efb', '1px'), L('71%', '64%', '4%', '25%', '#98bb6c', '1px')
+      ],
+      // The old sign-in screen, exported with a transparent background: the checkerboard shows round the card.
+      mock: [
+        L('31%', '9%', '38%', '82%', '#ffffff', '20px', 'none', '0 10px 28px rgba(0,0,0,.28)'),
+        L('46.5%', '16%', '7%', '11.2%', '#e8c9a0', '50%'),
+        L('40%', '32%', '20%', '4.2%', '#2b2b2b', '3px'),
+        L('35%', '42%', '30%', '7.5%', '#f1efec', '8px'), L('35%', '53%', '30%', '7.5%', '#f1efec', '8px'),
+        L('36.5%', '45%', '9%', '1.8%', '#b9b4ad', '2px'), L('36.5%', '56%', '11%', '1.8%', '#b9b4ad', '2px'),
+        L('35%', '65.5%', '30%', '8%', '#c46a3b', '8px'),
+        L('45%', '68.7%', '10%', '1.8%', '#ffffff', '2px'),
+        L('41%', '79%', '18%', '2.2%', '#c8c3bc', '2px')
+      ],
+      photo: [
+        L('0', '0', '100%', '100%', 'linear-gradient(180deg,#232a5c 0%,#6b4a8e 38%,#d9707a 66%,#f6b26b 86%,#f8d28a 100%)'),
+        L('57%', '44%', '16%', '21%', 'radial-gradient(circle,#fff6d5 0%,#ffd479 45%,rgba(255,212,121,0) 70%)', '50%'),
+        L('0', '52%', '100%', '48%', '#5a4378', '0', 'polygon(0 55%, 14% 22%, 30% 50%, 48% 8%, 66% 46%, 82% 20%, 100% 42%, 100% 100%, 0 100%)'),
+        L('0', '66%', '100%', '34%', '#2c2244', '0', 'polygon(0 35%, 20% 0, 38% 42%, 60% 12%, 80% 50%, 100% 24%, 100% 100%, 0 100%)'),
+        L('0', '86%', '100%', '14%', 'linear-gradient(180deg,#3a2f57,#1a1530)')
+      ],
+      // What the agent made: the sign-in card in the palette of #1 over the sky of #3.
+      after: [
+        L('0', '0', '100%', '100%', 'linear-gradient(170deg,#232a5c 0%,#6b4a8e 48%,#d9707a 82%,#f6b26b 100%)'),
+        L('33%', '12%', '34%', '76%', '#101114', '20px', 'none', '0 16px 40px rgba(0,0,0,.45)'),
+        L('47%', '19%', '6%', '9.6%', '#6e8efb', '28%'),
+        L('41%', '33%', '18%', '4.2%', '#e8e8ea', '3px'),
+        L('37%', '43%', '26%', '7.5%', '#1f2128', '8px'), L('37%', '54%', '26%', '7.5%', '#1f2128', '8px'),
+        L('38.5%', '46%', '8%', '1.8%', '#3a3d45', '2px'), L('38.5%', '57%', '10%', '1.8%', '#3a3d45', '2px'),
+        L('37%', '66%', '26%', '8.5%', '#6e8efb', '8px'),
+        L('45.5%', '69.4%', '9%', '1.8%', '#ffffff', '2px'),
+        L('42%', '80%', '16%', '2.2%', '#3a3d45', '2px')
+      ]
+    };
+    const IMGS = [
+      { name: 'panel.png', fmt: 'PNG', w: 1280, h: 800, size: '240 KB', pic: 'app', alpha: false },
+      { name: 'login-before.png', fmt: 'PNG', w: 1440, h: 900, size: '312 KB', pic: 'mock', alpha: true },
+      { name: 'atardecer.jpg', fmt: 'JPEG', w: 4032, h: 3024, size: '2,1 MB', pic: 'photo', alpha: false }
+    ];
+    const AGENT = { name: 'login-after.png', fmt: 'PNG', w: 1440, h: 900, size: '286 KB', pic: 'after', alpha: false };
+    // The viewer: a 960 x 730 dialog, 52 px bars, so the stage is 958 x 624; Fit leaves 32 px round the picture.
+    const STAGE = { w: 958, h: 624, fw: 894, fh: 560 };
+    const ZOOM = { min: 0.1, max: 8, step: 1.25 };
+    const IC = {
+      x: 'M18 6 6 18M6 6l12 12',
+      left: 'm15 18-6-6 6-6',
+      right: 'm9 18 6-6-6-6',
+      minus: 'M5 12h14',
+      plus: 'M5 12h14M12 5v14',
+      more: 'M12 12h.01M19 12h.01M5 12h.01',
+      clip: 'm16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551',
+      image: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21',
+      open: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
+      trash: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+      copy: 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2',
+      folder: 'm6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2',
+      eyeOff: 'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143M2 2l20 20',
+      alert: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v4M12 16h.01',
+      folderX: 'M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2zM9.5 10.5l5 5M14.5 10.5l-5 5'
+    };
+    return (this._k = { SCENES, T, PICS, IMGS, AGENT, STAGE, ZOOM, IC });
+  }
+  componentDidMount() { this.start(); }
+  componentDidUpdate(prev) { if (prev.scene !== this.props.scene || prev.theme !== this.props.theme) this.start(); }
+
+  sceneProp() { const { SCENES } = this.k(); return SCENES.includes(this.props.scene) ? this.props.scene : 'compose'; }
+  propTheme() { return this.props.theme === 'light' ? 'light' : 'dark'; }
+  // items: the attached images in send order (indexes into IMGS); view: { g: 'msg' | 'agent', i } or null; scale: null means Fit.
+  snap(scene) {
+    const b = { ready: true, items: [0, 1, 2], sent: false, agent: false, view: null, scale: null, peek: -1, say: '', model: 'opus', refused: null };
+    if (scene === 'peek') return { ...b, peek: 0 };
+    if (scene === 'viewer') return { ...b, view: { g: 'msg', i: 1 } };
+    if (scene === 'zoom') return { ...b, view: { g: 'msg', i: 1 }, scale: 2 };
+    if (scene === 'sent') return { ...b, sent: true };
+    if (scene === 'agent') return { ...b, sent: true, agent: true };
+    if (scene === 'refused') return { ...b, items: [0], model: 'local', refused: { blind: true, big: true, folder: true } };
+    return b;
+  }
+  cur() { return this.state && this.state.ready ? this.state : this.snap(this.sceneProp()); }
+  start() { this.setState(this.snap(this.sceneProp())); }
+
+  group(s, g) { const { IMGS, AGENT } = this.k(); return g === 'agent' ? [AGENT] : s.items.map((ix) => IMGS[ix]); }
+  shown(s) { return s.view ? this.group(s, s.view.g)[s.view.i] || null : null; }
+  fit(img) { const { STAGE } = this.k(); return Math.min(1, STAGE.fw / img.w, STAGE.fh / img.h); }
+
+  open(g, i) { this.setState({ view: { g, i }, scale: null, say: '', peek: -1 }); }
+  close() { this.setState({ view: null, scale: null, say: '' }); }
+  step(d) {
+    const s = this.cur();
+    if (!s.view) return;
+    const i = s.view.i + d;
+    if (i < 0 || i >= this.group(s, s.view.g).length) return;
+    this.setState({ view: { ...s.view, i }, scale: null, say: '' });
+  }
+  zoom(dir) { const { ZOOM } = this.k();
+    const s = this.cur();
+    const img = this.shown(s);
+    if (!img) return;
+    const base = s.scale == null ? this.fit(img) : s.scale;
+    const next = dir > 0 ? base * ZOOM.step : base / ZOOM.step;
+    this.setState({ scale: Math.min(ZOOM.max, Math.max(ZOOM.min, next)) });
+  }
+  remove(pos) {
+    const s = this.cur();
+    const items = s.items.filter((_, j) => j !== pos);
+    let view = s.view;
+    if (view && view.g === 'msg') view = items.length ? { g: 'msg', i: Math.min(view.i, items.length - 1) } : null;
+    this.setState({ items, view, scale: null, peek: -1, say: '' });
+  }
+  key(e) {
+    const s = this.cur();
+    if (!s.view || !e) return;
+    if (e.key === 'Escape') { if (e.preventDefault) e.preventDefault(); this.close(); }
+    else if (e.key === 'ArrowLeft') this.step(-1);
+    else if (e.key === 'ArrowRight') this.step(1);
+  }
+  settle(key) { const s = this.cur(); this.setState({ refused: { ...s.refused, [key]: false } }); }
+
+  renderVals() { const { T, PICS, IMGS, AGENT, STAGE, ZOOM, IC } = this.k();
+    const s = this.cur();
+    const th = this.propTheme();
+    const t = T[th];
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const nf = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const dims = (img) => `${nf(img.w)} × ${nf(img.h)} · ${img.size}`;
+    // Cover crop of a picture with aspect a into a frame with aspect fa, in percent of the frame.
+    const cover = (a, fa) => (a >= fa
+      ? { l: `${-r1((a / fa - 1) * 50)}%`, t: '0', w: `${r1((a / fa) * 100)}%`, h: '100%' }
+      : { l: '0', t: `${-r1((fa / a - 1) * 50)}%`, w: '100%', h: `${r1((fa / a) * 100)}%` });
+    const chk = (img) => (img.alpha ? t.chk : '#101114');
+    const u = (fn) => () => fn();
+
+    const blind = !!(s.refused && s.refused.blind);
+    const tiles = s.sent ? [] : s.items.map((ix, pos) => {
+      const img = IMGS[ix];
+      const n = `#${pos + 1}`;
+      return {
+        n, name: img.name, dims: dims(img), layers: PICS[img.pic], chk: chk(img),
+        c: cover(img.w / img.h, 1), pc: cover(img.w / img.h, 222 / 139),
+        cls: s.peek === pos ? 'ip-tile ip-on' : 'ip-tile',
+        border: blind ? t.fail : s.peek === pos ? t.strong : t.border,
+        ring: blind ? t.ring : 'none',
+        aria: `Imagen ${n}, ${img.name}. Abrir en el visor`,
+        dropAria: `Quitar la imagen ${n}`,
+        open: u(() => this.open('msg', pos)),
+        drop: u(() => this.remove(pos))
+      };
+    });
+    const thumbs = s.sent ? s.items.map((ix, pos) => {
+      const img = IMGS[ix];
+      return { n: `#${pos + 1}`, layers: PICS[img.pic], chk: chk(img), c: cover(img.w / img.h, 1), aria: `Imagen #${pos + 1}, ${img.name}. Abrir en el visor`, open: u(() => this.open('msg', pos)) };
+    }) : [];
+    const card = { name: AGENT.name, sub: `Captura de builder · ${nf(AGENT.w)} × ${nf(AGENT.h)}`, layers: PICS[AGENT.pic], chk: chk(AGENT), c: cover(AGENT.w / AGENT.h, 382 / 239), aria: `Abrir ${AGENT.name} en el visor`, open: u(() => this.open('agent', 0)) };
+
+    const NOTES = {
+      blind: { ic: IC.eyeOff, c: t.fail, text: "Este modelo no puede ver imágenes. Elige otro modelo o quita la imagen.", detail: 'llama3 (local) · panel.png', acts: true },
+      big: { ic: IC.alert, c: t.warn, text: 'Demasiado grande para enviar (24 MB). El límite es 20 MB.', detail: 'grabacion-pantalla.png', acts: false },
+      folder: { ic: IC.folderX, c: t.warn, text: 'No se pueden adjuntar carpetas.', detail: 'capturas/', acts: false }
+    };
+    const notices = s.refused ? ['blind', 'big', 'folder'].filter((k2) => s.refused[k2]).map((k2, j) => ({ ...NOTES[k2], line: j ? t.border : 'transparent', close: u(() => this.settle(k2)) })) : [];
+
+    const local = s.model === 'local';
+    const model = local
+      ? { brand: 'opencode', name: 'llama3 · local', aria: 'Agente y modelo: opencode, llama3 local. No ve imágenes', bg: 'transparent', fg: t.fail }
+      : { brand: 'claude', name: 'Opus 5.5', aria: 'Agente y modelo: Claude Code, Opus 5.5', bg: 'transparent', fg: t.fg };
+
+    const img = this.shown(s);
+    let viewer = { on: false, aria: '', bar: '', sub: '', pct: '', fitOn: true, fitBg: 'transparent', x: 0, y: 0, w: 0, h: 0, chk: 'none', sh: 'none', layers: [], nav: false, prevOff: true, nextOff: true, outOff: false, inOff: false, before: false, after: false, said: false, say: '' };
+    if (img) {
+      const g = s.view.g, i = s.view.i, count = this.group(s, g).length;
+      const scale = s.scale == null ? this.fit(img) : s.scale;
+      const w = Math.round(img.w * scale), h = Math.round(img.h * scale);
+      viewer = {
+        on: true,
+        aria: `Visor de imágenes: ${img.name}`,
+        bar: g === 'msg' ? `#${i + 1} de ${count} · ${img.name}` : `${img.name} · de builder`,
+        sub: `${img.fmt} · ${dims(img)}`,
+        pct: `${Math.round(scale * 100)} %`,
+        fitOn: s.scale == null, fitBg: s.scale == null ? t.sel : 'transparent',
+        x: Math.round((STAGE.w - w) / 2), y: Math.round((STAGE.h - h) / 2), w, h,
+        chk: chk(img), sh: img.alpha ? 'none' : `0 8px 24px ${t.shadow}`, layers: PICS[img.pic],
+        nav: count > 1, prevOff: i === 0, nextOff: i === count - 1,
+        outOff: scale <= ZOOM.min + 1e-9, inOff: scale >= ZOOM.max - 1e-9,
+        before: g === 'msg' && !s.sent, after: g === 'agent' || s.sent,
+        said: !!s.say, say: s.say
+      };
+    }
+
+    const status = s.agent ? 'Terminado' : s.sent ? 'Trabajando' : '';
+    const canSend = !s.sent && s.items.length > 0 && !blind;
+    return {
+      th, t, ic: IC, tiles, thumbs, card, notices, model, viewer,
+      head: { led: s.agent ? 'done' : s.sent ? 'thinking' : 'idle', status },
+      has: {
+        prior: !s.agent,
+        sentMsg: s.sent,
+        working: s.sent && !s.agent,
+        agent: s.agent,
+        notices: notices.length > 0,
+        tiles: tiles.length > 0,
+        draft: !s.sent && !s.refused,
+        blindDraft: !s.sent && !!s.refused,
+        empty: s.sent
+      },
+      send: { off: !canSend, bg: canSend ? t.fg : t.sel, fg: canSend ? t.win : t.muted, cursor: canSend ? 'pointer' : 'default' },
+      act: {
+        key: (e) => this.key(e),
+        close: u(() => this.close()),
+        prev: u(() => this.step(-1)),
+        next: u(() => this.step(1)),
+        fit: u(() => this.setState({ scale: null })),
+        zoomIn: u(() => this.zoom(1)),
+        zoomOut: u(() => this.zoom(-1)),
+        removeShown: u(() => { const c = this.cur(); if (c.view && c.view.g === 'msg') this.remove(c.view.i); }),
+        copy: u(() => this.setState({ say: 'Imagen copiada' })),
+        finder: u(() => this.setState({ say: 'Abierta en el Finder' })),
+        send: u(() => { if (canSend) this.setState({ sent: true, view: null, peek: -1 }); }),
+        pickModel: u(() => { const c = this.cur(); this.setState({ model: 'opus', refused: { ...c.refused, blind: false } }); }),
+        dropBlind: u(() => { const c = this.cur(); this.setState({ items: [], refused: { ...c.refused, blind: false } }); })
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

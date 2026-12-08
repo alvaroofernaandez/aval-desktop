@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Componentes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1440px;height:1540px;box-sizing:border-box;padding:56px;display:flex;flex-direction:column;gap:32px;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif">
+  <header style="height:70px;display:flex;justify-content:space-between;align-items:flex-end;gap:48px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <p style="margin:0;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px;color:{{t.muted}}">aval desktop · sistema · componentes</p>
+      <h1 style="margin:0;font-size:36px;line-height:44px;font-weight:600;letter-spacing:-0.02em">Componentes, del kit y hechos a mano</h1>
+    </div>
+    <p style="margin:0;max-width:600px;font-size:13px;line-height:20px;color:{{t.muted}}">Las etiquetas dicen el origen. Los widgets del kit vienen de gpui-kit 0.9 sobre gpui-component 0.9. Barra de título, pestañas, paneles laterales, divisiones, paleta, which-key, dock y campana están hechos a mano, como en gentle-shell-gpui.</p>
+  </header>
+
+  <section aria-label="Barra de título" style="height:62px;display:flex;flex-direction:column;gap:8px">
+    <p style="margin:0;height:16px;font-size:12px;line-height:16px"><strong style="font-weight:600">Barra de título</strong><span style="color:{{t.muted}}"> · a mano · 36 de alto, transparente, semáforo a 14, pestañas de 28 y hasta 200 de ancho</span></p>
+    <div style="width:1282px;height:38px;box-sizing:border-box;border:1px solid {{t.border}};border-radius:10px;overflow:hidden">
+      <dc-import name="TitleBar" theme="{{theme}}" tab="0" bell="3" core="ok" hint-size="1280px,36px"></dc-import>
+    </div>
+  </section>
+
+  <div style="height:932px;display:flex;gap:32px">
+    <section aria-label="Panel lateral" style="width:260px;flex:none;display:flex;flex-direction:column;gap:8px">
+      <p style="margin:0;height:16px;font-size:12px;line-height:16px"><strong style="font-weight:600">Panel lateral</strong><span style="color:{{t.muted}}"> · a mano · 260, filas de 26</span></p>
+      <dc-import name="Sidebar" theme="{{theme}}" active="main" hint-size="260px,772px"></dc-import>
+    </section>
+    <div style="flex:1;min-width:0;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));grid-auto-rows:216px;gap:16px">
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Botones</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">kit Button</span></div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <button style="height:32px;padding:0 14px;border-radius:8px;border:0;background:{{t.fg}};color:{{t.win}};font:inherit;font-size:13px;font-weight:600">Enviar revisión</button>
+              <button style="height:32px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:13px">Cancelar</button>
+              <button aria-label="Más acciones" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:{{t.hover}};color:{{t.fg}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:8px">
+              <span style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><button style="height:22px;padding:0 8px;border-radius:6px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:12px">Detener</button><span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:{{t.muted}}">22 xsmall</span></span>
+              <span style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:12px">Commit</button><span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:{{t.muted}}">28 small</span></span>
+              <span style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><button style="height:32px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:13px">Ver cambios</button><span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:{{t.muted}}">32 medium</span></span>
+            </div>
+            <p style="margin:0;font-size:12px;line-height:16px;color:{{t.muted}}">Un solo relleno de tinta por superficie; ghost para el resto. El tercer botón muestra hover.</p>
+          </div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Campo</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">kit Input</span></div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="height:34px;box-sizing:border-box;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;align-items:center;gap:8px;font-size:12px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>Buscar espacios</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="height:34px;box-sizing:border-box;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};outline:2px solid {{t.fg}};outline-offset:1px;background:{{t.raised}};display:flex;align-items:center;font-size:12px;color:{{t.fg}}">review-bot<span aria-hidden="true" style="width:1px;height:14px;margin-left:1px;background:{{t.fg}}"></span></div>
+              <p style="margin:0;font-size:12px;line-height:16px;color:{{t.fg}}"><span style="font-family:'JetBrains Mono', monospace;font-weight:600;color:{{t.fail}}">×</span> Ese nombre ya existe. Elige otro.</p>
+            </div>
+            <p style="margin:0;font-size:12px;line-height:16px;color:{{t.muted}}">34 de alto, radio 8. El foco es un anillo de tinta; los errores solo colorean el glifo.</p>
+          </div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Kbd, pestañas y chips</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">kit Kbd · a mano</span></div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:6px"><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">⌘K</kbd><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">Esc</kbd><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">j</kbd><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">k</kbd><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">⌘↵</kbd><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">⌥1</kbd></div>
+            <div role="tablist" aria-label="Pestañas" style="display:flex;align-items:center;gap:4px">
+              <button role="tab" aria-selected="true" style="height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};background:{{t.raised}};color:{{t.fg}};font:inherit;font-size:12px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 11 2-2-2-2"></path><path d="M11 13h4"></path><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect></svg>main</button>
+              <button role="tab" aria-selected="false" style="height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:{{t.muted}};font:inherit;font-size:12px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>agentes<span style="font-family:'JetBrains Mono', monospace;font-weight:600;color:{{t.warn}}">!</span></button>
+              <button role="tab" aria-selected="false" style="height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:{{t.muted}};font:inherit;font-size:12px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M9 10h6"></path><path d="M12 13V7"></path><path d="M9 17h6"></path></svg>revisión</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <button aria-label="Espacio aval, un agente te espera" style="height:28px;display:flex;align-items:center;gap:6px;padding:0 8px 0 4px;border-radius:8px;border:1px solid {{t.border}};background:{{t.panel}};color:{{t.fg}};font:inherit;font-size:12px;font-weight:500"><span style="width:20px;height:20px;border-radius:6px;background:{{t.fg}};color:{{t.panel}};display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:12px">a</span>aval<span style="width:6px;height:6px;border-radius:3px;background:{{t.warn}}"></span></button>
+              <span style="font-size:12px;line-height:16px;color:{{t.muted}}">chip del espacio, pestañas de 28</span>
+            </div>
+          </div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Filas de la paleta</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">a mano</span></div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;gap:6px">
+              <button aria-pressed="true" style="height:28px;padding:0 10px;border-radius:14px;border:1px solid {{t.border}};background:{{t.sel}};color:{{t.fg}};font:inherit;font-size:12px">Todo</button>
+              <button aria-pressed="false" style="height:28px;padding:0 10px;border-radius:14px;border:1px solid {{t.border}};background:transparent;color:{{t.muted}};font:inherit;font-size:12px">Paneles</button>
+              <button aria-pressed="false" style="height:28px;padding:0 10px;border-radius:14px;border:1px solid {{t.border}};background:transparent;color:{{t.muted}};font:inherit;font-size:12px">Agentes</button>
+              <button aria-pressed="false" style="height:28px;padding:0 10px;border-radius:14px;border:1px solid {{t.border}};background:transparent;color:{{t.muted}};font:inherit;font-size:12px">Git</button>
+            </div>
+            <div role="listbox" aria-label="Comandos" style="display:flex;flex-direction:column">
+              <div role="option" aria-selected="true" style="position:relative;height:44px;box-sizing:border-box;padding:0 10px 0 12px;border-radius:8px;background:{{t.sel}};display:flex;align-items:center;gap:10px;font-size:13px;color:{{t.fg}}"><span aria-hidden="true" style="position:absolute;left:0;top:11px;width:3px;height:22px;border-radius:2px;background:{{t.fg}}"></span><span style="width:28px;height:28px;box-sizing:border-box;border-radius:8px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg></span><span style="flex:1">Dividir panel a la derecha</span><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">⌘D</kbd></div>
+              <div role="option" aria-selected="false" style="height:44px;box-sizing:border-box;padding:0 10px 0 12px;border-radius:8px;display:flex;align-items:center;gap:10px;font-size:13px;color:{{t.fg}}"><span style="width:28px;height:28px;box-sizing:border-box;border-radius:8px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;align-items:center;justify-content:center;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M9 10h6"></path><path d="M12 13V7"></path><path d="M9 17h6"></path></svg></span><span style="flex:1">Abrir revisión</span><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">⌘⇧R</kbd></div>
+            </div>
+          </div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0;grid-column:span 2">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Isla which-key</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">a mano</span></div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="width:518px;box-sizing:border-box;padding:12px 16px;border-radius:18px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;flex-direction:column;gap:10px">
+              <div style="height:16px;display:flex;justify-content:space-between;font-size:12px;line-height:16px"><span style="font-weight:600">Tecla líder</span><span style="color:{{t.muted}}">Esc cancela</span></div>
+              <div style="display:grid;grid-template-columns:repeat(3, 156px);gap:4px 8px"><div style="height:28px;display:flex;align-items:center;gap:8px"><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">v</kbd><span style="font-size:12px;color:{{t.fg}}">Panel a la derecha</span></div><div style="height:28px;display:flex;align-items:center;gap:8px"><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">s</kbd><span style="font-size:12px;color:{{t.fg}}">Panel abajo</span></div><div style="height:28px;display:flex;align-items:center;gap:8px"><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">a</kbd><span style="font-size:12px;color:{{t.fg}}">Agentes</span></div><div style="height:28px;display:flex;align-items:center;gap:8px"><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">r</kbd><span style="font-size:12px;color:{{t.fg}}">Revisión</span></div><div style="height:28px;display:flex;align-items:center;gap:8px"><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">g</kbd><span style="font-size:12px;color:{{t.fg}}">Git</span></div><div style="height:28px;display:flex;align-items:center;gap:8px"><kbd style="height:20px;min-width:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:inline-flex;align-items:center;justify-content:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">/</kbd><span style="font-size:12px;color:{{t.fg}}">Buscar memoria</span></div></div>
+            </div>
+            <p style="margin:0;font-size:12px;line-height:16px;color:{{t.muted}}">Abajo en el centro, a 20 del borde, hasta 720 de ancho. Un solo mapa de teclas sirve a la tecla líder, la paleta y los menús.</p>
+          </div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Filas del dock de agentes</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">a mano</span></div>
+          <div role="list" aria-label="Agentes" style="display:flex;flex-direction:column;gap:4px"><div role="listitem" style="height:42px;box-sizing:border-box;padding:4px 8px;border-radius:8px;background:{{t.sel}};display:flex;flex-direction:column;justify-content:center;gap:2px"><div style="display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.warn}}"></span><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="claude" size="12" theme="{{theme}}" hint-size="12px,12px"></dc-import></span><span style="flex:1;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px">review-bot</span><span style="font-size:11px;color:{{t.muted}}"><span style="font-family:'JetBrains Mono', monospace;font-weight:600;color:{{t.warn}}">!</span> te espera</span></div><span style="padding-left:15px;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:{{t.muted}}">opus · high · 0,62 $ · 12 min</span></div><div role="listitem" style="height:42px;box-sizing:border-box;padding:4px 8px;border-radius:8px;display:flex;flex-direction:column;justify-content:center;gap:2px"><div style="display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.ok}}"></span><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="claude" size="12" theme="{{theme}}" hint-size="12px,12px"></dc-import></span><span style="flex:1;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px">planner</span><span style="font-size:11px;color:{{t.muted}}">trabajando</span></div><span style="padding-left:15px;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:{{t.muted}}">sonnet · medium · 0,09 $ · 3 min</span></div><div role="listitem" style="height:42px;box-sizing:border-box;padding:4px 8px;border-radius:8px;display:flex;flex-direction:column;justify-content:center;gap:2px"><div style="display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.muted}}"></span><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="claude" size="12" theme="{{theme}}" hint-size="12px,12px"></dc-import></span><span style="flex:1;font-family:'JetBrains Mono', monospace;font-size:13px;line-height:18px">docs</span><span style="font-size:11px;color:{{t.muted}}"><span style="font-family:'JetBrains Mono', monospace;font-weight:600;color:{{t.ok}}">√</span> terminado</span></div><span style="padding-left:15px;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:14px;color:{{t.muted}}">haiku · low · 0,01 $ · 1 min</span></div></div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Filas del menú de avisos</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">a mano</span></div>
+          <div role="list" aria-label="Avisos" style="display:flex;flex-direction:column;gap:4px"><div role="listitem" style="height:40px;box-sizing:border-box;padding:0 8px;border-radius:8px;display:flex;align-items:center;gap:10px"><span style="width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;align-items:center;justify-content:center;color:{{t.warn}}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg></span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:12.5px;line-height:16px;font-weight:500">review-bot te espera</span><span style="font-size:11px;line-height:14px;color:{{t.muted}}">Quiere publicar una versión · hace 2 min</span></span><span aria-label="Sin leer" style="width:6px;height:6px;border-radius:3px;background:{{t.fg}}"></span></div><div role="listitem" style="height:40px;box-sizing:border-box;padding:0 8px;border-radius:8px;display:flex;align-items:center;gap:10px"><span style="width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;align-items:center;justify-content:center;color:{{t.fail}}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg></span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:12.5px;line-height:16px;font-weight:500">Los tests fallaron 3 veces</span><span style="font-size:11px;line-height:14px;color:{{t.muted}}">aval-desktop · main · hace 5 min</span></span><span aria-label="Sin leer" style="width:6px;height:6px;border-radius:3px;background:{{t.fg}}"></span></div><div role="listitem" style="height:40px;box-sizing:border-box;padding:0 8px;border-radius:8px;display:flex;align-items:center;gap:10px"><span style="width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:6px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;align-items:center;justify-content:center;color:{{t.ok}}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:12.5px;line-height:16px;font-weight:500">Revisión enviada</span><span style="font-size:11px;line-height:14px;color:{{t.muted}}">main · hace 12 min</span></span></div></div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Aviso</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">kit Notification</span></div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div role="status" style="box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};display:flex;gap:10px">
+              <span style="font-family:'JetBrains Mono', monospace;font-size:14px;line-height:20px;font-weight:600;color:{{t.ok}}">√</span>
+              <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;flex-direction:column"><span style="font-size:13px;line-height:20px;font-weight:600">planner terminó</span><span style="font-size:12px;line-height:16px;color:{{t.muted}}">Terminó en 3 min · 0,09 $</span></div>
+                <button style="align-self:flex-start;height:22px;padding:0 8px;border-radius:6px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:12px">Abrir panel</button>
+              </div>
+              <button aria-label="Descartar" style="width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+            </div>
+            <p style="margin:0;font-size:12px;line-height:16px;color:{{t.muted}}">Abajo a la derecha, una acción como mucho. Nunca toma el foco.</p>
+          </div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0;grid-column:span 2">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Divisiones y el panel activo</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">a mano</span></div>
+          <div style="height:150px;box-sizing:border-box;padding:6px;border-radius:12px;background:{{t.win}};display:flex">
+            <div style="flex:1;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid {{t.strong}};background:{{t.panel}};display:flex;flex-direction:column;gap:2px;font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px">
+              <span style="font-family:Inter, system-ui, sans-serif;font-size:11px;color:{{t.muted}}">panel activo · border strong</span>
+              <span>› cargo test</span>
+              <span><span style="font-weight:600;color:{{t.ok}}">√</span> 42 passed</span>
+              <span><span style="font-weight:600;color:{{t.warn}}">!</span> 2 skipped</span>
+            </div>
+            <div style="width:6px;display:flex;align-items:center;justify-content:center"><span aria-label="Tirador de división, visible al pasar el ratón" style="width:2px;height:40px;border-radius:1px;background:{{t.strong}}"></span></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+              <div style="flex:1;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};font-size:11px;line-height:16px;color:{{t.muted}}">panel · border</div>
+              <div style="flex:1;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};font-size:11px;line-height:16px;color:{{t.muted}}">separación 6, tirador de 2 × 40 al pasar el ratón, panel mínimo de 320 × 200, sin cabecera</div>
+            </div>
+          </div>
+        </section>
+        <section style="height:216px;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0;font-size:13px;line-height:20px;font-weight:600">Glifos y puntos de estado</h2><span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}};white-space:nowrap">texto, nunca rellenos</span></div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;flex-direction:column;gap:4px"><div style="height:20px;display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:14px;font-family:'JetBrains Mono', monospace;font-size:13px;font-weight:600;color:{{t.ok}}">√</span>Correcto, terminado, conectado</div><div style="height:20px;display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:14px;font-family:'JetBrains Mono', monospace;font-size:13px;font-weight:600;color:{{t.warn}}">!</span>En espera, reintentando, te necesita</div><div style="height:20px;display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:14px;font-family:'JetBrains Mono', monospace;font-size:13px;font-weight:600;color:{{t.fail}}">×</span>Falló, rechazado, necesita actualizarse</div><div style="height:20px;display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:14px;font-family:'JetBrains Mono', monospace;font-size:13px;font-weight:600;color:{{t.fg}}">›</span>Cursor, línea seleccionada</div></div>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <div style="height:16px;display:flex;align-items:center;gap:6px;font-size:12px;color:{{t.muted}}"><span style="width:6px;height:6px;border-radius:3px;background:{{t.ok}}"></span><span style="width:6px;height:6px;border-radius:3px;background:{{t.warn}}"></span><span style="width:6px;height:6px;border-radius:3px;background:{{t.fail}}"></span><span style="width:6px;height:6px;border-radius:3px;background:{{t.muted}}"></span><span style="margin-left:4px">punto de 6, barra de título y panel lateral</span></div>
+              <div style="height:16px;display:flex;align-items:center;gap:6px;font-size:12px;color:{{t.muted}}"><span style="width:7px;height:7px;border-radius:4px;background:{{t.ok}}"></span><span style="width:7px;height:7px;border-radius:4px;background:{{t.warn}}"></span><span style="width:7px;height:7px;border-radius:4px;background:{{t.fail}}"></span><span style="width:7px;height:7px;border-radius:4px;background:{{t.muted}}"></span><span style="margin-left:4px">punto de 7, dock de agentes</span></div>
+            </div>
+          </div>
+        </section>
+    </div>
+  </div>
+
+  <section aria-labelledby="cw-words" style="height:268px;flex:none;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.panel}};display:flex;flex-direction:column;gap:12px">
+    <div style="height:20px;display:flex;align-items:center;gap:12px">
+      <h2 id="cw-words" style="margin:0;font-size:13px;line-height:20px;font-weight:600">Palabras</h2>
+      <span style="flex:1;min-width:0;font-size:12px;line-height:16px;color:{{t.muted}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Cada texto de la ventana dice qué pasa y qué significa para ti, con palabras de todos los días. Comandos, rutas y códigos van después: más pequeños o en Ver detalles.</span>
+      <span style="height:20px;box-sizing:border-box;padding:0 6px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">PLAIN.md</span>
+    </div>
+    <div style="flex:1;min-height:0;display:grid;grid-template-columns:260px 420px 160px minmax(0, 1fr);gap:16px">
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <span style="height:16px;font-size:12px;line-height:16px;font-weight:600">Los botones dicen lo que hacen</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span style="height:24px;box-sizing:border-box;padding:0 10px;border-radius:6px;background:{{t.fg}};color:{{t.win}};display:flex;align-items:center;font-size:12px;font-weight:600">Permitir</span>
+          <span style="height:24px;box-sizing:border-box;padding:0 10px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-size:12px">No permitir</span>
+          <span style="height:24px;box-sizing:border-box;padding:0 10px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-size:12px">Eliminar 3 archivos</span>
+          <span style="height:24px;box-sizing:border-box;padding:0 10px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-size:12px">Seguir trabajando</span>
+          <span style="height:24px;box-sizing:border-box;padding:0 10px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-size:12px">Salir de todos modos</span>
+        </div>
+        <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Nunca</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:{{t.muted}}">
+          <span style="text-decoration:line-through">Aceptar</span><span style="text-decoration:line-through">Confirmar</span><span style="text-decoration:line-through">Proceder</span><span style="text-decoration:line-through">Sí / No</span>
+        </div>
+        <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Si borra algo, el foco va al botón seguro.</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <span style="height:16px;font-size:12px;line-height:16px;font-weight:600">Pedir permiso, una sola plantilla</span>
+        <div role="img" aria-label="Ejemplo: builder quiere ejecutar los tests" style="box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid {{t.strong}};background:{{t.raised}};display:flex;flex-direction:column;gap:4px">
+          <span style="font-size:13px;line-height:18px;font-weight:600">builder quiere ejecutar los tests</span>
+          <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Para comprobar que el arreglo funciona.</span>
+          <span style="margin-top:4px;height:28px;box-sizing:border-box;padding:0 8px;border-radius:6px;border:1px solid {{t.border}};background:{{t.win}};display:flex;align-items:center;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}">cargo test -p app</span>
+          <div style="margin-top:6px;display:flex;gap:6px">
+            <span style="height:26px;box-sizing:border-box;padding:0 10px;border-radius:6px;background:{{t.fg}};color:{{t.win}};display:flex;align-items:center;font-size:12px;font-weight:600">Permitir</span>
+            <span style="height:26px;box-sizing:border-box;padding:0 10px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-size:12px">Permitir siempre en esta carpeta</span>
+            <span style="height:26px;box-sizing:border-box;padding:0 10px;border-radius:6px;border:1px solid {{t.border}};display:flex;align-items:center;font-size:12px">No permitir</span>
+          </div>
+        </div>
+        <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Quién quiere hacer qué, por qué y lo que hará exactamente. Una línea de riesgo solo si importa.</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <span style="height:16px;font-size:12px;line-height:16px;font-weight:600">Palabras de estado</span>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:12px">
+          <span style="height:20px;display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;box-sizing:border-box;border:1px solid {{t.strong}}"></span>Por empezar</span>
+          <span style="height:20px;display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.fg}}"></span>Trabajando</span>
+          <span style="height:20px;display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.warn}}"></span>Te espera</span>
+          <span style="height:20px;display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.ok}}"></span>Terminado</span>
+          <span style="height:20px;display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.fail}}"></span>Falló</span>
+          <span style="height:20px;display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:{{t.strong}}"></span>Detenido</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <span style="height:16px;font-size:12px;line-height:16px;font-weight:600">Di esto, no aquello</span>
+        <div role="table" aria-label="Di esto, no aquello" style="display:flex;flex-direction:column;font-size:12px">
+          <sc-for list="{{words}}" as="w" hint-placeholder-count="8">
+            <div role="row" style="height:20px;display:flex;align-items:center;gap:8px">
+              <span role="cell" style="width:170px;flex:none;color:{{t.muted}};text-decoration:line-through;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{w.not}}</span>
+              <span role="cell" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{w.say}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', warn: '#e6c384', fail: '#e46876' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#f2f2f2', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', warn: '#77713f', fail: '#c34043' }
+    };
+    const theme = this.props.theme === 'light' ? 'light' : 'dark';
+    const words = [
+      ['subagente', 'ayudante'], ['llamada a herramienta', 'paso'], ['sesión', 'conversación'], ['ventana de contexto al 82 %', 'Esta conversación está al 82 %'],
+      ['compactar', 'Hacer sitio'], ['código de salida 1', 'Falló; el código, en los detalles'], ['stdout, stderr', 'Salida'], ['socket, enlace con core', 'Conectado a aval']
+    ].map(([not, say]) => ({ not, say }));
+    return { theme, t: T[theme], words };
+  }
+}
+</script>
+</body>
+</html>

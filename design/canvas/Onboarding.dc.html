@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bienvenida</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ob-root *{transition-property:background-color,border-color,color;transition-duration:400ms}
+@keyframes ob-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes ob-wave{0%,100%{opacity:.25}35%{opacity:1}}
+@keyframes ob-packet{0%,100%{opacity:.35}12%{opacity:1}24%{opacity:.35}}
+@keyframes ob-ring{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.6);opacity:0}}
+@keyframes ob-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ob-panel{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes ob-fade{from{opacity:0}to{opacity:1}}
+@keyframes ob-pop{0%{opacity:0;transform:translateY(6px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes ob-tick{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes ob-spin{to{transform:rotate(360deg)}}
+@keyframes ob-wake{0%{clip-path:circle(0px at 630px 410px);opacity:1}80%{opacity:.9}100%{clip-path:circle(1600px at 630px 410px);opacity:0}}
+@keyframes ob-cover{0%{clip-path:circle(0px at 630px 410px)}100%{clip-path:circle(1600px at 630px 410px)}}
+@keyframes ob-sweep{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+.ob-blink{animation:ob-blink 1s steps(1,end) infinite}
+.ob-wave{animation:ob-wave 1.2s ease-in-out infinite}
+.ob-packet{animation:ob-packet 2.4s linear infinite}
+.ob-ring{animation:ob-ring 1.6s cubic-bezier(.22,1,.36,1) infinite}
+.ob-in{animation:ob-in 260ms cubic-bezier(.22,1,.36,1) both}
+.ob-panel-in{animation:ob-panel 420ms cubic-bezier(.22,1,.36,1) 200ms both}
+.ob-side-in{animation:ob-in 420ms cubic-bezier(.22,1,.36,1) 500ms both}
+.ob-fade{animation:ob-fade 260ms ease both}
+.ob-pop{animation:ob-pop 340ms cubic-bezier(.34,1.3,.64,1) both}
+@keyframes ob-click{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+.ob-click{animation:ob-click 420ms cubic-bezier(.22,1,.36,1) both}
+.ob-tick{animation:ob-tick 280ms cubic-bezier(.34,1.3,.64,1) both}
+.ob-spin{animation:ob-spin 800ms linear infinite;transform-origin:50% 50%}
+.ob-wake{animation:ob-wake 1100ms linear forwards}
+.ob-cover{animation:ob-cover 1100ms linear 110ms both}
+.ob-f-dark{background:#000000 radial-gradient(circle at 10px 10px, rgba(255,255,255,.14) 1.5px, transparent 2px) 0 0/20px 20px}
+.ob-f-light{background:#f0f0f0 radial-gradient(circle at 10px 10px, rgba(0,0,0,.16) 1.5px, transparent 2px) 0 0/20px 20px}
+.ob-b-dark{background:radial-gradient(circle at 10px 10px, rgba(255,255,255,.62) 2px, transparent 2.6px) 0 0/20px 20px}
+.ob-b-light{background:radial-gradient(circle at 10px 10px, rgba(0,0,0,.5) 2px, transparent 2.6px) 0 0/20px 20px}
+.ob-sweep{opacity:.45;-webkit-mask-image:linear-gradient(105deg,transparent 42%,#000 50%,transparent 58%);mask-image:linear-gradient(105deg,transparent 42%,#000 50%,transparent 58%);-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:ob-sweep 9s linear infinite}
+.ob-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.ob-root,.ob-root *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="ob-root" style="position:relative;width:1280px;height:820px;overflow:hidden;background:{{t.win}};color:{{t.fg}};font-family:Inter, system-ui, sans-serif;font-size:13px">
+  <h1 class="ob-sr">Te damos la bienvenida a aval desktop</h1>
+
+  <sc-if value="{{show.ws}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;opacity:{{ws.op}};transition:opacity 600ms cubic-bezier(.22,1,.36,1)">
+      <dc-import name="Workspace" theme="{{ws.theme}}" hint-size="1280px,820px"></dc-import>
+    </div>
+  </sc-if>
+
+  <div aria-hidden="true" class="{{field.cls}}" style="position:absolute;inset:0;pointer-events:none;opacity:{{field.op}};transition:opacity 600ms ease"></div>
+  <sc-if value="{{show.sweep}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" class="{{field.sweep}}" style="position:absolute;inset:0;pointer-events:none"></div></sc-if>
+  <sc-if value="{{fl.on}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" class="{{fl.cls}}" style="position:absolute;inset:0;pointer-events:none;clip-path:circle({{fl.r}}px at {{fl.x}}px {{fl.y}}px);transition:clip-path 760ms cubic-bezier(.65,0,.35,1)"></div></sc-if>
+  <sc-if value="{{show.wake}}" hint-placeholder-val="{{ false }}">
+    <div aria-hidden="true" class="{{field.wake}}" style="position:absolute;inset:0;pointer-events:none"></div>
+    <div aria-hidden="true" class="{{field.cover}}" style="position:absolute;inset:0;pointer-events:none"></div>
+  </sc-if>
+  <sc-if value="{{show.ring}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position:absolute;left:210px;top:-10px;width:840px;height:840px;box-sizing:border-box;border-radius:420px;border:2px solid {{t.ring}};pointer-events:none"></div></sc-if>
+
+  <sc-if value="{{show.outline}}" hint-placeholder-val="{{ false }}">
+    <div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;opacity:{{ol.op}};clip-path:circle({{ol.r}}px at 230px 410px);transition:clip-path 900ms cubic-bezier(.22,1,.36,1), opacity 500ms ease 200ms">
+      <svg width="1280" height="820" viewBox="0 0 1280 820" fill="none" stroke="{{t.fg}}" stroke-opacity="0.6" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 12">
+        <path d="M0 36.5H1280"></path>
+        <rect x="6.5" y="42.5" width="259" height="771" rx="12"></rect>
+        <rect x="272.5" y="42.5" width="555" height="771" rx="12"></rect>
+        <rect x="834.5" y="42.5" width="439" height="382" rx="12"></rect>
+        <rect x="834.5" y="431.5" width="439" height="382" rx="12"></rect>
+      </svg>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.intro}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:330px;top:540px;width:600px;text-align:center;opacity:{{intro.op}};transform:translateY({{intro.dy}}px);transition:opacity 300ms ease, transform 300ms cubic-bezier(.22,1,.36,1)">
+      <div style="position:relative;display:inline-block;height:48px;font-size:40px;line-height:48px;font-weight:600;letter-spacing:-0.02em;white-space:pre">
+        <span style="visibility:hidden">aval desktop</span>
+        <span aria-label="aval desktop" style="position:absolute;left:0;top:0;display:flex;align-items:center;height:48px">{{intro.typed}}<span class="ob-blink" aria-hidden="true" style="display:inline-block;width:3px;height:36px;margin-left:4px;background:{{t.fg}}"></span></span>
+      </div>
+      <p style="margin:12px 0 0;font-size:16px;line-height:24px;color:{{t.muted}};opacity:{{intro.tagOp}};transform:translateY({{intro.tagDy}}px);transition:opacity 220ms ease, transform 220ms cubic-bezier(.22,1,.36,1)">Los agentes trabajan. Tú das el visto bueno.</p>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.side}}" hint-placeholder-val="{{ true }}">
+    <div class="ob-side-in" style="position:absolute;left:124px;top:540px;width:300px">
+      <div style="opacity:{{side.op}};transition:opacity 220ms ease">
+        <div style="font-size:20px;line-height:28px;font-weight:600;letter-spacing:-0.01em">aval desktop</div>
+        <div style="margin-top:4px;font-family:'JetBrains Mono', monospace;font-size:12px;line-height:16px;color:{{t.muted}}">v0.5.0 · primer inicio</div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.panel}}" hint-placeholder-val="{{ true }}">
+    <div class="ob-panel-in" style="position:absolute;left:480px;top:120px;width:720px;height:580px">
+      <section role="dialog" aria-modal="true" aria-labelledby="{{panel.labelId}}" style="width:720px;height:580px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:16px;border:1px solid {{t.border}};background:{{t.glass}};backdrop-filter:blur(6px);box-shadow:0 24px 64px {{t.shadow}};opacity:{{panel.op}};transform:translateY({{panel.dy}}px);transition:opacity 220ms ease, transform 220ms cubic-bezier(.22,1,.36,1), background-color 400ms ease, border-color 400ms ease">
+        <header style="height:56px;flex:none;box-sizing:border-box;padding:0 16px 0 24px;display:flex;align-items:center;gap:12px;border-bottom:1px solid {{t.border}}">
+          <ol aria-label="Pasos de configuración" style="margin:0;padding:0;list-style:none;display:flex;align-items:center;gap:10px;font-size:12px">
+            <sc-for list="{{prog}}" as="p" hint-placeholder-count="3">
+              <li aria-current="{{p.cur}}" style="display:flex;align-items:center;gap:8px">
+                <span aria-hidden="true" style="position:relative;width:10px;height:10px;flex:none">
+                  <sc-if value="{{p.ring}}" hint-placeholder-val="{{ false }}"><span class="ob-ring" style="position:absolute;inset:0;box-sizing:border-box;border-radius:5px;border:1px solid {{t.fg}}"></span></sc-if>
+                  <span style="position:absolute;inset:0;box-sizing:border-box;border-radius:5px;border:1px solid {{p.bd}};background:{{p.bg}}"></span>
+                </span>
+                <span style="color:{{p.lab}}">{{p.label}}</span>
+                <sc-if value="{{p.link}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width:26px;height:2px;margin-left:2px;background:radial-gradient(circle at 1px 1px, {{t.strong}} 1px, transparent 1.2px) 0 0/6px 2px"></span></sc-if>
+              </li>
+            </sc-for>
+          </ol>
+          <div style="flex:1"></div>
+          <button type="button" onClick="{{act.skipSetup}}" style="height:28px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:{{t.muted}};font:inherit;font-size:12px;cursor:pointer">Saltar configuración</button>
+        </header>
+
+        <div style="flex:1;min-height:0;box-sizing:border-box;padding:24px">
+          <sc-if value="{{is.s1}}" hint-placeholder-val="{{ true }}">
+            <div class="ob-in" style="display:flex;flex-direction:column;gap:20px">
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <h2 id="ob-t1" style="margin:0;font-size:20px;line-height:28px;font-weight:600">Conectar con aval</h2>
+                <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">aval hace el trabajo en este equipo, y esta app es su ventana. Primero, una comprobación rápida de que aval está listo.</p>
+              </div>
+              <div role="list" aria-label="Comprobaciones de conexión" style="border-radius:12px;border:1px solid {{t.border}};display:flex;flex-direction:column;overflow:hidden">
+                <sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+                  <div role="listitem" style="height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;gap:12px;border-top:1px solid {{c.sep}};background:{{c.bg}}">
+                    <span aria-hidden="true" style="width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center;color:{{c.ic}}">
+                      <sc-if value="{{c.done}}" hint-placeholder-val="{{ true }}"><svg class="ob-tick" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+                      <sc-if value="{{c.active}}" hint-placeholder-val="{{ false }}"><svg class="ob-spin" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></sc-if>
+                      <sc-if value="{{c.pending}}" hint-placeholder-val="{{ false }}"><span style="width:4px;height:4px;border-radius:2px;background:currentColor"></span></sc-if>
+                    </span>
+                    <span style="flex:1;color:{{c.fg}}">{{c.label}}</span>
+                    <span class="{{c.valCls}}" style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono', monospace;font-size:12px;color:{{t.muted}}">
+                      <sc-if value="{{c.brand}}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="homebrew" size="12" theme="{{vis}}" hint-size="12px,12px"></dc-import></span></sc-if>{{c.value}}
+                    </span>
+                    <span class="ob-sr">{{c.sr}}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div aria-live="polite" style="height:20px;display:flex;align-items:center;gap:8px;font-size:13px;color:{{link.fg}}"><span aria-hidden="true" style="width:8px;height:8px;border-radius:4px;background:{{link.dot}}"></span>{{link.text}}</div>
+              <button type="button" style="align-self:flex-start;height:32px;padding:0 12px;display:flex;align-items:center;gap:6px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;cursor:pointer">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg>Elegir dónde está aval…
+              </button>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.s2}}" hint-placeholder-val="{{ false }}">
+            <div class="ob-in" style="display:flex;flex-direction:column;gap:20px">
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <h2 id="ob-t2" style="margin:0;font-size:20px;line-height:28px;font-weight:600">Hazlo tuyo</h2>
+                <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Puedes cambiar ambos luego en Ajustes.</p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Tema</span>
+                <div role="radiogroup" aria-label="Tema" style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:12px">
+                  <button type="button" role="radio" aria-checked="{{th.dark.on}}" onClick="{{th.dark.pick}}" style="height:116px;box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:8px;border-radius:12px;border:1px solid {{th.dark.bd}};background:{{t.panel}};color:{{th.dark.fg}};font:inherit;text-align:left;cursor:pointer">
+                    <svg viewBox="0 0 200 80" width="100%" height="72" preserveAspectRatio="none" aria-hidden="true"><rect width="200" height="80" rx="6" fill="#000000"></rect><rect x="6.5" y="10.5" width="42" height="63" rx="4" fill="#0b0b0b" stroke="#2e2e2e"></rect><rect x="54.5" y="10.5" width="80" height="63" rx="4" fill="#0b0b0b" stroke="#808080"></rect><rect x="140.5" y="10.5" width="53" height="29" rx="4" fill="#0b0b0b" stroke="#2e2e2e"></rect><rect x="140.5" y="44.5" width="53" height="29" rx="4" fill="#0b0b0b" stroke="#2e2e2e"></rect><path d="M62 22h40M62 30h56M62 38h28" stroke="#a3a3a3" stroke-width="2"></path></svg>
+                    <span style="height:20px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:500">Oscuro<sc-if value="{{th.dark.chk}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+                  </button>
+                  <button type="button" role="radio" aria-checked="{{th.light.on}}" onClick="{{th.light.pick}}" style="height:116px;box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:8px;border-radius:12px;border:1px solid {{th.light.bd}};background:{{t.panel}};color:{{th.light.fg}};font:inherit;text-align:left;cursor:pointer">
+                    <svg viewBox="0 0 200 80" width="100%" height="72" preserveAspectRatio="none" aria-hidden="true"><rect width="200" height="80" rx="6" fill="#f0f0f0"></rect><rect x="6.5" y="10.5" width="42" height="63" rx="4" fill="#ffffff" stroke="#d4d4d4"></rect><rect x="54.5" y="10.5" width="80" height="63" rx="4" fill="#ffffff" stroke="#6b6b6b"></rect><rect x="140.5" y="10.5" width="53" height="29" rx="4" fill="#ffffff" stroke="#d4d4d4"></rect><rect x="140.5" y="44.5" width="53" height="29" rx="4" fill="#ffffff" stroke="#d4d4d4"></rect><path d="M62 22h40M62 30h56M62 38h28" stroke="#525252" stroke-width="2"></path></svg>
+                    <span style="height:20px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:500">Claro<sc-if value="{{th.light.chk}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+                  </button>
+                  <button type="button" role="radio" aria-checked="{{th.system.on}}" onClick="{{th.system.pick}}" style="height:116px;box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:8px;border-radius:12px;border:1px solid {{th.system.bd}};background:{{t.panel}};color:{{th.system.fg}};font:inherit;text-align:left;cursor:pointer">
+                    <svg viewBox="0 0 200 80" width="100%" height="72" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="ob-half"><rect x="100" width="100" height="80"></rect></clipPath></defs><rect width="200" height="80" rx="6" fill="#000000"></rect><rect x="6.5" y="10.5" width="42" height="63" rx="4" fill="#0b0b0b" stroke="#2e2e2e"></rect><rect x="54.5" y="10.5" width="80" height="63" rx="4" fill="#0b0b0b" stroke="#808080"></rect><g clip-path="url(#ob-half)"><rect width="200" height="80" rx="6" fill="#f0f0f0"></rect><rect x="54.5" y="10.5" width="80" height="63" rx="4" fill="#ffffff" stroke="#6b6b6b"></rect><rect x="140.5" y="10.5" width="53" height="29" rx="4" fill="#ffffff" stroke="#d4d4d4"></rect><rect x="140.5" y="44.5" width="53" height="29" rx="4" fill="#ffffff" stroke="#d4d4d4"></rect></g><path d="M62 22h38M62 30h38M62 38h28" stroke="#a3a3a3" stroke-width="2"></path><path d="M100 22h2M100 30h18" stroke="#525252" stroke-width="2"></path></svg>
+                    <span style="height:20px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:500">Sistema<sc-if value="{{th.system.chk}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+                  </button>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <span style="font-size:12px;line-height:16px;color:{{t.muted}}">Teclas</span>
+                <div style="height:48px;box-sizing:border-box;padding:0 8px 0 12px;display:flex;align-items:center;gap:12px;border-radius:12px;border:1px solid {{t.border}}">
+                  <div role="group" aria-label="Teclas" style="height:28px;box-sizing:border-box;display:flex;padding:2px;gap:2px;border-radius:8px;border:1px solid {{t.border}};background:{{t.panel}}">
+                    <button type="button" aria-pressed="{{keys.std}}" onClick="{{keys.pickStd}}" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:{{keys.stdBg}};color:{{keys.stdFg}};font:inherit;font-size:12px;cursor:pointer">Estándar</button>
+                    <button type="button" aria-pressed="{{keys.vim}}" onClick="{{keys.pickVim}}" style="height:22px;padding:0 10px;border-radius:6px;border:0;background:{{keys.vimBg}};color:{{keys.vimFg}};font:inherit;font-size:12px;cursor:pointer">Estilo Vim</button>
+                  </div>
+                  <div style="flex:1"></div>
+                  <span style="font-size:12px;color:{{t.muted}}">Tecla líder</span>
+                  <span aria-label="{{keys.label}}" style="display:flex;gap:4px">
+                    <sc-if value="{{keys.ctrl}}" hint-placeholder-val="{{ true }}"><kbd style="min-width:40px;height:28px;box-sizing:border-box;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid {{t.strong}};border-bottom-width:{{keys.bb}}px;background:{{t.panel}};color:{{t.fg}};font-family:'JetBrains Mono', monospace;font-size:11px;transform:translateY({{keys.dy}}px);transition:transform 90ms ease, border-bottom-width 90ms ease">Ctrl</kbd></sc-if>
+                    <kbd style="min-width:72px;height:28px;box-sizing:border-box;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid {{t.strong}};border-bottom-width:{{keys.bb}}px;background:{{t.panel}};color:{{t.fg}};font-family:'JetBrains Mono', monospace;font-size:11px;transform:translateY({{keys.dy}}px);transition:transform 90ms ease, border-bottom-width 90ms ease">Espacio</kbd>
+                  </span>
+                  <button type="button" onClick="{{keys.tryIt}}" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:12px;cursor:pointer">Probar</button>
+                </div>
+                <sc-if value="{{keys.island}}" hint-placeholder-val="{{ false }}">
+                  <div class="ob-pop" role="note" aria-label="Teclas líder" style="height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;gap:14px;border-radius:12px;border:1px solid {{t.strong}};background:{{t.raised}};box-shadow:0 12px 32px {{t.shadow}};font-size:12px">
+                    <span style="font-weight:600">Tecla líder</span>
+                    <span aria-hidden="true" style="width:1px;height:16px;background:{{t.border}}"></span>
+                    <sc-for list="{{wk}}" as="k" hint-placeholder-count="5"><span style="display:flex;align-items:center;gap:6px;color:{{t.muted}}"><kbd style="font-family:'JetBrains Mono', monospace;font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid {{t.border}};color:{{t.fg}}">{{k.key}}</kbd>{{k.label}}</span></sc-for>
+                  </div>
+                </sc-if>
+                <sc-if value="{{keys.hint}}" hint-placeholder-val="{{ true }}"><span style="font-size:12px;line-height:16px;color:{{t.muted}}">Probar muestra lo que abre la tecla líder. La paleta lista todos los atajos.</span></sc-if>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.s3}}" hint-placeholder-val="{{ false }}">
+            <div class="ob-in" style="display:flex;flex-direction:column;gap:20px">
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <h2 id="ob-t3" style="margin:0;font-size:20px;line-height:28px;font-weight:600">Abre tu primer espacio</h2>
+                <p style="margin:0;font-size:13px;line-height:20px;color:{{t.muted}}">Un espacio es una carpeta de proyecto con sus pestañas y agentes. Se reabre tal como lo dejaste.</p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <span style="display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:{{t.muted}}"><span style="display:inline-flex;width:12px;height:12px;flex:none"><dc-import name="Brand" brand="git" size="12" theme="{{vis}}" hint-size="12px,12px"></dc-import></span>Proyectos en tu carpeta personal</span>
+                <div role="radiogroup" aria-label="Carpeta" style="border-radius:12px;border:1px solid {{t.border}};display:flex;flex-direction:column;overflow:hidden">
+                  <sc-for list="{{folders}}" as="f" hint-placeholder-count="3">
+                    <button type="button" role="radio" aria-checked="{{f.on}}" onClick="{{f.pick}}" style="height:52px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;gap:12px;border:0;border-top:1px solid {{f.sep}};background:{{f.bg}};color:{{t.fg}};font:inherit;text-align:left;cursor:pointer">
+                      <span aria-hidden="true" style="width:14px;height:14px;flex:none;box-sizing:border-box;border-radius:7px;border:{{f.radioW}}px solid {{f.radioBd}}"></span>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                      <span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-weight:500;line-height:18px">{{f.name}}</span><span style="font-family:'JetBrains Mono', monospace;font-size:11px;line-height:16px;color:{{t.muted}}">{{f.path}}</span></span>
+                      <span role="img" aria-label="{{f.actLabel}}" style="display:flex;align-items:center;gap:3px"><sc-for list="{{f.days}}" as="d" hint-placeholder-count="7"><span style="width:6px;height:6px;border-radius:3px;background:{{d.bg}}"></span></sc-for></span>
+                      <span style="width:56px;flex:none;display:flex;align-items:center;justify-content:flex-end;gap:4px;font-family:'JetBrains Mono', monospace;font-size:11px;color:{{t.muted}}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle></svg>{{f.branch}}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+              <button type="button" style="align-self:flex-start;height:32px;padding:0 12px;display:flex;align-items:center;gap:6px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;cursor:pointer">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>Elegir otra carpeta…
+              </button>
+            </div>
+          </sc-if>
+        </div>
+
+        <footer style="height:64px;flex:none;box-sizing:border-box;padding:0 16px 0 24px;display:flex;align-items:center;gap:8px;border-top:1px solid {{t.border}}">
+          <span style="font-size:12px;color:{{t.muted}}">{{nav.count}}</span>
+          <div style="flex:1"></div>
+          <button type="button" onClick="{{act.back}}" aria-disabled="{{nav.backOff}}" style="height:32px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{nav.backFg}};font:inherit;cursor:pointer">Atrás</button>
+          <button type="button" onClick="{{act.next}}" aria-disabled="{{nav.nextOff}}" style="height:32px;padding:0 14px;display:flex;align-items:center;gap:6px;border-radius:8px;border:0;background:{{nav.nextBg}};color:{{nav.nextFg}};font:inherit;font-weight:500;cursor:pointer">{{nav.next}}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+        </footer>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.side}}" hint-placeholder-val="{{ true }}">
+    <sc-for list="{{wire}}" as="w" hint-placeholder-count="7"><div aria-hidden="true" class="{{w.cls}}" style="position:absolute;left:{{w.x}}px;top:486px;width:8px;height:8px;border-radius:4px;pointer-events:none;background:{{w.bg}};opacity:{{w.op}};transition:opacity 120ms linear {{w.d}}ms, background-color 400ms ease;animation-delay:{{w.ad}}ms"></div></sc-for>
+    <div aria-hidden="true" style="position:absolute;left:474px;top:484px;width:12px;height:12px;box-sizing:border-box;border-radius:6px;pointer-events:none;border:2px solid {{port.bd}};background:{{port.bg}};opacity:{{port.op}};transition:opacity 200ms ease, background-color 300ms ease, border-color 300ms ease"></div>
+  </sc-if>
+
+  <sc-if value="{{show.toast}}" hint-placeholder-val="{{ false }}">
+    <div class="ob-fade" role="status" style="position:absolute;left:880px;top:728px;width:380px;height:72px;box-sizing:border-box;padding:0 12px 0 16px;display:flex;align-items:center;gap:16px;border-radius:12px;border:1px solid {{t.border}};background:{{t.raised}};box-shadow:0 16px 48px {{t.shadow}}">
+      <span aria-hidden="true" style="width:44px;height:36px;flex:none;background:radial-gradient(circle at 2px 2px, {{t.ledDim}} 1.1px, transparent 1.4px) 0 0/4px 4px"></span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:13px;line-height:20px;font-weight:600">Todo listo</span>
+        <span style="font-size:12px;line-height:16px;color:{{t.muted}}">{{toast.hint}}</span>
+      </div>
+      <button type="button" onClick="{{act.replay}}" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.fg}};font:inherit;font-size:12px;cursor:pointer">Repetir</button>
+    </div>
+  </sc-if>
+
+  <div aria-hidden="true" style="position:absolute;left:0;top:0;width:0;height:0;pointer-events:none">
+    <sc-for list="{{dots}}" as="d" hint-placeholder-count="24">
+      <div style="position:absolute;left:0;top:0;transform:translateX({{d.x}}px);transition:{{d.tx}}">
+        <div style="transform:translateY({{d.y}}px);transition:{{d.ty}}">
+          <div class="{{d.cls}}" style="width:12px;height:12px;border-radius:6px;background:{{d.bg}};opacity:{{d.op}};transform:scale({{d.s}});box-shadow:{{d.glow}};transition:{{d.tr}};animation-delay:{{d.ad}}ms"></div>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{show.skipIntro}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:0;top:756px;width:1280px;display:flex;justify-content:center">
+      <button type="button" onClick="{{act.skipIntro}}" class="ob-in" style="height:28px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};background:transparent;color:{{t.muted}};font:inherit;font-size:12px;cursor:pointer;animation-delay:600ms">Saltar intro</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.chip}}" hint-placeholder-val="{{ true }}">
+    <div class="ob-fade" role="status" style="position:absolute;right:24px;top:20px;height:28px;box-sizing:border-box;padding:0 4px 0 12px;display:flex;align-items:center;gap:10px;border-radius:14px;border:1px solid {{t.border}};background:{{t.glass}};font-size:12px;color:{{t.muted}}">
+      <span aria-hidden="true" class="{{chip.dot}}" style="width:6px;height:6px;border-radius:3px;background:{{chip.dotBg}}"></span>{{chip.text}}
+      <button type="button" onClick="{{act.chip}}" style="height:20px;padding:0 8px;border-radius:10px;border:0;background:{{t.sel}};color:{{t.fg}};font:inherit;font-size:11px;cursor:pointer">{{chip.btn}}</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ghost.on}}" hint-placeholder-val="{{ false }}">
+    <div aria-hidden="true" style="position:absolute;left:0;top:0;pointer-events:none;transform:translate({{ghost.x}}px, {{ghost.y}}px);transition:transform 700ms cubic-bezier(.65,0,.35,1)">
+      <sc-if value="{{ghost.down}}" hint-placeholder-val="{{ false }}"><span class="ob-click" style="position:absolute;left:-13px;top:-14px;width:32px;height:32px;box-sizing:border-box;border-radius:16px;border:2px solid {{t.fg}}"></span></sc-if>
+      <svg class="ob-fade" width="22" height="22" viewBox="0 0 24 24" style="display:block;overflow:visible;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));transform:scale({{ghost.s}});transform-origin:3px 2px;transition:transform 120ms ease"><path d="M3 2L3 19L7.6 14.8L10.6 21.4L13.4 20.2L10.5 13.8L16.6 13.8Z" fill="#ffffff" stroke="#000000" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"scene":{"editor":"enum","options":["play","cursor","wake","intro","link","core","theme","flood","light","space","fly","arrive"],"default":"play"},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  // The welcome is a dot-matrix display waking up: a 20 px LED grid where the app icon's 24 lit dots are the only actors.
+  k() {
+    if (this._k) return this._k;
+    const SCENES = ['play', 'cursor', 'wake', 'intro', 'link', 'core', 'theme', 'flood', 'light', 'space', 'fly', 'arrive'];
+    const WORD = 'aval desktop';
+    const PH = ['dark', 'cursor', 'wake', 'gather', 'mark', 'tag', 'steps', 'wire', 'c1', 'c2', 'c3', 'c4', 'done', 'ready'];
+    const TL = [['cursor', 300], ['wake', 1100], ['gather', 2300], ['mark', 3600], ['tag', 4500], ['steps', 5600], ['wire', 6300], ['c1', 6800], ['c2', 7200], ['c3', 7600], ['c4', 8000], ['done', 8100], ['ready', 8800]];
+    const TYPE_AT = 3700;
+    // The app icon's lit cells on its 11 x 9 crop (a, check, cursor), in reading order; the last three are the cursor.
+    const MARK = [[8,0],[8,1],[7,2],[7,3],[1,4],[2,4],[3,4],[7,4],[0,5],[4,5],[6,5],[0,6],[4,6],[6,6],[0,7],[4,7],[5,7],[1,8],[2,8],[3,8],[5,8],[8,8],[9,8],[10,8]];
+    // Scattered start cells on the 64 x 41 grid, paired with the mark by angle so the paths do not cross; dot 22 is the first cursor.
+    const START = [[9,18],[14,12],[23,13],[12,2],[4,33],[17,23],[8,24],[23,3],[16,35],[38,30],[37,4],[24,38],[60,21],[59,3],[30,33],[48,17],[54,9],[38,36],[46,34],[54,25],[60,10],[48,5],[31,20],[29,5]];
+    const GATHER = [425,325,50,500,450,75,350,250,175,100,200,125,525,575,25,225,475,150,300,400,550,375,0,275];
+    const CUR = 22;
+    const CARD_X = { dark: 612, light: 840, system: 1068 };
+    const T = {
+      dark: { win: '#000000', panel: '#0b0b0b', raised: '#141414', hover: '#1c1c1c', sel: '#262626', border: '#2e2e2e', strong: '#808080', fg: '#ffffff', muted: '#a3a3a3', ok: '#98bb6c', shadow: 'rgba(0,0,0,.5)', glass: 'rgba(20,20,20,.9)', glow: '0 0 10px rgba(255,255,255,.45)', ledDim: 'rgba(255,255,255,.14)', ring: 'rgba(255,255,255,.3)', priBg: '#ffffff', priFg: '#000000' },
+      light: { win: '#f0f0f0', panel: '#ffffff', raised: '#ffffff', hover: '#e6e6e6', sel: '#e6e6e6', border: '#d4d4d4', strong: '#6b6b6b', fg: '#000000', muted: '#525252', ok: '#5a7339', shadow: 'rgba(0,0,0,.18)', glass: 'rgba(255,255,255,.92)', glow: 'none', ledDim: 'rgba(0,0,0,.14)', ring: 'rgba(0,0,0,.25)', priBg: '#000000', priFg: '#ffffff' }
+    };
+    // Where the tour's ghost pointer clicks, in board pixels: Continue, the Light card, Try it, the second folder, Open space.
+    const AIM = { next: [1131, 668], light: [840, 356], tryIt: [1140, 482], folder: [640, 377], open: [1125, 668] };
+    const LOOP = 25000;
+    const EASE = 'cubic-bezier(.22,1,.36,1)';
+    const FLY = 'cubic-bezier(.65,0,.35,1)';
+    return (this._k = { SCENES, WORD, PH, TL, TYPE_AT, MARK, START, GATHER, CUR, CARD_X, T, AIM, LOOP, EASE, FLY });
+  }
+  componentDidMount() { this.start(); }
+  componentDidUpdate(prev) { if (prev.scene !== this.props.scene || prev.theme !== this.props.theme) this.start(); }
+  componentWillUnmount() { this.clear(); this.clearTour(); }
+
+  clear() { (this.timers || []).forEach((id) => clearTimeout(id)); this.timers = []; }
+  later(ms, fn) { this.timers = this.timers || []; this.timers.push(setTimeout(fn, ms)); }
+  reduced() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  sceneProp() { const { SCENES } = this.k(); return SCENES.includes(this.props.scene) ? this.props.scene : 'play'; }
+  propTheme() { return this.props.theme === 'light' ? 'light' : 'dark'; }
+  fresh(th) { return { ready: true, ph: 'dark', still: false, typed: 0, step: 1, theme: th, base: th, flood: null, keys: 'std', island: false, press: false, folder: 0, arrive: 0, olR: 0, tour: false, ghost: null }; }
+  snap(scene, th) { const { WORD } = this.k();
+    const b = this.fresh(th);
+    const set = { ...b, ph: 'ready', typed: WORD.length };
+    if (scene === 'cursor') return { ...b, ph: 'cursor', still: true };
+    if (scene === 'wake') return { ...b, ph: 'wake', still: true };
+    if (scene === 'intro') return { ...b, ph: 'tag', typed: WORD.length, still: true };
+    if (scene === 'link') return { ...b, ph: 'c2', typed: WORD.length };
+    if (scene === 'core') return set;
+    if (scene === 'flood') return { ...set, step: 2, theme: 'light', base: 'dark', flood: { r: 560, x: 840, y: 356, to: 'light' } };
+    if (scene === 'fly') return { ...set, step: 3, folder: 1, arrive: 2, olR: 1500 };
+    if (scene === 'theme') return { ...set, step: 2, island: true };
+    if (scene === 'light') return { ...set, step: 2, island: true, theme: 'light', base: 'light' };
+    if (scene === 'space') return { ...set, step: 3, folder: 1 };
+    if (scene === 'arrive') return { ...set, step: 3, arrive: 4, olR: 1500 };
+    return b;
+  }
+  cur() { return this.state && this.state.ready ? this.state : this.snap(this.sceneProp(), this.propTheme()); }
+
+  start() {
+    this.clear();
+    this.clearTour();
+    const scene = this.sceneProp();
+    if (scene !== 'play') { this.setState(this.snap(scene, this.propTheme())); return; }
+    this.tour();
+  }
+  clearTour() { (this.tourT || []).forEach((id) => clearTimeout(id)); this.tourT = []; }
+  tl(ms, fn) { this.tourT = this.tourT || []; this.tourT.push(setTimeout(fn, ms)); }
+  stopTour() { this.clearTour(); if (this.state && this.state.tour) this.setState({ tour: false, ghost: null }); }
+  tour() { const { AIM, LOOP } = this.k();
+    this.clearTour();
+    this.play(this.propTheme());
+    if (this.reduced()) return;
+    this.setState({ tour: true });
+    const aim = (ms, [x, y]) => this.tl(ms, () => this.setState({ ghost: { x, y, down: false } }));
+    const tap = (ms, [x, y], fn) => {
+      this.tl(ms, () => { this.setState({ ghost: { x, y, down: true } }); fn(); });
+      this.tl(ms + 420, () => this.setState({ ghost: { x, y, down: false } }));
+    };
+    aim(9600, [1236, 786]);
+    aim(9750, AIM.next);
+    tap(10600, AIM.next, () => this.next());
+    aim(11400, AIM.light);
+    tap(12200, AIM.light, () => this.pickTheme('light'));
+    aim(13300, AIM.tryIt);
+    tap(14100, AIM.tryIt, () => this.tryIt());
+    aim(15300, AIM.next);
+    tap(16100, AIM.next, () => this.next());
+    aim(16800, AIM.folder);
+    tap(17600, AIM.folder, () => this.setState({ folder: 1 }));
+    aim(18300, AIM.open);
+    tap(19100, AIM.open, () => this.next());
+    this.tl(19600, () => this.setState({ ghost: null }));
+    this.tl(LOOP, () => this.tour());
+  }
+  play(th) { const { TL, WORD, TYPE_AT } = this.k();
+    this.clear();
+    if (this.reduced()) { this.setState(this.snap('core', th)); return; }
+    this.setState(this.fresh(th));
+    TL.forEach(([ph, ms]) => this.later(ms, () => this.setState({ ph })));
+    for (let i = 1; i <= WORD.length; i++) this.later(TYPE_AT + i * 55, () => this.setState({ typed: i }));
+  }
+  skipIntro() { const { WORD } = this.k(); this.clear(); this.setState({ ph: 'ready', typed: WORD.length, still: false }); }
+  next() { const { PH } = this.k();
+    const s = this.cur();
+    if (s.arrive) return;
+    if (s.step === 1 && PH.indexOf(s.ph) < PH.indexOf('done')) return;
+    if (s.step < 3) this.setState({ step: s.step + 1, island: false });
+    else this.openSpace();
+  }
+  back() { const s = this.cur(); if (s.step > 1 && !s.arrive) this.setState({ step: s.step - 1, island: false }); }
+  openSpace() { const { WORD } = this.k();
+    const s = this.cur();
+    if (s.arrive) return;
+    this.clear();
+    this.fid = (this.fid || 0) + 1;
+    const settled = s.flood ? { base: s.flood.to, flood: null } : {};
+    this.setState({ ...settled, arrive: 1, ph: 'ready', typed: WORD.length, still: false, island: false });
+    this.later(260, () => this.setState({ arrive: 2, olR: 0 }));
+    this.later(330, () => this.setState({ olR: 1500 }));
+    this.later(1150, () => this.setState({ arrive: 3 }));
+    this.later(1550, () => this.setState({ arrive: 4 }));
+  }
+  pickTheme(id) { const { CARD_X } = this.k();
+    const s = this.cur();
+    const vis = id === 'light' ? 'light' : 'dark';
+    const shown = s.flood ? s.flood.to : s.base;
+    this.fid = (this.fid || 0) + 1;
+    const fid = this.fid;
+    if (vis === shown || this.reduced()) { this.setState({ theme: id, base: vis, flood: null }); return; }
+    const x = CARD_X[id], y = 356;
+    this.setState({ theme: id, base: shown, flood: { r: 0, x, y, to: vis } });
+    this.later(50, () => { if (this.fid === fid) this.setState({ flood: { r: 1700, x, y, to: vis } }); });
+    this.later(820, () => { if (this.fid === fid) this.setState({ base: vis, flood: null }); });
+  }
+  tryIt() {
+    if (this.reduced()) { this.setState({ island: true }); return; }
+    this.setState({ press: true });
+    this.later(160, () => this.setState({ press: false, island: true }));
+  }
+
+  renderVals() { const { PH, WORD, MARK, START, GATHER, CUR, T, EASE, FLY } = this.k();
+    const s = this.cur();
+    const u = (fn) => () => { this.stopTour(); fn(); };
+    const vis = s.theme === 'light' ? 'light' : 'dark';
+    const t = T[vis];
+    const i = PH.indexOf(s.ph);
+    const past = (p) => i >= PH.indexOf(p);
+    const away = s.arrive > 0;
+    const thinking = past('wire') && !past('done') && !away;
+
+    const dots = MARK.map(([mx, my], k) => {
+      let x, y, tx = 'none', ty = 'none';
+      if (s.arrive >= 2) {
+        x = 896 + 4 * mx - 4; y = 746 + 4 * my - 4;
+        tx = ty = `transform 760ms ${FLY} ${k * 18}ms`;
+      } else if (!past('gather')) {
+        x = 20 * START[k][0] + 4; y = 20 * START[k][1] + 4;
+      } else if (!past('steps')) {
+        x = 20 * (26 + mx) + 4; y = 20 * (16 + my) + 4;
+        tx = `transform 380ms ${EASE} ${GATHER[k]}ms`; ty = `transform 380ms ${EASE} ${GATHER[k] + 300}ms`;
+      } else {
+        x = 20 * (6 + mx) + 4; y = 20 * (16 + my) + 4;
+        tx = ty = `transform 820ms ${EASE} ${mx * 14}ms`;
+      }
+      const lit = s.ph === 'dark' ? false : s.ph === 'cursor' ? k === CUR : true;
+      const small = s.arrive >= 2;
+      const isCursor = my === 8 && mx >= 8;
+      const idle = (s.ph === 'mark' || s.ph === 'tag' || s.ph === 'ready') && (s.arrive === 0 || s.arrive >= 4);
+      let cls = '', ad = 0;
+      if (s.ph === 'cursor' && k === CUR) cls = 'ob-blink';
+      else if (thinking) { cls = 'ob-wave'; ad = (mx + my) * 70; }
+      else if (isCursor && idle) cls = 'ob-blink';
+      const [c, r] = START[k];
+      const d = s.ph === 'wake' && !s.still && k !== CUR ? Math.round(Math.hypot(20 * c + 10 - 630, 20 * r + 10 - 410) / 1600 * 1100) + 40 : 0;
+      const grow = small ? `transform 760ms ${FLY} ${k * 18}ms` : `transform 220ms cubic-bezier(.34,1.3,.64,1) ${d}ms`;
+      return {
+        x, y, tx, ty, cls, ad,
+        s: lit ? (small ? 0.25 : 1) : 0.25,
+        op: lit ? 1 : 0,
+        bg: s.ph === 'done' && !away ? t.ok : t.fg,
+        glow: small ? 'none' : t.glow,
+        tr: `${grow}, opacity 160ms linear ${d}ms, background-color 400ms ease`
+      };
+    });
+
+    const linked = past('done');
+    const wire = [17, 18, 19, 20, 21, 22, 23].map((col, j) => ({
+      x: 20 * col + 6,
+      op: past('wire') && !away ? 1 : 0,
+      d: away ? (6 - j) * 30 : j * 45,
+      bg: linked ? t.ok : t.fg,
+      cls: past('ready') && !away ? 'ob-packet' : '',
+      ad: j * 90
+    }));
+
+    const CH = [['aval está instalado', '/opt/homebrew/bin/aval', true], ['Versión al día', 'aval 0.12.0', false], ['Funciona con esta app', 'Sí', false], ['aval responde', 'Al instante', false]];
+    const checks = CH.map(([label, value, brand], j) => {
+      const done = past(`c${j + 1}`);
+      const active = !done && past('wire') && (j === 0 || past(`c${j}`));
+      return {
+        label, value: done ? value : '', brand: done && brand, done, active, pending: !done && !active,
+        ic: done ? t.ok : active ? t.fg : t.strong,
+        fg: done || active ? t.fg : t.muted,
+        sep: j ? t.border : 'transparent',
+        bg: active ? t.hover : 'transparent',
+        valCls: done ? 'ob-fade' : '',
+        sr: done ? 'hecho' : active ? 'comprobando' : 'en espera'
+      };
+    });
+    const link = linked ? { text: 'Conectado a aval.', fg: t.ok, dot: t.ok } : past('wire') ? { text: 'Comprobando aval…', fg: t.muted, dot: t.strong } : { text: 'Buscando aval…', fg: t.muted, dot: t.strong };
+
+    const prog = ['Conectar', 'Hazlo tuyo', 'Primer espacio'].map((label, j) => {
+      const n = j + 1, cur = n === s.step, done = n < s.step;
+      return { label, ring: cur, link: j < 2, cur: cur ? 'step' : 'false', bg: done || cur ? t.fg : 'transparent', bd: done || cur ? t.fg : t.strong, lab: cur ? t.fg : t.muted };
+    });
+
+    const card = (id) => {
+      const on = s.theme === id;
+      return { on: on ? 'true' : 'false', chk: on, bd: on ? t.fg : t.border, fg: on ? t.fg : t.muted, pick: u(() => this.pickTheme(id)) };
+    };
+    const std = s.keys === 'std';
+    const keys = {
+      std: std ? 'true' : 'false', vim: std ? 'false' : 'true',
+      stdBg: std ? t.sel : 'transparent', stdFg: std ? t.fg : t.muted,
+      vimBg: std ? 'transparent' : t.sel, vimFg: std ? t.muted : t.fg,
+      ctrl: std, label: std ? 'Tecla líder: Ctrl Espacio' : 'Tecla líder: Espacio',
+      dy: s.press ? 2 : 0, bb: s.press ? 1 : 3,
+      island: s.island, hint: !s.island,
+      pickStd: u(() => this.setState({ keys: 'std' })), pickVim: u(() => this.setState({ keys: 'vim' })),
+      tryIt: u(() => this.tryIt())
+    };
+    const wk = [['s', 'Nueva conversación'], ['p', 'Palette'], ['f', 'Buscar archivo'], ['g', 'Git'], ['h', 'Hub']].map(([key, label]) => ({ key, label }));
+
+    const FOLD = [['aval', '~/code/aval', 'main', [1, 1, 0, 1, 1, 1, 1]], ['aval-desktop', '~/code/aval-desktop', 'main', [0, 1, 1, 1, 0, 1, 1]], ['site', '~/code/site', 'dev', [0, 0, 0, 1, 0, 0, 0]]];
+    const folders = FOLD.map(([name, path, branch, days], j) => {
+      const on = s.folder === j;
+      const n = days.filter(Boolean).length;
+      return {
+        name, path, branch, on: on ? 'true' : 'false',
+        bg: on ? t.sel : 'transparent', sep: j ? t.border : 'transparent',
+        radioBd: on ? t.fg : t.strong, radioW: on ? 4 : 1,
+        days: days.map((v) => ({ bg: v ? t.fg : t.ledDim })),
+        actLabel: `Commits en ${n} de los últimos 7 días`,
+        pick: u(() => this.setState({ folder: j }))
+      };
+    });
+
+    const nextOff = s.step === 1 && !linked;
+    return {
+      t, vis, dots, wire, checks, link, prog, wk, folders, keys,
+      th: { dark: card('dark'), light: card('light'), system: card('system') },
+      show: {
+        ws: s.arrive >= 2,
+        sweep: s.ph === 'ready' && !away && !s.still,
+        wake: s.ph === 'wake' && !s.still,
+        ring: s.ph === 'wake' && s.still,
+        outline: s.arrive >= 2 && s.arrive < 4,
+        intro: i >= PH.indexOf('mark') && i <= PH.indexOf('steps'),
+        side: past('steps') && s.arrive < 3,
+        panel: past('steps') && s.arrive < 3,
+        toast: s.arrive >= 4,
+        skipIntro: !past('steps'),
+        chip: this.sceneProp() === 'play' && s.arrive === 0
+      },
+      chip: s.tour ? { text: 'Reproduciendo toda la bienvenida', btn: 'Tomar el control', dot: 'ob-wave', dotBg: t.fg } : { text: 'Tienes el control', btn: 'Reproducir todo', dot: '', dotBg: t.strong },
+      ghost: s.ghost ? { on: true, x: s.ghost.x - 3, y: s.ghost.y - 2, down: s.ghost.down, s: s.ghost.down ? 0.86 : 1 } : { on: false, x: 0, y: 0, down: false, s: 1 },
+      ws: { op: s.arrive >= 3 ? 1 : 0, theme: vis },
+      field: { cls: `ob-f-${s.base}`, sweep: `ob-sweep ob-b-${s.base}`, wake: `ob-wake ob-b-${s.base}`, cover: `ob-cover ob-f-${s.base}`, op: s.arrive >= 3 ? 0 : 1 },
+      fl: s.flood ? { on: true, r: s.flood.r, x: s.flood.x, y: s.flood.y, cls: `ob-f-${s.flood.to}` } : { on: false, r: 0, x: 0, y: 0, cls: '' },
+      ol: { r: s.olR, op: s.arrive >= 3 ? 0 : 1 },
+      intro: { typed: WORD.slice(0, s.typed), op: s.ph === 'steps' ? 0 : 1, dy: s.ph === 'steps' ? -8 : 0, tagOp: past('tag') ? 1 : 0, tagDy: past('tag') ? 0 : 6 },
+      side: { op: away ? 0 : 1 },
+      panel: { labelId: `ob-t${s.step}`, op: away ? 0 : 1, dy: away ? 8 : 0 },
+      port: { op: past('steps') && !away ? 1 : 0, bd: linked ? t.ok : t.strong, bg: linked ? t.ok : t.raised },
+      is: { s1: s.step === 1, s2: s.step === 2, s3: s.step === 3 },
+      nav: {
+        count: `Paso ${s.step} de 3`,
+        backOff: s.step === 1 ? 'true' : 'false', backFg: s.step === 1 ? t.strong : t.fg,
+        nextOff: nextOff ? 'true' : 'false', nextBg: nextOff ? t.sel : t.priBg, nextFg: nextOff ? t.muted : t.priFg,
+        next: s.step === 3 ? 'Abrir espacio' : 'Continuar'
+      },
+      toast: { hint: s.keys === 'std' ? 'Pulsa Ctrl Espacio para lo que necesites.' : 'Pulsa Espacio para lo que necesites.' },
+      act: {
+        skipIntro: u(() => this.skipIntro()), skipSetup: u(() => this.openSpace()),
+        back: u(() => this.back()), next: u(() => this.next()),
+        replay: () => this.tour(),
+        chip: () => (s.tour ? this.stopTour() : this.tour())
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
