@@ -7,9 +7,9 @@ through `CLAUDE.md`).
 
 - **No code before the toolchain ADR.** The GUI toolchain is chosen in
   `docs/adr/0001-*.md` first.
-- **Client of core, never a fork.** aval desktop starts `aval` and speaks its
-  versioned JSON-RPC protocol over stdio (aval ADR 0008). Do not vendor,
-  copy or import aval's Go code.
+- **Client of core, never a fork.** aval desktop connects to core's unix
+  socket and speaks its versioned JSON-lines protocol (ADR 0002,
+  `docs/core-contract.md`). Do not vendor, copy or import aval's Go code.
 - **Strict TDD.** RED first: a test that fails on its assertion. Then GREEN
   with the minimum code, then refactor.
 - **Commits.** Conventional Commits, one reviewable unit each, with its tests.

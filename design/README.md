@@ -79,9 +79,9 @@ The toolchain is decided: Rust and GPUI, in three crates
 ([ADR 0001](../docs/adr/0001-gpui-app-in-three-crates.md)). Each board is
 rebuilt with gpui-kit and checked against its PNGs.
 
-- **Light hover.** `tokens.json` uses `#f2f2f2`, as the Tokens board does, but
-  28 boards use `#e6e6e6`, the selected fill, as `specs/SPEC.md` asked. Both
-  are listed under `drift` in `tokens.json`. Pick one, then align the boards.
+None open. The light hover is `#f2f2f2`, so it differs from the selected fill
+`#e6e6e6`, and every board uses the token values: the `drift` list in
+`tokens.json` is empty.
 
 ## Keep the repo and the canvas in step
 

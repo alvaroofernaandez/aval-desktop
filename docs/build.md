@@ -1,0 +1,402 @@
+# Build conventions
+
+Every issue of aval desktop builds on this page. It fixes paths, names, file
+formats and commands, so code never has to choose one. A change to a rule here
+is a dated amendment, as for an ADR.
+
+Written 2026-12-08. No code exists yet. aval desktop is a Rust and GPUI app and
+a client of aval core over its unix socket, JSON lines, protocol `1`
+([ADR 0001](adr/0001-gpui-app-in-three-crates.md),
+[ADR 0002](adr/0002-core-over-its-unix-socket.md)). The protocol it speaks is
+pinned in [docs/core-contract.md](core-contract.md).
+
+## Workspace
+
+| Item | Rule |
+| --- | --- |
+| Root | A virtual workspace: `Cargo.toml` with `[workspace]` and no `[package]`. |
+| `Cargo.lock` | Committed. |
+| Toolchain | `rust-toolchain.toml` pins `channel = "1.100.0"`, `profile = "minimal"`, `components = ["rustfmt", "clippy"]`. |
+| Edition and resolver | Edition 2024, `resolver = "3"`. unverified: the editions the pinned GPUI compiles with; spike #3 confirms. |
+| Platforms | macOS ships. Linux builds and tests in CI. Windows is not built until core has a Windows transport. |
+
+Toolchain source: `rust-toolchain.toml` on the `main` branch of
+`zed-industries/zed`, `channel = "1.100.0"`, read 2026-12-08. The GPUI README
+says to use the latest stable Rust. Spike #3 checks that the pinned GPUI
+revision builds on 1.100.0 and changes the pin only if it does not. The
+machine used to write this page has rustc 1.97.1, so `rustup` installs the pin
+on first use.
+
+### Packages
+
+| Path | Package | Kind |
+| --- | --- | --- |
+| `crates/core` | `aval-desktop-core` | library |
+| `crates/protocol` | `aval-desktop-protocol` | library, plus `examples/conformance.rs` |
+| `crates/app` | package and binary `aval-desktop` | binary, plus `examples/bench.rs` |
+
+`app` depends on `core` and `protocol`. `core` and `protocol` depend on no
+crate of the workspace. A new dependency is added to `[workspace.dependencies]`
+and used as `dep.workspace = true`.
+
+### Layout
+
+| Path | Holds | Never |
+| --- | --- | --- |
+| `crates/core/src/<feature>.rs` | Pure logic: models, rules, layout trees. One file per feature. | GPUI, I/O, the clock. Time is passed in as an argument. |
+| `crates/core/i18n/` | `es.toml`, later `en.toml`. | |
+| `crates/protocol/src/` | Socket path rule, starting core ([ADR 0002](adr/0002-core-over-its-unix-socket.md) owns the lifecycle; this page does not restate it), line framing, client, types, events, and the `fake` test server. | GPUI. |
+| `crates/protocol/tests/fixtures/` | JSON-line fixtures for the fake server. | |
+| `crates/app/src/features/<feature>/` | One folder per screen or flow: views and their effects. | A trait with one implementation. |
+| `crates/app/src/theme/` | The theme module. | |
+| `crates/app/src/i18n/` | Glue that sets the active catalog. | Catalog text. |
+| `crates/app/assets/fonts/` | Inter and JetBrains Mono, with their licence files. | |
+
+Feature names, for `core/src/<feature>.rs` and `app/src/features/<feature>/`.
+Use these names and no others. A feature with no pure logic has no file in
+`core`.
+
+`workspace`, `terminal`, `agents`, `inbox`, `review`, `keys` (leader, keymap,
+palette), `settings`, `onboarding`, `conversation`, `composer`, `history`,
+`hub`, `dialogs`, `plan`, `kanban`, `panels`, `git`, `usage`, `memory`,
+`water`, `app_life`.
+
+Rules that apply everywhere:
+
+- No webview, except to show a page as it is (ADR 0001).
+- Files are named in `snake_case`. Types in `UpperCamelCase`, as Rust does.
+- `unwrap()` and `expect()` only in tests.
+- Code, comments and docs are in English. UI copy is Spanish and lives in the
+  catalog, never in code.
+
+## Settings
+
+File: `${XDG_CONFIG_HOME:-~/.config}/aval/desktop.toml`. Format: TOML, read
+with `serde` and `toml`.
+
+- Missing keys take their default. Unknown keys are ignored and kept.
+- An invalid file is never overwritten. The app uses the defaults, logs the
+  error and shows a toast.
+- A write is atomic: write a temp file in the same folder, then rename it over
+  the file.
+- Changes apply at once and are saved at once, as the Settings board says.
+- Quiet hours and sounds live in core's `notify.toml`, not here. The desktop
+  shows them and does not store them.
+
+Key table. A key is `section.name` and is written as a TOML table `[section]`
+with `name = value`. Boards are in `design/canvas/`.
+
+| Key | Type | Default | Board | Issue area |
+| --- | --- | --- | --- | --- |
+| `appearance.layout` | `full`, `narrow`, `focus` | `full` | Settings | workspace |
+| `appearance.theme` | `dark`, `light`, `system` | `system` | Settings | settings |
+| `appearance.colors` | `ink`, `kanagawa` | `ink` | Settings | settings (#21 adds palettes) |
+| `terminal.font_size` | integer, px | `13` | Settings | terminal |
+| `language.app` | `es`, `en` | `es` | Settings | settings (English issue) |
+| `language.formats` | string | `system` | Settings | settings. unverified: the board shows the row, not its choices. |
+| `motion.reduce` | `system`, `always`, `never` | `system` | Settings | settings |
+| `motion.fades` | bool | `true` | Settings | settings |
+| `motion.cursor_blink` | bool | `true` | Settings | terminal |
+| `motion.logo_animation` | bool | `true` | Settings | onboarding |
+| `notifications.toast_on_done` | bool | `true` | Settings | inbox |
+| `notifications.unread_badge` | bool | `true` | Settings | inbox |
+| `water.enabled` | bool | `false` | Settings, Water | water |
+| `water.interval_min` | `30`, `45`, `60`, `90` | `45` | Settings, Water | water. unverified: the default; the Water board draws 45. |
+| `water.wait_for_agent` | bool | `true` | Settings, Water | water. unverified: the default; the Water board draws it on. |
+| `onboarding.seen` | bool | `false` | Onboarding | onboarding |
+| `core.aval_path` | string | `""` | none | protocol. Empty means find `aval` on the `PATH` of the resolved login-shell environment ([ADR 0002](adr/0002-core-over-its-unix-socket.md)). |
+
+Notes:
+
+- The Settings board also draws "Sonidos". That switch edits core's
+  `notify.toml`, so it has no key here.
+- The Leader and Palette boards add no key. Their bindings are in
+  `desktop-keys.toml`.
+- `terminal.font_size` has no stated range on the board. unverified: the
+  limits. Issue #4 sets them and adds a test.
+- The editor command (#16) and the agent mode (#17) have no board and no fixed
+  names yet. Their issue adds a row to this table in the same pull request.
+- The Settings board shows a `Conexión` section and a `Teclado` section. They
+  show state and the keymap file. They add no key.
+
+In code: one `Settings` struct in `crates/core/src/settings.rs` with
+`#[serde(default)]` on every section, parse and render functions that take and
+return strings, and no file access. `crates/app/src/features/settings/` does
+the reading, the atomic write and the toast.
+
+## Keymap overrides
+
+File: `${XDG_CONFIG_HOME:-~/.config}/aval/desktop-keys.toml`.
+
+- The defaults are compiled into `crates/core/src/keys.rs`: the leader key
+  `ctrl-space` (the Leader board), the palette `cmd-k`, and the leader table
+  of the Leader board.
+- The file has one table, `[bindings]`. Each entry maps a chord to an action
+  id: `"leader.v" = "panel.split_right"`. An empty string removes a default
+  binding.
+- Action ids are `<noun>.<verb>` in snake case and live in one registry in
+  `crates/core/src/keys.rs`. The palette lists the same registry.
+- An invalid file follows the same rule as the settings file: defaults, log,
+  toast, never overwritten.
+
+## State
+
+File: `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/state.json`. It holds
+window size and position, split ratios and the last focused space. It is
+written atomically, on quit and on a 2 s debounce after a change. A missing or
+invalid file means defaults. The app never shows an error for it.
+
+## Logs
+
+| File | Holds |
+| --- | --- |
+| `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/desktop.log` | The app's own log. |
+| `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/core.log` | Stdout and stderr of a core the app spawned. The app only appends to it through the spawn ([ADR 0002](adr/0002-core-over-its-unix-socket.md)). It never rotates it. |
+
+- Library: `tracing` with `tracing-subscriber`, a `fmt` layer with ANSI off,
+  writing to `desktop.log`.
+- At start the previous `desktop.log` is renamed to `desktop.log.1`, replacing
+  an older one.
+- Level: environment variable `AVAL_DESKTOP_LOG`, in `EnvFilter` syntax,
+  default `info`. An invalid value falls back to `info` and logs a warning.
+- Never log PTY bytes, form answers, secret names or values, or file
+  contents. A core error logs its `code` and `message`.
+
+## Strings and i18n
+
+- Catalogs: `crates/core/i18n/es.toml` is the default and the only one in the
+  MVP. `en.toml` is added by the English issue.
+- Keys are flat and dotted: `<feature>.<thing>`, for example
+  `settings.theme.title`. A TOML file is one table of string values.
+- Catalogs are embedded with `include_str!`. No new dependency.
+- Lookup: `crates/core/src/i18n.rs` exposes `t(key)` and
+  `t_with(key, &[("name", value)])`. A `{name}` in the text is replaced by the
+  value. A missing key returns the key itself and logs a warning.
+- Keys are written as string literals in calls to `t(` and `t_with(`, so a
+  test can find them.
+- Two tests live in `crates/core/tests/i18n.rs`:
+  1. Every key used in the source of the three crates exists in `es.toml`.
+  2. When `en.toml` exists, its key set equals the key set of `es.toml`.
+- UI copy is the Spanish on the boards. [design/copy.md](../design/copy.md)
+  has the rules. Where a board and a SPEC disagree, the board wins.
+- Core errors: the desktop maps each core error `code` to the key
+  `core.error.<code>`. The `message` is logged and never shown. The codes of
+  protocol `1` are `version`, `handshake`, `peer`, `bad_request`, `not_found`,
+  `agent_busy`, `ambiguous`, `dirty`, `has_children`, `not_running`,
+  `timeout`, `stale`, `spawn` and `internal`. A code the table does not know
+  maps to `core.error.internal`. A test checks that every listed code has a
+  key. What the desktop does on each code is in
+  [docs/core-contract.md](core-contract.md), section 5.
+
+## Theme and design
+
+- Colours, sizes, radii, type and motion come only from
+  [design/tokens.json](../design/tokens.json), through
+  `crates/app/src/theme/`. The module is written by hand.
+- `crates/app/tests/theme.rs` reads `tokens.json` with `include_str!` and
+  compares every value with the module. It fails on any difference.
+- `crates/app/tests/no_literals.rs` fails when a colour literal appears in
+  `crates/app/src` outside `theme/`.
+- Fonts: Inter (400, 500, 600, 700) and JetBrains Mono (400, 500), bundled in
+  `crates/app/assets/fonts/` under the SIL Open Font License, with the licence
+  files beside them. unverified: the exact font file names and the licence
+  texts; no font file is in the repository yet.
+- The module keeps colours the boards keep for themselves (brand logos, image
+  thumbnails, the water reminder) in the feature that draws them, with a
+  comment that names the board.
+
+## Tests and checks
+
+| Command | Gate |
+| --- | --- |
+| `cargo fmt --all --check` | Format. |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Lints. |
+| `cargo test --workspace` | Tests. |
+| `scripts/check-docs.sh` | Docs. |
+| `node --test design/tools/` | The boards, when `design/` changes. |
+
+| Crate | Tests |
+| --- | --- |
+| `core` | Plain unit tests. No GPUI, no files, no clock. |
+| `protocol` | Against the `fake` server: a unix socket in a temp directory, fed by JSON-line fixtures under `crates/protocol/tests/fixtures/`. |
+| `app` | `#[gpui::test]` with GPUI's test context. |
+
+Fixture format, one file per scenario, `<name>.jsonl`. It mirrors aval's
+conformance scripts. Each line is one of:
+
+- `{"recv": {...}}`: a request the client must send. The listed fields must be
+  present. Extra fields pass.
+- `{"send": {...}}`: a line the fake server sends.
+- `{"close": true}`: the fake server closes the connection.
+
+A string `"@name"` in a `recv` binds the value the client sent (its request
+id), and a later `send` repeats it.
+
+TDD: a failing test first, one that fails on its assertion, then the minimum
+code, then refactor. A test of timing uses GPUI's test clock or a time passed
+in, never a sleep.
+
+## CI
+
+File: `.github/workflows/rust.yml`. The `docs` workflow stays as it is. Read-only
+token, no secrets, actions pinned by commit SHA, as in `docs.yml`.
+
+| Job | Runner | Does |
+| --- | --- | --- |
+| `check` | `macos-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`. |
+| `linux` | `ubuntu-latest` | Installs the system packages below, then `cargo build --workspace` and `cargo test --workspace`. |
+| `conformance` | `ubuntu-latest` | Installs Go and aval v0.6.0, builds the adapter, runs the suite. |
+
+System packages for `linux`, from `script/linux` of the Zed repository (the
+Debian and Ubuntu list), read 2026-12-08. The GPUI README says Linux needs the
+`wayland`, `x11` or both backend features. Install:
+
+`gcc g++ clang lld cmake make libasound2-dev libfontconfig-dev libglib2.0-dev
+libva-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev
+libzstd-dev libssl-dev`.
+
+Zed's list also has `libgit2-dev`, `libsqlite3-dev`, `musl-tools`, `pipewire`
+and `xdg-desktop-portal`, which serve Zed and not necessarily this app.
+unverified: which packages this app needs. Spike #3 trims the list to what
+builds, and records it here.
+
+Conformance job:
+
+1. Set up Go.
+2. `go install github.com/alvaroofernaandez/aval/cmd/aval@v0.6.0`, then put
+   `$(go env GOPATH)/bin` on `PATH`. unverified: that the module path installs
+   as written; the first run of the job checks it.
+3. `cargo build -p aval-desktop-protocol --example conformance`
+4. `aval ctl conformance --protocol 1 -- target/debug/examples/conformance`
+
+The runner contract is in [docs/core-contract.md](core-contract.md), section
+13.
+For each case the runner listens on a temporary unix socket, starts the
+adapter, plays the case's script and compares what the adapter printed. It
+prints `ok` or `FAIL <case>: <reason>` per case and exits 1 when any case
+fails.
+
+The adapter, `crates/protocol/examples/conformance.rs`, reads three
+environment variables:
+
+| Variable | Holds |
+| --- | --- |
+| `AVAL_CONFORMANCE_SOCKET` | The socket to connect to. The adapter uses it instead of the path rule. |
+| `AVAL_CONFORMANCE_CASE_FILE` | The case file (JSON): `client` steps, `script`, `expect`. |
+| `AVAL_CONFORMANCE_PROTOCOL` | The protocol version. |
+
+It connects through the same client code the app uses, with the handshake. For
+each step it prints one JSON line to stdout and exits 0:
+
+| Step | Line |
+| --- | --- |
+| connect | `{"connect": "ok"}`, or `{"connect": "error", "code": "<code>"}` (`""` when the failure is not an error response) |
+| `{"call": method, "params": ...}` | `{"result": ...}` or `{"error": {"code", "message"}}` |
+| `{"events": n}` | `n` lines `{"event": <the event as received>}`, in arrival order |
+
+## Benchmarks
+
+Harness: `crates/app/examples/bench.rs`.
+
+```
+cargo run --release -p aval-desktop --example bench -- <scenario>
+```
+
+Each run writes `target/bench/<scenario>.json`:
+
+```json
+{ "scenario": "key-to-paint", "commit": "<git sha>", "date": "<ISO 8601>",
+  "machine": "<model, cpu, os>", "unit": "ms", "samples": 1000,
+  "p50": 0.0, "p95": 0.0, "p99": 0.0, "max": 0.0 }
+```
+
+A run is recorded by hand in `docs/bench.md`: one row per run with the date,
+the machine, the commit and the numbers. A number without those three is not a
+result. Run on a quiet machine, on power, release build, three times, and
+record the median run.
+
+| Scenario | Measures | How |
+| --- | --- | --- |
+| `key-to-paint` | Time from a key press to the frame that shows it. | Focus a terminal on a `cat` echo. Take a timestamp, inject one key event, stop at the end of the first frame whose grid holds the echoed character. 1000 keys, 20 ms apart. Report the percentiles. |
+| `flood` | The window while a terminal floods. | Run `yes` in a terminal for 10 s. Report frames per second, the p95 frame time, the p95 `key-to-paint` of a key sent every 100 ms during the flood, and peak resident memory. |
+| `launch` | Time to a usable window. | From process start to the end of the first frame that shows the workspace with core connected. 10 cold starts, report the median and the max. |
+| `palette-500` | One keystroke in the palette. | Load 500 actions, type a query one character at a time, and take the time from each key to the end of the frame that shows the filtered list. |
+| `diff-2000` | Opening a large diff. | Open a diff of 2000 lines. Report the time to the first frame, then the p95 frame time over a scripted scroll to the end. |
+
+Targets in the issues: the palette filters 500 actions in under 16 ms per
+keystroke (#8), and a window that is usable in under 1 s (#4, "usable" is the
+`launch` definition above). The other scenarios have no target. Spike #3
+records the first numbers. unverified: the GPUI calls that give the frame end
+and inject a key; spike #3 names them here.
+
+## Visual check
+
+Mechanism: a macOS-only test that renders the real view off-screen to an image
+and compares it with the board PNG.
+
+- **Render.** GPUI's `VisualTestAppContext` renders with the real Metal
+  platform and a test dispatcher. Its `capture_screenshot(window)` returns an
+  `RgbaImage` read from the render texture and needs no visible window. Source:
+  `crates/gpui/src/app/visual_test_context.rs` on `main` of `zed-industries/zed`,
+  read 2026-12-08. The Linux test platform does not render: its
+  `render_to_image` returns "no HeadlessRenderer configured". So the check runs
+  in the `check` job on macOS only.
+- **Reference.** `node design/tools/shoot.mjs <Board>` writes
+  `design/out/<Board>/<theme>-<scene>.png` (git-ignored). The test reads that
+  file and skips with a message when it is missing. The `check` job runs
+  `shoot.mjs` first, for the boards that have a visual test.
+- **Compare.** The test uses the `image` crate (crates.io 0.25.10, checked
+  2026-12-08). A pixel differs when any channel differs by more than 16 of 255.
+  The test fails when more than 1.5% of the pixels differ. On a failure it
+  writes `target/visual/<Board>/<view>.diff.png` and the app image, and prints
+  both paths. Text is drawn by Chrome in the reference and by Metal in the
+  app, so edges differ. The threshold absorbs that. Spike #3 calibrates both
+  numbers on the Workspace board and records them here.
+- **Why this one.** It runs in CI, needs no window server session, and gives
+  a number a test can assert. A debug flag plus `screencapture` needs a live
+  desktop and a window id, and is not repeatable in CI.
+- unverified: that `VisualTestAppContext` and `capture_screenshot` exist in the
+  GPUI revision spike #3 pins. They are in `zed-industries/zed` `main` under
+  the `test-support` feature. The published `gpui` 0.2.2 and `gpui-pre`
+  0.3.16 were not read. If the pinned revision lacks them, spike #3 reports it
+  and this section is amended before any screen issue starts.
+
+## Dependencies
+
+All versions checked 2026-12-08 on crates.io, unless a docs source is named.
+
+| Crate | Version checked | Why | Notes |
+| --- | --- | --- | --- |
+| `gpui` | 0.2.2 on crates.io, last published 2025-10-22 | The UI framework (ADR 0011 in aval). | The crate is stale. `gpui-pre` 0.3.16 (2026-12-07) is the pre-release line that `gpui-kit` 0.13.0 uses. `#[gpui::test]` is documented on docs.rs (Context7, `/websites/rs_gpui`). |
+| `gpui-kit` | 0.13.0 (2026-12-07), Apache-2.0 | Components the Components board maps to. | Depends on `gpui-pre =0.3.16` (optional, default) and `gpui-fast ^0.1.22` (optional). Features include `test-support` and `inspector`. |
+| `gpui-component` | 0.13.0 (2026-12-07) | Pulled in by `gpui-kit`'s default `component` feature. | Same repository as `gpui-kit`. |
+| `alacritty_terminal` | 0.26.0 (2026-04-06), MSRV 1.85.0 | Terminal emulation, if spike #3 confirms it (ADR 0001). | gentle-shell-gpui ships it. |
+| `serde` | 1.0.229 | Settings and state types. | |
+| `toml` | 1.2.3+spec-1.1.0 | Settings and keymap files. | `toml::from_str` and `toml::to_string_pretty` confirmed on docs.rs (Context7, `/websites/rs_toml_toml`). `from_str` needs the `parse` and `serde` features. |
+| `tracing` | 0.1.44 | Logging macros. | |
+| `tracing-subscriber` | 0.3.23 | `fmt` layer and `EnvFilter`. | `EnvFilter::builder().with_env_var(..).try_from_env()` and `with_default_directive` confirmed on docs.rs (Context7, `/websites/rs_tracing-subscriber`). |
+| `image` | 0.25.10 | Reads and compares PNGs in the visual check. | A dev-dependency of `app`. |
+| `tempfile` | 3.27.0 | Temp directories for the fake server and for atomic writes in tests. | A dev-dependency. |
+
+unverified: `serde_json` for `tokens.json` and the protocol types. It is used
+by gentle-shell-gpui (ADR 0001) and is not checked here. The first code commit
+checks it and adds a row.
+
+### The GPUI pin is open
+
+Spike #3 pins GPUI and gpui-kit. Today the choice is between `gpui-pre`
+`=0.3.16` through `gpui-kit` 0.13.0, and gentle-shell-gpui's `gpui-pre =0.3.11`
+with `gpui-kit` 0.9.0 (ADR 0001). The spike records in this section:
+
+1. The exact versions of `gpui`, `gpui-kit` and `gpui-component` (or the git
+   revision), and the lock file that holds them.
+2. The Rust version that builds them, and the `rust-toolchain.toml` that
+   follows.
+3. The Linux packages that build them in CI.
+4. Whether `VisualTestAppContext` and `capture_screenshot` exist in that
+   revision, and the two thresholds of the visual check.
+5. The GPUI calls the benchmark harness uses.
+6. The terminal library and its licence (ADR 0001).
+
+After the spike, a version changes one dependency at a time, with the tests
+run after each change.

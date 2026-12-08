@@ -576,7 +576,7 @@
     "n-CoreStates": {
       "fill": "gray",
       "size": 24,
-      "text": "#4 conexión con aval. La app arranca aval y le habla JSON-RPC por stdio. Conectando, reconectando con esperas que crecen, y aval desactualizado se ven como un chip en la barra de título más un aviso; los paneles conservan lo último que mostraban.",
+      "text": "#4 conexión con aval. La app se conecta a aval core y lo arranca si no está en marcha; al cerrarla, aval core sigue en marcha. Conectando, reconectando con esperas que crecen, y aval desactualizado se ven como un chip en la barra de título más un aviso; los paneles conservan lo último que mostraban.",
       "w": 1280,
       "x": 2880,
       "y": 860
