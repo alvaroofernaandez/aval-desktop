@@ -1,0 +1,64 @@
+{
+  "title": "Pasar el diseño al repo",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · design handoff", "title": "El diseño, guardado y listo para construirlo igual", "lede": "Los 66 tableros del lienzo pasan al repo de aval desktop, con todo lo necesario para que el código salga idéntico.", "note": "Qué cambia: el diseño deja de vivir en una carpeta temporal y pasa a ser la referencia fija del código."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un tablero es una pantalla dibujada a tamaño real", "lede": "Cada tablero es un archivo HTML con sus medidas, colores y textos exactos. Algunos tienen varias escenas: los estados de esa pantalla.", "note": "El lienzo tiene 66 tableros ordenados en 11 flujos, del onboarding a la marca."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy el diseño se puede perder y no se puede comprobar", "items": [
+      {"title": "Vive en una carpeta temporal", "text": "Los archivos fuente están en /tmp: un reinicio los borra.", "tone": "warn"},
+      {"title": "Los generadores ya no sirven", "text": "Tres de ellos ya no reproducen su tablero: regenerar perdería el español.", "tone": "warn"},
+      {"title": "«Idéntico» no se puede medir", "text": "Sin colores fijos ni imágenes de referencia, el código se aleja del diseño sin que nadie lo note.", "tone": "warn"}
+    ]},
+    {"layout": "compare", "eyebrow": "La idea", "title": "De una carpeta temporal a una referencia en git", "items": [
+      {"tag": "hoy", "title": "Solo en el lienzo y en /tmp", "text": "Para ver un color hay que abrir el lienzo y buscarlo a ojo.", "tone": "muted"},
+      {"tag": "con este plan", "title": "En design/ dentro del repo", "text": "Tableros, colores, textos e imágenes de referencia, versionados con el código.", "tone": "good"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo se hace", "title": "Cinco pasos, uno por commit", "items": [
+      {"title": "Copiar los tableros", "text": "Los 66 tableros y el mapa del lienzo, tal cual están publicados."},
+      {"title": "Copiar las reglas", "text": "Las reglas de textos en lenguaje llano y las especificaciones."},
+      {"title": "Dibujar sin el lienzo", "text": "Una herramienta convierte cada tablero en una imagen de referencia."},
+      {"title": "Fijar los colores", "text": "Un archivo con los colores, fuentes y movimientos, y un test que vigila que los tableros los respeten.", "tone": "good"},
+      {"title": "Escribir la guía", "text": "Qué tablero es cada pantalla y cómo comprobar que el código sale igual."}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Construir la pantalla de Uso", "items": [
+      {"tag": "paso 1", "title": "Busca «Uso» en el mapa de tableros", "text": "Es el 2.7: 1.280 × 820, dos escenas (suscripción y pago por uso)."},
+      {"tag": "paso 2", "title": "Lee el tablero", "text": "Medidas, textos en español y estados, sin adivinar nada."},
+      {"tag": "paso 3", "title": "Toma los colores de tokens.json", "text": "Nunca un color escrito a mano.", "tone": "good"},
+      {"tag": "paso 4", "title": "Compara con la imagen de referencia", "text": "Si difiere, el código está mal, no el diseño."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Nada del diseño cambia al guardarlo", "items": [
+      {"title": "Copia exacta", "text": "Cada archivo coincide con la versión publicada (sha256)."},
+      {"title": "Textos tal cual", "text": "El español y las reglas de lenguaje llano no se tocan."},
+      {"title": "Todo lo demás, a salvo", "text": "Una copia completa de las carpetas temporales queda en local, fuera de git."},
+      {"title": "Sin publicar nada", "text": "Commits en una rama nueva, sin push."}
+    ]},
+    {"layout": "section", "eyebrow": "Segunda parte", "title": "Dentro: cómo se construye", "lede": "Las piezas, por qué así y qué queda abierto."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "De los tableros a las imágenes de referencia", "items": [
+      {"title": "Tableros", "text": "design/canvas: la fuente de verdad."},
+      {"title": "Dibujante", "text": "Resuelve plantillas y tableros anidados sin el lienzo."},
+      {"title": "Fotógrafo", "text": "Una imagen por tablero, tema y escena.", "tone": "good"},
+      {"title": "Vigilante de colores", "text": "Falla si un tablero usa un color fuera de tokens.json."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En lugar de"], "rows": [
+      ["Los tableros son la fuente", "Ya están corregidos y en español", "Regenerar con los generadores antiguos"],
+      ["Un dibujante propio", "El motor del lienzo es de otro autor y no se redistribuye", "Copiar dc-runtime.js al repo"],
+      ["Imágenes generadas al momento", "Cientos de PNG engordan git y se quedan viejos", "Guardar las imágenes en git"],
+      ["Colores en un archivo con test", "Un color copiado a mano se desvía en silencio", "Copiarlos de cada tablero"]
+    ]},
+    {"layout": "table", "eyebrow": "Mapa", "title": "Dónde vive cada cosa", "columns": ["Qué", "Dónde"], "rows": [
+      ["Tableros y mapa del lienzo", "design/canvas/"],
+      ["Reglas de textos y especificaciones", "design/copy.md · design/specs/"],
+      ["Colores, fuentes y movimiento", "design/tokens.json"],
+      ["Dibujante, fotógrafo y tests", "design/tools/"],
+      ["Guía y mapa de tableros", "design/README.md · design/boards.md"],
+      ["Copia completa del trabajo temporal", ".agents/design-archive/ (local)"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Límites", "title": "Lo que este plan no hace", "items": [
+      {"title": "No anima", "text": "Las imágenes son estáticas; el movimiento sale del tablero Motion y del lienzo.", "tone": "warn"},
+      {"title": "Fuentes por red", "text": "Inter y JetBrains Mono se cargan de Google Fonts; la app tendrá que incluirlas.", "tone": "warn"},
+      {"title": "Sin código de la app", "text": "AGENTS.md lo prohíbe hasta decidir la tecnología (ADR 0001).", "tone": "warn"},
+      {"title": "Sin verificar aún", "text": "Cuánto se parece el dibujante al lienzo real: se medirá con las imágenes.", "tone": "warn"}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Elegir la tecnología de la app", "lede": "Con el diseño guardado, lo único que falta para escribir código es el ADR 0001."}
+  ]
+}
