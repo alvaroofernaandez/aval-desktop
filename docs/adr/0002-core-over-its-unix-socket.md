@@ -36,7 +36,7 @@ every terminal it opens.
   JSON-lines protocol, version `1`. It finds the socket the way core does:
   `$XDG_RUNTIME_DIR/aval/core.sock` when that variable is an absolute path,
   otherwise `core.sock` in `${XDG_STATE_HOME:-~/.local/state}/aval/core/`.
-  `docs/core-contract.md` pins every method, event and
+  [docs/core-contract.md](../core-contract.md) pins every method, event and
   error.
 - **Lifecycle.**
   1. Connect to the socket and send `hello` with `{"version":1}`.
@@ -80,10 +80,11 @@ every terminal it opens.
 
 - ADR 0001 gets an amendment. Its "JSON-RPC transport over stdio" and "ADR
   0008 says stdio" lines no longer hold.
-- aval ADR 0008 still says stdio. An aval issue amends it.
+- aval ADR 0008 still says stdio.
+  [aval#414](https://github.com/alvaroofernaandez/aval/issues/414) amends it.
 - Core lacks some methods the window needs, such as PTY resize and pane
   operations.
-  `docs/core-contract.md` lists each gap with its aval
+  [docs/core-contract.md](../core-contract.md) lists each gap with its aval
   issue. A desktop issue that needs one stays `status:blocked` until it ships.
 - Any process of the same user can drive the terminals, as core intends. The
   desktop adds no authentication of its own.
