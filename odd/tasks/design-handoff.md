@@ -66,3 +66,18 @@ that produces reference images, and a guide.
   board and the canvas itself.
 - Boards load Inter and JetBrains Mono from Google Fonts; the shoot needs the
   network, and the app must bundle both fonts (both OFL).
+
+## Result (2026-12-08)
+
+All six tasks done; commits on `docs/design-handoff`, not pushed.
+`node --test design/tools/`: 9 tests, 9 pass. `scripts/check-docs.sh`: exit 0.
+The 67 files in `design/canvas/` match the live canvas version
+`1796742103-7070` (sha256).
+
+- Found and fixed on the way: two broken color holes in HubRelease (repo and
+  canvas), and two briefs whose quoted HTML tripped the link check.
+- Task 4 split from the plan: the palette test checks the 38 boards that keep a
+  palette object. The other hex values (81) are content, such as brand logos
+  and image thumbnails, not UI.
+- Left open: the light hover drift (`drift` in `tokens.json`), and toolchain
+  ADR 0001. The board notes assume GPUI.
