@@ -71,6 +71,9 @@ code.
    repository follows it, it does not lead it.
 3. A first window that starts `aval` and renders one embedded terminal.
 
+Every screen to build is already drawn: see [design/](design/README.md) for the
+boards, the tokens and how to check that the app matches them.
+
 <br/>
 
 ## Contributing
