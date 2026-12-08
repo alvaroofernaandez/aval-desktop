@@ -20,10 +20,10 @@ session view), NOT a terminal. Real shells stay one click away. Copy in English.
   (`glyph`: {c:10.7, d: path of `M x y h0` dots, 543 dots, viewBox 0 0 512 512 — check the bounds},
   `icon_pix.art`: 16x16 ascii art, 24 lit cells: the a✓_ mark).
 
-## Tokens (same as TitleBar.dc.html; light hover is #e6e6e6)
+## Tokens (same as TitleBar.dc.html; light hover is #f2f2f2)
 dark:  win #000000 panel #0b0b0b raised #141414 hover #1c1c1c sel #262626 border #2e2e2e strong #808080
        fg #ffffff muted #a3a3a3 ok #98bb6c warn #e6c384 fail #e46876
-light: win #f0f0f0 panel #ffffff raised #ffffff hover #e6e6e6 sel #e6e6e6 border #d4d4d4 strong #6b6b6b
+light: win #f0f0f0 panel #ffffff raised #ffffff hover #f2f2f2 sel #e6e6e6 border #d4d4d4 strong #6b6b6b
        fg #000000 muted #525252 ok #5a7339 warn #77713f fail #c34043
 ANSI (code and terminal text) = Workspace.dc.html `A` table, dark and light.
 Tints: okBg/failBg/warnBg = the state colour at 12% alpha (dark) / 10% (light), as rgba strings from renderVals.
