@@ -10,7 +10,7 @@ session view), NOT a terminal. Real shells stay one click away. Copy in English.
   compute in renderVals(); `class` works; `<helmet><style>` may hold @keyframes and classes;
   attributes on dc-import arrive as STRINGS (coerce: `const on = v => v === true || v === 'true'`);
   no global keydown handlers; no innerHTML; real <button>/<a>; aria-label on icon-only buttons;
-  icons inline stroke SVG; never emoji. Keep `<script src="./support.js"></script>` exactly.
+  icons inline stroke SVG; never emoji. Keep the `support.js` script tag exactly.
 - Copy the head, helmet font link and file skeleton from Workspace.dc.html.
 - Icons: scratch/icons.json (Lucide inner markup, viewBox 0 0 24 24,
   fill none, stroke currentColor, stroke-width 2, round caps/joins). Sizes 14 (rows) or 16 (buttons).
@@ -152,7 +152,7 @@ Session pane 1002x772: bg t.panel, 1px t.border, radius 12, overflow hidden, pos
    (primary: bg fg, colour win) kbd 1, "Always for this session" (1px t.strong) kbd 2, "Deny" (ghost)
    kbd 3, right-aligned muted 12 "Esc cancels". Composer below goes to state `permission`.
 10. Turn footer (done): row 28 under the answer: file-diff icon + 12 "Changed 2 files" + mono "+82 −4"
-   + link-button "Review" (a href="Review.dc.html"); right: mono 12 muted "1m 48s · $0.42".
+   + link-button "Review" (a link to the Review board); right: mono 12 muted "1m 48s · $0.42".
 11. Notices: cancelled ("Stopped by you after 42 s", muted, circle-stop icon), failure card (circle-alert
    fail, border fail 35%, "claude exited with code 1", button "Open log"), rate limit (warn, "Rate limited,
    retrying in 30 s").

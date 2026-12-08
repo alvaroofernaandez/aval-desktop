@@ -12,7 +12,7 @@ monochrome ink, ok #98bb6c/#5a7339, warn #e6c384/#77713f, fail #e46876/#c34043, 
 
 ## Shared rules (all boards)
 - Files go in design/canvas/<Name>.dc.html. They are dc runtime boards, as the existing ones:
-  - keep `<script src="./support.js"></script>`;
+  - keep the `support.js` script tag in the head;
   - write `class Component extends DCLogic`; holes are `{{a.b}}` only;
   - constants go in a cached `k()`, never top-level code;
   - looping elements get class `av-m`, and `@media (prefers-reduced-motion:reduce)` stops them.
