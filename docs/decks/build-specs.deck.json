@@ -1,0 +1,62 @@
+{
+  "title": "Specs para construir aval desktop",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · specs de construcción", "title": "Construir sin preguntar nada", "lede": "Cada pieza de aval desktop tendrá una issue con su tablero, lo que pide a aval core, sus archivos y sus pruebas. Quien la construya no tendrá que decidir nada.", "note": "La promesa: las decisiones se toman ahora, no a mitad de construir."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Una spec es una issue que no deja dudas", "lede": "Qué se construye, qué tablero copia, qué datos pide a aval core, en qué archivos va y con qué comando se prueba."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy las issues obligarían a preguntar", "items": [
+      {"title": "30 tableros sin issue", "text": "Conversación, cuadro de mensaje, historial, diálogos, hub: nadie los construiría.", "tone": "warn"},
+      {"title": "16 issues a medias", "text": "Las de Later solo tienen objetivo y criterios; tres dejan preguntas abiertas.", "tone": "warn"},
+      {"title": "aval core no tiene todo", "text": "Faltan métodos para dividir paneles, redimensionar y pedir el estado completo.", "tone": "warn"}
+    ]},
+    {"layout": "compare", "eyebrow": "Un error que corregimos", "title": "aval core habla por un socket, no por stdio", "items": [
+      {"tag": "ADR 0001 hoy", "title": "JSON-RPC por stdio", "text": "Lo copié del ADR 0008 de aval sin mirar el código.", "tone": "muted"},
+      {"tag": "el código real", "title": "Socket unix, JSON por líneas, versión 1", "text": "internal/core/api/protocol.go. Es lo único que deja vivo el daemon al cerrar la ventana.", "tone": "good"}
+    ], "note": "Lo reconozco: el ADR 0001 se equivocó. El ADR 0002 lo corrige."},
+    {"layout": "steps", "eyebrow": "Cómo se hace", "title": "Cinco pasos, de la base a las issues", "items": [
+      {"title": "Corregir la base", "text": "ADR 0002 del transporte, contrato de aval core y convenciones de construcción."},
+      {"title": "Cerrar el diseño", "text": "Elegir el hover claro y alinear tableros y lienzo."},
+      {"title": "Pedir a aval core lo que falta", "text": "Una issue en aval por cada hueco."},
+      {"title": "Escribir todas las issues", "text": "Reescribir las 24 y crear unas 20 nuevas, en cuatro milestones.", "tone": "good"},
+      {"title": "Comprobar con un script", "text": "Seis secciones, cuatro etiquetas, milestone y los 66 tableros cubiertos."}
+    ]},
+    {"layout": "steps", "eyebrow": "Las milestones", "title": "Cuatro fases, en orden", "items": [
+      {"title": "v0.5.0 · MVP", "text": "Ventana, terminal, agentes, avisos y diff. Retira Herdr.", "tone": "good"},
+      {"title": "Conversación", "text": "Conversación nativa, mensaje, historial, adjuntos."},
+      {"title": "aval hub", "text": "Guard, secretos, notas, versiones, decks, uso."},
+      {"title": "Later", "text": "Kanban, tablas, git, paletas, idiomas, agua.", "tone": "muted"}
+    ], "note": "Esta división es una decisión tuya: confírmala o cámbiala."},
+    {"layout": "checklist", "eyebrow": "Lo que tendrá cada issue", "title": "Nada que interpretar", "items": [
+      {"title": "Tableros y escenas", "text": "El archivo en design/canvas y la escena exacta."},
+      {"title": "Textos", "text": "El texto en español del tablero, que manda sobre las specs."},
+      {"title": "Datos de aval core", "text": "Métodos y eventos de docs/core-contract.md."},
+      {"title": "Archivos y pruebas", "text": "Rutas en crates/ y el comando que lo prueba."},
+      {"title": "Bloqueos", "text": "Qué issue de aval o del escritorio tiene que ir antes."}
+    ]},
+    {"layout": "section", "eyebrow": "Segunda parte", "title": "Dentro: decisiones y huecos", "lede": "Lo que se decide ahora y lo que falta en aval core."},
+    {"layout": "table", "eyebrow": "Decisiones que confirmas tú", "title": "Tres decisiones son tuyas", "columns": ["Propongo", "Porque", "En vez de"], "rows": [
+      ["Cada tablero en una issue, en 4 milestones", "El lienzo creció después del alcance del 7-dic", "Dejar 30 tableros fuera"],
+      ["El hub lee con métodos nuevos de aval core y escribe con la CLI en una terminal de la app", "Lo propone el tablero CoreMap; las escrituras siguen siendo solo humanas", "Llamar a la CLI para todo"],
+      ["Hover claro #f2f2f2", "Seleccionado ya es #e6e6e6: si no, no se distinguen", "#e6e6e6 en 28 tableros"]
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones técnicas", "title": "Las demás salen de las pruebas", "columns": ["Decidido", "Porque", "En vez de"], "rows": [
+      ["Socket unix, protocolo 1, aval core v0.6.0 mínimo", "Es lo que hay en el código", "stdio"],
+      ["Si no hay daemon, lanzar aval ctl serve separado", "Cerrar la ventana no lo para", "Un proceso hijo"],
+      ["El spike #3 elige la librería de terminal con criterios fijos", "Se mide, no se adivina", "Decidirla ya"],
+      ["macOS primero; Linux compila; Windows espera", "aval core solo tiene socket unix", "Tres a la vez"],
+      ["Git directo, decks en el visor de PDF, modo de UI en ajustes", "Cierra las preguntas de #12, #17 y #19", "Dejarlas abiertas"]
+    ]},
+    {"layout": "cards", "eyebrow": "Huecos en aval core", "title": "Lo que aval tiene que añadir antes", "items": [
+      {"title": "Paneles y tamaño", "text": "Dividir, cerrar, mover, redimensionar y pedir el estado completo. Bloquea el MVP.", "tone": "warn"},
+      {"title": "Reinicio", "text": "Tras reiniciar, las terminales vuelven como terminadas.", "tone": "warn"},
+      {"title": "Lecturas del hub", "text": "Notas, guard, secretos, copias, decks y memoria solo existen en la CLI."}
+    ], "note": "Cada hueco será una issue en el repo de aval. Construirlos es trabajo de aval, no de este plan."},
+    {"layout": "checklist", "eyebrow": "Frenos", "title": "Cómo sé que no falta nada", "items": [
+      {"title": "Script de cobertura", "text": "Falla si un tablero de los 66 no sale en ninguna issue."},
+      {"title": "Script de plantilla", "text": "Falla si a una issue le falta una sección, una etiqueta o la milestone."},
+      {"title": "Contrato verificado", "text": "Cada método con su archivo y línea en aval v0.6.0."},
+      {"title": "Comprobación de docs", "text": "scripts/check-docs.sh termina en 0."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Confirma las tres decisiones y empiezo", "lede": "Primero el ADR 0002 y el contrato; después las issues de aval core y del escritorio."}
+  ]
+}
