@@ -23,6 +23,9 @@ pub struct Decision {
     pub kind: Option<Kind>,
     pub msg: Option<String>,
     pub tool: Option<String>,
+    /// Why the agent asks and what it risks (hypothesis, aval#412).
+    pub why: Option<String>,
+    pub risk: Option<String>,
     /// Seconds since the agent blocked, on the caller's clock.
     pub since: u64,
 }
@@ -77,6 +80,8 @@ enum State {
 #[derive(Clone, Debug)]
 pub struct Card {
     pub pane: String,
+    /// What the agent asked, kept after it leaves `blocked`.
+    decision: Decision,
     state: State,
 }
 
@@ -106,6 +111,8 @@ pub struct Queue {
     items: Vec<Decision>,
     card: Option<Card>,
     offline: bool,
+    /// Core can carry an answer (aval#412).
+    sendable: bool,
 }
 
 impl Queue {
@@ -139,8 +146,9 @@ impl Queue {
     }
 
     pub fn open(&mut self, pane: &str) {
-        self.card = self.items.iter().any(|d| d.pane == pane).then(|| Card {
+        self.card = self.items.iter().find(|d| d.pane == pane).map(|d| Card {
             pane: pane.into(),
+            decision: d.clone(),
             state: State::Pending,
         });
     }
@@ -182,5 +190,96 @@ impl Queue {
     /// The answer buttons are off while core is away.
     pub fn disabled(&self) -> bool {
         self.offline
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    Pending,
+    Receipt { ok: bool },
+    Stale,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnswerButton {
+    pub choice: Choice,
+    pub label: String,
+    pub enabled: bool,
+    pub tip: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardView {
+    pub face: Face,
+    pub agent: String,
+    pub led: String,
+    pub age: String,
+    pub headline: String,
+    pub why: Option<String>,
+    pub tool: Option<String>,
+    pub risk: Option<String>,
+    pub line: Option<String>,
+    pub status: Option<String>,
+    pub buttons: Vec<AnswerButton>,
+}
+
+impl Decision {
+    /// "<agent> quiere <msg>" with the agent's message, "<agent> te espera" without.
+    fn headline(&self) -> String {
+        match &self.msg {
+            Some(msg) => t_with("decisions.wants", &[("agent", &self.agent), ("msg", msg)]),
+            None => self.title(),
+        }
+    }
+}
+
+impl Queue {
+    /// Whether core can carry an answer (aval#412): off until it can.
+    pub fn set_sendable(&mut self, sendable: bool) {
+        self.sendable = sendable;
+    }
+
+    /// What the docked card shows now; none while no card is open.
+    pub fn card_view(&self, now: u64) -> Option<CardView> {
+        let card = self.card.as_ref()?;
+        let d = &card.decision;
+        let face = match card.state {
+            State::Pending => Face::Pending,
+            State::Receipt(choice, _) => Face::Receipt {
+                ok: choice != Choice::Deny,
+            },
+            State::Stale(_) => Face::Stale,
+        };
+        let pending = face == Face::Pending;
+        let tip = (!self.sendable).then(|| t("titlebar.unavailable"));
+        let buttons = if pending {
+            [
+                (Choice::Deny, "decisions.deny"),
+                (Choice::Always, "decisions.allow_always"),
+                (Choice::Once, "decisions.allow"),
+            ]
+            .map(|(choice, key)| AnswerButton {
+                choice,
+                label: t(key),
+                enabled: self.sendable && !self.offline,
+                tip: tip.clone(),
+            })
+            .into()
+        } else {
+            Vec::new()
+        };
+        Some(CardView {
+            face,
+            agent: d.agent.clone(),
+            led: t("decisions.led"),
+            age: d.age(now),
+            headline: d.headline(),
+            why: d.why.clone(),
+            tool: d.tool.clone(),
+            risk: d.risk.clone(),
+            line: card.receipt(),
+            status: (pending && self.offline).then(|| t("decisions.reconnecting")),
+            buttons,
+        })
     }
 }

@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -508,6 +508,36 @@ and compares it with the board PNG.
   on 10.2-10.4% of the top edges, a window drawn 8 px down on 10-31%, and a
   window without the banner on 10.3% of the edges and 13.7% of the card; all fail.
   The scrim is the `scrim` token at the board's 45% alpha, in both themes.
+- **DecisionQueue board** (2026-12-10, #36, the pending docked card, 464x228
+  at (289, 475), dark and light, shot alone). The card differs on 8.87% dark
+  and 8.96% light, all of it text edges (rows align to the pixel; Metal draws
+  thinner, narrower glyphs), so the case uses 9%, not 1.5%. The board's
+  countdown ring and "4:32" are masked: the PTY MVP shows the age instead. The
+  board's focus ring on "No permitir" is not drawn (the answers are off until
+  aval#412). The card 8 px to the right differs on 14.21% and fails. The
+  receipt, stale and "Reconectando…" states have no static board view (the
+  receipt exists only after a click; the others are undrawn), so only model
+  and window tests cover them.
+- **DecisionQueue board** (the queue panel, 380x246 at (744, 40), dark and
+  light, shot alone, hung by `open_anchored` 40 px from the top and 156 px from
+  the right of a 1280 px window). Measured 3.26% dark and 2.85% light, so the
+  limit is 4%. Masked: each row's time cell and chevron (the board counts
+  "6 min / sin límite", the PTY MVP shows "hace 6 min"), the pane logo at each
+  row's start, and the footer's "Pulsa una para ir a ella". What is left is
+  text edges, plus the first line of each row sitting about half a pixel off.
+  Shifted 8 px it fails.
+- **Palette and Leader boards** (2026-12-10, #8, shot at 1280x820 in tiles, on black:
+  the workspace behind is not drawn). Compared on the dialog or the island only, no
+  annotation badges to mask. Aligned to the pixel (best offset 0,0 at 1 px steps);
+  what is left is text edges: Palette parts 2.61% (search row, chips, first group)
+  and 3.50% (last group, footer), `PALETTE_DIFF_RATIO` = 4%; Leader root 4.19%,
+  agents 3.05%, `LEADER_DIFF_RATIO` = 5% (small 12 px text and key caps over a small
+  area). Negatives: the palette 24 px right differs on 5.40% and 6.46%, the root
+  island 8 px right on 8.65%, the agents level against the root board on 11.09%; all
+  fail. The Palette board lists its seven rows in a hand-made order that the fuzzy
+  ranking does not give, so the middle rows are not compared; the scene keeps the
+  board's seven actions, all enabled, and the Leader scene draws every cell enabled
+  (`island_of`): the real gates grey the actions that wait for aval 0.7 or other issues.
 
 ## Dependencies
 

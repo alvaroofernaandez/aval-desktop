@@ -28,9 +28,10 @@ use aval_desktop_core::app_life::{
     self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
     reopen_plan, resolve_folder,
 };
-use aval_desktop_core::decisions::{Decision, Queue};
+use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
 use aval_desktop_core::dialogs::Request;
 
+use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
 use crate::features::dialogs::host::Host;
 use crate::features::dialogs::view::{self as dialog, Content, DialogEvent, DialogView};
@@ -547,7 +548,31 @@ impl FrameView {
     pub fn set_decisions(&mut self, items: Vec<Decision>, now: u64, cx: &mut Context<Self>) {
         self.now = now;
         self.decisions.sync(items, now);
+        self.decisions.tick(now);
         self.rebuild(cx);
+    }
+
+    /// The pane that holds the open decision card, and what the card shows.
+    pub fn docked_card(&self) -> Option<(String, CardView)> {
+        let pane = self.decisions.card()?.pane.clone();
+        Some((pane, self.decisions.card_view(self.now)?))
+    }
+
+    /// A press on an answer button. Until core can carry the answer
+    /// (aval#412) every button is off, so nothing is recorded or sent.
+    pub fn answer(&mut self, choice: Choice, cx: &mut Context<Self>) {
+        let on = self
+            .docked_card()
+            .is_some_and(|(_, card)| card.buttons.iter().any(|b| b.choice == choice && b.enabled));
+        if on && self.decisions.answer(choice, self.now).is_ok() {
+            cx.notify();
+        }
+    }
+
+    /// Core went away or came back: the answers follow.
+    pub fn set_core_connected(&mut self, connected: bool, cx: &mut Context<Self>) {
+        self.decisions.set_connected(connected);
+        cx.notify();
     }
 
     /// Opens the decision queue over the scrim.
@@ -568,9 +593,10 @@ impl FrameView {
         })
         .detach();
         let opener = window.focused(cx).unwrap_or_else(|| self.opener_focus(cx));
-        self.host.open(
+        self.host.open_anchored(
             queue.into(),
-            (queue::WIDTH, None),
+            queue::WIDTH,
+            (queue::ANCHOR_TOP, queue::ANCHOR_RIGHT),
             &focus,
             opener,
             window,
@@ -791,6 +817,10 @@ impl FrameView {
     /// A click on pane `id` focuses its box and its terminal.
     fn click(&mut self, id: &str, cx: &mut Context<Self>) {
         if panes::focus(&mut self.model, id) {
+            let asks = self.decisions.items().iter().any(|d| d.pane == id);
+            if asks && self.decisions.card().is_none_or(|c| c.pane != id) {
+                self.decisions.open(id);
+            }
             self.selection.pick_pane(id);
             self.focus_pending = true;
             cx.notify();
@@ -917,11 +947,13 @@ impl Render for FrameView {
                 sidebar
             }
         };
+        let docked = self.docked_card();
+        let reduce = cx.reduce_motion();
         let columns: Vec<_> = model
             .columns
             .iter()
             .enumerate()
-            .map(|(i, col)| column(i, col, &self.terminals, c, cx))
+            .map(|(i, col)| column(i, col, &self.terminals, docked.as_ref(), reduce, c, cx))
             .collect();
         let mut scrim = Hsla::from(c.scrim);
         scrim.a = SCRIM_ALPHA;
@@ -1038,6 +1070,8 @@ fn column(
     i: usize,
     col: &Column,
     terminals: &HashMap<String, Entity<TerminalView>>,
+    docked: Option<&(String, CardView)>,
+    reduce: bool,
     c: &'static Colors,
     cx: &mut Context<FrameView>,
 ) -> Div {
@@ -1053,8 +1087,15 @@ fn column(
         .gap(px(6.))
         .children(col.panes.iter().enumerate().map(|(j, pane)| {
             let id = pane.id.clone();
+            let card = docked.filter(|(p, _)| *p == pane.id).map(|(_, view)| {
+                let press = |choice| -> OnAnswer {
+                    Box::new(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
+                };
+                card::dock(view, reduce, c, press)
+            });
             div()
                 .id(("pane", i * 100 + j))
+                .relative()
                 .role(Role::Group)
                 .aria_label(SharedString::from(pane.label.clone()))
                 .flex_1()
@@ -1068,6 +1109,7 @@ fn column(
                     cx.listener(move |this, _, _, cx| this.click(&id, cx)),
                 )
                 .children(terminals.get(&pane.terminal).cloned())
+                .children(card)
         }))
 }
 

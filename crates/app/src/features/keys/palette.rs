@@ -65,13 +65,23 @@ impl PaletteView {
         }
     }
 
+    /// The filtered rows. A query ranks across categories; the board shows one header per
+    /// category, so the ranked rows are grouped (stable: rank and disabled-last hold inside a group).
     fn hits(&self) -> Vec<usize> {
-        filter(
+        let mut hits = filter(
             &self.entries,
             &self.state.query,
             self.state.chip,
             &self.recent,
-        )
+        );
+        if !self.state.query.is_empty() {
+            hits.sort_by_key(|&i| {
+                Category::ALL
+                    .iter()
+                    .position(|c| *c == self.entries[i].category)
+            });
+        }
+        hits
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
@@ -145,6 +155,8 @@ impl Render for PaletteView {
                     .border_1()
                     .border_color(c.border)
                     .bg(c.raised)
+                    .text_size(px(12.))
+                    .text_color(c.fg)
                     .overflow_hidden()
                     .child(search(&self.state.query, &focus, window, c))
                     .child(chips(self.state.chip, c))
