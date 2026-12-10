@@ -104,6 +104,9 @@
 "core.state.reconnecting" = "Reconectando en {seconds} s"
 "core.state.unreachable" = "No se puede conectar con aval"
 "core.state.unreachable.hint" = "Tus paneles siguen como estaban. Se reintenta en {seconds} s."
+# Undrawn (issue #4): the foreign-socket state has no retry, so the card's
+# hint is the first sentence of the one above.
+"core.state.unreachable.static" = "Tus paneles siguen como estaban."
 "core.state.retry_now" = "Reintentar ahora"
 "core.state.details" = "Ver detalles"
 "core.state.mismatch.chip" = "aval necesita actualizarse"
@@ -125,6 +128,9 @@
 "titlebar.space" = "Espacio {name}, un agente te espera"
 # Undrawn (issue #4): new copy, not on a board. The button is disabled before G1.
 "titlebar.unavailable" = "Disponible con aval 0.7"
+
+# Window frame (design/canvas/Workspace.dc.html): a pane's accessible name.
+"frame.pane" = "Terminal: {name}"
 
 # Sidebar (design/canvas/Sidebar.dc.html)
 "sidebar.title" = "Espacios"

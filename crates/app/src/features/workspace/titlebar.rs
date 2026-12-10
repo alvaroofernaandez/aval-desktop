@@ -57,6 +57,23 @@ pub struct Tab {
     pub needs_you: bool,
 }
 
+/// A button that may be unavailable: before G1 there is no new tab or space,
+/// so it stays disabled and says why in its tooltip (issue #4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Control {
+    pub enabled: bool,
+    pub tip: Option<String>,
+}
+
+impl Control {
+    pub fn unavailable() -> Self {
+        Control {
+            enabled: false,
+            tip: Some(t("titlebar.unavailable")),
+        }
+    }
+}
+
 /// Everything the title bar draws.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TitleBarModel {
@@ -68,6 +85,7 @@ pub struct TitleBarModel {
     pub bell: u32,
     /// Decisions waiting (#10); the pill is hidden at 0.
     pub decisions: u32,
+    pub new_tab: Control,
 }
 
 impl TitleBarModel {
@@ -79,6 +97,7 @@ impl TitleBarModel {
             chip: chip(link),
             bell: 0,
             decisions: 0,
+            new_tab: Control::unavailable(),
         }
     }
 }
