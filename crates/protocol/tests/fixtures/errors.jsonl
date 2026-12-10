@@ -1,0 +1,34 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@e1", "method": "ls"}}
+{"send": {"id": "@e1", "error": {"code": "version", "message": "m"}}}
+{"recv": {"id": "@e2", "method": "ls"}}
+{"send": {"id": "@e2", "error": {"code": "handshake", "message": "m"}}}
+{"recv": {"id": "@e3", "method": "ls"}}
+{"send": {"id": "@e3", "error": {"code": "peer", "message": "m"}}}
+{"recv": {"id": "@e4", "method": "ls"}}
+{"send": {"id": "@e4", "error": {"code": "bad_request", "message": "m"}}}
+{"recv": {"id": "@e5", "method": "ls"}}
+{"send": {"id": "@e5", "error": {"code": "not_found", "message": "m"}}}
+{"recv": {"id": "@e6", "method": "ls"}}
+{"send": {"id": "@e6", "error": {"code": "agent_busy", "message": "m"}}}
+{"recv": {"id": "@e7", "method": "ls"}}
+{"send": {"id": "@e7", "error": {"code": "ambiguous", "message": "m"}}}
+{"recv": {"id": "@e8", "method": "ls"}}
+{"send": {"id": "@e8", "error": {"code": "dirty", "message": "m"}}}
+{"recv": {"id": "@e9", "method": "ls"}}
+{"send": {"id": "@e9", "error": {"code": "has_children", "message": "m"}}}
+{"recv": {"id": "@e10", "method": "ls"}}
+{"send": {"id": "@e10", "error": {"code": "not_running", "message": "m"}}}
+{"recv": {"id": "@e11", "method": "ls"}}
+{"send": {"id": "@e11", "error": {"code": "timeout", "message": "m"}}}
+{"recv": {"id": "@e12", "method": "ls"}}
+{"send": {"id": "@e12", "error": {"code": "stale", "message": "m"}}}
+{"recv": {"id": "@e13", "method": "ls"}}
+{"send": {"id": "@e13", "error": {"code": "spawn", "message": "m"}}}
+{"recv": {"id": "@e14", "method": "ls"}}
+{"send": {"id": "@e14", "error": {"code": "internal", "message": "m"}}}
+{"recv": {"id": "@e15", "method": "ls"}}
+{"send": {"id": 0, "error": {"code": "bad_request", "message": "id zero"}}}
+{"recv": {"id": "@ok", "method": "ls"}}
+{"send": {"id": "@ok", "result": []}}
