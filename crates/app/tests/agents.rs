@@ -87,6 +87,8 @@ const REQUESTS: &str = r#"
 {"send": {"id": "@hello", "result": {"version": 1}}}
 {"recv": {"id": "@ls", "method": "ls"}}
 {"send": {"id": "@ls", "result": []}}
+{"recv": {"id": "@model", "method": "model"}}
+{"send": {"id": "@model", "error": {"code": "bad_request", "message": "unknown method"}}}
 {"recv": {"id": "@agents", "method": "agents"}}
 {"send": {"id": "@agents", "result": [{"terminal": "t1", "state": "working", "since": "2026-12-10T09:50:00Z", "spend_usd": 0.71}]}}
 {"recv": {"id": "@focus", "method": "focus", "params": {"focused": true}}}

@@ -383,7 +383,7 @@ The model event, in `change` (`internal/core/model/model.go:74-100`):
   on exit carries `code` and `tail` (up to 16 KiB, base64).
   observed: `{"op":"state","pane":"t3.pane","state":"exited","code":137,
   "tail":"..."}`.
-- Published model events never carry `seq`. The store sets it on a copy
+- Before G1, published model events never carry `seq`; with G1 they do. The store sets it on a copy
   (`internal/core/model/store.go:141-143`,
   `internal/core/api/terminals_unix.go:38-42`).
 - `size` is always `0x0`. Nothing sets it
@@ -473,10 +473,21 @@ backoff below.
     recipe: core v0.6.0 took 14.3 s to answer it on an M4 (#33). Repeat it
     when the usage board is open, not on a timer faster than 30 s.
 
-The model has no snapshot method (gap G1). The desktop builds the layout
-from `ls` and from the `model.changed` events it sees, so after a
-reconnect the layout can drift. Until G1 is closed, it keeps the last known
+A core before G1 has no `model` method: it answers `bad_request`. The
+desktop then builds the layout from `ls` and from the `model.changed` events
+it sees, so after a reconnect the layout can drift; it keeps the last known
 layout and marks it stale.
+
+A core with G1 (aval#409, PRs 426, 428 and 430) answers `model` with
+`{seq, workspaces}`: the desktop calls it right after `subscribe`, drops each
+`model.changed` whose `change.seq` is not above the snapshot's, and calls
+`model` again when a `change.seq` is more than one above the last it applied.
+A `split`, `close`, `move` or `resize` change also makes it call `model` again:
+core owns the layout, the desktop never works it out. The layout is a leaf
+`{pane}` or a split `{dir, ratio, a, b}` with `ratio` in thousandths for `a`.
+`pane.split`, `pane.close`, `pane.move`, `pane.resize`, `workspace.new`,
+`workspace.rename`, `tab.new` and `tab.rename` change it; no call closes a
+workspace or a tab.
 
 **Reconnect backoff.** On a lost connection wait 1 s, then 2 s, 4 s and
 8 s, doubling each time up to a cap of 30 s. Stay at 30 s until it works.
@@ -518,7 +529,7 @@ Rules for the desktop:
 
 | Id | Gap | Evidence | Desktop work it blocks | aval issue |
 | --- | --- | --- | --- | --- |
-| G1 | No method to split, move, resize or close a pane or tab, and no model snapshot. The layout can only be rebuilt from events. | `internal/core/api/server_unix.go:227-254` (no such method), `internal/core/model/model.go:74-82` | Workspace layout, split and close, a correct view after reconnect. | [aval#409](https://github.com/alvaroofernaandez/aval/issues/409) |
+| G1 | Closed by aval#409 (`model`, `pane.*`, `tab.*`, `workspace.*`). Was: no method to split, move, resize or close a pane or tab, and no model snapshot. The layout can only be rebuilt from events. | `internal/core/api/server_unix.go:227-254` (no such method), `internal/core/model/model.go:74-82` | Workspace layout, split and close, a correct view after reconnect. | [aval#409](https://github.com/alvaroofernaandez/aval/issues/409) |
 | G2 | Closed by aval#410 (`resize`, `run` size). Was: the pty size cannot be set. Core never sets it, and `Session.Resize` has no caller. observed: `stty size` printed `0 0`. | `internal/term/pty/pty_unix.go:20, 39-41`, `internal/term/pty/session.go:81`, `internal/core/model/model.go:38-48` | The terminal view: any full-screen program draws wrong. | [aval#410](https://github.com/alvaroofernaandez/aval/issues/410) |
 | G3 | Closed by aval#411 (`run` `restart`). Was: terminals do not restart after a core restart. Every `run` terminal has `no_restart`, so it is restored as `exited`. | `internal/core/model/store.go:194-211`, `internal/core/api/terminals_unix.go:167-185` | Recovery after a crash or an update of core. | [aval#411](https://github.com/alvaroofernaandez/aval/issues/411) |
 | G4 | Closed by aval#412: `kind`, `msg` and `tool` on `agent.state` and `agents`. Was: `agent.state` `blocked` has no prompt text and no tool. Only `state=` is parsed from OSC 7501. | `internal/term/pty/osc.go:90-100`, `internal/core/api/events_unix.go:96-102` | The decision queue and the permission card. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |

@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use aval_desktop_core::i18n::{t, t_with};
-use aval_desktop_core::workspace::{Terminal, Tree};
+use aval_desktop_core::workspace::{Dir, Node, Terminal, Tree};
 use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
@@ -24,7 +24,7 @@ use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::app_life::dialogs as guard_dialogs;
 use crate::features::app_life::feed;
-use crate::features::app_life::guard::{Done, Guard, Pending};
+use crate::features::app_life::guard::{Done, Found, Guard, Pending};
 use aval_desktop_core::app_life::{
     self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
     reopen_plan, resolve_folder,
@@ -32,6 +32,7 @@ use aval_desktop_core::app_life::{
 use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
 use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
+use futures::future::Either;
 
 use crate::features::agents::focus::FocusReporter;
 use crate::features::agents::panel::{PanelEvent, PanelView};
@@ -54,6 +55,16 @@ use crate::theme::palette;
 /// What had the focus when a guard dialog opened (the view restores real focus).
 const OPENER: &str = "frame";
 
+/// What `probe_core` did with an ask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Probing {
+    /// No core is wired: the caller decides at once.
+    NotWired,
+    /// A probe is already running: this ask is dropped.
+    Busy,
+    Started,
+}
+
 /// The board's left pane and right column, in px of its 1002 px pane area.
 const LEFT: u32 = 556;
 const RIGHT: u32 = 440;
@@ -67,6 +78,19 @@ pub struct PaneBox {
     /// What a screen reader calls it.
     pub label: String,
     pub focused: bool,
+}
+
+/// A tab's layout as core draws it (G1): a pane, or two halves. `ratio` is
+/// the first half's share in thousandths.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Layout {
+    Pane(PaneBox),
+    Split {
+        dir: Dir,
+        ratio: u16,
+        a: Box<Layout>,
+        b: Box<Layout>,
+    },
 }
 
 /// A column of panes; columns share the width by `weight`.
@@ -139,6 +163,8 @@ pub struct FrameModel {
     pub titlebar: TitleBarModel,
     pub sidebar: SidebarModel,
     pub columns: Vec<Column>,
+    /// Core's layout of the tab shown; none before G1, when `columns` draws.
+    pub layout: Option<Layout>,
     pub banner: Option<Banner>,
 }
 
@@ -211,6 +237,20 @@ pub fn columns(panes: &[PaneBox]) -> Vec<Column> {
     }
 }
 
+/// `node` with each leaf swapped for its box; none when a leaf names a pane
+/// the tab does not have (the tree and the layout disagree).
+fn layout(node: &Node, panes: &[PaneBox]) -> Option<Layout> {
+    Some(match node {
+        Node::Pane { pane } => Layout::Pane(panes.iter().find(|p| p.id == *pane)?.clone()),
+        Node::Split { dir, ratio, a, b } => Layout::Split {
+            dir: *dir,
+            ratio: *ratio,
+            a: Box::new(layout(a, panes)?),
+            b: Box::new(layout(b, panes)?),
+        },
+    })
+}
+
 impl FrameModel {
     /// The frame of `ws`: `active` names the tab shown (the first one of the
     /// first space when none), `focused` the focused pane (the first one).
@@ -260,6 +300,18 @@ impl FrameModel {
         if let Some(p) = panes.get_mut(at) {
             p.focused = true;
         }
+        // From core's model the layout is core's; the boxes stay in one column
+        // so every pane keeps its terminal view.
+        let layout = tab
+            .filter(|_| ws.tree.model)
+            .and_then(|t| layout(&t.layout, &panes));
+        let columns = match layout {
+            Some(_) => vec![Column {
+                weight: 1,
+                panes: panes.clone(),
+            }],
+            None => columns(&panes),
+        };
         FrameModel {
             titlebar,
             sidebar: SidebarModel::new(
@@ -269,7 +321,8 @@ impl FrameModel {
                 &BTreeSet::new(),
                 &HashMap::new(),
             ),
-            columns: columns(&panes),
+            columns,
+            layout,
             banner: banner(&ws.link),
         }
     }
@@ -380,23 +433,81 @@ impl FrameView {
         self
     }
 
-    /// True when the app may quit now; else the dialog asks first.
-    pub fn guard_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(running) = self.guard.running() else {
-            return true;
+    /// Asks core what runs without blocking the window: `then` runs with the
+    /// answer, or with `Found::Unknown` once the guard's time is out.
+    fn probe_core(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, Found, &mut Window, &mut Context<Self>) + 'static,
+    ) -> Probing {
+        let Some(probe) = &self.guard.probe else {
+            return Probing::NotWired;
         };
-        let summary = Summary::of(&running.ls, &running.agents);
-        match app_life::quit(&summary, false, OPENER) {
-            Quit::Now => true,
-            Quit::Ask(request) => {
-                self.guard.pending = Some(Pending::Quit);
-                self.show_dialog(request, guard_dialogs::quit(&summary), window, cx);
-                false
-            }
+        if self.guard.probing {
+            return Probing::Busy;
         }
+        self.guard.probing = true;
+        let task = probe(cx.background_executor());
+        let limit = self.guard.timeout;
+        cx.spawn_in(window, async move |this, cx| {
+            let timer = cx.background_executor().timer(limit);
+            let found = match futures::future::select(task, timer).await {
+                Either::Left((Some(running), _)) => Found::Known(running),
+                Either::Left((None, _)) => Found::Unreachable,
+                Either::Right(_) => Found::Unknown,
+            };
+            this.update_in(cx, |view, window, cx| {
+                view.guard.probing = false;
+                then(view, found, window, cx);
+            })
+            .ok();
+        })
+        .detach();
+        Probing::Started
     }
 
-    /// True when pane `pane` may close now; else the dialog asks first.
+    /// True when the app may quit now, because no core is wired. Otherwise it
+    /// asks core in the background and the answer decides: quit, or the
+    /// dialog. The window stays alive meanwhile.
+    pub fn guard_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let asked = self.probe_core(window, cx, |view, found, window, cx| {
+            if view.settle_quit(found, window, cx) {
+                cx.quit();
+            }
+        });
+        asked == Probing::NotWired
+    }
+
+    /// What `found` means for quitting: true to quit now, else the dialog is
+    /// open. A core that did not answer is unknown, never "nothing runs".
+    pub fn settle_quit(
+        &mut self,
+        found: Found,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let (request, content) = match found {
+            Found::Unreachable => return true,
+            Found::Unknown => (
+                app_life::ask_quit(false, OPENER),
+                guard_dialogs::quit_unknown(),
+            ),
+            Found::Known(running) => {
+                let summary = Summary::of(&running.ls, &running.agents);
+                match app_life::quit(&summary, false, OPENER) {
+                    Quit::Now => return true,
+                    Quit::Ask(request) => (request, guard_dialogs::quit(&summary)),
+                }
+            }
+        };
+        self.guard.pending = Some(Pending::Quit);
+        self.show_dialog(request, content, window, cx);
+        false
+    }
+
+    /// True when pane `pane` may close now, because nothing is to be asked.
+    /// Otherwise core is asked in the background and the answer decides.
     pub fn guard_close(&mut self, pane: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let terminal = self
             .model
@@ -405,8 +516,32 @@ impl FrameView {
             .flat_map(|c| &c.panes)
             .find(|p| p.id == pane)
             .map(|p| p.terminal.clone());
-        let (Some(terminal), Some(running)) = (terminal, self.guard.running()) else {
+        let Some(terminal) = terminal else {
             return true;
+        };
+        let asked = self.probe_core(window, cx, move |view, found, window, cx| {
+            view.settle_close(&terminal, found, window, cx);
+        });
+        asked == Probing::NotWired
+    }
+
+    /// What `found` means for closing the pane of `terminal`: true to close
+    /// now, else a dialog asks or the pane stays. A core that did not answer
+    /// keeps the pane: nothing is stopped on a guess.
+    pub fn settle_close(
+        &mut self,
+        terminal: &str,
+        found: Found,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let running = match found {
+            Found::Known(running) => running,
+            Found::Unreachable => return true,
+            Found::Unknown => {
+                tracing::warn!("core did not say if {terminal} works: the pane stays");
+                return false;
+            }
         };
         let state = running
             .agents
@@ -417,10 +552,10 @@ impl FrameView {
             Close::Now => true,
             Close::Ask(request) => {
                 let name = self
-                    .program_of(&terminal)
-                    .unwrap_or_else(|| terminal.clone());
+                    .program_of(terminal)
+                    .unwrap_or_else(|| terminal.to_string());
                 self.guard.pending = Some(Pending::ClosePane {
-                    terminals: vec![terminal],
+                    terminals: vec![terminal.to_string()],
                 });
                 self.show_dialog(request, guard_dialogs::close_pane(&name), window, cx);
                 false
@@ -502,30 +637,47 @@ impl FrameView {
         self.show_update_in_settings(cx);
     }
 
-    /// True when the app may restart now; else the dialog asks first. The
-    /// primary of the dialog restarts (`Done::Restart`).
+    /// True when the app may restart now, because no core is wired.
+    /// Otherwise core is asked in the background; the primary of the dialog
+    /// restarts (`Done::Restart`).
     pub fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(running) = self.guard.running() else {
-            return true;
-        };
-        let summary = Summary::of(&running.ls, &running.agents);
-        match app_life::quit(&summary, true, OPENER) {
-            Quit::Now => true,
-            Quit::Ask(request) => {
-                let version = match &self.update {
-                    Update::Ready(v) => v.clone(),
-                    _ => self.version.clone(),
-                };
-                self.guard.pending = Some(Pending::Restart);
-                self.show_dialog(
-                    request,
-                    guard_dialogs::restart(&summary, &version),
-                    window,
-                    cx,
-                );
-                false
+        let asked = self.probe_core(window, cx, |view, found, window, cx| {
+            if view.settle_restart(found, window, cx) {
+                cx.restart();
             }
-        }
+        });
+        asked == Probing::NotWired
+    }
+
+    /// What `found` means for restarting: true to restart now, else the
+    /// dialog is open.
+    pub fn settle_restart(
+        &mut self,
+        found: Found,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let version = match &self.update {
+            Update::Ready(v) => v.clone(),
+            _ => self.version.clone(),
+        };
+        let (request, content) = match found {
+            Found::Unreachable => return true,
+            Found::Unknown => (
+                app_life::ask_quit(true, OPENER),
+                guard_dialogs::restart_unknown(&version),
+            ),
+            Found::Known(running) => {
+                let summary = Summary::of(&running.ls, &running.agents);
+                match app_life::quit(&summary, true, OPENER) {
+                    Quit::Now => return true,
+                    Quit::Ask(request) => (request, guard_dialogs::restart(&summary, &version)),
+                }
+            }
+        };
+        self.guard.pending = Some(Pending::Restart);
+        self.show_dialog(request, content, window, cx);
+        false
     }
 
     /// A button of Ajustes > App.
@@ -1240,12 +1392,26 @@ impl Render for FrameView {
         };
         let docked = self.docked_card();
         let reduce = cx.reduce_motion();
-        let columns: Vec<_> = model
-            .columns
-            .iter()
-            .enumerate()
-            .map(|(i, col)| column(i, col, &self.terminals, docked.as_ref(), reduce, c, cx))
-            .collect();
+        let columns: Vec<_> = match &model.layout {
+            Some(layout) => vec![
+                split(
+                    layout,
+                    &mut 0,
+                    &self.terminals,
+                    docked.as_ref(),
+                    reduce,
+                    c,
+                    cx,
+                )
+                .flex_1(),
+            ],
+            None => model
+                .columns
+                .iter()
+                .enumerate()
+                .map(|(i, col)| column(i, col, &self.terminals, docked.as_ref(), reduce, c, cx))
+                .collect(),
+        };
         let mut scrim = Hsla::from(c.scrim);
         scrim.a = SCRIM_ALPHA;
         let island = self.keys.leader.is_open().then(|| {
@@ -1377,32 +1543,90 @@ fn column(
         .flex()
         .flex_col()
         .gap(px(6.))
-        .children(col.panes.iter().enumerate().map(|(j, pane)| {
-            let id = pane.id.clone();
-            let card = docked.filter(|(p, _)| *p == pane.id).map(|(_, view)| {
-                let press = |choice| -> OnAnswer {
-                    Box::new(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
-                };
-                card::dock(view, reduce, c, press)
-            });
+        .children(
+            col.panes
+                .iter()
+                .enumerate()
+                .map(|(j, pane)| pane_box(i * 100 + j, pane, terminals, docked, reduce, c, cx)),
+        )
+}
+
+/// Core's layout, drawn as it is: each split shares its space by the ratio
+/// (thousandths for the first side), a `row` side by side, a `column` stacked.
+fn split(
+    node: &Layout,
+    next: &mut usize,
+    terminals: &HashMap<String, Entity<TerminalView>>,
+    docked: Option<&(String, CardView)>,
+    reduce: bool,
+    c: &'static Colors,
+    cx: &mut Context<FrameView>,
+) -> Div {
+    match node {
+        Layout::Pane(pane) => {
+            *next += 1;
             div()
-                .id(("pane", i * 100 + j))
-                .relative()
-                .role(Role::Group)
-                .aria_label(SharedString::from(pane.label.clone()))
-                .flex_1()
-                .rounded(px(12.))
-                .border_1()
-                .border_color(if pane.focused { c.strong } else { c.border })
-                .bg(c.panel)
-                .overflow_hidden()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, cx| this.click(&id, cx)),
-                )
-                .children(terminals.get(&pane.terminal).cloned())
-                .children(card)
-        }))
+                .size_full()
+                .flex()
+                .child(pane_box(*next, pane, terminals, docked, reduce, c, cx))
+        }
+        Layout::Split { dir, ratio, a, b } => {
+            let side =
+                |share: u16, node: &Layout, next: &mut usize, cx: &mut Context<FrameView>| {
+                    let share = f32::from(share);
+                    split(node, next, terminals, docked, reduce, c, cx)
+                        .flex_basis(px(share))
+                        .flex_grow(share)
+                        .flex_shrink(share)
+                        .min_w(px(0.))
+                        .min_h(px(0.))
+                };
+            let first = side(*ratio, a, next, cx);
+            let second = side(1000u16.saturating_sub(*ratio), b, next, cx);
+            let base = div().size_full().flex().gap(px(6.));
+            match dir {
+                Dir::Row => base.flex_row(),
+                Dir::Column => base.flex_col(),
+            }
+            .child(first)
+            .child(second)
+        }
+    }
+}
+
+fn pane_box(
+    n: usize,
+    pane: &PaneBox,
+    terminals: &HashMap<String, Entity<TerminalView>>,
+    docked: Option<&(String, CardView)>,
+    reduce: bool,
+    c: &'static Colors,
+    cx: &mut Context<FrameView>,
+) -> gpui::Stateful<Div> {
+    let id = pane.id.clone();
+    let card = docked.filter(|(p, _)| *p == pane.id).map(|(_, view)| {
+        let press = |choice| -> OnAnswer {
+            Box::new(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
+        };
+        card::dock(view, reduce, c, press)
+    });
+    div()
+        .id(("pane", n))
+        .relative()
+        .role(Role::Group)
+        .aria_label(SharedString::from(pane.label.clone()))
+        .flex_1()
+        .rounded(px(12.))
+        .border_1()
+        .border_color(if pane.focused { c.strong } else { c.border })
+        .bg(c.panel)
+        .overflow_hidden()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| this.click(&id, cx)),
+        )
+        .children(terminals.get(&pane.terminal).cloned())
+        .children(card)
 }
 
 fn banner_card(b: &Banner, c: &'static Colors) -> impl IntoElement {

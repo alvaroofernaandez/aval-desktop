@@ -12,6 +12,9 @@ pub struct Tree {
     /// The tree may differ from core's: an event it cannot apply arrived.
     #[serde(skip)]
     pub stale: bool,
+    /// Built from core's `model`, so core can split and the like (G1).
+    #[serde(skip)]
+    pub model: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -30,11 +33,77 @@ pub struct Tab {
     pub panes: BTreeMap<String, Terminal>,
 }
 
-/// A tab's layout. Before G1 core cannot split, so every tab is one pane.
+/// A tab's layout as core sends it. Before G1 every tab is one pane.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum Node {
-    Pane { pane: String },
+    Pane {
+        pane: String,
+    },
+    /// `ratio` is the first side's share in thousandths.
+    Split {
+        dir: Dir,
+        ratio: u16,
+        a: Box<Node>,
+        b: Box<Node>,
+    },
+}
+
+/// `row`: side by side; `column`: stacked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Dir {
+    Row,
+    Column,
+}
+
+impl Node {
+    /// The pane ids of the layout, first to last.
+    pub fn panes(&self) -> Vec<&str> {
+        match self {
+            Node::Pane { pane } => vec![pane],
+            Node::Split { a, b, .. } => {
+                let mut panes = a.panes();
+                panes.extend(b.panes());
+                panes
+            }
+        }
+    }
+}
+
+/// What the gate says of one `model.changed`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Skip,
+    Apply,
+    Refetch,
+}
+
+/// The `seq` gate of the follow recipe: the last change the tree holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seq(u64);
+
+impl Seq {
+    pub fn at(snapshot: u64) -> Seq {
+        Seq(snapshot)
+    }
+
+    /// A change from a core without `seq` (0) applies. One at or below the
+    /// last is the snapshot's or a duplicate; one past the next is a gap, and
+    /// the caller fetches `model` and starts a new gate with `Seq::at`.
+    pub fn step(&mut self, change: u64) -> Step {
+        if change == 0 {
+            return Step::Apply;
+        }
+        match change.cmp(&(self.0 + 1)) {
+            std::cmp::Ordering::Less => Step::Skip,
+            std::cmp::Ordering::Equal => {
+                self.0 = change;
+                Step::Apply
+            }
+            std::cmp::Ordering::Greater => Step::Refetch,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -77,10 +146,13 @@ pub struct Listed {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Change {
+    pub seq: u64,
     pub op: String,
     pub workspace: Option<String>,
     pub tab: Option<String>,
     pub pane: Option<String>,
+    pub target: Option<String>,
+    pub dir: Option<Dir>,
     pub name: Option<String>,
     pub terminal: Option<NewTerminal>,
     pub state: Option<State>,
@@ -101,6 +173,21 @@ pub struct NewTerminal {
 pub const BG: &str = "bg";
 
 impl Tree {
+    /// The tree of core's `model` snapshot.
+    pub fn from_model(workspaces: Vec<Space>) -> Tree {
+        Tree {
+            workspaces,
+            stale: false,
+            model: true,
+        }
+    }
+
+    /// True when `change` moves panes in the layout: the app asks core for the
+    /// `model` again and never works the layout out itself.
+    pub fn needs_model(change: &Change) -> bool {
+        matches!(change.op.as_str(), "split" | "close" | "move" | "resize")
+    }
+
     /// The spaces to draw: the named ones in tree order, then `bg` when it
     /// holds a tab. An empty `bg` is never drawn.
     pub fn shown(&self) -> Vec<&Space> {
@@ -184,6 +271,10 @@ impl Tree {
                 }
                 _ => None,
             },
+            "rename" => change
+                .name
+                .as_deref()
+                .map(|name| self.rename(change.workspace.as_deref(), change.tab.as_deref(), name)),
             "state" => match (&change.pane, change.state) {
                 (Some(pane), Some(state)) => {
                     Some(self.set_state(pane, state, change.code.unwrap_or(0)))
@@ -235,6 +326,17 @@ impl Tree {
             panes: BTreeMap::from([(pane.into(), terminal)]),
         });
         true
+    }
+
+    /// Names a workspace or a tab; false when it is unknown.
+    fn rename(&mut self, workspace: Option<&str>, tab: Option<&str>, name: &str) -> bool {
+        if let Some(id) = workspace {
+            let found = self.workspaces.iter_mut().find(|w| w.id == id);
+            return found.map(|w| w.name = name.into()).is_some();
+        }
+        let tabs = self.workspaces.iter_mut().flat_map(|w| &mut w.tabs);
+        let found = tabs.into_iter().find(|t| Some(t.id.as_str()) == tab);
+        found.map(|t| t.name = name.into()).is_some()
     }
 
     /// False when the pane is unknown.

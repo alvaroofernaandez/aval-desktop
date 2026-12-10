@@ -171,3 +171,34 @@ fn startup_subscribes_before_ls_and_queues_events_after_the_snapshot() {
     assert_eq!(seqs, [10, 11]);
     assert_eq!(core.finish(), Ok(()));
 }
+
+#[test]
+fn startup_asks_for_the_model_after_subscribe_and_a_core_without_it_is_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(
+        dir.path(),
+        vec![fixture("startup-subscribed"), fixture("startup-requests")],
+    )
+    .unwrap();
+    let session = startup(core.socket(), &["/w".to_string()], true).unwrap();
+    assert!(session.model.is_none(), "bad_request: a core before G1");
+    assert_eq!(core.finish(), Ok(()));
+}
+
+#[test]
+fn startup_keeps_the_model_snapshot_of_a_core_with_g1() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(
+        dir.path(),
+        vec![
+            fixture("startup-subscribed"),
+            fixture("startup-requests-model"),
+        ],
+    )
+    .unwrap();
+    let session = startup(core.socket(), &[], true).unwrap();
+    let model = session.model.expect("the snapshot");
+    assert_eq!(model.seq, 5);
+    assert_eq!(model.workspaces[0]["id"], "bg");
+    assert_eq!(core.finish(), Ok(()));
+}

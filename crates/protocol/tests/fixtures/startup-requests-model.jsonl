@@ -1,0 +1,10 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@ls", "method": "ls"}}
+{"send": {"id": "@ls", "result": [{"id": "t1", "command": ["zsh"], "cwd": "/w", "state": "alive", "exit_code": 0}]}}
+{"recv": {"id": "@model", "method": "model"}}
+{"send": {"id": "@model", "result": {"seq": 5, "workspaces": [{"id": "bg", "name": "bg", "tabs": []}]}}}
+{"recv": {"id": "@agents", "method": "agents"}}
+{"send": {"id": "@agents", "result": []}}
+{"recv": {"id": "@focus", "method": "focus", "params": {"focused": true}}}
+{"send": {"id": "@focus", "result": {}}}

@@ -1,0 +1,49 @@
+{
+  "title": "Workspace model (G1)",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · workspace model", "title": "Split, close and move panes from the window", "lede": "Core now owns the layout. The app draws it as core sends it and asks core to change it."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A layout is core's tree of panes", "lede": "Each split says its direction and how much the first side takes. The app never works out sizes of its own."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Today the window can only look", "items": [
+      {"title": "No split", "text": "Every tab shows one pane.", "tone": "warn"},
+      {"title": "No new tab", "text": "The buttons are off with a tooltip.", "tone": "warn"},
+      {"title": "Layout guessed", "text": "The app tiles panes by its own rule.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Follow core, then ask core", "items": [
+      {"title": "Subscribe", "text": "Events start queueing."},
+      {"title": "Ask for the model", "text": "One snapshot with a sequence number."},
+      {"title": "Drop old events", "text": "Anything at or below the snapshot is skipped."},
+      {"title": "Fetch again on a gap", "text": "A jump in the sequence means a missed change.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "An example", "title": "Splitting a pane", "items": [
+      {"tag": "t0", "title": "Cmd-D on pane t1", "text": "The app sends pane.split with the pane size."},
+      {"tag": "t1", "title": "Core answers and publishes a change", "text": "The change carries the next sequence number."},
+      {"tag": "t2", "title": "The app fetches the model", "text": "The new split is drawn from core's tree.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is kept", "title": "Older cores keep working", "items": [
+      {"title": "Unknown model", "text": "The tree built from ls stays."},
+      {"title": "Controls", "text": "They stay off with their tooltip."},
+      {"title": "No crash", "text": "An error from model is read as not supported."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Four chained pull requests."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "From wire to window", "items": [
+      {"title": "Protocol types", "text": "model, pane.*, tab.*, workspace.*."},
+      {"title": "Sequence gate", "text": "Skip, apply or fetch again.", "tone": "good"},
+      {"title": "Link", "text": "Keeps the tree up to date."},
+      {"title": "Frame", "text": "Draws splits and runs actions."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Fetch model on layout changes", "Core owns layout", "Applying split and move in Rust"],
+      ["Gate is a pure type", "Tested without a socket", "Logic in the link thread"],
+      ["Close tab is close of each pane", "Core has no tab close", "Waiting for a new call"],
+      ["New panes use restart and the pane size", "Survive a restart, right size", "Core defaults"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Four pull requests in order", "items": [
+      {"title": "1 Protocol and gate", "text": "Types and pure logic.", "tone": "good"},
+      {"title": "2 Link", "text": "Startup and follow."},
+      {"title": "3 Layout", "text": "Draw the tree."},
+      {"title": "4 Actions", "text": "Keymap, palette, leader, buttons."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing protocol tests", "lede": "Requests and the sequence gate come first."}
+  ]
+}

@@ -21,6 +21,23 @@ pub fn quit(summary: &Summary) -> Content {
     }
 }
 
+/// The quit dialog when core did not say what runs: it says so instead of a
+/// list. Quitting stops nothing, so confirming is safe.
+pub fn quit_unknown() -> Content {
+    Content {
+        does: vec![t("app_life.quit.unknown")],
+        ..quit(&Summary::default())
+    }
+}
+
+/// The restart variant when core did not say what runs.
+pub fn restart_unknown(version: &str) -> Content {
+    Content {
+        does: vec![t("app_life.quit.unknown")],
+        ..restart(&Summary::default(), version)
+    }
+}
+
 /// The restart-to-update variant of the quit dialog for `version`.
 pub fn restart(summary: &Summary, version: &str) -> Content {
     Content {

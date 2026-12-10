@@ -42,6 +42,7 @@ fn tree() -> Tree {
             space("dotfiles", vec![tab("d1", "nvim", 1)]),
         ],
         stale: false,
+        model: false,
     }
 }
 
@@ -67,6 +68,7 @@ fn a_tree_with_only_bg_lists_it() {
     let tree = Tree {
         workspaces: vec![space("bg", vec![tab("t1", "cat", 1)])],
         stale: false,
+        model: false,
     };
     let m = SidebarModel::new(
         &tree,
@@ -84,6 +86,7 @@ fn an_empty_bg_is_not_listed() {
     let tree = Tree {
         workspaces: vec![space("bg", vec![])],
         stale: false,
+        model: false,
     };
     let m = SidebarModel::new(
         &tree,
