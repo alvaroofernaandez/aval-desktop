@@ -225,13 +225,15 @@ mod capture {
         cx.capture_screenshot(window.into()).unwrap()
     }
 
-    /// The Settings dialog alone, at the window's origin.
-    pub struct DialogView(pub Section, pub Settings);
+    /// The dialog, drawn from `top` px down: a shot holds only part of it.
+    pub struct DialogView(pub Section, pub Settings, pub f32);
 
     impl Render for DialogView {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let (section, settings) = (self.0, self.1.clone());
-            cx.new(|_| SettingsDialog::new(section, settings))
+            div()
+                .mt(px(-self.2))
+                .child(cx.new(|_| SettingsDialog::new(section, settings)))
         }
     }
 
@@ -314,15 +316,18 @@ fn settings_dark() -> Outcome {
     let failures: Vec<String> = support::scenes::scenes()
         .into_iter()
         .filter_map(|(view, section, settings)| {
-            // The dialog alone: a macOS runner's screen clips a 1280×820 window.
-            let dialog = capture::shoot_view(960, 720, capture::DialogView(section, settings));
-            assert_eq!(
-                dialog.dimensions(),
-                (960, 720),
-                "the screen clipped the window"
-            );
+            // A macOS runner's screen clips a window past ~645 px: shoot two halves.
             let mut actual = image::RgbaImage::new(1280, 820);
-            image::imageops::replace(&mut actual, &dialog, 160, 50);
+            for top in [0, 360] {
+                let view = capture::DialogView(section, settings.clone(), top as f32);
+                let half = capture::shoot_view(960, 360, view);
+                assert_eq!(
+                    half.dimensions(),
+                    (960, 360),
+                    "the screen clipped the window"
+                );
+                image::imageops::replace(&mut actual, &half, 160, 50 + top);
+            }
             catch_unwind(AssertUnwindSafe(|| {
                 assert_matches_board("Settings", view, &actual, Some((160, 50, 960, 720)))
             }))
