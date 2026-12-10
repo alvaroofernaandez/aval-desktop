@@ -316,6 +316,11 @@ fn settings_dark() -> Outcome {
         .filter_map(|(view, section, settings)| {
             // The dialog alone: a macOS runner's screen clips a 1280×820 window.
             let dialog = capture::shoot_view(960, 720, capture::DialogView(section, settings));
+            assert_eq!(
+                dialog.dimensions(),
+                (960, 720),
+                "the screen clipped the window"
+            );
             let mut actual = image::RgbaImage::new(1280, 820);
             image::imageops::replace(&mut actual, &dialog, 160, 50);
             catch_unwind(AssertUnwindSafe(|| {

@@ -5,17 +5,18 @@ use aval_desktop_core::settings::{Formats, Settings, Theme};
 
 /// Board scene name, its section and its settings.
 pub fn scenes() -> Vec<(&'static str, Section, Settings)> {
-    let mut appearance = Settings::default();
-    appearance.appearance.theme = Theme::Dark;
-    let mut language = Settings::default();
+    // The board is dark only; System would follow the host, and a CI runner is light.
+    let mut dark = Settings::default();
+    dark.appearance.theme = Theme::Dark;
+    let mut language = dark.clone();
     language.language.formats = Formats::App;
-    let mut water = Settings::default();
+    let mut water = dark.clone();
     water.water.enabled = true;
     vec![
-        ("Appearance", Section::Appearance, appearance),
+        ("Appearance", Section::Appearance, dark.clone()),
         ("Language", Section::Language, language),
-        ("Motion", Section::Motion, Settings::default()),
-        ("Notifications", Section::Notifications, Settings::default()),
+        ("Motion", Section::Motion, dark.clone()),
+        ("Notifications", Section::Notifications, dark),
         ("Water", Section::Water, water),
     ]
 }
