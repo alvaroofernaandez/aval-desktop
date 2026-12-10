@@ -18,7 +18,9 @@ use serde_json::Value;
 use crate::errors::CoreError;
 use crate::events::Event;
 use crate::framing::{read_line, write_line};
-use crate::types::{Envelope, Hello, Incoming, PROTOCOL, Request, Subscribe};
+use crate::types::{
+    Envelope, Hello, Incoming, PROTOCOL, Request, ReviewUnwatch, ReviewWatch, Subscribe,
+};
 
 #[derive(Debug)]
 pub enum ClientError {
@@ -47,6 +49,9 @@ impl From<io::Error> for ClientError {
         ClientError::Io(e)
     }
 }
+
+/// A terminal id no terminal has: a `watch` subscription wants no output.
+const NO_TERMINAL: &str = "-";
 
 #[derive(Debug)]
 pub struct Connection {
@@ -159,11 +164,77 @@ impl Connection {
         rx
     }
 
+    /// Subscribes to no terminal, watches the repository holding `cwd` and
+    /// hands the connection to a reader. Events that came before the reply
+    /// are delivered first, in order.
+    pub fn watch(mut self, cwd: &str) -> Result<Watch, ClientError> {
+        self.call(&Subscribe {
+            terminals: vec![NO_TERMINAL.to_string()],
+            replay: false,
+        })?;
+        self.call(&ReviewWatch {
+            cwd: cwd.to_string(),
+        })?;
+        let writer = self.writer.try_clone()?;
+        let next_id = self.next_id;
+        let raw = self.events();
+        let (tx, events) = mpsc::channel();
+        thread::spawn(move || {
+            for value in raw {
+                // A line this client cannot read is skipped, not the end.
+                let Ok(event) = serde_json::from_value(value) else {
+                    continue;
+                };
+                if tx.send(event).is_err() {
+                    return;
+                }
+            }
+        });
+        Ok(Watch {
+            events,
+            writer,
+            next_id,
+        })
+    }
+
     /// A handle that closes this connection from another thread, which
     /// cancels a blocking `wait` or `ui.wait`.
     pub fn closer(&self) -> io::Result<Closer> {
         Ok(Closer(self.writer.try_clone()?))
     }
+}
+
+impl Watch {
+    /// Asks core to stop the watch, then closes the connection. A hang-up
+    /// alone ends it too; the request makes it immediate.
+    pub fn unwatch(&mut self, cwd: &str) -> Result<(), ClientError> {
+        let params = ReviewUnwatch {
+            cwd: cwd.to_string(),
+        };
+        let envelope = Envelope {
+            id: self.next_id,
+            method: ReviewUnwatch::METHOD,
+            params: &params,
+        };
+        self.next_id += 1;
+        write_line(&mut self.writer, &envelope)?;
+        let _ = self.writer.shutdown(Shutdown::Both);
+        Ok(())
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let _ = self.writer.shutdown(Shutdown::Both);
+    }
+}
+
+/// A connection that watches a repository (`review.watch`): its events, and
+/// the way to stop. Replies and events are read by one reader.
+pub struct Watch {
+    pub events: Receiver<Event>,
+    writer: UnixStream,
+    next_id: u64,
 }
 
 pub struct Closer(UnixStream);

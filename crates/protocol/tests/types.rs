@@ -8,7 +8,7 @@ fn decode<T: serde::de::DeserializeOwned>(v: Value) -> T {
 }
 
 #[test]
-fn the_23_methods_of_the_contract() {
+fn the_25_methods_of_the_contract() {
     let methods = [
         Hello::METHOD,
         Ls::METHOD,
@@ -33,12 +33,14 @@ fn the_23_methods_of_the_contract() {
         ReviewEdit::METHOD,
         ReviewRm::METHOD,
         ReviewSend::METHOD,
+        ReviewWatch::METHOD,
+        ReviewUnwatch::METHOD,
     ];
     assert_eq!(
         methods.join(" "),
         "hello ls run send resize wait kill subscribe agents usage focus ui.show ui.answer \
          ui.wait task.new task.ls task.rm review.diff review.ls review.add review.edit \
-         review.rm review.send"
+         review.rm review.send review.watch review.unwatch"
     );
 }
 
@@ -241,4 +243,15 @@ fn a_size_of_zero_is_not_a_size() {
     assert!(CellSize::new(0, 24).is_none());
     assert!(CellSize::new(80, 0).is_none());
     assert!(CellSize::new(65535, 1).is_some());
+}
+
+#[test]
+fn diff_changed_names_the_root_as_git_prints_it() {
+    let got: Event = decode(json!({"event": "diff.changed", "root": "/private/var/w"}));
+    assert_eq!(
+        got,
+        Event::DiffChanged {
+            root: "/private/var/w".into()
+        }
+    );
 }
