@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use aval_desktop_core::i18n::{t, t_with};
-use aval_desktop_core::workspace::Terminal;
+use aval_desktop_core::workspace::{Terminal, Tree};
 use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
@@ -71,6 +71,37 @@ pub struct Banner {
     pub hint: String,
     pub secondary: Option<Button>,
     pub primary: Button,
+}
+
+/// What the user picked: the tab shown and the pane focused; none leaves the
+/// frame's own choice (the first).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Selection {
+    pub tab: Option<String>,
+    pub pane: Option<String>,
+}
+
+impl Selection {
+    /// Shows tab `id`, on its first pane.
+    pub fn pick_tab(&mut self, id: &str) {
+        self.tab = Some(id.to_string());
+        self.pane = None;
+    }
+
+    /// Shows the first tab of space `id`; false, and nothing changes, when
+    /// the space has none.
+    pub fn pick_space(&mut self, tree: &Tree, id: &str) -> bool {
+        let Some(tab) = tree.first_tab(id) else {
+            return false;
+        };
+        self.pick_tab(tab);
+        true
+    }
+
+    /// Focuses pane `id` of the tab shown.
+    pub fn pick_pane(&mut self, id: &str) {
+        self.pane = Some(id.to_string());
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
