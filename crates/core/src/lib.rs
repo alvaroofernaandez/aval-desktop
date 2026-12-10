@@ -1,6 +1,7 @@
 //! Pure logic of aval desktop: no GPUI, no I/O, no clock.
 
 pub mod i18n;
+pub mod keys;
 pub mod settings;
 pub mod workspace;
 
