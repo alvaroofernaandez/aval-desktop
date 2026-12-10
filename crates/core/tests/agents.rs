@@ -262,3 +262,32 @@ fn a_fresh_roster_keeps_the_stop_the_window_was_showing() {
     fresh.keep_stop_of(&shown);
     assert_eq!(fresh.stop_view(), shown.stop_view());
 }
+
+#[test]
+fn the_window_focus_is_reported_only_when_it_changes() {
+    let mut gate = FocusGate::default();
+    assert!(gate.report(true), "the first state is sent");
+    assert!(!gate.report(true), "the same state is not");
+    assert!(gate.report(false));
+    assert!(!gate.report(false));
+}
+
+#[test]
+fn sounds_are_on_only_when_notify_toml_says_so() {
+    assert!(sounds_on("[sound]\nenabled = true\nblocked = \"Ping\"\n"));
+    assert!(!sounds_on("[sound]\nenabled = false\n"));
+    assert!(!sounds_on("[dnd]\nstart = \"22:00\"\nend = \"08:00\"\n"));
+    assert!(!sounds_on(""), "off by default");
+    assert!(
+        !sounds_on("[sound\nenabled = true"),
+        "an unreadable file is off"
+    );
+}
+
+#[test]
+fn a_new_link_gets_the_focus_again() {
+    let mut gate = FocusGate::default();
+    gate.report(true);
+    gate.lost();
+    assert!(gate.report(true), "core forgot the focus with the old link");
+}

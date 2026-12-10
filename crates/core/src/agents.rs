@@ -122,6 +122,40 @@ enum Stop {
     },
 }
 
+/// Whether `notify.toml` turns the sounds on (`[sound] enabled`). Core reads
+/// the file once at start and has no request for it before G11, so this is
+/// what the desktop can show; a missing key or an unreadable file is off.
+pub fn sounds_on(notify_toml: &str) -> bool {
+    let Ok(file) = notify_toml.parse::<toml::Table>() else {
+        return false;
+    };
+    file.get("sound")
+        .and_then(|sound| sound.get("enabled"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false)
+}
+
+/// What core was last told about the window's focus. Core stays quiet while
+/// any client says it is focused, so the desktop reports and raises nothing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FocusGate {
+    sent: Option<bool>,
+}
+
+impl FocusGate {
+    /// True when `focused` is news to core and must be sent.
+    pub fn report(&mut self, focused: bool) -> bool {
+        let news = self.sent != Some(focused);
+        self.sent = Some(focused);
+        news
+    }
+
+    /// The link to core ended: its hold went with it.
+    pub fn lost(&mut self) {
+        self.sent = None;
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Roster {
     entries: Vec<Entry>,

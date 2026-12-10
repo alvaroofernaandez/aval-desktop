@@ -60,3 +60,15 @@ Chained PRs, each under about 400 changed lines (aval-work-units):
 
 1. Per PR: RED test on an assertion, GREEN, refactor, `scripts/check-docs.sh`.
 2. PR 4 and 5 add visual cases and the manual check against an isolated core.
+
+## Result
+
+- PR 5 reports the window focus to core: `FocusGate` (core, pure) sends only
+  changes, `FocusReporter` keeps one connection for the window's life because
+  core ties the hold to the connection, and a reconnect sends the focus again.
+- The sound switch stays disabled (no `notify.set` before G11). The panel
+  footer shows "Sonidos apagados/activados" from `[sound] enabled` of
+  `notify.toml`, read each time the panel opens (`sounds_on`, pure).
+- OS notifications and sounds are core's: no notification crate was added.
+- Not done: the settings switch cannot change the file; the event-to-repaint
+  p95 under 50 ms was not measured; tabs core does not build yet.

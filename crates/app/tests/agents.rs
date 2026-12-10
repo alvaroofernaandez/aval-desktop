@@ -134,3 +134,53 @@ fn events_update_the_roster_with_no_agents_poll_and_usage_gives_the_total() {
     );
     assert_eq!(sent[0].total().as_deref(), Some("hoy 4,84 $"));
 }
+
+const FOCUS: &str = r#"
+{"recv": {"id": "@hello", "method": "hello"}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@a", "method": "focus", "params": {"focused": true}}}
+{"send": {"id": "@a", "result": {}}}
+{"recv": {"id": "@b", "method": "focus", "params": {"focused": false}}}
+{"send": {"id": "@b", "result": {}}}
+"#;
+
+#[test]
+fn the_focus_goes_to_core_once_per_change_over_one_connection() {
+    use aval_desktop::features::agents::focus::FocusReporter;
+    use aval_desktop_protocol::fake::{FakeCore, Script};
+
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![Script::parse("focus", FOCUS).unwrap()]).unwrap();
+    let mut reporter = FocusReporter::new(core.socket().to_path_buf());
+    reporter.report(true);
+    reporter.report(true);
+    reporter.report(false);
+    drop(reporter);
+    core.finish().unwrap();
+}
+
+#[test]
+fn notify_toml_sits_next_to_desktop_toml() {
+    use aval_desktop::features::agents::sounds::notify_path;
+    let at = |home: Option<&'static str>, xdg: Option<&'static str>| {
+        notify_path(move |name: &str| match name {
+            "HOME" => home.map(String::from),
+            "XDG_CONFIG_HOME" => xdg.map(String::from),
+            _ => None,
+        })
+        .map(|p| p.to_string_lossy().into_owned())
+    };
+    assert_eq!(
+        at(Some("/h"), None).as_deref(),
+        Some("/h/.config/aval/notify.toml")
+    );
+    assert_eq!(
+        at(Some("/h"), Some("/x")).as_deref(),
+        Some("/x/aval/notify.toml")
+    );
+    assert_eq!(
+        at(Some("/h"), Some("rel")).as_deref(),
+        Some("/h/.config/aval/notify.toml")
+    );
+    assert_eq!(at(None, None), None);
+}

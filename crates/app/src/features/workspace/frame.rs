@@ -33,7 +33,9 @@ use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
 use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
 
+use crate::features::agents::focus::FocusReporter;
 use crate::features::agents::panel::{PanelEvent, PanelView};
+use crate::features::agents::sounds;
 use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
 use crate::features::dialogs::host::Host;
@@ -330,6 +332,12 @@ pub struct FrameView {
     /// The agents panel (#5): shown on the right when toggled.
     agents_open: bool,
     panel: Option<Entity<PanelView>>,
+    /// Tells core when the window gains or loses the focus.
+    reporter: Option<FocusReporter>,
+    /// The sound switch of notify.toml, read when the panel opened.
+    sounds: Option<bool>,
+    activation: Option<Subscription>,
+    active: bool,
 }
 
 impl FrameView {
@@ -361,6 +369,10 @@ impl FrameView {
             settings: None,
             agents_open: false,
             panel: None,
+            reporter: None,
+            sounds: None,
+            activation: None,
+            active: false,
         }
     }
 
@@ -878,7 +890,11 @@ impl FrameView {
                 }
             }
             "pane.reopen" => self.reopen(window, cx),
-            "agent.list" => self.agents_open = !self.agents_open,
+            "agent.list" => {
+                self.agents_open = !self.agents_open;
+                // notify.toml is read when core starts: look again each time the panel opens.
+                self.sounds = self.agents_open.then(sounds::on_disk);
+            }
             "agent.stop" => self.ask_stop(),
             "tab.new" => tracing::info!("tab.new has no handler yet"),
             "pane.close" => {
@@ -948,9 +964,17 @@ impl FrameView {
         self.palette = Some(palette);
     }
 
+    /// Tells core the window's focus; sent only when it changed.
+    fn report_focus(&mut self) {
+        if let Some(reporter) = &mut self.reporter {
+            reporter.report(self.active);
+        }
+    }
+
     /// Makes the boxes host terminals opened over the socket at `socket`.
     pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
         self.guard = Guard::over(socket.clone());
+        self.reporter = Some(FocusReporter::new(socket.clone()));
         self.core = Some((socket, font_size));
         self
     }
@@ -996,8 +1020,13 @@ impl FrameView {
         if panes::reopen(&self.ws.link, &ws.link) {
             // Their streams ended with the old core; `sync_terminals` opens them anew.
             self.terminals.clear();
+            if let Some(reporter) = &mut self.reporter {
+                reporter.lost();
+            }
         }
         self.ws = ws;
+        // Core forgets the focus with a link; a retry after a failed send lands here too.
+        self.report_focus();
         self.rebuild(cx);
     }
 
@@ -1055,11 +1084,12 @@ impl FrameView {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let (roster, theme) = (self.ws.agents.clone(), self.theme);
+        let (roster, theme, sounds) = (self.ws.agents.clone(), self.theme, self.sounds);
         let feed = move |v: &mut PanelView| {
             v.roster = roster;
             v.theme = theme;
             v.now = now;
+            v.sounds = sounds;
             v.current = current;
             v.names = Box::new(move |id| names.get(id).cloned().unwrap_or_else(|| id.to_string()));
         };
@@ -1154,6 +1184,14 @@ impl Render for FrameView {
         if self.appearance.is_none() && self.theme == Theme::System {
             // Every view reads the palette in `render`; a refresh redraws them all.
             self.appearance = Some(window.observe_window_appearance(|window, _| window.refresh()));
+        }
+        if self.activation.is_none() && self.reporter.is_some() {
+            self.active = window.is_window_active();
+            self.report_focus();
+            self.activation = Some(cx.observe_window_activation(window, |this, window, _| {
+                this.active = window.is_window_active();
+                this.report_focus();
+            }));
         }
         if std::mem::take(&mut self.focus_pending) {
             let focused = self
