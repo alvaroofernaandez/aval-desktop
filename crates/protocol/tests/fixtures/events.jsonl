@@ -1,0 +1,11 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe", "params": {"replay": true}}}
+{"send": {"id": "@sub", "result": {}}}
+{"send": {"event": "terminal.output", "terminal": "t1", "data": "aGk=", "seq": 100}}
+{"send": {"event": "agent.state", "terminal": "t1", "state": "blocked", "from": "working", "at": "2026-12-10T10:00:00Z"}}
+{"send": {"event": "terminal.gap", "terminal": "t1", "dropped": 3}}
+{"send": {"event": "terminal.resync", "terminal": "t1", "seq": 4096}}
+{"send": {"event": "model.changed", "change": {"op": "state", "pane": "t1.pane", "state": "exited", "code": 0}}}
+{"send": {"event": "ui.shown", "ui": {"id": "u1", "kind": "confirm", "rev": 1, "payload": {}}}}
+{"close": true}

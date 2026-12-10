@@ -1,0 +1,38 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@ls", "method": "ls", "params": {}}}
+{"send": {"id": "@ls", "result": [{"id": "t1", "command": ["zsh"], "cwd": "/w", "state": "alive", "exit_code": 0}]}}
+{"recv": {"id": "@run", "method": "run", "params": {"command": ["claude"], "cwd": "/w", "workspace": "w1"}}}
+{"send": {"id": "@run", "result": {"id": "t2"}}}
+{"recv": {"id": "@send", "method": "send", "params": {"id": "t2", "data": "aGkN"}}}
+{"send": {"id": "@send", "result": {}}}
+{"recv": {"id": "@kill", "method": "kill", "params": {"id": "t2", "children": true}}}
+{"send": {"id": "@kill", "result": {}}}
+{"recv": {"id": "@agents", "method": "agents", "params": {}}}
+{"send": {"id": "@agents", "result": [{"terminal": "t2", "state": "working", "since": "2026-12-10T10:00:00Z", "spend_usd": 0.42}]}}
+{"recv": {"id": "@usage", "method": "usage", "params": {}}}
+{"send": {"id": "@usage", "result": [{"provider": "anthropic", "spend_usd": null, "tokens": 1200, "window": "7d", "share_percent": null, "limit_source": "none"}]}}
+{"recv": {"id": "@focus", "method": "focus", "params": {"focused": true}}}
+{"send": {"id": "@focus", "result": {}}}
+{"recv": {"id": "@show", "method": "ui.show", "params": {"kind": "confirm", "payload": {"q": "ok?"}}}}
+{"send": {"id": "@show", "result": {"id": "u1", "rev": 1}}}
+{"recv": {"id": "@answer", "method": "ui.answer", "params": {"id": "u1", "rev": 1, "answer": true}}}
+{"send": {"id": "@answer", "result": {}}}
+{"recv": {"id": "@tasknew", "method": "task.new", "params": {"cwd": "/w", "name": "fix"}}}
+{"send": {"id": "@tasknew", "result": {"name": "fix", "path": "/w/.worktrees/fix", "branch": "task/fix", "port": 4101, "workspace": "task-fix"}}}
+{"recv": {"id": "@taskls", "method": "task.ls", "params": {"cwd": "/w"}}}
+{"send": {"id": "@taskls", "result": []}}
+{"recv": {"id": "@taskrm", "method": "task.rm", "params": {"cwd": "/w", "name": "fix"}}}
+{"send": {"id": "@taskrm", "result": {"branch_kept": true}}}
+{"recv": {"id": "@diff", "method": "review.diff", "params": {"cwd": "/w", "path": "a.rs"}}}
+{"send": {"id": "@diff", "result": {"root": "/w", "branch": "main", "files": [{"path": "a.rs", "status": "M", "add": 1, "del": 0, "rows": [{"kind": "add", "new": 3, "text": "x"}]}]}}}
+{"recv": {"id": "@reviewls", "method": "review.ls", "params": {"cwd": "/w"}}}
+{"send": {"id": "@reviewls", "result": null}}
+{"recv": {"id": "@add", "method": "review.add", "params": {"cwd": "/w", "path": "a.rs", "side": "new", "line": 3, "code": "x", "text": "why?"}}}
+{"send": {"id": "@add", "result": {"id": "c1", "key": "k", "path": "a.rs", "side": "new", "line": 3, "code": "x", "text": "why?"}}}
+{"recv": {"id": "@edit", "method": "review.edit", "params": {"cwd": "/w", "id": "c1", "text": "why not?"}}}
+{"send": {"id": "@edit", "result": {"id": "c1", "key": "k", "path": "a.rs", "side": "new", "line": 3, "code": "x", "text": "why not?"}}}
+{"recv": {"id": "@rm", "method": "review.rm", "params": {"cwd": "/w", "id": "c1"}}}
+{"send": {"id": "@rm", "result": {}}}
+{"recv": {"id": "@reviewsend", "method": "review.send", "params": {"cwd": "/w", "terminal": "t2"}}}
+{"send": {"id": "@reviewsend", "result": {"terminal": "t2", "sent": 1}}}

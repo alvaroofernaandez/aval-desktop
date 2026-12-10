@@ -1,0 +1,6 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@wait", "method": "wait", "params": {"id": "t2", "timeout_ms": 5000}}}
+{"send": {"id": "@wait", "result": {"id": "t2", "command": ["true"], "cwd": "/w", "state": "exited", "exit_code": 0, "tail": "ZG9uZQ=="}}}
+{"recv": {"id": "@uiwait", "method": "ui.wait", "params": {"id": "u1", "rev": 1, "timeout_ms": 5000}}}
+{"send": {"id": "@uiwait", "result": {"answer": {"ok": true}}}}

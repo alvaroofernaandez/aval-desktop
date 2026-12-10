@@ -1,0 +1,4 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@wait", "method": "wait", "params": {"id": "t2"}}}
+{"recv": {"method": "the client closes before this"}}
