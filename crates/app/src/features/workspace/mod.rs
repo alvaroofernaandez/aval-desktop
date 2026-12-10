@@ -4,6 +4,8 @@ pub mod convert;
 
 pub mod link;
 
+pub mod sidebar;
+
 pub mod titlebar;
 
 use std::path::PathBuf;
