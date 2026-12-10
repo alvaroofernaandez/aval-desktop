@@ -125,3 +125,35 @@ fn sizes_and_off_opacity_equal_tokens_json() {
         assert_eq!(size.radius(), radius, "{key}: the board's dot radius");
     }
 }
+
+fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() < 0.01
+}
+
+#[test]
+fn loop_opacity_follows_the_board_keyframes() {
+    assert_eq!(
+        [Anim::Blink, Anim::Wave, Anim::Fill, Anim::Pulse].map(Anim::ms),
+        [1000, 1200, 1600, 1400]
+    );
+    assert_eq!(
+        (Anim::Blink.opacity(0.49), Anim::Blink.opacity(0.5)),
+        (1.0, 0.0)
+    );
+    assert!(
+        near(Anim::Wave.opacity(0.0), 0.25)
+            && near(Anim::Wave.opacity(0.35), 1.0)
+            && near(Anim::Wave.opacity(0.99), 0.25)
+    );
+    assert!(
+        near(Anim::Fill.opacity(0.05), 0.18)
+            && near(Anim::Fill.opacity(0.5), 1.0)
+            && near(Anim::Fill.opacity(0.95), 0.18)
+    );
+    assert!(
+        near(Anim::Fill.opacity(0.14), 0.59),
+        "fill is linear between keyframes"
+    );
+    assert!(near(Anim::Pulse.opacity(0.0), 1.0) && near(Anim::Pulse.opacity(0.5), 0.35));
+    assert_eq!(Anim::None.opacity(0.3), 1.0);
+}

@@ -4,6 +4,7 @@
 use gpui::Rgba;
 
 use super::colors::Colors;
+use super::motion::Easing;
 
 pub const COLS: u8 = 11;
 pub const ROWS: u8 = 9;
@@ -53,6 +54,60 @@ pub enum Anim {
     Wave,
     Fill,
     Pulse,
+}
+
+impl Anim {
+    /// Loop length in ms (the board's keyframes).
+    pub fn ms(self) -> u64 {
+        match self {
+            Anim::None => 0,
+            Anim::Blink => 1000,
+            Anim::Wave => 1200,
+            Anim::Fill => 1600,
+            Anim::Pulse => 1400,
+        }
+    }
+
+    /// Opacity at phase `t` in 0..1 of the loop.
+    pub fn opacity(self, t: f32) -> f32 {
+        match self {
+            Anim::None => 1.0,
+            Anim::Blink => {
+                if t < 0.5 {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            Anim::Wave => keyframes(t, &[(0.0, 0.25), (0.35, 1.0), (1.0, 0.25)], EASE_IN_OUT),
+            Anim::Fill => keyframes(
+                t,
+                &[
+                    (0.0, 0.18),
+                    (0.08, 0.18),
+                    (0.2, 1.0),
+                    (0.8, 1.0),
+                    (0.92, 0.18),
+                    (1.0, 0.18),
+                ],
+                Easing::Linear,
+            ),
+            Anim::Pulse => keyframes(t, &[(0.0, 1.0), (0.5, 0.35), (1.0, 1.0)], EASE_IN_OUT),
+        }
+    }
+}
+
+const EASE_IN_OUT: Easing = Easing::CubicBezier(0.42, 0.0, 0.58, 1.0);
+
+/// CSS keyframes: `(offset, value)` pairs, `easing` applied within each segment.
+fn keyframes(t: f32, frames: &[(f32, f32)], easing: Easing) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    let i = frames
+        .windows(2)
+        .position(|w| t <= w[1].0)
+        .unwrap_or(frames.len() - 2);
+    let ((t0, v0), (t1, v1)) = (frames[i], frames[i + 1]);
+    v0 + (v1 - v0) * easing.apply((t - t0) / (t1 - t0))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
