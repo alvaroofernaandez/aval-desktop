@@ -1,3 +1,4 @@
+use aval_desktop_core::app_life::AgentState;
 use aval_desktop_core::review::*;
 
 fn file(path: &str, add: u32, del: u32, untracked: bool) -> File {
@@ -121,6 +122,26 @@ fn a_target_carries_side_line_and_code() {
     assert!(target("a.rs", &rows()[0]).is_none());
 }
 
+fn target_at(i: usize) -> Target {
+    target("a.rs", &rows()[i]).unwrap()
+}
+
+#[test]
+fn adding_saves_trimmed_text_and_blank_saves_nothing() {
+    let mut ed = Editor::add(target_at(2));
+    assert_eq!(ed.save(), None);
+    ed.insert("  Registra la espera.  ");
+    assert_eq!(
+        ed.save(),
+        Some(Save::Add {
+            target: target_at(2),
+            text: "Registra la espera.".into()
+        })
+    );
+    ed.insert("\n");
+    assert!(ed.text().ends_with('\n'), "a newline stays in the draft");
+}
+
 fn existing() -> Comment {
     Comment {
         id: "c1".into(),
@@ -131,6 +152,32 @@ fn existing() -> Comment {
         code: "x".into(),
         text: "Antes".into(),
     }
+}
+
+#[test]
+fn editing_starts_from_the_comment_and_saves_an_edit() {
+    let mut ed = Editor::edit(&existing());
+    assert_eq!(ed.text(), "Antes");
+    ed.backspace();
+    ed.insert("o!");
+    assert_eq!(
+        ed.save(),
+        Some(Save::Edit {
+            id: "c1".into(),
+            text: "Anteo!".into()
+        })
+    );
+}
+
+#[test]
+fn an_unchanged_or_emptied_edit_saves_nothing() {
+    assert_eq!(Editor::edit(&existing()).save(), None);
+    let mut empty = Editor::edit(&existing());
+    for _ in 0..5 {
+        empty.backspace();
+    }
+    assert_eq!(empty.text(), "");
+    assert_eq!(empty.save(), None);
 }
 
 #[test]
@@ -147,6 +194,90 @@ fn comments_list_in_file_and_line_order_with_their_place() {
     ]);
     let places: Vec<_> = sorted.iter().map(|c| c.place()).collect();
     assert_eq!(places, ["b.rs:3", "a.rs:47", "a.rs:50"]);
+}
+
+#[test]
+fn marks_toggle_per_file_and_block_and_survive_a_refresh() {
+    let bs = blocks(&rows());
+    let mut marks = Marks::default();
+    assert_eq!(marks.get("a.rs", &bs[0]), Mark::Pending);
+    marks.accept("a.rs", &bs[0]);
+    marks.reject("a.rs", &bs[2]);
+    assert_eq!(marks.get("a.rs", &bs[0]), Mark::Accepted);
+    assert_eq!(marks.get("b.rs", &bs[0]), Mark::Pending);
+    assert_eq!(marks.get("a.rs", &bs[2]), Mark::Rejected);
+    // The same key again goes back to pending; the other key replaces it.
+    marks.accept("a.rs", &bs[0]);
+    assert_eq!(marks.get("a.rs", &bs[0]), Mark::Pending);
+    marks.accept("a.rs", &bs[2]);
+    assert_eq!(marks.get("a.rs", &bs[2]), Mark::Accepted);
+    // A block is known by its header, so one that moved keeps its mark.
+    let mut moved = rows();
+    moved.insert(0, row(Kind::Hunk, 0, 0, "@@ -1,1 +1,1 @@"));
+    let moved = blocks(&moved);
+    assert_eq!(marks.get("a.rs", &moved[3]), Mark::Accepted);
+}
+
+fn agent(id: &str, state: AgentState) -> Agent {
+    Agent {
+        terminal: id.into(),
+        label: id.into(),
+        state,
+    }
+}
+
+#[test]
+fn one_agent_is_preselected_and_many_are_not() {
+    let one = Picker::new(vec![agent("t1", AgentState::Idle)]);
+    assert_eq!(one.selected(), Some("t1"));
+    let two = Picker::new(vec![
+        agent("t1", AgentState::Idle),
+        agent("t2", AgentState::Done),
+    ]);
+    assert_eq!(two.selected(), None);
+    assert_eq!(two.gate(2), Gate::NoAgent);
+}
+
+#[test]
+fn a_blocked_agent_cannot_be_picked_and_a_working_one_warns() {
+    let mut p = Picker::new(vec![
+        agent("t1", AgentState::Working),
+        agent("t2", AgentState::Blocked),
+        agent("t3", AgentState::Idle),
+    ]);
+    assert!(!p.select("t2"), "typing would answer its prompt");
+    assert_eq!(p.selected(), None);
+    assert!(p.select("t1"));
+    assert_eq!(p.gate(2), Gate::Working("t1".into()));
+    assert!(p.select("t3"));
+    assert_eq!(p.gate(2), Gate::Ready("t3".into()));
+    assert_eq!(p.gate(0), Gate::NoComments);
+    assert!(!p.select("gone"));
+}
+
+#[test]
+fn a_selected_agent_that_left_the_list_is_forgotten() {
+    let mut p = Picker::new(vec![
+        agent("t1", AgentState::Idle),
+        agent("t2", AgentState::Idle),
+    ]);
+    p.select("t1");
+    p.set_agents(vec![agent("t2", AgentState::Idle)]);
+    assert_eq!(
+        p.selected(),
+        Some("t2"),
+        "the only agent left is preselected"
+    );
+    p.set_agents(vec![
+        agent("t2", AgentState::Idle),
+        agent("t3", AgentState::Idle),
+    ]);
+    assert_eq!(p.selected(), Some("t2"), "a pick that is still there stays");
+    p.set_agents(vec![
+        agent("t3", AgentState::Idle),
+        agent("t4", AgentState::Idle),
+    ]);
+    assert_eq!(p.selected(), None);
 }
 
 #[test]

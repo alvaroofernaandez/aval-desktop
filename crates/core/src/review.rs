@@ -1,6 +1,9 @@
 //! Diff review (#6): files, blocks, comment drafts and the agent to send to.
 //! Pure: the rows and comments come from core's `review.*` methods.
 
+use std::collections::HashMap;
+
+use crate::app_life::AgentState;
 use crate::i18n::{t, t_with};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,6 +197,191 @@ impl Comment {
 pub fn sort_comments(mut comments: Vec<Comment>) -> Vec<Comment> {
     comments.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
     comments
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Save {
+    Add { target: Target, text: String },
+    Edit { id: String, text: String },
+}
+
+/// The comment box: a draft for a line, or the text of a comment being edited.
+#[derive(Clone, Debug)]
+pub struct Editor {
+    target: Option<Target>,
+    id: Option<String>,
+    original: String,
+    text: String,
+}
+
+impl Editor {
+    pub fn add(target: Target) -> Self {
+        Editor {
+            target: Some(target),
+            id: None,
+            original: String::new(),
+            text: String::new(),
+        }
+    }
+
+    pub fn edit(comment: &Comment) -> Self {
+        Editor {
+            target: None,
+            id: Some(comment.id.clone()),
+            original: comment.text.clone(),
+            text: comment.text.clone(),
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn insert(&mut self, s: &str) {
+        self.text.push_str(s);
+    }
+
+    pub fn backspace(&mut self) {
+        self.text.pop();
+    }
+
+    /// What Enter does: nothing for a blank text or an edit that changed
+    /// nothing, so it makes no call.
+    pub fn save(&self) -> Option<Save> {
+        let text = self.text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        match (&self.target, &self.id) {
+            (Some(target), _) => Some(Save::Add {
+                target: target.clone(),
+                text: text.to_string(),
+            }),
+            (None, Some(id)) if text != self.original.trim() => Some(Save::Edit {
+                id: id.clone(),
+                text: text.to_string(),
+            }),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mark {
+    #[default]
+    Pending,
+    Accepted,
+    Rejected,
+}
+
+/// Block marks are desktop-local: core has no method for them (#6). A block is
+/// known by its file and `@@` header, so it keeps its mark across a refresh.
+#[derive(Debug, Default)]
+pub struct Marks(HashMap<(String, String), Mark>);
+
+fn key(path: &str, block: &Block) -> (String, String) {
+    (path.to_string(), block.header.clone())
+}
+
+impl Marks {
+    pub fn get(&self, path: &str, block: &Block) -> Mark {
+        self.0.get(&key(path, block)).copied().unwrap_or_default()
+    }
+
+    /// Accepting an accepted block clears it; so does rejecting a rejected one.
+    pub fn accept(&mut self, path: &str, block: &Block) {
+        self.toggle(path, block, Mark::Accepted);
+    }
+
+    pub fn reject(&mut self, path: &str, block: &Block) {
+        self.toggle(path, block, Mark::Rejected);
+    }
+
+    fn toggle(&mut self, path: &str, block: &Block, mark: Mark) {
+        if self.get(path, block) == mark {
+            self.0.remove(&key(path, block));
+        } else {
+            self.0.insert(key(path, block), mark);
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Agent {
+    pub terminal: String,
+    pub label: String,
+    pub state: AgentState,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Gate {
+    NoComments,
+    NoAgent,
+    /// Selectable, but core would answer `agent_busy`: send stays disabled.
+    Working(String),
+    Ready(String),
+}
+
+/// The agents a review can go to, and the one picked.
+#[derive(Debug, Default)]
+pub struct Picker {
+    agents: Vec<Agent>,
+    selected: Option<String>,
+}
+
+impl Picker {
+    pub fn new(agents: Vec<Agent>) -> Self {
+        let mut p = Picker::default();
+        p.set_agents(agents);
+        p
+    }
+
+    /// A pick that is still listed and selectable stays; with one agent left
+    /// that is the pick.
+    pub fn set_agents(&mut self, agents: Vec<Agent>) {
+        self.agents = agents;
+        let kept = self.selected.take().filter(|id| self.can_pick(id));
+        self.selected = kept.or_else(|| match self.agents.as_slice() {
+            [only] if only.state != AgentState::Blocked => Some(only.terminal.clone()),
+            _ => None,
+        });
+    }
+
+    pub fn agents(&self) -> &[Agent] {
+        &self.agents
+    }
+
+    pub fn selected(&self) -> Option<&str> {
+        self.selected.as_deref()
+    }
+
+    fn can_pick(&self, terminal: &str) -> bool {
+        self.agents
+            .iter()
+            .any(|a| a.terminal == terminal && a.state != AgentState::Blocked)
+    }
+
+    /// A `blocked` agent is refused: typing would answer its prompt.
+    pub fn select(&mut self, terminal: &str) -> bool {
+        let ok = self.can_pick(terminal);
+        if ok {
+            self.selected = Some(terminal.to_string());
+        }
+        ok
+    }
+
+    pub fn gate(&self, comments: usize) -> Gate {
+        if comments == 0 {
+            return Gate::NoComments;
+        }
+        let Some(id) = self.selected.clone() else {
+            return Gate::NoAgent;
+        };
+        match self.agents.iter().find(|a| a.terminal == id) {
+            Some(a) if a.state == AgentState::Working => Gate::Working(id),
+            _ => Gate::Ready(id),
+        }
+    }
 }
 
 /// "Sin comentarios", "1 comentario", "2 comentarios".
