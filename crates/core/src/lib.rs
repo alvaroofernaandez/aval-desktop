@@ -2,5 +2,6 @@
 
 pub mod i18n;
 pub mod settings;
+pub mod workspace;
 
 pub const NAME: &str = env!("CARGO_PKG_NAME");

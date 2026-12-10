@@ -1,0 +1,17 @@
+{"change": {"name": "w1", "op": "workspace", "workspace": "w1"}}
+{"change": {"name": "/bin/sleep 30", "op": "tab", "pane": "t1.pane", "tab": "t1.tab", "terminal": {"command": ["/bin/sleep", "30"], "cwd": "/", "id": "t1", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "w1"}}
+{"change": {"op": "state", "pane": "t1.pane", "state": "alive"}}
+{"change": {"name": "/usr/bin/true", "op": "tab", "pane": "t2.pane", "tab": "t2.tab", "terminal": {"command": ["/usr/bin/true"], "cwd": "/", "id": "t2", "no_restart": true, "parent_id": "t1", "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "w1"}}
+{"change": {"op": "state", "pane": "t2.pane", "state": "alive"}}
+{"change": {"name": "background", "op": "workspace", "workspace": "bg"}}
+{"change": {"name": "/usr/bin/true", "op": "tab", "pane": "t3.pane", "tab": "t3.tab", "terminal": {"command": ["/usr/bin/true"], "cwd": "/", "id": "t3", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "bg"}}
+{"change": {"op": "state", "pane": "t3.pane", "state": "alive"}}
+{"change": {"op": "state", "pane": "t2.pane", "state": "exited"}}
+{"change": {"op": "state", "pane": "t3.pane", "state": "exited"}}
+{"ls": [{"command": ["/bin/sleep", "30"], "cwd": "/", "exit_code": 0, "id": "t1", "state": "alive", "workspace": "w1"}, {"command": ["/usr/bin/true"], "cwd": "/", "exit_code": 0, "id": "t2", "parent": "t1", "state": "exited", "workspace": "w1"}, {"command": ["/usr/bin/true"], "cwd": "/", "exit_code": 0, "id": "t3", "state": "exited", "workspace": "bg"}]}
+{"change": {"name": "w2", "op": "workspace", "workspace": "w2"}}
+{"change": {"name": "/usr/bin/false", "op": "tab", "pane": "t4.pane", "tab": "t4.tab", "terminal": {"command": ["/usr/bin/false"], "cwd": "/", "id": "t4", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "w2"}}
+{"change": {"op": "state", "pane": "t4.pane", "state": "alive"}}
+{"change": {"code": 1, "op": "state", "pane": "t4.pane", "state": "exited"}}
+{"change": {"code": 137, "op": "state", "pane": "t1.pane", "state": "exited"}}
+{"model": {"model": {"workspaces": [{"id": "w1", "name": "w1", "tabs": [{"id": "t1.tab", "layout": {"pane": "t1.pane"}, "name": "/bin/sleep 30", "panes": {"t1.pane": {"command": ["/bin/sleep", "30"], "cwd": "/", "exit_code": 137, "id": "t1", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": "exited"}}}, {"id": "t2.tab", "layout": {"pane": "t2.pane"}, "name": "/usr/bin/true", "panes": {"t2.pane": {"command": ["/usr/bin/true"], "cwd": "/", "id": "t2", "no_restart": true, "parent_id": "t1", "size": {"cols": 0, "rows": 0}, "state": "exited"}}}]}, {"id": "bg", "name": "background", "tabs": [{"id": "t3.tab", "layout": {"pane": "t3.pane"}, "name": "/usr/bin/true", "panes": {"t3.pane": {"command": ["/usr/bin/true"], "cwd": "/", "id": "t3", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": "exited"}}}]}, {"id": "w2", "name": "w2", "tabs": [{"id": "t4.tab", "layout": {"pane": "t4.pane"}, "name": "/usr/bin/false", "panes": {"t4.pane": {"command": ["/usr/bin/false"], "cwd": "/", "exit_code": 1, "id": "t4", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": "exited"}}}]}]}, "seq": 15, "version": 1}}
