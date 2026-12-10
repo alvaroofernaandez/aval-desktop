@@ -8,8 +8,17 @@ const NO_AGENT: Context = Context {
     agent_in_pane: false,
 };
 
-fn press(keys: &mut Keys, key: &'static str) -> Press {
-    keys.on_key(&Keystroke::parse(key).unwrap(), &NO_AGENT)
+/// The platform modifier: the keymap maps cmd to ctrl off macOS, so a chord
+/// written `cmd-q` in the keymap arrives as `ctrl-q` there.
+const CMD: &str = if cfg!(target_os = "macos") {
+    "cmd"
+} else {
+    "ctrl"
+};
+
+fn press(keys: &mut Keys, key: &str) -> Press {
+    let key = key.replace("cmd-", &format!("{CMD}-"));
+    keys.on_key(&Keystroke::parse(&key).unwrap(), &NO_AGENT)
 }
 
 /// A typed character, as GPUI reports it: the key and the text it makes.
