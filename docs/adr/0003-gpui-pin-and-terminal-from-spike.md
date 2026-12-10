@@ -1,6 +1,6 @@
 # 0003. Pin gpui-pre 0.3.16 and alacritty_terminal 0.26.0, from spike #3
 
-Status: proposed (2026-12-10)
+Status: accepted (2026-12-10)
 
 ## Context
 
