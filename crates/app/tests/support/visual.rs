@@ -46,27 +46,53 @@ const MARK: Rgba<u8> = Rgba([255, 0, 0, 255]);
 
 /// Counts the pixels where any channel differs by more than `CHANNEL_TOLERANCE`; the diff image marks them red over a faded reference.
 pub fn compare(reference: &RgbaImage, actual: &RgbaImage) -> Result<Diff, String> {
+    compare_masked(reference, actual, &[])
+}
+
+/// `compare` ignoring the pixels inside `masks` (rectangles of the compared images): they are neither counted as differing nor in the total.
+pub fn compare_masked(
+    reference: &RgbaImage,
+    actual: &RgbaImage,
+    masks: &[Crop],
+) -> Result<Diff, String> {
     if reference.dimensions() != actual.dimensions() {
         let ((rw, rh), (aw, ah)) = (reference.dimensions(), actual.dimensions());
         return Err(format!("size differs: reference {rw}x{rh}, app {aw}x{ah}"));
     }
     let mut image = RgbaImage::new(reference.width(), reference.height());
-    let mut differing = 0;
+    let masked = |x: u32, y: u32| {
+        masks
+            .iter()
+            .any(|&(mx, my, w, h)| (mx..mx + w).contains(&x) && (my..my + h).contains(&y))
+    };
+    let (mut differing, mut ignored) = (0, 0);
     for ((x, y, r), a) in reference.enumerate_pixels().zip(actual.pixels()) {
+        let faded = Rgba([r[0] / 4 + 191, r[1] / 4 + 191, r[2] / 4 + 191, 255]);
+        if masked(x, y) {
+            image.put_pixel(x, y, faded);
+            ignored += 1;
+            continue;
+        }
         let differs =
             r.0.iter()
                 .zip(a.0)
                 .any(|(&r, a)| r.abs_diff(a) > CHANNEL_TOLERANCE);
-        let faded = Rgba([r[0] / 4 + 191, r[1] / 4 + 191, r[2] / 4 + 191, 255]);
         image.put_pixel(x, y, if differs { MARK } else { faded });
         differing += u64::from(differs);
     }
-    let total = u64::from(reference.width()) * u64::from(reference.height());
+    let total = u64::from(reference.width()) * u64::from(reference.height()) - ignored;
     Ok(Diff {
         differing,
         total,
         image,
     })
+}
+
+/// What of the images is compared: the `crop` of both (all if none), less the `masks`, which are rectangles of the cropped images.
+#[derive(Clone, Copy, Default)]
+pub struct Region<'a> {
+    pub crop: Option<Crop>,
+    pub masks: &'a [Crop],
 }
 
 /// Compares `actual` with `<refs>/<board>/<view>.png` and fails above `limit`; on a failure writes the diff and the app image under `<out>/<board>/`.
@@ -79,6 +105,21 @@ pub fn check(
     crop: Option<Crop>,
     limit: f64,
 ) -> Result<Outcome, String> {
+    let region = Region { crop, masks: &[] };
+    check_region(refs, out, board, view, actual, region, limit)
+}
+
+/// `check` over a `Region`.
+pub fn check_region(
+    refs: &Path,
+    out: &Path,
+    board: &str,
+    view: &str,
+    actual: &RgbaImage,
+    region: Region,
+    limit: f64,
+) -> Result<Outcome, String> {
+    let Region { crop, masks } = region;
     let path = refs.join(board).join(format!("{view}.png"));
     if !path.is_file() {
         return Ok(Outcome::Skip(format!(
@@ -93,7 +134,7 @@ pub fn check(
         Some((x, y, w, h)) => image.view(x, y, w, h).to_image(),
         None => image.clone(),
     };
-    let diff = compare(&cut(&reference), &cut(actual))?;
+    let diff = compare_masked(&cut(&reference), &cut(actual), masks)?;
     if diff.ratio() <= limit {
         return Ok(Outcome::Pass);
     }
@@ -136,15 +177,26 @@ pub fn assert_matches_board_within(
     crop: Option<Crop>,
     limit: f64,
 ) -> Outcome {
+    assert_matches_board_in(board, view, actual, Region { crop, masks: &[] }, limit)
+}
+
+/// `assert_matches_board_within` over a `Region`, for a board that draws marks over the view.
+pub fn assert_matches_board_in(
+    board: &str,
+    view: &str,
+    actual: &RgbaImage,
+    region: Region,
+    limit: f64,
+) -> Outcome {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let refs = root.join("design/out");
-    match check(
+    match check_region(
         &refs,
         &root.join("target/visual"),
         board,
         view,
         actual,
-        crop,
+        region,
         limit,
     ) {
         Ok(outcome) => outcome,

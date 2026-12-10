@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -488,6 +488,12 @@ and compares it with the board PNG.
   8.59%; both fail. The board's `<button>`s keep the browser's side padding, so
   its 14 px plus and gear icons draw 10 px; the view draws 10. The board hardcodes the
   monograms `d` and `f` for `aval-desktop` and `dotfiles`; the view uses the first letter.
+- **Modals board** (2026-12-10, #36, the anatomy dialog, 520x330 shot alone).
+  The board draws ten numbered badges over it, so the comparer takes `masks`
+  (rectangles ignored and left out of the total) and the case masks them:
+  9.4% falls to 8.29%. The rest is text, which Metal sets 1-2 px above Chrome;
+  the buttons row alone differs on 22.5%, so 1.5% cannot hold and the case uses
+  9%. unverified: a board scene without text.
 - **Workspace and CoreStates boards** (2026-12-10, #4 PR 3c: eight Workspace
   scenes, dark and light x four `core` values, and three dark CoreStates
   scenes; 1280x820 shot in 960x360 tiles, as the macOS runner clips a window
