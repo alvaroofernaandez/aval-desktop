@@ -9,7 +9,7 @@ use std::thread::{self, JoinHandle};
 
 use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::events::Event;
-use aval_desktop_protocol::types::{SendData, Subscribe};
+use aval_desktop_protocol::types::{Ls, SendData, Subscribe};
 
 use super::pane::Pane;
 use super::screen::Size;
@@ -35,7 +35,17 @@ pub fn open(
         replay: true,
     })?;
     let mut requests = Connection::open(socket)?;
-    let pane = Arc::new(Mutex::new(Pane::new(id, size)));
+    let mut pane = Pane::new(id, size);
+    // The state before the first event: a `restoring` terminal then going `alive`
+    // is a new stream. Events queue meanwhile; a failed `ls` leaves it unknown.
+    if let Some(info) = requests
+        .call(&Ls {})
+        .ok()
+        .and_then(|all| all.into_iter().find(|t| t.id == id))
+    {
+        pane.set_state(info.state);
+    }
+    let pane = Arc::new(Mutex::new(pane));
     let dirty = Arc::new(AtomicBool::new(false));
 
     let reader = {
