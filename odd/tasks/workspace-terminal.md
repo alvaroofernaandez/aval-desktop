@@ -149,3 +149,62 @@ Left for 4b: the GPUI view (paint `Pane.screen` with `theme::ansi::Resolver`,
 `terminal.font_size`, key handler calling `keys::encode` with the APP_CURSOR
 mode, scroll, resize, `focus` on click), calling `take_dirty` per paint and
 `notify` as `cx.notify`, and moving the bench example to `src/`.
+
+## 4b
+
+Branch `feat/terminal-view`, base `origin/main` (4a merged, #83). The GPUI
+view of one terminal, standalone so the window frame (PR 3, in parallel) can
+place it in a pane box later. This plan does not touch `features/workspace/`
+or `main.rs`.
+
+### Facts read before planning
+
+- `core-contract.md` section 6: `focus {focused}` is the window focus hold of
+  the whole app (per connection, notifications), not a terminal focus. A click
+  on a pane has no call to make; the frame owns `focus`. `resize` has no
+  method yet (gap G1), so the view resizes its local emulator only.
+- `theme::ansi::Resolver` resolves `TermColor` to `Rgba`, one per frame;
+  `Palette` comes from `theme::palette(theme, appearance)`.
+- `terminal.font_size` is `core::settings::FontSize` (9 to 24 px); the font is
+  the bundled JetBrains Mono (`fonts.rs`).
+- The wake from the reader thread to GPUI is a `futures` unbounded channel
+  drained by a `cx.spawn` task (`examples/bench/terminal.rs:99`,
+  `examples/bench/main.rs:281`).
+- The bench example drives a local pty through its own `Screen`, `keys` and
+  `TerminalView`; those copies are not core terminals and carry spike
+  colours.
+
+### Decisions
+
+| We decided | Because | Instead of |
+| --- | --- | --- |
+| `paint.rs` maps `Screen` to rows of runs, backgrounds and a cursor with no GPUI types but `Rgba` | Colour, inverse, bold, wide and cursor are tested as pure data | Mapping inside the paint closure |
+| `Wired::local(pane)` builds a wire with no threads and hands back the input receiver | The view is tested for keys and wake without a socket | A FakeCore in every view test |
+| The view takes theme and font size as values (`TerminalView::new(wired, theme, font_size)`) | The frame owns settings and passes them; the view stays standalone | Reading the settings store itself |
+| No `focus` call on click: the click only focuses the view | `focus` is the window hold, not per terminal (contract section 6) | Sending `focus` per pane |
+| Scroll and resize wiring left out | Resize has no core method (G1); scroll is not in the issue list | Guessing a resize call |
+| The bench keeps its spike copy | It drives a local pty with `bytes_in` counters the product view does not have | A rewrite that changes the bench numbers |
+
+### Tasks
+
+1. RED `crates/app/tests/terminal_paint.rs::cells_become_runs_with_resolved_colours`
+   (red text, inverse, bold, default background not emitted, runs merge,
+   wide spacer blank). GREEN `terminal::paint::rows`.
+2. RED `the_cursor_follows_the_screen_and_hides_with_the_mode` and
+   `app_cursor_mode_reaches_the_arrow_keys` (`Screen::app_cursor` after
+   `ESC [ ? 1 h`). GREEN `paint::cursor`, `Screen::app_cursor`.
+3. RED `terminal_view::keys_reach_the_wire_and_one_wake_per_frame`: a view over
+   `Wired::local`, key down `a` reaches the input receiver as the encoded
+   bytes, 500 outputs wake once until a paint takes the flag. GREEN
+   `terminal::view::TerminalView`, `Wired::local`.
+4. RED (GPUI, macOS, `VisualTestAppContext`) `a_view_paints_the_screen_rows`:
+   a screen holding `hi` renders and the view reports the shaped row text
+   `hi`. GREEN the paint pipeline.
+5. Manual check against an isolated core (`examples/terminal_view.rs`); Result
+   section; docs; commit per task.
+
+### Checks
+
+Same as 4a. `no_literals.rs` must pass: no colour literal in the view.
+
+## Result (4b)
