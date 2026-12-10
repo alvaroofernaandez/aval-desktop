@@ -16,6 +16,10 @@ use crate::theme::palette;
 
 /// The board's panel width in px.
 pub const WIDTH: f32 = 380.;
+/// Where the board hangs the panel: 40 px from the top and 156 px from the
+/// right edge of its 1280 px window (the pill's end of the title bar).
+pub const ANCHOR_TOP: f32 = 40.;
+pub const ANCHOR_RIGHT: f32 = 156.;
 const HEAD: f32 = 40.;
 const ROW: f32 = 56.;
 const FOOT: f32 = 36.;
@@ -169,6 +173,8 @@ fn row(d: &Decision, now: u64, selected: bool, reduce: bool, c: &'static Colors)
         .child(led(LedState::Waiting, LedSize::Sm, c, reduce))
         .child(
             div()
+                .relative()
+                .top(px(1.))
                 .min_w_0()
                 .flex_1()
                 .flex()

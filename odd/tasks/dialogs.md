@@ -67,3 +67,55 @@ only, wired in PR 4.
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
 warnings`, `cargo test --workspace`, `cargo test -p aval-desktop --test
 visual`, `scripts/check-docs.sh`.
+
+## Follow-up: docked card, anchored queue, visual cases (PRs 07-09)
+
+Merged: models, `DialogView`, the host (#103), the queue panel, pill and ⌘J
+(#107). Left of #36, in three chained PRs under about 400 changed lines:
+
+- **07 `feat/dialogs-07-card-model`:** `Queue::card_view`: what the card shows
+  in each state (pending, receipt, stale, reconnecting), its three answer
+  buttons and why they are off. Optional `why` and `risk` lines join `kind`,
+  `msg` and `tool` (empty until aval#412). Copy keys. No GPUI.
+- **08 `feat/dialogs-08-card-view`:** the docked card over the bottom of the
+  pane that has a decision; the buttons disabled with `titlebar.unavailable`
+  ("Disponible con aval 0.7"); pending card visual cases, dark and light.
+- **09 `feat/dialogs-09-queue-anchor`:** the queue panel anchored under the
+  pill (board: left 744, top 40 at 1280 wide), its visual cases, and the
+  stale card against the Panels board.
+
+### Facts read before planning
+
+- `DecisionQueue` draws, statically, the queue open and the pending card in
+  the left pane; the receipt only exists after a click (interactive), so it has
+  no reference image. `Panels` draws the stale row "Ya estaba respondida".
+  "Reconectando…" is undrawn (D12): model and window tests only.
+- The board card has a countdown ring; the PTY MVP shows the age (issue).
+- Issue criteria need no light/safe/form/preview dialog variants (they are
+  per-operation confirms owned by #4/#37/#6, or hub dialogs). Not done.
+- `Host::overlay` centres every dialog; the queue needs a top-left anchor.
+
+### Decisions
+
+| We decided | Because | Instead of |
+| --- | --- | --- |
+| The card state is a core `CardView`, copy through `t(key)` | testable without a window | strings in the view |
+| Answer buttons render disabled and a click changes nothing | no receipt may claim a send that never happened | wiring `Queue::answer` to a receipt |
+| `why` and `risk` optional fields | the board card shows them; empty without G4 | dropping them from the visual case |
+| Visual cases only where a board image exists | no invented references | hand-made references |
+
+### Tasks
+
+1. RED `crates/core/tests/decisions.rs` card view tests, GREEN `card_view`.
+2. RED `crates/app/tests/` card window test (buttons disabled, click leaves the
+   model alone), GREEN the card view and the dock in `frame.rs`.
+3. RED anchor test, GREEN the host takes an anchor; visual cases.
+
+### Safety
+
+No call to core; nothing is sent to an agent before aval#412.
+
+### Verify
+
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
+warnings`, `cargo test --workspace`, `scripts/check-docs.sh`.

@@ -302,6 +302,12 @@
 "decisions.receipt.always" = "Permitido siempre"
 "decisions.receipt.deny" = "No permitido"
 "decisions.stale.already" = "Ya estaba respondida"
+"decisions.led" = "Te espera"
+"decisions.wants" = "{agent} quiere {msg}"
+"decisions.allow" = "Permitir"
+"decisions.allow_always" = "Permitir siempre"
+"decisions.deny" = "No permitir"
+"decisions.reconnecting" = "Reconectando…"
 
 # Dialog chrome (design/canvas/Modals.dc.html, #36)
 "dialogs.hint.key" = "esc"
