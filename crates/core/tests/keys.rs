@@ -4,8 +4,8 @@ use std::time::Instant;
 
 use aval_desktop_core::i18n::{has_key, t};
 use aval_desktop_core::keys::{
-    ACTIONS, Category, Chord, Context, Entry, Keymap, Leader, LeaderKey, Outcome, entries, filter,
-    list_move, terminal_bytes,
+    ACTIONS, Category, Chord, Context, Entry, Keymap, Leader, LeaderKey, Nav, Outcome, Palette,
+    entries, filter, leader_key, list_move, nav, terminal_bytes,
 };
 
 const NO_AGENT: Context = Context {
@@ -327,8 +327,8 @@ fn the_chip_narrows_to_its_category() {
 #[test]
 fn an_empty_query_lists_recent_first_and_disabled_last() {
     let rows = entries(&Keymap::load("", true), &NO_AGENT);
-    let hits = filter(&rows, "", None, &["app.settings", "app.palette"]);
-    assert_eq!(rows[hits[0]].id, "app.settings");
+    let hits = filter(&rows, "", None, &["app.quit", "app.palette"]);
+    assert_eq!(rows[hits[0]].id, "app.quit");
     assert_eq!(rows[hits[1]].id, "app.palette");
     let first_disabled = hits.iter().position(|&i| !rows[i].enabled).unwrap();
     assert!(hits[first_disabled..].iter().all(|&i| !rows[i].enabled));
@@ -373,4 +373,105 @@ fn word_jumps_send_their_escape_sequences() {
         Some(&b"\x1b\x7f"[..])
     );
     assert_eq!(terminal_bytes("pane.close"), None);
+}
+
+#[test]
+fn palette_keys_have_names() {
+    assert_eq!(nav("up"), Some(Nav::Up));
+    assert_eq!(nav("down"), Some(Nav::Down));
+    assert_eq!(nav("enter"), Some(Nav::Run));
+    assert_eq!(nav("tab"), Some(Nav::NextChip));
+    assert_eq!(nav("escape"), Some(Nav::Close));
+    assert_eq!(nav("backspace"), Some(Nav::Erase));
+    assert_eq!(nav("a"), None);
+}
+
+#[test]
+fn leader_keys_come_from_names_and_typed_text() {
+    assert_eq!(leader_key("escape", None), Some(LeaderKey::Escape));
+    assert_eq!(leader_key("backspace", None), Some(LeaderKey::Back));
+    assert_eq!(leader_key("a", Some("a")), Some(LeaderKey::Char('a')));
+    assert_eq!(leader_key("/", Some("?")), Some(LeaderKey::Char('?')));
+    assert_eq!(leader_key("shift", None), None);
+    assert_eq!(leader_key("left", None), None);
+}
+
+#[test]
+fn tab_cycles_the_chips_and_wraps_to_todo() {
+    let mut palette = Palette::default();
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        palette.next_chip();
+        seen.push(palette.chip);
+    }
+    assert_eq!(
+        seen,
+        vec![
+            Some(Category::Panes),
+            Some(Category::Agents),
+            Some(Category::Review),
+            Some(Category::Git),
+            Some(Category::Settings),
+            None
+        ]
+    );
+}
+
+#[test]
+fn typing_edits_the_query_and_resets_the_selection() {
+    let mut palette = Palette {
+        selected: 3,
+        ..Palette::default()
+    };
+    palette.input("pa", 10);
+    assert_eq!((palette.query.as_str(), palette.selected), ("pa", 0));
+    palette.selected = 2;
+    palette.erase();
+    assert_eq!((palette.query.as_str(), palette.selected), ("p", 0));
+}
+
+#[test]
+fn j_and_k_move_the_selection_while_the_query_is_empty() {
+    let mut palette = Palette::default();
+    palette.input("j", 5);
+    palette.input("j", 5);
+    assert_eq!((palette.query.as_str(), palette.selected), ("", 2));
+    palette.input("k", 5);
+    assert_eq!(palette.selected, 1);
+    // Once something is typed, they are letters.
+    palette.input("p", 5);
+    palette.input("j", 5);
+    assert_eq!(palette.query, "pj");
+}
+
+#[test]
+fn the_selection_stays_inside_the_list() {
+    let mut palette = Palette::default();
+    palette.move_by(-1, 3);
+    assert_eq!(palette.selected, 0);
+    palette.move_by(1, 3);
+    palette.move_by(1, 3);
+    palette.move_by(1, 3);
+    assert_eq!(palette.selected, 2);
+    palette.move_by(1, 0);
+    assert_eq!(palette.selected, 0);
+}
+
+#[test]
+fn enter_runs_the_selected_enabled_action_only() {
+    let rows = entries(&Keymap::load("", true), &NO_AGENT);
+    let hits = filter(&rows, "", None, &["app.palette"]);
+    let mut palette = Palette::default();
+    assert_eq!(palette.run(&rows, &hits), Some("app.palette"));
+    // The last hit is a disabled action: nothing runs.
+    palette.move_by(1000, hits.len());
+    assert_eq!(palette.run(&rows, &hits), None);
+    // No results: nothing runs.
+    assert_eq!(Palette::default().run(&rows, &[]), None);
+}
+
+#[test]
+fn settings_waits_for_its_host() {
+    let rows = entries(&Keymap::load("", true), &NO_AGENT);
+    assert!(!row(&rows, "app.settings").enabled);
 }

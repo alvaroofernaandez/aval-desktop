@@ -10,6 +10,7 @@ use gpui::{
 use super::Started;
 use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
+use crate::features::keys::state::Keys;
 use crate::theme::motion::{os_reduce_motion, should_reduce};
 
 /// The board's window size.
@@ -66,7 +67,7 @@ pub fn open(cx: &mut App, started: Started) {
     let opened = cx.open_window(options, move |_, cx| {
         let first = FrameModel::new(&Workspace::default(), None, None);
         cx.new(|_| {
-            let view = FrameView::new(first, theme);
+            let view = FrameView::new(first, theme).with_keys(Keys::load());
             match core {
                 Some((socket, font_size)) => view.with_core(socket, font_size),
                 None => view,

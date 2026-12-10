@@ -196,7 +196,7 @@ pub const ACTIONS: &[Action] = &[
     a("app.palette", Settings, Some("cmd-k"), Some("k"), Open),
     a("git.open", Git, None, Some("g"), Pending),
     a("layout.toggle_right", Panes, None, Some("e"), Pending),
-    a("app.settings", Settings, Some("cmd-,"), Some(","), Open),
+    a("app.settings", Settings, Some("cmd-,"), Some(","), Pending),
     a("app.help", Settings, Some("cmd-/"), Some("?"), Pending),
     a("leader.open", Settings, Some("ctrl-space"), None, Open),
     a("app.quit", Settings, Some("cmd-q"), None, Open),
@@ -785,5 +785,100 @@ impl Leader {
                 }
             }
         }
+    }
+}
+
+// The palette's own state
+
+/// What a key does in the palette.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nav {
+    Up,
+    Down,
+    Run,
+    NextChip,
+    Close,
+    Erase,
+}
+
+/// The palette's key names (GPUI's) to what they do.
+pub fn nav(key: &str) -> Option<Nav> {
+    Some(match key {
+        "up" => Nav::Up,
+        "down" => Nav::Down,
+        "enter" => Nav::Run,
+        "tab" => Nav::NextChip,
+        "escape" => Nav::Close,
+        "backspace" => Nav::Erase,
+        _ => return None,
+    })
+}
+
+/// The leader's key names and typed text to a `LeaderKey`: Esc, Backspace, or
+/// the one character typed.
+pub fn leader_key(key: &str, text: Option<&str>) -> Option<LeaderKey> {
+    match key {
+        "escape" => Some(LeaderKey::Escape),
+        "backspace" => Some(LeaderKey::Back),
+        _ => {
+            let mut chars = text?.chars();
+            let c = chars.next().filter(|c| !c.is_control())?;
+            chars.next().is_none().then_some(LeaderKey::Char(c))
+        }
+    }
+}
+
+/// The palette's query, chip and selection.
+#[derive(Clone, Debug, Default)]
+pub struct Palette {
+    pub query: String,
+    /// `None` is the "Todo" chip.
+    pub chip: Option<Category>,
+    pub selected: usize,
+}
+
+impl Palette {
+    /// ⇥: the next chip, and back to "Todo" after the last.
+    pub fn next_chip(&mut self) {
+        self.chip = match self.chip {
+            None => Category::ALL.first().copied(),
+            Some(c) => Category::ALL
+                .iter()
+                .position(|x| *x == c)
+                .and_then(|i| Category::ALL.get(i + 1))
+                .copied(),
+        };
+        self.selected = 0;
+    }
+
+    /// Typed `text`. While the query is empty `j` and `k` move the selection
+    /// (the field has no text yet); anything else is typed.
+    pub fn input(&mut self, text: &str, rows: usize) {
+        if self.query.is_empty()
+            && let Some(delta) = list_move(text, false)
+        {
+            self.move_by(delta, rows);
+            return;
+        }
+        self.query.push_str(text);
+        self.selected = 0;
+    }
+
+    pub fn erase(&mut self) {
+        self.query.pop();
+        self.selected = 0;
+    }
+
+    /// Moves the selection by `delta` inside a list of `rows`.
+    pub fn move_by(&mut self, delta: i32, rows: usize) {
+        let last = rows.saturating_sub(1);
+        let to = i64::try_from(self.selected).unwrap_or(0) + i64::from(delta);
+        self.selected = usize::try_from(to.max(0)).unwrap_or(0).min(last);
+    }
+
+    /// The action `↵` runs: the selected hit, when it is enabled.
+    pub fn run(&self, entries: &[Entry], hits: &[usize]) -> Option<&'static str> {
+        let entry = &entries[*hits.get(self.selected)?];
+        entry.enabled.then_some(entry.id)
     }
 }
