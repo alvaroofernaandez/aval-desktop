@@ -1,0 +1,51 @@
+{
+  "title": "Cliente del protocolo de aval core",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #31", "title": "La app aprende a hablar con aval core", "lede": "Un cliente tipado sobre el socket de core: terminales, agentes, tareas y review, con reconexión sola.", "note": "Es la pieza que todas las pantallas usarán para hablar con core."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "El protocolo es el idioma entre la app y core", "lede": "Una línea JSON por mensaje, por un socket local. 22 preguntas, 6 avisos y 14 códigos de error.", "note": "Core ya existe; la app solo es un cliente que habla su idioma."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Sin cliente, ninguna pantalla puede mostrar nada real", "items": [
+      {"title": "Nada que pintar", "text": "Terminales y agentes viven en core, no en la app.", "tone": "warn"},
+      {"title": "Core se cae o se actualiza", "text": "La app tiene que notarlo y volver sola.", "tone": "warn"},
+      {"title": "Versiones que no casan", "text": "Una app nueva con un core viejo debe decirlo, no romperse.", "tone": "warn"}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Abrir la app con core parado", "items": [
+      {"tag": "0 s", "title": "No hay socket", "text": "La app arranca aval ctl serve, separado de ella."},
+      {"tag": "0,3 s", "title": "hello", "text": "Core responde versión 1: conectados.", "tone": "good"},
+      {"tag": "0,4 s", "title": "subscribe, luego ls", "text": "Primero escucha, después pide la lista: no se pierde nada."},
+      {"tag": "más tarde", "title": "Core se reinicia", "text": "Reintenta a 1, 2, 4, 8… s, hasta 30 s.", "tone": "warn"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Garantías", "title": "Lo que el cliente promete", "items": [
+      {"title": "Nunca para core", "text": "Cerrar la app deja core corriendo.", "tone": "good"},
+      {"title": "Nunca reintenta lo imposible", "text": "Versión distinta o socket ajeno: se detiene y lo dice.", "tone": "good"},
+      {"title": "Un error no rompe la conexión", "text": "El código llega a quien llamó y la conexión sigue.", "tone": "good"},
+      {"title": "Respuestas de cualquier tamaño", "text": "Lee entera una línea de más de 1 MiB; no envía peticiones de más de 1 MiB.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Segunda parte", "title": "Por dentro: cómo se construye", "lede": "Las piezas, sus conexiones y por qué así."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Cinco piezas en crates/protocol", "items": [
+      {"title": "Buscador del socket", "text": "path.rs: dónde está core.sock."},
+      {"title": "Lector de líneas", "text": "framing.rs: JSON por línea y base64."},
+      {"title": "Cliente", "text": "client.rs: peticiones, eventos y esperas.", "tone": "good"},
+      {"title": "Enlace", "text": "link.rs: estados, backoff y arranque."},
+      {"title": "Core falso", "text": "fake.rs: sirve fixtures para los tests."}
+    ]},
+    {"layout": "tree", "eyebrow": "Cómo decide", "title": "Qué hace el enlace ante cada fallo", "items": [
+      {"title": "¿Error version?", "tag": "Mismatch, sin reintentos", "tone": "warn"},
+      {"title": "¿Error peer?", "tag": "Unresponsive, sin reintentos", "tone": "warn"},
+      {"title": "¿Se cortó la conexión?", "tag": "Reconnecting con backoff"},
+      {"title": "¿hello correcto?", "tag": "Ready, backoff a 1 s", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Simple y comprobable antes que sofisticado", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Hilos y mpsc", "Tres conexiones, sin runtime", "tokio o async"],
+      ["Reloj inyectado", "Tests del backoff sin esperar", "sleep en tests"],
+      ["Errores como códigos", "La UI pone el texto (#32)", "Un crate de errores"],
+      ["Ids ligados con @name", "Así lo usa la conformance de core", "$name del issue"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Tres PRs encadenados", "items": [
+      {"title": "PR 1 · cable", "text": "Socket, líneas, tipos, errores y core falso.", "tone": "good"},
+      {"title": "PR 2 · cliente", "text": "Conexiones, 22 llamadas, arranque y reconexión."},
+      {"title": "PR 3 · conformance", "text": "Adaptador y job de CI contra aval v0.6.0 (ruta de go install sin verificar)."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Test en rojo de la ruta del socket", "lede": "Luego el lector de líneas con un terminal.output en base64."}
+  ]
+}
