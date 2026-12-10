@@ -452,11 +452,13 @@ backoff below.
 5. On the requests connection, send `ls`. Build the terminal list from it.
    For each terminal, wait for its replay output.
 6. Send `agents`. Fill the agent states and the order.
-7. Send `usage`. Fill the spend bars. Repeat it when the usage board is
-   open, not on a timer faster than 30 s.
-8. Send `task.ls` for each repository the desktop shows.
-9. Send `focus` with the current window state.
-10. Apply the queued events and go on with the live stream.
+7. Send `task.ls` for each repository the desktop shows.
+8. Send `focus` with the current window state.
+9. Apply the queued events and go on with the live stream.
+10. After the link is ready, send `usage` on its own connection, off the UI
+    thread, and fill the spend bars when it answers. It is not part of the
+    recipe: core v0.6.0 took 14.3 s to answer it on an M4 (#33). Repeat it
+    when the usage board is open, not on a timer faster than 30 s.
 
 The model has no snapshot method (gap G1). The desktop builds the layout
 from `ls` and from the `model.changed` events it sees, so after a
