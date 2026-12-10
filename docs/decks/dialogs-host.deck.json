@@ -1,0 +1,29 @@
+{
+  "title": "Dialogs part two",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · dialogs host", "title": "Dialogs live in the window and agents can wait for you", "lede": "Settings opens over the window and gives focus back; blocked agents show in a queue and a docked card.", "note": "What changes for the person using aval."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Three things are missing today", "items": [
+      {"title": "No host", "text": "The dialog view exists but no window shows it.", "tone": "warn"},
+      {"title": "Focus gets lost", "text": "After closing, the keys do not return to where you were.", "tone": "warn"},
+      {"title": "Blocked agents are silent", "text": "No queue, no card, no Cmd+J.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Four chained pull requests", "items": [
+      {"title": "A: honest visual check", "text": "Mask the board's number badges, back to 1.5%.", "tone": "good"},
+      {"title": "B: host in the window", "text": "Settings opens over the scrim, focus returns."},
+      {"title": "C: decision queue", "text": "Panel of 380 px and the Cmd+J action."},
+      {"title": "D: docked card", "text": "Pending, receipt, stale and reconnecting states."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Mask the badges", "The ratio stays strict on what we draw", "A 12% limit"],
+      ["Settings is the first opener", "It exists today and is a modal", "The quit confirm (another issue)"],
+      ["Answers stay disabled", "Core cannot take them until aval#412", "Faking the send"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Safety", "title": "What stays safe", "items": [
+      {"title": "No call to core", "text": "Nothing is sent to an agent before aval#412."},
+      {"title": "Tests first", "text": "Each step starts with a failing test."},
+      {"title": "Small PRs", "text": "Each under about 400 lines."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the visual mask", "lede": "It unblocks the open pull request."}
+  ]
+}
