@@ -53,3 +53,15 @@ place in a user keymap file, driven by a leader key and a ⌘K palette.
 - Actions that call core for pane split, close and tabs (G1): disabled.
 - The `palette-500` bench scenario in the app harness (needs the frame hook).
 - Settings "Teclado" section.
+
+## Result of 8b
+
+- Done: palette view, leader island, key dispatch before the terminal
+  (`FrameView::on_key`, capture phase), the keymap file read at start, word-jump
+  sends, quit, palette and leader open. `app.settings` is gated off until a host
+  opens the Settings dialog.
+- Not done: the visual check of `Palette` and `Leader` (`design/out` has no
+  reference images in this checkout), the `palette-500` bench scenario in the
+  app harness, handlers for the other actions (they log "no handler").
+- Interpretation: `j` and `k` move the palette selection while the query is
+  empty; once something is typed they are letters.

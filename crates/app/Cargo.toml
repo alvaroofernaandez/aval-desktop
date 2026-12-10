@@ -41,3 +41,8 @@ harness = false
 [[test]]
 name = "terminal_view"
 harness = false
+
+# Same reason: the palette test opens a GPUI window.
+[[test]]
+name = "palette"
+harness = false

@@ -10,15 +10,20 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, Entity, FontWeight, Hsla, IntoElement, MouseButton, Render, Role, SharedString,
-    Window, div, prelude::*, px,
+    Context, Div, Entity, Focusable, FontWeight, Hsla, IntoElement, KeyDownEvent, MouseButton,
+    Render, Role, SharedString, Window, div, prelude::*, px,
 };
+
+use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 use super::link::Workspace;
 use super::panes;
 use super::sidebar::{SidebarModel, SidebarView};
 use super::titlebar::{self, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
+use crate::features::keys::island::island;
+use crate::features::keys::palette::{PaletteEvent, PaletteView};
+use crate::features::keys::state::{Keys, Press};
 use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
@@ -237,6 +242,9 @@ pub struct FrameView {
     focused: Option<String>,
     /// The next render moves GPUI focus to the focused pane's terminal.
     focus_pending: bool,
+    /// The keymap, the leader island and what ran last (#8).
+    keys: Keys,
+    palette: Option<Entity<PaletteView>>,
 }
 
 impl FrameView {
@@ -250,7 +258,107 @@ impl FrameView {
             terminals: HashMap::new(),
             focused: None,
             focus_pending: false,
+            keys: Keys::default(),
+            palette: None,
         }
+    }
+
+    /// Binds keys by `keys` (the window passes the user's keymap file).
+    pub fn with_keys(mut self, keys: Keys) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// The state the enabled predicates read. No agent state yet: no agent is in the pane.
+    fn keys_context(&self) -> KeysContext {
+        KeysContext {
+            agent_in_pane: false,
+        }
+    }
+
+    /// Every key reaches here before the terminal; what is not a binding goes on.
+    fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.palette.is_some() {
+            return;
+        }
+        match self.keys.on_key(&ev.keystroke, &self.keys_context()) {
+            Press::Pass => {}
+            Press::Handled => {
+                cx.stop_propagation();
+                cx.notify();
+            }
+            Press::Run(id) => {
+                cx.stop_propagation();
+                self.run(id, window, cx);
+            }
+        }
+    }
+
+    /// Runs action `id`. Actions without a handler yet are logged; the registry
+    /// gates them off in the palette and the leader.
+    fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        match id {
+            "leader.open" => self.keys.leader.open(),
+            "app.palette" => self.open_palette(window, cx),
+            "app.quit" => cx.quit(),
+            _ => match terminal_bytes(id) {
+                Some(bytes) => self.send_to_focused(bytes, cx),
+                None => tracing::info!("action {id} has no handler yet"),
+            },
+        }
+        if id != "leader.open" {
+            self.keys.ran(id);
+        }
+        cx.notify();
+    }
+
+    fn send_to_focused(&self, bytes: &[u8], cx: &Context<Self>) {
+        let focused = self
+            .model
+            .columns
+            .iter()
+            .flat_map(|c| &c.panes)
+            .find(|p| p.focused);
+        if let Some(view) = focused.and_then(|p| self.terminals.get(&p.terminal)) {
+            view.read(cx).wired.send(bytes.to_vec());
+        }
+    }
+
+    fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ctx = self.keys_context();
+        let errors = self
+            .keys
+            .errors()
+            .iter()
+            .map(|e| {
+                let key = if e.key.is_empty() { &e.action } else { &e.key };
+                t_with(
+                    "keys.palette.error",
+                    &[("file", Keys::file_name()), ("key", key)],
+                )
+            })
+            .collect();
+        let (entries, recent, theme) = (
+            self.keys.entries(&ctx),
+            self.keys.recent().to_vec(),
+            self.theme,
+        );
+        let palette = cx.new(|cx| PaletteView::new(entries, recent, errors, theme, cx));
+        window.focus(&palette.read(cx).focus_handle(cx), cx);
+        cx.subscribe_in(
+            &palette,
+            window,
+            |this, _, ev: &PaletteEvent, window, cx| {
+                this.palette = None;
+                this.focus_pending = true;
+                if let PaletteEvent::Run(id) = ev {
+                    this.run(id, window, cx);
+                }
+                cx.notify();
+            },
+        )
+        .detach();
+        self.palette = Some(palette);
     }
 
     /// Makes the boxes host terminals opened over the socket at `socket`.
@@ -353,8 +461,19 @@ impl Render for FrameView {
             .collect();
         let mut scrim = Hsla::from(c.scrim);
         scrim.a = SCRIM_ALPHA;
+        let island = self.keys.leader.is_open().then(|| {
+            let lead = self.keys.keymap.chord_of("leader.open");
+            let lead = lead
+                .map(|l| l.glyphs(self.keys.keymap.mac))
+                .unwrap_or_default();
+            island(&self.keys.leader, &self.keys_context(), &lead, c)
+        });
         div()
+            .relative()
             .size_full()
+            .capture_key_down(
+                cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key(ev, window, cx)),
+            )
             .flex()
             .flex_col()
             .bg(c.win)
@@ -387,6 +506,8 @@ impl Render for FrameView {
                             })),
                     ),
             )
+            .children(island)
+            .children(self.palette.clone())
     }
 }
 
