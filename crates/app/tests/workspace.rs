@@ -55,3 +55,58 @@ fn an_unknown_state_marks_the_tree_stale() {
     assert!(tree.stale);
     assert_eq!(tree.workspaces, before.workspaces);
 }
+
+const SUBSCRIBED: &str = r#"
+{"recv": {"id": "@hello", "method": "hello"}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe", "params": {"replay": true}}}
+{"send": {"id": "@sub", "result": {}}}
+{"send": {"event": "model.changed", "change": {"op": "tab", "workspace": "bg", "tab": "t2.tab", "pane": "t2.pane", "name": "true", "terminal": {"id": "t2", "cwd": "/", "command": ["true"]}}}}
+{"send": {"event": "model.changed", "change": {"op": "state", "pane": "t2.pane", "state": "alive"}}}
+"#;
+
+const REQUESTS: &str = r#"
+{"recv": {"id": "@hello", "method": "hello"}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@ls", "method": "ls"}}
+{"send": {"id": "@ls", "result": [{"id": "t1", "command": ["zsh"], "cwd": "/", "state": "alive", "exit_code": 0}]}}
+{"recv": {"id": "@agents", "method": "agents"}}
+{"send": {"id": "@agents", "result": []}}
+{"recv": {"id": "@focus", "method": "focus", "params": {"focused": true}}}
+{"send": {"id": "@focus", "result": {}}}
+"#;
+
+#[test]
+fn follow_builds_the_tree_until_the_stream_ends() {
+    use aval_desktop::features::workspace::link::follow;
+    use aval_desktop_core::workspace::State;
+    use aval_desktop_protocol::fake::{FakeCore, Script};
+    use aval_desktop_protocol::link::startup;
+
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(
+        dir.path(),
+        vec![
+            Script::parse("subscribed", SUBSCRIBED).unwrap(),
+            Script::parse("requests", REQUESTS).unwrap(),
+        ],
+    )
+    .unwrap();
+    let session = startup(core.socket(), &[], true).unwrap();
+    let mut trees = Vec::new();
+    follow(session, |tree| trees.push(tree));
+    core.finish().unwrap();
+
+    assert_eq!(trees.len(), 3, "after ls and after each change");
+    let tabs: Vec<_> = trees[2].workspaces[0]
+        .tabs
+        .iter()
+        .map(|t| t.id.as_str())
+        .collect();
+    assert_eq!(tabs, ["t1.tab", "t2.tab"]);
+    assert_eq!(
+        trees[2].workspaces[0].tabs[1].panes["t2.pane"].state,
+        State::Alive
+    );
+    assert!(!trees[2].stale);
+}
