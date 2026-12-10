@@ -5,7 +5,7 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, FontWeight, Hsla, IntoElement, Render, Role, SharedString, Window, div,
+    Context, Div, FontWeight, Hsla, IntoElement, Render, Role, SharedString, Stateful, Window, div,
     prelude::*, px,
 };
 
@@ -139,7 +139,7 @@ impl Render for TitleBarView {
             )
             .child(space(&m.space, c))
             .child(div().w(px(1.)).h(px(16.)).flex_none().bg(c.border))
-            .child(tabs(&m.tabs, m.active, c))
+            .child(tabs(&m.tabs, m.active, &m.new_tab, c))
             .child(div().flex_1())
             .children(m.chip.as_ref().map(|chip| core_chip(chip, c)))
             .when(m.decisions > 0, |d| d.child(pill(m.decisions, c)))
@@ -158,6 +158,44 @@ impl Render for TitleBarView {
                 c,
             ))
     }
+}
+
+/// A tooltip: a raised card holding `text`.
+pub struct Tip {
+    text: SharedString,
+    c: &'static Colors,
+}
+
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let c = self.c;
+        div()
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(c.border)
+            .bg(c.raised)
+            .text_color(c.fg)
+            .font_family("Inter")
+            .text_size(px(12.))
+            .child(self.text.clone())
+    }
+}
+
+/// A `button` that `control` disables says why on hover and to a screen reader.
+pub fn unavailable(button: Stateful<Div>, control: &Control, c: &'static Colors) -> Stateful<Div> {
+    let Some(tip) = control.tip.clone().filter(|_| !control.enabled) else {
+        return button;
+    };
+    let text = SharedString::from(tip);
+    button.aria_description(text.clone()).tooltip(move |_, cx| {
+        cx.new(|_| Tip {
+            text: text.clone(),
+            c,
+        })
+        .into()
+    })
 }
 
 /// A line of text one pixel down: GPUI rounds a centred half pixel toward
@@ -213,7 +251,7 @@ fn space(space: &Space, c: &Colors) -> impl IntoElement {
         })
 }
 
-fn tabs(tabs: &[Tab], active: usize, c: &Colors) -> impl IntoElement {
+fn tabs(tabs: &[Tab], active: usize, new_tab: &Control, c: &'static Colors) -> impl IntoElement {
     div()
         .id("tabs")
         .role(Role::TabList)
@@ -256,11 +294,9 @@ fn tabs(tabs: &[Tab], active: usize, c: &Colors) -> impl IntoElement {
                     )
                 })
         }))
-        .child(icon_button_sized(
-            "new-tab",
-            t("titlebar.new_tab"),
-            Icon::Plus,
-            14.,
+        .child(unavailable(
+            icon_button_sized("new-tab", t("titlebar.new_tab"), Icon::Plus, 14., c),
+            new_tab,
             c,
         ))
 }
@@ -327,7 +363,7 @@ fn icon_button_sized(
     icon: Icon,
     size: f32,
     c: &Colors,
-) -> impl IntoElement {
+) -> Stateful<Div> {
     div()
         .id(id)
         .role(Role::Button)

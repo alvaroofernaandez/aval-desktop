@@ -8,10 +8,11 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px,
+    Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Stateful, Window, div,
+    prelude::*, px,
 };
 
-use super::titlebar::{self, Control, chip};
+use super::titlebar::{self, Control, chip, unavailable};
 use crate::assets::Icon;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
@@ -186,7 +187,7 @@ impl Render for SidebarView {
             .text_color(c.fg)
             .font_family("Inter")
             .text_size(px(13.))
-            .child(header(c))
+            .child(header(&m.new_space, c))
             .children(m.spaces.iter().enumerate().flat_map(|(i, s)| {
                 // A group is set apart from the one above it unless that one is folded.
                 let apart = i > 0 && !m.spaces[i - 1].collapsed;
@@ -204,7 +205,7 @@ fn label(text: impl Into<SharedString>) -> Div {
     div().relative().top(px(1.)).child(text.into())
 }
 
-fn small_button(id: &'static str, name: String, icon: Icon, c: &Colors) -> impl IntoElement {
+fn small_button(id: &'static str, name: String, icon: Icon, c: &Colors) -> Stateful<Div> {
     div()
         .id(id)
         .role(Role::Button)
@@ -221,7 +222,7 @@ fn small_button(id: &'static str, name: String, icon: Icon, c: &Colors) -> impl 
         .child(icon.view(10.).text_color(c.muted))
 }
 
-fn header(c: &Colors) -> impl IntoElement {
+fn header(new_space: &Control, c: &'static Colors) -> impl IntoElement {
     div()
         .h(px(28.))
         .flex_none()
@@ -236,10 +237,9 @@ fn header(c: &Colors) -> impl IntoElement {
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c.muted),
         )
-        .child(small_button(
-            "new-space",
-            t("sidebar.new_space"),
-            Icon::Plus,
+        .child(unavailable(
+            small_button("new-space", t("sidebar.new_space"), Icon::Plus, c),
+            new_space,
             c,
         ))
 }
