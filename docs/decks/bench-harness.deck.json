@@ -1,0 +1,50 @@
+{
+  "title": "Medir la velocidad sin el spike",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #33 benchmarks", "title": "La velocidad se sigue midiendo cuando el spike desaparece", "lede": "Las pruebas de velocidad del spike pasan a la app: un comando por escenario, un archivo con los números y una tabla con cada medición.", "note": "Plan de #33: conservar las medidas y borrar spike/."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un benchmark es una medición que se puede repetir", "lede": "Por ejemplo: cuánto tarda en verse una tecla. Si se mide igual cada vez, se nota cuándo algo se vuelve más lento."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Las medidas viven en código que se va a borrar", "items": [
+      {"title": "El spike es desechable", "text": "spike/ fuera del workspace, con su propio Cargo.lock.", "tone": "warn"},
+      {"title": "Sin formato fijo", "text": "Cada escenario imprime su JSON a su manera.", "tone": "warn"},
+      {"title": "Sin historial", "text": "Los números solo están en el ADR 0003.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Un comando, un archivo, una fila", "items": [
+      {"title": "Eliges un escenario", "text": "cargo run --release -p aval-desktop --example bench -- key-to-paint"},
+      {"title": "Abre una ventana real", "text": "Una terminal de aval core; pulsa teclas o la inunda de texto."},
+      {"title": "Escribe el resultado", "text": "target/bench/<escenario>.json con p50, p95, p99 y máximo.", "tone": "good"},
+      {"title": "Se apunta", "text": "Una fila en docs/bench.md con fecha, commit y máquina."}
+    ]},
+    {"layout": "groups", "eyebrow": "Qué se mide", "title": "Tres escenarios ahora, dos esperando", "items": [
+      {"title": "Ya", "text": "Tecla hasta que se pinta, yes durante 10 s, arrancar hasta el primer frame.", "chips": ["key-to-paint", "flood", "launch"], "tone": "good"},
+      {"title": "Esperan", "text": "Salen con error y nombran su issue.", "chips": ["palette-500 · #8", "diff-2000 · #6"], "tone": "muted"}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Qué se mueve, qué se queda y por qué."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Lo puro en la app, lo visual en el ejemplo", "items": [
+      {"title": "Estadística", "text": "src/bench: percentiles, frames perdidos, el informe JSON.", "tone": "good"},
+      {"title": "Escenarios", "text": "src/bench: nombres válidos y los que esperan a otra issue."},
+      {"title": "Arnés", "text": "examples/bench: la vista de terminal del spike, movida con git mv."},
+      {"title": "Cliente de core", "text": "El de #31: run, send, kill y subscribe."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["La vista del spike va al ejemplo", "Tiene colores sueltos; el producto no los admite antes de #9", "Meterla en features/terminal"],
+      ["Mover con git mv", "La revisión ve el cambio, no 1500 líneas nuevas", "Reescribir la vista"],
+      ["Usar el cliente de #31", "Ya existe; el del spike era provisional", "Portar spike/src/client.rs"],
+      ["launch arranca el proceso 10 veces", "Cada muestra es un arranque real", "Medir dentro de un solo proceso"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se comprueba", "title": "Cuándo está terminado", "items": [
+      {"title": "JSON completo", "text": "Cada escenario escribe todos los campos fijos."},
+      {"title": "Los que esperan fallan claro", "text": "Salen con error y nombran #8 o #6."},
+      {"title": "spike/ desaparece", "text": "Y cargo build --workspace sigue pasando."},
+      {"title": "Objetivo de tecla", "text": "p95 por debajo de 16 ms, como fija el ADR 0003 (por medir)."}
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Seis pasos, un PR", "items": [
+      {"title": "Plan y deck", "text": "Este documento.", "tone": "good"},
+      {"title": "Estadística con tests", "text": "Primero el test de p50, p95, p99 y máximo."},
+      {"title": "Nombres de escenario", "text": "Con los dos que esperan."},
+      {"title": "Portar el arnés y borrar spike/", "text": "Con el cliente de #31."},
+      {"title": "Medir y apuntar", "text": "En el Mac, en release, en docs/bench.md."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, los percentiles", "lede": "El primer test calcula p50, p95, p99 y máximo sobre una lista fija. Sin verificar: que la ventana sea la activa durante la medición."}
+  ]
+}
