@@ -10,8 +10,9 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement, KeyDownEvent,
-    MouseButton, Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
+    App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement,
+    KeyDownEvent, MouseButton, Render, Role, SharedString, Subscription, Window, div, prelude::*,
+    px,
 };
 
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
@@ -23,7 +24,10 @@ use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::app_life::dialogs as guard_dialogs;
 use crate::features::app_life::guard::{Done, Guard, Pending};
-use aval_desktop_core::app_life::{self, Close, Quit, Summary, close_pane};
+use aval_desktop_core::app_life::{
+    self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
+    reopen_plan, resolve_folder,
+};
 use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
 use aval_desktop_core::dialogs::Request;
 
@@ -308,6 +312,11 @@ pub struct FrameView {
     now: u64,
     /// Quit and close-pane protection (#37).
     guard: Guard,
+    /// The panes closed this run, the last on top.
+    closed: ClosedStack,
+    /// The agent named by the notice on screen, and which notice it is.
+    notice: Option<String>,
+    notice_id: u64,
 }
 
 impl FrameView {
@@ -330,6 +339,9 @@ impl FrameView {
             decisions: Queue::default(),
             now: 0,
             guard: Guard::default(),
+            closed: ClosedStack::default(),
+            notice: None,
+            notice_id: 0,
         }
     }
 
@@ -408,7 +420,25 @@ impl FrameView {
                 if let Some(stop) = &self.guard.stopper {
                     stop(&terminals);
                 }
+                let closed = terminals.first().and_then(|t| self.closed_of(t));
+                if let Some(closed) = closed {
+                    self.show_notice(closed.name.clone(), cx);
+                    self.closed.push(closed);
+                }
                 Done::Stopped
+            }
+            (Some(Pending::Folder { closed }), "retry") => {
+                self.host.close(window, cx);
+                self.open_closed(closed, window, cx);
+                cx.notify();
+                return Done::Reopened;
+            }
+            (Some(Pending::Folder { closed }), "new") => {
+                let cwd = self.workspace_folder(&closed.workspace);
+                self.host.close(window, cx);
+                self.open_closed(Closed { cwd, ..closed }, window, cx);
+                cx.notify();
+                return Done::Reopened;
             }
             _ => Done::Nothing,
         };
@@ -417,6 +447,92 @@ impl FrameView {
             cx.notify();
         }
         done
+    }
+
+    /// A pane closed this run can come back.
+    pub fn can_reopen(&self) -> bool {
+        self.closed.can_reopen()
+    }
+
+    /// The title of the notice on screen, if any.
+    pub fn notice(&self) -> Option<String> {
+        let agent = self.notice.as_deref()?;
+        Some(t_with("app_life.closed.title", &[("agent", agent)]))
+    }
+
+    /// Brings the last closed pane back.
+    pub fn reopen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.notice = None;
+        if let Some(closed) = self.closed.pop() {
+            self.open_closed(closed, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Opens `closed` where it was, or asks when its folder is gone. Only
+    /// agents come back this way, so a missing folder is always the card.
+    fn open_closed(&mut self, closed: Closed, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = self.workspace_folder(&closed.workspace);
+        let exists = |path: &str| self.guard.folder_exists(path);
+        match resolve_folder(&closed.cwd, &workspace, Kind::Agent, exists) {
+            Folder::Here(_) => self.run_plan(&closed),
+            Folder::Card { path } | Folder::Fallback { cwd: path } => {
+                self.guard.pending = Some(Pending::Folder { closed });
+                let request = guard_dialogs::folder_request(OPENER);
+                self.show_dialog(request, guard_dialogs::folder(&path), window, cx);
+            }
+        }
+    }
+
+    fn run_plan(&self, closed: &Closed) {
+        if let Some(run) = &self.guard.runner {
+            run(&reopen_plan(closed, false));
+        }
+    }
+
+    /// A folder of workspace `id` that exists: the first pane's that does.
+    fn workspace_folder(&self, id: &str) -> String {
+        let space = self.ws.tree.workspaces.iter().find(|w| w.id == id);
+        let panes = space.into_iter().flat_map(|w| &w.tabs);
+        let mut cwds = panes.flat_map(|t| t.panes.values()).map(|t| &t.cwd);
+        cwds.find(|cwd| self.guard.folder_exists(cwd))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// What closing terminal `id` leaves to reopen it.
+    fn closed_of(&self, id: &str) -> Option<Closed> {
+        self.ws.tree.workspaces.iter().find_map(|space| {
+            space.tabs.iter().find_map(|tab| {
+                let terminal = tab.panes.values().find(|t| t.id == id)?;
+                Some(Closed {
+                    name: program(terminal),
+                    tab: tab.id.clone(),
+                    workspace: space.id.clone(),
+                    command: terminal.command.clone(),
+                    cwd: terminal.cwd.clone(),
+                })
+            })
+        })
+    }
+
+    /// Shows the "closed" notice for six seconds.
+    fn show_notice(&mut self, agent: String, cx: &mut Context<Self>) {
+        self.notice = Some(agent);
+        self.notice_id += 1;
+        let id = self.notice_id;
+        cx.spawn(async move |this, cx| {
+            let wait = std::time::Duration::from_secs(CLOSED_NOTICE_SECS);
+            cx.background_executor().timer(wait).await;
+            this.update(cx, |view, cx| {
+                if view.notice_id == id {
+                    view.notice = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// The window's focus handle, made on first use.
@@ -527,6 +643,7 @@ impl FrameView {
                 DialogEvent::Activate(id) => match this.dialog_activate(id, window, cx) {
                     Done::Quit => cx.quit(),
                     Done::Stopped => tracing::info!("stopped; the pane close waits for aval 0.7"),
+                    Done::Reopened => {}
                     Done::Nothing => tracing::info!("dialog button {id} has no handler yet"),
                 },
             }
@@ -587,6 +704,7 @@ impl FrameView {
     fn keys_context(&self) -> KeysContext {
         KeysContext {
             agent_in_pane: false,
+            can_reopen: self.closed.can_reopen(),
         }
     }
 
@@ -621,6 +739,7 @@ impl FrameView {
                     cx.quit()
                 }
             }
+            "pane.reopen" => self.reopen(window, cx),
             "pane.close" => {
                 let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
                 let focused = panes.find(|p| p.focused).map(|p| p.id.clone());
@@ -845,6 +964,12 @@ impl Render for FrameView {
                 .unwrap_or_default();
             island(&self.keys.leader, &self.keys_context(), &lead, c)
         });
+        let toast = self.notice().map(|title| {
+            let chord = self.keys.keymap.chord_of("pane.reopen");
+            let keys = chord.map(|k| k.glyphs(self.keys.keymap.mac));
+            let reopen = cx.listener(|this, _, window, cx| this.reopen(window, cx));
+            toast(title, keys.unwrap_or_default(), c, reopen)
+        });
         div()
             .relative()
             .size_full()
@@ -887,7 +1012,58 @@ impl Render for FrameView {
             .children(island)
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
+            .children(toast)
     }
+}
+
+/// The notice after a pane closes: what happened, that it is kept, and how to undo it.
+fn toast(
+    title: String,
+    keys: String,
+    c: &'static Colors,
+    reopen: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    div()
+        .absolute()
+        .bottom(px(24.))
+        .w_full()
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .p(px(12.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(c.border)
+                .bg(c.raised)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                        .child(div().text_color(c.muted).child(t("app_life.closed.saved"))),
+                )
+                .child(
+                    div()
+                        .id("reopen")
+                        .role(Role::Button)
+                        .aria_label(SharedString::from(t("app_life.closed.reopen")))
+                        .h(px(28.))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(12.))
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(c.border)
+                        .on_click(reopen)
+                        .child(t("app_life.closed.reopen"))
+                        .child(div().text_color(c.muted).child(keys)),
+                ),
+        )
 }
 
 fn column(

@@ -1,9 +1,9 @@
 //! The quit guard's copy and its core calls (#37).
 
-use aval_desktop::features::app_life::calls::{running, stop};
-use aval_desktop::features::app_life::dialogs::{close_pane, quit};
+use aval_desktop::features::app_life::calls::{reopen, running, stop};
+use aval_desktop::features::app_life::dialogs::{close_pane, folder, quit};
 use aval_desktop::features::dialogs::view::Safety;
-use aval_desktop_core::app_life::{AgentState, Summary};
+use aval_desktop_core::app_life::{AgentState, Reopen, Summary};
 use aval_desktop_core::workspace::State;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 
@@ -92,4 +92,39 @@ fn stop_kills_each_terminal_with_its_helpers() {
     let core = FakeCore::serve(dir.path(), vec![Script::parse("stop", &calls).unwrap()]).unwrap();
     stop(core.socket(), &["t1".into(), "t5".into()]).unwrap();
     core.finish().unwrap();
+}
+
+#[test]
+fn reopen_runs_the_command_in_its_workspace_and_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let calls = format!(
+        "{HELLO}{}",
+        r#"
+{"recv": {"id": "@run", "method": "run", "params": {"command": ["claude"], "cwd": "/work", "workspace": "aval"}}}
+{"send": {"id": "@run", "result": {"id": "t9"}}}
+"#
+    );
+    let core = FakeCore::serve(dir.path(), vec![Script::parse("run", &calls).unwrap()]).unwrap();
+    let plan = Reopen::Terminal {
+        workspace: "aval".into(),
+        command: vec!["claude".into()],
+        cwd: "/work".into(),
+    };
+    reopen(core.socket(), &plan).unwrap();
+    core.finish().unwrap();
+}
+
+#[test]
+fn the_folder_card_says_what_is_missing_and_offers_three_ways_out() {
+    let c = folder("/work/api");
+    assert_eq!(c.title, "No se encuentra la carpeta");
+    assert_eq!(c.does, ["/work/api"]);
+    assert_eq!(
+        c.labels,
+        [
+            "Cerrar pestaña",
+            "Nueva conversación en el espacio de trabajo",
+            "Reintentar"
+        ]
+    );
 }

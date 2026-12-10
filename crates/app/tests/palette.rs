@@ -43,6 +43,7 @@ mod cases {
             &Keymap::load("", true),
             &Context {
                 agent_in_pane: false,
+                can_reopen: false,
             },
         );
         let events: Events = Rc::default();

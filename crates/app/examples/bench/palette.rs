@@ -49,6 +49,7 @@ const LIMIT_MS: f64 = 16.0;
 fn entries() -> Vec<Entry> {
     let base = Keys::default().entries(&KeysContext {
         agent_in_pane: true,
+        can_reopen: false,
     });
     (0..ACTIONS)
         .map(|i| {

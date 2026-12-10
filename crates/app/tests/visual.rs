@@ -399,6 +399,7 @@ mod capture {
                     // The board's seven rows, all enabled (the real gates would grey some).
                     let mut entries = Keys::default().entries(&KeysContext {
                         agent_in_pane: true,
+                        can_reopen: false,
                     });
                     entries.retain(|e| BOARD_ROWS.contains(&e.id));
                     for entry in &mut entries {
@@ -425,6 +426,7 @@ mod capture {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let ctx = KeysContext {
                 agent_in_pane: true,
+                can_reopen: false,
             };
             let mut leader = Leader::default();
             leader.open();
