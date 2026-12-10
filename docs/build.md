@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -508,6 +508,16 @@ and compares it with the board PNG.
   on 10.2-10.4% of the top edges, a window drawn 8 px down on 10-31%, and a
   window without the banner on 10.3% of the edges and 13.7% of the card; all fail.
   The scrim is the `scrim` token at the board's 45% alpha, in both themes.
+- **DecisionQueue board** (2026-12-10, #36, the pending docked card, 464x228
+  at (289, 475), dark and light, shot alone). The card differs on 8.87% dark
+  and 8.96% light, all of it text edges (rows align to the pixel; Metal draws
+  thinner, narrower glyphs), so the case uses 9%, not 1.5%. The board's
+  countdown ring and "4:32" are masked: the PTY MVP shows the age instead. The
+  board's focus ring on "No permitir" is not drawn (the answers are off until
+  aval#412). The card 8 px to the right differs on 14.21% and fails. The
+  receipt, stale and "Reconectando…" states have no static board view (the
+  receipt exists only after a click; the others are undrawn), so only model
+  and window tests cover them.
 
 ## Dependencies
 
