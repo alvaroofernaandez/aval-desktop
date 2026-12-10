@@ -74,4 +74,22 @@ PR 3 `feat/brand-marks` (base PR 2)
 
 ## Result
 
-(filled in at the end)
+Three chained branches, nothing pushed:
+
+- `feat/brand-fonts` (7264aad): Inter 4.1 and JetBrains Mono 2.304 embedded and
+  loaded at startup; `tests/fonts.rs` checks the SHA-256 against `SOURCES.md`.
+  The load test lives in `tests/visual.rs` (`fonts::load_registers_both_families`),
+  not `tests/fonts.rs`: it needs the Mac platform on the main thread.
+- `feat/brand-icon-logo` (eed3e82): 5 icon and 4 logo masters extracted from the
+  boards; `tests/icon.rs` compares them with the board SVGs.
+- `feat/brand-marks`: `src/brand.rs` (19 marks, colour kept at 3:1 on the panel
+  or ink), `brands/*.svg`, the `mark()` element, `brand::Assets` registered in
+  `main`, and `brand::{dark,light}` visual cases over the 38 board views.
+  The macOS wordmark gets its own 5% limit (`docs/build.md`, Brand board).
+
+Runs on macOS, 2026-12-10: `cargo test --workspace` 149 passed, 0 failed,
+0 ignored (visual 17 passed, 0 skipped); clippy `-D warnings` clean;
+`scripts/check-docs.sh` exit 0.
+
+Deviation for the owner: the logo animation and `motion.logo_animation` are not
+built here; they land with onboarding/About, against #35's acceptance criterion.

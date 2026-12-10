@@ -8,6 +8,9 @@ use image::{GenericImageView, Rgba, RgbaImage};
 pub const CHANNEL_TOLERANCE: u8 = 24;
 /// Calibrated on the Led board (2026-12-10): edges over 16 were 1.52%, over 24 none.
 pub const MAX_DIFF_RATIO: f64 = 0.015;
+/// Calibrated on the Brand board (2026-12-10): the macOS wordmark is letters about 5 px high,
+/// and Chrome and Metal antialias them differently on 4.32% of the page; a 1 px shift gives more.
+pub const WORDMARK_DIFF_RATIO: f64 = 0.05;
 
 /// A rectangle in pixels: x, y, width, height.
 pub type Crop = (u32, u32, u32, u32);
@@ -61,7 +64,7 @@ pub fn compare(reference: &RgbaImage, actual: &RgbaImage) -> Result<Diff, String
     })
 }
 
-/// Compares `actual` with `<refs>/<board>/<view>.png`; on a failure writes the diff and the app image under `<out>/<board>/`.
+/// Compares `actual` with `<refs>/<board>/<view>.png` and fails above `limit`; on a failure writes the diff and the app image under `<out>/<board>/`.
 pub fn check(
     refs: &Path,
     out: &Path,
@@ -69,6 +72,7 @@ pub fn check(
     view: &str,
     actual: &RgbaImage,
     crop: Option<Crop>,
+    limit: f64,
 ) -> Result<Outcome, String> {
     let path = refs.join(board).join(format!("{view}.png"));
     if !path.is_file() {
@@ -85,7 +89,7 @@ pub fn check(
         None => image.clone(),
     };
     let diff = compare(&cut(&reference), &cut(actual))?;
-    if diff.passes() {
+    if diff.ratio() <= limit {
         return Ok(Outcome::Pass);
     }
     let dir = out.join(board);
@@ -103,7 +107,7 @@ pub fn check(
     Err(format!(
         "{board}/{view}: {:.2}% of pixels differ (limit {:.1}%); diff {}, app {}",
         diff.ratio() * 100.0,
-        MAX_DIFF_RATIO * 100.0,
+        limit * 100.0,
         diff_path.display(),
         app_path.display()
     ))
@@ -116,6 +120,17 @@ pub fn assert_matches_board(
     actual: &RgbaImage,
     crop: Option<Crop>,
 ) -> Outcome {
+    assert_matches_board_within(board, view, actual, crop, MAX_DIFF_RATIO)
+}
+
+/// `assert_matches_board` with its own ratio limit, for a view whose limit is calibrated apart.
+pub fn assert_matches_board_within(
+    board: &str,
+    view: &str,
+    actual: &RgbaImage,
+    crop: Option<Crop>,
+    limit: f64,
+) -> Outcome {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let refs = root.join("design/out");
     match check(
@@ -125,6 +140,7 @@ pub fn assert_matches_board(
         view,
         actual,
         crop,
+        limit,
     ) {
         Ok(outcome) => outcome,
         Err(failure) => panic!("{failure}"),

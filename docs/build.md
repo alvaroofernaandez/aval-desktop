@@ -378,9 +378,14 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led` before the
-  tests. unverified: text edges; the first screen with text rechecks both
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand` before
+  the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
+- **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
+  37 views pass under 1.5%. The macOS wordmark is letters about 5 px high, and
+  their antialiased edges differ on 4.32% of the page, so it alone gets
+  `WORDMARK_DIFF_RATIO` = 5%. Moving it down 1 px differs on 10.94% and fails;
+  drawing Claude in ink instead of its colour differs on 3.61% and fails.
 
 ## Dependencies
 
