@@ -46,5 +46,7 @@ pub fn line(
         .when(focus.is_focused(window), |d| {
             d.child(div().w(px(1.)).h(px(14.)).flex_none().bg(c.fg))
         })
-        .when(empty, |d| d.text_color(c.muted).child(placeholder.to_string()))
+        .when(empty, |d| {
+            d.text_color(c.muted).child(placeholder.to_string())
+        })
 }

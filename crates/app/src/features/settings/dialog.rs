@@ -10,6 +10,8 @@ use gpui::{
 };
 
 use super::controls::{self, MONO, Pick};
+use super::field;
+use super::search::search;
 use super::sections::{Control, Row, Section, rows};
 use super::store::Store;
 use crate::assets::Icon;
@@ -31,6 +33,8 @@ pub struct SettingsDialog {
     section: Section,
     store: Store,
     focus: FocusHandle,
+    query: String,
+    search_focus: FocusHandle,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsDialog {}
@@ -52,11 +56,18 @@ impl SettingsDialog {
         cx.notify();
     }
 
+    /// What is typed in the search field.
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
     pub fn new(section: Section, store: Store, cx: &mut Context<Self>) -> Self {
         SettingsDialog {
             section,
             store,
             focus: cx.focus_handle(),
+            query: String::new(),
+            search_focus: cx.focus_handle(),
         }
     }
 }
@@ -87,20 +98,30 @@ impl Render for SettingsDialog {
             .text_color(c.fg)
             .font_family("Inter")
             .text_size(px(13.))
-            .child(header(c, cx))
+            .child(header(&self.query, &self.search_focus, window, c, cx))
             .child(
                 div()
                     .flex_1()
                     .min_h_0()
                     .flex()
                     .child(nav(self.section, c, cx))
-                    .child(content(self.section, &settings, c, palette.is_light(), cx)),
+                    .child(if self.query.trim().is_empty() {
+                        content(self.section, &settings, c, palette.is_light(), cx)
+                    } else {
+                        results(&self.query, &settings, c, palette.is_light(), cx)
+                    }),
             )
             .child(footer(c))
     }
 }
 
-fn header(c: &Colors, cx: &mut Context<SettingsDialog>) -> Div {
+fn header(
+    query: &str,
+    search_focus: &FocusHandle,
+    window: &Window,
+    c: &Colors,
+    cx: &mut Context<SettingsDialog>,
+) -> Div {
     div()
         .h(px(52.))
         .flex_none()
@@ -138,13 +159,29 @@ fn header(c: &Colors, cx: &mut Context<SettingsDialog>) -> Div {
                 .border_color(c.border)
                 .bg(c.panel)
                 .text_color(c.muted)
+                .on_click(
+                    cx.listener(|dialog, _, window, cx| window.focus(&dialog.search_focus, cx)),
+                )
                 .child(Icon::Search.view(14.).text_color(c.muted))
                 // A text field pads its text 2 px, as the board's input does.
                 .child(
-                    div()
-                        .pl(px(2.))
-                        .text_size(px(12.))
-                        .child(t("settings.search")),
+                    field::line(
+                        "search-field",
+                        query,
+                        &t("settings.search"),
+                        search_focus,
+                        window,
+                        c,
+                    )
+                    .pl(px(2.))
+                    .text_size(px(12.))
+                    .on_key_down(cx.listener(
+                        |dialog, event: &KeyDownEvent, _, cx| {
+                            if field::edit(&mut dialog.query, &event.keystroke) {
+                                cx.notify();
+                            }
+                        },
+                    )),
                 ),
         )
         .child(
@@ -247,6 +284,47 @@ fn content(
                     .map(|r| row(r, c, light, cx)),
             ),
         )
+}
+
+/// The rows the search finds, under their section's title, or the empty state.
+fn results(
+    query: &str,
+    settings: &Settings,
+    c: &Colors,
+    light: bool,
+    cx: &mut Context<SettingsDialog>,
+) -> Div {
+    let found = search(query, settings);
+    let body = div()
+        .flex_1()
+        .min_w_0()
+        .px(px(24.))
+        .py(px(20.))
+        .flex()
+        .flex_col()
+        .gap(px(16.));
+    if found.is_empty() {
+        return body.child(
+            div()
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .text_color(c.muted)
+                .child(t("settings.search.empty")),
+        );
+    }
+    body.children(found.into_iter().map(|(section, rows)| {
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(section.title()),
+            )
+            .children(rows.into_iter().map(|r| row(r, c, light, cx)))
+    }))
 }
 
 fn row(row: Row, c: &Colors, light: bool, cx: &mut Context<SettingsDialog>) -> Div {

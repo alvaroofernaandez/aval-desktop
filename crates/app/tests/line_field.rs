@@ -22,7 +22,10 @@ fn typing_appends_and_backspace_removes_one_character() {
         assert!(edit(&mut text, &typed(c)));
     }
     assert_eq!(text, "tamañ");
-    assert!(edit(&mut text, &key("backspace", None, Modifiers::default())));
+    assert!(edit(
+        &mut text,
+        &key("backspace", None, Modifiers::default())
+    ));
     assert_eq!(text, "tama");
 }
 
@@ -35,8 +38,14 @@ fn shortcuts_and_keys_without_a_character_change_nothing() {
     };
     assert!(!edit(&mut text, &key("a", Some("a"), command)));
     assert!(!edit(&mut text, &key("escape", None, Modifiers::default())));
-    assert!(!edit(&mut text, &key("enter", Some("\n"), Modifiers::default())));
+    assert!(!edit(
+        &mut text,
+        &key("enter", Some("\n"), Modifiers::default())
+    ));
     assert_eq!(text, "aval");
     let mut empty = String::new();
-    assert!(!edit(&mut empty, &key("backspace", None, Modifiers::default())));
+    assert!(!edit(
+        &mut empty,
+        &key("backspace", None, Modifiers::default())
+    ));
 }

@@ -429,6 +429,37 @@ fn settings_click_saves_and_esc_dismisses() -> Outcome {
     Outcome::Pass
 }
 
+/// A click on the search box and typing fill the query; Backspace takes one character off.
+#[cfg(target_os = "macos")]
+fn settings_typing_searches() -> Outcome {
+    use aval_desktop::features::settings::sections::Section;
+    use aval_desktop_core::settings::Settings;
+    use gpui::{point, px};
+
+    let dir = tempfile::tempdir().unwrap();
+    let scene = capture::SettingsScene::new(
+        Section::Appearance,
+        Settings::default(),
+        &dir.path().join("desktop.toml"),
+    );
+    let (mut cx, window) = capture::open(960, 720, scene);
+    let dialog = window
+        .read_with(&cx, |scene, _| scene.dialog.clone().unwrap())
+        .unwrap();
+    // The search box of the Settings board's header.
+    cx.simulate_click(window.into(), point(px(780.), px(26.)), Default::default());
+    cx.simulate_input(window.into(), "tamanoo");
+    cx.simulate_keystrokes(window.into(), "backspace");
+    let query = cx.update(|cx| dialog.read(cx).query().to_string());
+    assert_eq!(query, "tamano");
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn settings_typing_searches() -> Outcome {
+    macos_only()
+}
+
 #[cfg(not(target_os = "macos"))]
 fn settings_click_saves_and_esc_dismisses() -> Outcome {
     macos_only()
@@ -591,6 +622,7 @@ const CASES: &[Case] = &[
         "settings::click_saves_and_esc_dismisses",
         settings_click_saves_and_esc_dismisses,
     ),
+    ("settings::typing_searches", settings_typing_searches),
 ];
 
 fn main() {
