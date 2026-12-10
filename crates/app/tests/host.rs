@@ -184,6 +184,8 @@ mod cases {
             kind: None,
             msg: None,
             tool: None,
+            why: None,
+            risk: None,
             since,
         }
     }
