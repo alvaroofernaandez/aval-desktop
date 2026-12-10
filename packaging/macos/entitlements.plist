@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Hardened runtime. The app starts `aval` and shells as child processes
+	     and compiles Metal shaders at startup (ADR 0003); it loads no
+	     unsigned library, so no library-validation exception is asked for. -->
+</dict>
+</plist>
