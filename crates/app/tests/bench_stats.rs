@@ -1,0 +1,70 @@
+use std::time::{Duration, Instant};
+
+use aval_desktop::bench::stats::{Report, frame_gaps, percentile};
+use aval_desktop::bench::{Scenario, parse};
+use serde_json::json;
+
+#[test]
+fn percentiles_are_nearest_rank_over_a_fixed_list() {
+    let xs: Vec<f64> = (1..=100).map(f64::from).collect();
+    assert_eq!(percentile(&xs, 50.0), Some(50.0));
+    assert_eq!(percentile(&xs, 95.0), Some(95.0));
+    assert_eq!(percentile(&xs, 99.0), Some(99.0));
+    assert_eq!(percentile(&xs, 100.0), Some(100.0));
+    assert_eq!(percentile(&[3.0, 1.0, 2.0], 50.0), Some(2.0));
+    assert_eq!(percentile(&[], 50.0), None);
+}
+
+#[test]
+fn a_gap_over_two_60_hz_frames_is_a_dropped_frame() {
+    let t = Instant::now();
+    let at = [0, 16, 33, 80, 96].map(|ms| t + Duration::from_millis(ms));
+    let (gaps, dropped) = frame_gaps(&at);
+    assert_eq!(gaps.len(), 4);
+    assert_eq!(dropped, 1);
+}
+
+#[test]
+fn the_report_has_every_fixed_field() {
+    let report = Report::new("flood", "ms", &[4.0, 1.0, 3.0, 2.0])
+        .with_meta(
+            "abc1234",
+            "2026-12-10T12:00:00Z",
+            "Mac16,1, Apple M4, macOS 26.5.1",
+        )
+        .with_extra(json!({"fps": 60.0}));
+    assert_eq!(
+        serde_json::to_value(&report).unwrap(),
+        json!({
+            "scenario": "flood",
+            "commit": "abc1234",
+            "date": "2026-12-10T12:00:00Z",
+            "machine": "Mac16,1, Apple M4, macOS 26.5.1",
+            "unit": "ms",
+            "samples": 4,
+            "p50": 2.0,
+            "p95": 4.0,
+            "p99": 4.0,
+            "max": 4.0,
+            "extra": {"fps": 60.0},
+        })
+    );
+}
+
+#[test]
+fn scenarios_that_exist_parse() {
+    assert_eq!(parse("key-to-paint"), Ok(Scenario::KeyToPaint));
+    assert_eq!(parse("flood"), Ok(Scenario::Flood));
+    assert_eq!(parse("launch"), Ok(Scenario::Launch));
+    assert_eq!(Scenario::KeyToPaint.name(), "key-to-paint");
+}
+
+#[test]
+fn waiting_scenarios_name_their_issue_and_unknown_ones_list_the_rest() {
+    assert!(parse("palette-500").unwrap_err().contains("#8"));
+    assert!(parse("diff-2000").unwrap_err().contains("#6"));
+    let usage = parse("nope").unwrap_err();
+    for name in ["key-to-paint", "flood", "launch"] {
+        assert!(usage.contains(name), "{usage}");
+    }
+}
