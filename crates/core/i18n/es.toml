@@ -106,11 +106,35 @@
 "core.state.unreachable.hint" = "Tus paneles siguen como estaban. Se reintenta en {seconds} s."
 "core.state.retry_now" = "Reintentar ahora"
 "core.state.details" = "Ver detalles"
-"core.state.mismatch" = "aval necesita actualizarse"
-"core.state.mismatch.chip" = "aval está desactualizado"
+"core.state.mismatch.chip" = "aval necesita actualizarse"
+"core.state.mismatch.title" = "aval está desactualizado"
 "core.state.mismatch.hint" = "Tus paneles siguen como estaban. Actualiza aval y la app se reconectará sola."
 "core.state.copy_command" = "Copiar el comando"
 "core.state.update" = "Actualizar aval"
+
+# Title bar (design/canvas/TitleBar.dc.html)
+"titlebar.tabs" = "Pestañas"
+"titlebar.new_tab" = "Nueva pestaña"
+"titlebar.layout" = "Distribución"
+"titlebar.bell" = "Avisos, {n} sin leer"
+"titlebar.palette" = "Paleta de comandos"
+"titlebar.palette.kbd" = "⌘K"
+"titlebar.right_panel" = "Mostrar u ocultar el panel derecho"
+"titlebar.decisions" = "{n} por decidir"
+"titlebar.decisions.label" = "{n} por decidir, pulsa ⌘J"
+"titlebar.space" = "Espacio {name}, un agente te espera"
+# Undrawn (issue #4): new copy, not on a board. The button is disabled before G1.
+"titlebar.unavailable" = "Disponible con aval 0.7"
+
+# Sidebar (design/canvas/Sidebar.dc.html)
+"sidebar.title" = "Espacios"
+"sidebar.new_space" = "Nuevo espacio"
+"sidebar.agent_waits" = "Un agente te espera"
+"sidebar.panes" = "{n} paneles"
+"sidebar.waits" = "1 te espera"
+"sidebar.progress" = "{a} de {b}"
+"sidebar.tabs" = "{n} pestañas"
+"sidebar.tab" = "1 pestaña"
 
 # Core error codes (docs/core-contract.md section 5). New copy, not drawn.
 "core.error.version" = "aval necesita actualizarse"

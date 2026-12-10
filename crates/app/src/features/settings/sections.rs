@@ -115,7 +115,7 @@ pub fn status(state: &LinkState) -> String {
             "core.state.reconnecting",
             &[("seconds", &retry_in.as_secs().to_string())],
         ),
-        LinkState::Mismatch => t("core.state.mismatch.chip"),
+        LinkState::Mismatch => t("core.state.mismatch.title"),
         LinkState::Unresponsive => t("core.state.unreachable"),
     }
 }

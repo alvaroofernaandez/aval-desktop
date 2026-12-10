@@ -6,7 +6,7 @@ use gpui::{AssetSource, SharedString, Styled, Svg, px, svg};
 
 use crate::brand::Brand;
 
-/// Lucide icons from the Settings board, drawn in the element's text colour.
+/// Lucide icons from the boards, drawn in the element's text colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
     Gear,
@@ -20,10 +20,20 @@ pub enum Icon {
     GlassWater,
     Plug,
     Check,
+    SquareTerminal,
+    Bot,
+    FilePlus,
+    Plus,
+    Columns2,
+    Command,
+    PanelRight,
+    ChevronDown,
+    ChevronRight,
+    Presentation,
 }
 
 /// In `Icon` order: file name and bytes.
-const ICONS: [(&str, &[u8]); 11] = [
+const ICONS: [(&str, &[u8]); 21] = [
     ("gear", include_bytes!("../assets/ui/gear.svg")),
     ("search", include_bytes!("../assets/ui/search.svg")),
     ("x", include_bytes!("../assets/ui/x.svg")),
@@ -38,10 +48,35 @@ const ICONS: [(&str, &[u8]); 11] = [
     ),
     ("plug", include_bytes!("../assets/ui/plug.svg")),
     ("check", include_bytes!("../assets/ui/check.svg")),
+    (
+        "square-terminal",
+        include_bytes!("../assets/ui/square-terminal.svg"),
+    ),
+    ("bot", include_bytes!("../assets/ui/bot.svg")),
+    ("file-plus", include_bytes!("../assets/ui/file-plus.svg")),
+    ("plus", include_bytes!("../assets/ui/plus.svg")),
+    ("columns-2", include_bytes!("../assets/ui/columns-2.svg")),
+    ("command", include_bytes!("../assets/ui/command.svg")),
+    (
+        "panel-right",
+        include_bytes!("../assets/ui/panel-right.svg"),
+    ),
+    (
+        "chevron-down",
+        include_bytes!("../assets/ui/chevron-down.svg"),
+    ),
+    (
+        "chevron-right",
+        include_bytes!("../assets/ui/chevron-right.svg"),
+    ),
+    (
+        "presentation",
+        include_bytes!("../assets/ui/presentation.svg"),
+    ),
 ];
 
 impl Icon {
-    pub const ALL: [Icon; 11] = [
+    pub const ALL: [Icon; 21] = [
         Icon::Gear,
         Icon::Search,
         Icon::X,
@@ -53,6 +88,16 @@ impl Icon {
         Icon::GlassWater,
         Icon::Plug,
         Icon::Check,
+        Icon::SquareTerminal,
+        Icon::Bot,
+        Icon::FilePlus,
+        Icon::Plus,
+        Icon::Columns2,
+        Icon::Command,
+        Icon::PanelRight,
+        Icon::ChevronDown,
+        Icon::ChevronRight,
+        Icon::Presentation,
     ];
 
     pub fn path(self) -> SharedString {

@@ -219,6 +219,26 @@ mod capture {
         cx.capture_screenshot(window.into()).unwrap()
     }
 
+    /// A `width` x `height` view shot in windows `tile_h` high and stitched. The
+    /// macOS CI runner clips a window past ~645 px, so `tile_h` stays under 360;
+    /// `make_view(top)` returns the view offset up by `top` px.
+    pub fn shoot_tiled<V: Render>(
+        width: u32,
+        height: u32,
+        tile_h: u32,
+        make_view: impl Fn(f32) -> V,
+    ) -> RgbaImage {
+        assert!(tile_h <= 360, "tiles over 360 px high risk clipping");
+        let mut image = RgbaImage::new(width, height);
+        for top in (0..height).step_by(tile_h as usize) {
+            let h = tile_h.min(height - top);
+            let tile = shoot_view(width, h, make_view(top as f32));
+            assert_eq!(tile.dimensions(), (width, h), "the screen clipped the tile");
+            image::imageops::replace(&mut image, &tile, 0, i64::from(top));
+        }
+        image
+    }
+
     /// `view` laid out in an off-screen window of `width` x `height` px, fonts loaded.
     pub fn open<V: Render>(
         width: u32,
@@ -354,21 +374,15 @@ fn settings_dark() -> Outcome {
     let failures: Vec<String> = support::scenes::scenes()
         .into_iter()
         .filter_map(|(view, section, settings)| {
-            // A macOS runner's screen clips a window past ~645 px: shoot two halves.
-            let mut actual = image::RgbaImage::new(1280, 820);
-            for top in [0, 360] {
-                let dir = tempfile::tempdir().unwrap();
-                let path = dir.path().join("desktop.toml");
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("desktop.toml");
+            let dialog = capture::shoot_tiled(960, 720, 360, |top| {
                 let mut scene = capture::SettingsScene::new(section, settings.clone(), &path);
-                scene.top = top as f32;
-                let half = capture::shoot_view(960, 360, scene);
-                assert_eq!(
-                    half.dimensions(),
-                    (960, 360),
-                    "the screen clipped the window"
-                );
-                image::imageops::replace(&mut actual, &half, 160, 50 + top);
-            }
+                scene.top = top;
+                scene
+            });
+            let mut actual = image::RgbaImage::new(1280, 820);
+            image::imageops::replace(&mut actual, &dialog, 160, 50);
             catch_unwind(AssertUnwindSafe(|| {
                 assert_matches_board("Settings", view, &actual, Some((160, 50, 960, 720)))
             }))

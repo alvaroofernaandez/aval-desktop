@@ -1,4 +1,4 @@
-//! The UI icons in `assets/ui/` are the Settings board's inline Lucide icons.
+//! The UI icons in `assets/ui/` are the boards' inline Lucide icons.
 
 use std::fs;
 use std::path::PathBuf;
@@ -7,27 +7,39 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// Each icon's file name and a path start unique to it on the board.
-const ICONS: [(&str, &str); 11] = [
-    ("gear", "M9.671 4.136"),
-    ("search", "m21 21-4.34-4.34"),
-    ("x", "M18 6 6 18"),
-    ("sun", "M12 2v2"),
-    ("keyboard", "M10 8h.01"),
-    ("languages", "m5 8 6 6"),
-    ("sparkle", "M11.017 2.814"),
-    ("bell", "M10.268 21"),
-    ("glass-water", "M5.116 4.104"),
-    ("plug", "M12 22v-5"),
-    ("check", "M20 6 9 17l-5-5"),
+/// Each icon's file name, the board that draws it and a path start unique to
+/// it on that board.
+const ICONS: [(&str, &str, &str); 21] = [
+    ("gear", "Settings", "M9.671 4.136"),
+    ("search", "Settings", "m21 21-4.34-4.34"),
+    ("x", "Settings", "M18 6 6 18"),
+    ("sun", "Settings", "M12 2v2"),
+    ("keyboard", "Settings", "M10 8h.01"),
+    ("languages", "Settings", "m5 8 6 6"),
+    ("sparkle", "Settings", "M11.017 2.814"),
+    ("bell", "Settings", "M10.268 21"),
+    ("glass-water", "Settings", "M5.116 4.104"),
+    ("plug", "Settings", "M12 22v-5"),
+    ("check", "Settings", "M20 6 9 17l-5-5"),
+    ("square-terminal", "TitleBar", "m7 11 2-2-2-2"),
+    ("bot", "TitleBar", "M12 8V4H8"),
+    ("file-plus", "TitleBar", "M6 22a2 2 0 0 1-2-2V4"),
+    ("plus", "TitleBar", "M5 12h14"),
+    ("columns-2", "TitleBar", "M12 3v18"),
+    ("command", "TitleBar", "M15 6v12a3 3"),
+    ("panel-right", "TitleBar", "M15 3v18"),
+    ("chevron-down", "Sidebar", "m6 9 6 6 6-6"),
+    ("chevron-right", "Sidebar", "m9 18 6-6-6-6"),
+    ("presentation", "Sidebar", "M2 3h20"),
 ];
 
 /// The children of the board's `<svg>` holding `marker`, whitespace-normalised.
-fn board_icon(marker: &str) -> String {
-    let board = fs::read_to_string(root().join("../../design/canvas/Settings.dc.html")).unwrap();
+fn board_icon(board: &str, marker: &str) -> String {
+    let board =
+        fs::read_to_string(root().join(format!("../../design/canvas/{board}.dc.html"))).unwrap();
     let at = board
         .find(marker)
-        .unwrap_or_else(|| panic!("{marker} not on the board"));
+        .unwrap_or_else(|| panic!("{marker} not on the {board} board"));
     let open = board[..at].rfind("<svg").unwrap();
     let body_start = open + board[open..].find('>').unwrap() + 1;
     let end = at + board[at..].find("</svg>").unwrap();
@@ -40,7 +52,7 @@ fn normalise(s: &str) -> String {
 
 #[test]
 fn every_ui_icon_equals_the_board() {
-    for (name, marker) in ICONS {
+    for (name, board, marker) in ICONS {
         let file = root().join(format!("assets/ui/{name}.svg"));
         let svg = fs::read_to_string(&file).unwrap_or_else(|_| panic!("{name}.svg missing"));
         let open_end = svg.find('>').unwrap();
@@ -56,6 +68,6 @@ fn every_ui_icon_equals_the_board() {
             assert!(open.contains(attr), "{name}: no {attr}");
         }
         let body = normalise(&svg[open_end + 1..svg.rfind("</svg>").unwrap()]);
-        assert_eq!(body, board_icon(marker), "{name}");
+        assert_eq!(body, board_icon(board, marker), "{name}");
     }
 }
