@@ -82,6 +82,34 @@ fn a_new_ls_clears_the_mark() {
 }
 
 #[test]
+fn first_tab_of_a_space() {
+    use aval_desktop_core::workspace::{Node, Space, Tab};
+    let tab = |id: &str| Tab {
+        id: id.into(),
+        name: id.into(),
+        layout: Node::Pane {
+            pane: format!("{id}.p"),
+        },
+        panes: Default::default(),
+    };
+    let space = |id: &str, tabs| Space {
+        id: id.into(),
+        name: id.into(),
+        tabs,
+    };
+    let tree = Tree {
+        workspaces: vec![
+            space("a", vec![tab("a1"), tab("a2")]),
+            space("empty", vec![]),
+        ],
+        stale: false,
+    };
+    assert_eq!(tree.first_tab("a"), Some("a1"));
+    assert_eq!(tree.first_tab("empty"), None);
+    assert_eq!(tree.first_tab("nope"), None);
+}
+
+#[test]
 fn a_tab_in_an_unknown_workspace_marks_the_tree_stale() {
     let mut tree = Tree::from_ls(&[]);
     tree.apply(&change(

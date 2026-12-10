@@ -69,6 +69,18 @@ impl Token {
     }
 }
 
+/// The OS's reduce-motion setting: macOS' accessibility display option; other
+/// systems have none this app reads, so false.
+#[cfg(target_os = "macos")]
+pub fn os_reduce_motion() -> bool {
+    objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn os_reduce_motion() -> bool {
+    false
+}
+
 /// Whether motion is reduced: `motion.reduce` decides, `system` follows the OS.
 pub fn should_reduce(setting: ReduceMotion, os: bool) -> bool {
     match setting {
