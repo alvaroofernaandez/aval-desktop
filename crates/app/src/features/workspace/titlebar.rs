@@ -5,8 +5,8 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, FontWeight, Hsla, IntoElement, Render, Role, SharedString, Stateful, Window, div,
-    prelude::*, px,
+    Context, Div, EventEmitter, FontWeight, Hsla, IntoElement, Render, Role, SharedString,
+    Stateful, Window, div, prelude::*, px,
 };
 
 use crate::assets::Icon;
@@ -105,6 +105,14 @@ impl TitleBarModel {
 /// The TitleBar board's decisions pill border: the warn colour at 40%.
 const PILL_BORDER_ALPHA: f32 = 0.4;
 
+/// What the title bar asks of the window.
+pub enum TitleBarEvent {
+    /// The decisions pill was clicked.
+    Decisions,
+}
+
+impl EventEmitter<TitleBarEvent> for TitleBarView {}
+
 /// The title bar, 36 px high, as the TitleBar board draws it.
 pub struct TitleBarView {
     pub model: TitleBarModel,
@@ -113,7 +121,7 @@ pub struct TitleBarView {
 }
 
 impl Render for TitleBarView {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
         let m = &self.model;
         div()
@@ -142,7 +150,10 @@ impl Render for TitleBarView {
             .child(tabs(&m.tabs, m.active, &m.new_tab, c))
             .child(div().flex_1())
             .children(m.chip.as_ref().map(|chip| core_chip(chip, c)))
-            .when(m.decisions > 0, |d| d.child(pill(m.decisions, c)))
+            .when(m.decisions > 0, |d| {
+                let open = cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::Decisions));
+                d.child(pill(m.decisions, c).on_click(open))
+            })
             .child(icon_button(
                 "layout",
                 t("titlebar.layout"),
@@ -328,7 +339,7 @@ fn core_chip((glyph, tone, text): &Chip, c: &Colors) -> impl IntoElement {
         .child(label(text.clone()))
 }
 
-fn pill(n: u32, c: &Colors) -> impl IntoElement {
+fn pill(n: u32, c: &Colors) -> Stateful<Div> {
     let n = n.to_string();
     div()
         .id("decisions")

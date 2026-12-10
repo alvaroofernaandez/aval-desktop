@@ -1,3 +1,4 @@
+pub mod decisions;
 pub mod dialogs;
 pub mod keys;
 pub mod settings;
