@@ -220,10 +220,10 @@ mod capture {
     use super::support::dialogs::{anatomy, anatomy_request};
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
+    use aval_desktop::features::dialogs::view::DialogView;
     use aval_desktop::features::keys::island::island_of;
     use aval_desktop::features::keys::palette::PaletteView;
     use aval_desktop::features::keys::state::Keys;
-    use aval_desktop::features::dialogs::view::DialogView;
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
     use aval_desktop::features::settings::store::Store;
