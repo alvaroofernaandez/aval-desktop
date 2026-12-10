@@ -4,6 +4,8 @@ pub mod convert;
 
 pub mod link;
 
+pub mod titlebar;
+
 use std::path::PathBuf;
 
 use aval_desktop_protocol::link::SocketCore;
