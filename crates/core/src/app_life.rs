@@ -115,6 +115,12 @@ pub enum Close {
     Ask(Request),
 }
 
+/// The close dialog's request, for when core says the pane's terminal has
+/// helpers running. The primary is `stop`.
+pub fn ask_close_pane(opener: &str) -> Request {
+    confirm("close-pane", "stop", opener)
+}
+
 /// An idle agent, or no agent, closes without asking. The primary is `stop`
 /// (core `kill`).
 pub fn close_pane(agent: Option<AgentState>, opener: &str) -> Close {

@@ -17,10 +17,12 @@ use gpui::{
 
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
+mod actions;
+
 use super::link::Workspace;
 use super::panes;
 use super::sidebar::{Pick, SidebarModel, SidebarView, space_name};
-use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
+use super::titlebar::{self, Control, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::app_life::dialogs as guard_dialogs;
 use crate::features::app_life::feed;
@@ -165,6 +167,9 @@ pub struct FrameModel {
     pub columns: Vec<Column>,
     /// Core's layout of the tab shown; none before G1, when `columns` draws.
     pub layout: Option<Layout>,
+    /// The space and tab shown: where a new tab goes.
+    pub space: Option<String>,
+    pub tab: Option<String>,
     pub banner: Option<Banner>,
 }
 
@@ -265,7 +270,7 @@ impl FrameModel {
             .map_or((None, 0), |(s, i)| (Some(s), i));
         let tabs = space.map_or(&[][..], |s| &s.tabs[..]);
         let tab = tabs.get(index);
-        let titlebar = TitleBarModel::new(
+        let mut titlebar = TitleBarModel::new(
             &ws.link,
             titlebar::Space {
                 name: space.map(space_name).unwrap_or_default(),
@@ -280,6 +285,18 @@ impl FrameModel {
                 .collect(),
             index,
         );
+        let mut sidebar = SidebarModel::new(
+            &ws.tree,
+            &ws.link,
+            tab.map(|t| t.id.as_str()),
+            &BTreeSet::new(),
+            &HashMap::new(),
+        );
+        // Only core's model can make a tab or a space (G1).
+        if ws.tree.model {
+            titlebar.new_tab = Control::available();
+            sidebar.new_space = Control::available();
+        }
         let mut panes: Vec<PaneBox> = tab
             .map(|t| {
                 t.panes
@@ -314,15 +331,11 @@ impl FrameModel {
         };
         FrameModel {
             titlebar,
-            sidebar: SidebarModel::new(
-                &ws.tree,
-                &ws.link,
-                tab.map(|t| t.id.as_str()),
-                &BTreeSet::new(),
-                &HashMap::new(),
-            ),
+            sidebar,
             columns,
             layout,
+            space: space.map(|s| s.id.clone()),
+            tab: tab.map(|t| t.id.clone()),
             banner: banner(&ws.link),
         }
     }
@@ -519,8 +532,12 @@ impl FrameView {
         let Some(terminal) = terminal else {
             return true;
         };
+        let pane = pane.to_string();
         let asked = self.probe_core(window, cx, move |view, found, window, cx| {
-            view.settle_close(&terminal, found, window, cx);
+            // With core's model, clearing the close is a `pane.close` call.
+            if view.settle_close(&terminal, found, window, cx) && view.ws.tree.model {
+                view.close_pane(&pane, false, window, cx);
+            }
         });
         asked == Probing::NotWired
     }
@@ -554,13 +571,26 @@ impl FrameView {
                 let name = self
                     .program_of(terminal)
                     .unwrap_or_else(|| terminal.to_string());
-                self.guard.pending = Some(Pending::ClosePane {
-                    terminals: vec![terminal.to_string()],
+                let pane = self.pane_of(terminal).filter(|_| self.ws.tree.model);
+                self.guard.pending = Some(match pane {
+                    Some(pane) => Pending::ClosePaneTree {
+                        pane,
+                        terminal: terminal.to_string(),
+                    },
+                    None => Pending::ClosePane {
+                        terminals: vec![terminal.to_string()],
+                    },
                 });
                 self.show_dialog(request, guard_dialogs::close_pane(&name), window, cx);
                 false
             }
         }
+    }
+
+    /// The box of the tab shown that holds `terminal`.
+    fn pane_of(&self, terminal: &str) -> Option<String> {
+        let mut boxes = self.model.columns.iter().flat_map(|c| &c.panes);
+        boxes.find(|p| p.terminal == terminal).map(|p| p.id.clone())
     }
 
     /// The program terminal `id` runs, as the board names panes.
@@ -590,6 +620,14 @@ impl FrameView {
                     self.show_notice(closed.name.clone(), cx);
                     self.closed.push(closed);
                 }
+                Done::Stopped
+            }
+            (Some(Pending::ClosePaneTree { pane, terminal }), "stop") => {
+                if let Some(closed) = self.closed_of(&terminal) {
+                    self.show_notice(closed.name.clone(), cx);
+                    self.closed.push(closed);
+                }
+                self.close_pane(&pane, true, window, cx);
                 Done::Stopped
             }
             (Some(Pending::Folder { closed }), "retry") => {
@@ -925,7 +963,7 @@ impl FrameView {
                 }
                 DialogEvent::Activate(id) => match this.dialog_activate(id, window, cx) {
                     Done::Quit => cx.quit(),
-                    Done::Stopped => tracing::info!("stopped; the pane close waits for aval 0.7"),
+                    Done::Stopped => tracing::info!("stopped"),
                     Done::Restart => cx.restart(),
                     Done::Reopened => {}
                     Done::Nothing => tracing::info!("dialog button {id} has no handler yet"),
@@ -1000,6 +1038,7 @@ impl FrameView {
         KeysContext {
             agent_in_pane: false,
             can_reopen: self.closed.can_reopen(),
+            model: self.ws.tree.model,
         }
     }
 
@@ -1026,6 +1065,11 @@ impl FrameView {
         }
     }
 
+    /// Runs action `id` as a key or the palette would.
+    pub fn act(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.run(id, window, cx)
+    }
+
     /// Runs action `id`. Actions without a handler yet are logged; the registry
     /// gates them off in the palette and the leader.
     fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
@@ -1046,12 +1090,15 @@ impl FrameView {
                 self.sounds = self.agents_open.then(sounds::on_disk);
             }
             "agent.stop" => self.ask_stop(),
-            "tab.new" => tracing::info!("tab.new has no handler yet"),
+            _ if self.model_action(id, window, cx) => {}
             "pane.close" => {
                 let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
                 let focused = panes.find(|p| p.focused).map(|p| p.id.clone());
-                if let Some(pane) = focused {
-                    self.guard_close(&pane, window, cx);
+                if let Some(pane) = focused
+                    && self.guard_close(&pane, window, cx)
+                    && self.ws.tree.model
+                {
+                    self.close_pane(&pane, false, window, cx);
                 }
             }
             _ => match terminal_bytes(id) {
@@ -1182,13 +1229,17 @@ impl FrameView {
 
     /// A click on a sidebar row shows that tab, or that space's first one, and
     /// focuses its pane like a click on the pane does.
-    fn pick(&mut self, pick: &Pick, cx: &mut Context<Self>) {
+    fn pick(&mut self, pick: &Pick, window: &mut Window, cx: &mut Context<Self>) {
         let picked = match pick {
             Pick::Tab(id) => {
                 self.selection.pick_tab(id);
                 true
             }
             Pick::Space(id) => self.selection.pick_space(&self.ws.tree, id),
+            Pick::NewSpace => {
+                self.run("space.new", window, cx);
+                false
+            }
         };
         if picked {
             self.focus_pending = true;
@@ -1369,6 +1420,7 @@ impl Render for FrameView {
                     |this, _, ev: &TitleBarEvent, window, cx| match ev {
                         TitleBarEvent::Decisions => this.show_queue(window, cx),
                         TitleBarEvent::Update => this.update_clicked(window, cx),
+                        TitleBarEvent::NewTab => this.run("tab.new", window, cx),
                         TitleBarEvent::RightPanel => this.run("agent.list", window, cx),
                     },
                 )
@@ -1384,8 +1436,10 @@ impl Render for FrameView {
                     model: model.sidebar.clone(),
                     theme,
                 });
-                cx.subscribe(&sidebar, |this, _, pick: &Pick, cx| this.pick(pick, cx))
-                    .detach();
+                cx.subscribe_in(&sidebar, window, |this, _, pick: &Pick, window, cx| {
+                    this.pick(pick, window, cx)
+                })
+                .detach();
                 self.sidebar = Some(sidebar.clone());
                 sidebar
             }

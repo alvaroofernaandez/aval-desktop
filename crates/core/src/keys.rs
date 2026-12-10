@@ -46,8 +46,8 @@ pub enum Gate {
     Agent,
     /// A pane closed this run (#37).
     Reopen,
-    /// A core method that waits for aval 0.7 (aval#409 G1).
-    Core07,
+    /// The tree came from core's `model` (G1): core splits, closes and moves.
+    Model,
     /// A feature of another issue that is not built yet.
     Pending,
 }
@@ -68,7 +68,8 @@ impl Action {
             Gate::Open => true,
             Gate::Agent => ctx.agent_in_pane,
             Gate::Reopen => ctx.can_reopen,
-            Gate::Core07 | Gate::Pending => false,
+            Gate::Model => ctx.model,
+            Gate::Pending => false,
         }
     }
 }
@@ -78,6 +79,8 @@ pub struct Context {
     pub agent_in_pane: bool,
     /// A pane closed this run can come back (#37).
     pub can_reopen: bool,
+    /// The tree came from core's `model` (G1): it can split, close and the like.
+    pub model: bool,
 }
 
 const fn a(
@@ -97,27 +100,27 @@ const fn a(
 }
 
 use Category::{Agents, Git, Panes, Review, Settings};
-use Gate::{Agent, Core07, Open, Pending, Reopen};
+use Gate::{Agent, Model, Open, Pending, Reopen};
 
 /// The single list of actions: the palette, the leader and the file share it.
 /// The order is the order of the leader cells and of the palette.
 pub const ACTIONS: &[Action] = &[
-    a("pane.split_right", Panes, Some("cmd-d"), Some("v"), Core07),
+    a("pane.split_right", Panes, Some("cmd-d"), Some("v"), Model),
     a(
         "pane.split_down",
         Panes,
         Some("cmd-shift-d"),
         Some("s"),
-        Core07,
+        Model,
     ),
-    a("pane.close", Panes, Some("cmd-w"), Some("x"), Core07),
+    a("pane.close", Panes, Some("cmd-w"), Some("x"), Model),
     a("pane.reopen", Panes, Some("cmd-alt-t"), None, Reopen),
     a(
         "pane.zoom",
         Panes,
         Some("cmd-shift-enter"),
         Some("z"),
-        Core07,
+        Pending,
     ),
     a(
         "pane.go_left",
@@ -140,34 +143,56 @@ pub const ACTIONS: &[Action] = &[
         Panes,
         Some("cmd-alt-shift-left"),
         None,
-        Core07,
+        Model,
     ),
     a(
         "pane.swap_right",
         Panes,
         Some("cmd-alt-shift-right"),
         None,
-        Core07,
+        Model,
     ),
-    a(
-        "pane.swap_up",
-        Panes,
-        Some("cmd-alt-shift-up"),
-        None,
-        Core07,
-    ),
+    a("pane.swap_up", Panes, Some("cmd-alt-shift-up"), None, Model),
     a(
         "pane.swap_down",
         Panes,
         Some("cmd-alt-shift-down"),
         None,
-        Core07,
+        Model,
     ),
-    a("tab.new", Panes, Some("cmd-t"), Some("t"), Core07),
-    a("tab.close", Panes, Some("cmd-shift-w"), None, Core07),
+    a(
+        "pane.resize_left",
+        Panes,
+        Some("cmd-ctrl-shift-left"),
+        None,
+        Model,
+    ),
+    a(
+        "pane.resize_right",
+        Panes,
+        Some("cmd-ctrl-shift-right"),
+        None,
+        Model,
+    ),
+    a(
+        "pane.resize_up",
+        Panes,
+        Some("cmd-ctrl-shift-up"),
+        None,
+        Model,
+    ),
+    a(
+        "pane.resize_down",
+        Panes,
+        Some("cmd-ctrl-shift-down"),
+        None,
+        Model,
+    ),
+    a("tab.new", Panes, Some("cmd-t"), Some("t"), Model),
+    a("tab.close", Panes, Some("cmd-shift-w"), None, Model),
     a("tab.next", Panes, Some("ctrl-tab"), None, Pending),
     a("tab.prev", Panes, Some("ctrl-shift-tab"), None, Pending),
-    a("tab.rename", Panes, Some("f2"), None, Core07),
+    a("tab.rename", Panes, Some("f2"), None, Pending),
     a("tab.select_1", Panes, Some("cmd-1"), None, Pending),
     a("tab.select_2", Panes, Some("cmd-2"), None, Pending),
     a("tab.select_3", Panes, Some("cmd-3"), None, Pending),
@@ -177,10 +202,10 @@ pub const ACTIONS: &[Action] = &[
     a("tab.select_7", Panes, Some("cmd-7"), None, Pending),
     a("tab.select_8", Panes, Some("cmd-8"), None, Pending),
     a("tab.select_9", Panes, Some("cmd-9"), None, Pending),
-    a("space.new", Panes, Some("cmd-n"), Some("n"), Core07),
+    a("space.new", Panes, Some("cmd-n"), Some("n"), Model),
     a("space.next", Panes, Some("cmd-alt-]"), None, Pending),
     a("space.prev", Panes, Some("cmd-alt-["), None, Pending),
-    a("space.rename", Panes, Some("shift-f2"), None, Core07),
+    a("space.rename", Panes, Some("shift-f2"), None, Pending),
     a("space.select_1", Panes, Some("ctrl-alt-1"), None, Pending),
     a("space.select_2", Panes, Some("ctrl-alt-2"), None, Pending),
     a("space.select_3", Panes, Some("ctrl-alt-3"), None, Pending),

@@ -7,12 +7,15 @@ mod cases {
     use std::sync::Arc;
 
     use std::cell::RefCell;
+    use std::collections::VecDeque;
     use std::rc::Rc;
+    use std::sync::Mutex;
     use std::time::Duration;
 
     use aval_desktop::features::app_life::calls::Running;
     use aval_desktop::features::app_life::guard::{Done, Found, Guard, blocking};
     use aval_desktop::features::settings::sections::UpdateAction;
+    use aval_desktop::features::workspace::commands::{self, Cmd, Reply};
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
     use aval_desktop_core::app_life::PROBE_SECS;
@@ -20,7 +23,7 @@ mod cases {
     use aval_desktop_core::decisions::Decision;
     use aval_desktop_core::settings::Theme;
     use aval_desktop_core::update::Event as UpdateEvent;
-    use aval_desktop_core::workspace::{Listed, Node, Space, State, Tab, Terminal, Tree};
+    use aval_desktop_core::workspace::{Dir, Listed, Node, Space, State, Tab, Terminal, Tree};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     struct NoAssets;
@@ -888,6 +891,156 @@ mod cases {
         assert!(stopped.borrow().is_empty());
     }
 
+    /// A guard whose core records each call and answers from `replies`, then `Done`.
+    fn calling(replies: Vec<Reply>) -> (Guard, Arc<Mutex<Vec<Cmd>>>) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = sent.clone();
+        let queue = Mutex::new(VecDeque::from(replies));
+        let guard = Guard {
+            caller: Some(commands::blocking(move |cmd| {
+                log.lock().unwrap().push(cmd);
+                queue.lock().unwrap().pop_front().unwrap_or(Reply::Done)
+            })),
+            ..Guard::default()
+        };
+        (guard, sent)
+    }
+
+    fn model_tree() -> Tree {
+        Tree {
+            model: true,
+            ..tree()
+        }
+    }
+
+    /// Opens a window on core's model with `guard`, the first pane focused.
+    fn on_model(
+        guard: Guard,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        let (mut cx, window, frame) = open_with(guard);
+        let ws = Workspace {
+            tree: model_tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        (cx, window, frame)
+    }
+
+    fn act(cx: &mut VisualTestAppContext, window: WindowHandle<FrameView>, id: &'static str) {
+        window
+            .update(cx, |view, window, cx| view.act(id, window, cx))
+            .unwrap();
+        cx.run_until_parked();
+    }
+
+    /// Split, new tab, new space and resize ask core for what they say, from the
+    /// focused pane's folder, and start the terminal where the app restarts it.
+    pub fn the_model_actions_send_their_calls() {
+        let (guard, sent) = calling(vec![]);
+        let (mut cx, window, _) = on_model(guard);
+        act(&mut cx, window, "pane.split_right");
+        act(&mut cx, window, "pane.split_down");
+        act(&mut cx, window, "pane.resize_right");
+        act(&mut cx, window, "tab.new");
+        assert_eq!(
+            *sent.lock().unwrap(),
+            [
+                Cmd::Split {
+                    pane: "main.p0".into(),
+                    dir: Dir::Row,
+                    cwd: "/".into(),
+                    size: None,
+                },
+                Cmd::Split {
+                    pane: "main.p0".into(),
+                    dir: Dir::Column,
+                    cwd: "/".into(),
+                    size: None,
+                },
+                Cmd::Resize {
+                    pane: "main.p0".into(),
+                    dir: Dir::Row,
+                    delta: 50,
+                },
+                Cmd::NewTab {
+                    workspace: "aval".into(),
+                    cwd: "/".into(),
+                    size: None,
+                },
+            ]
+        );
+    }
+
+    /// An older core has no model: the same keys send nothing.
+    pub fn without_the_model_the_actions_send_nothing() {
+        let (guard, sent) = calling(vec![]);
+        let (mut cx, window, _) = open_with(guard);
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        act(&mut cx, window, "pane.split_right");
+        act(&mut cx, window, "tab.new");
+        assert!(sent.lock().unwrap().is_empty());
+    }
+
+    /// `has_children` asks; "stop" retries the close with `children`.
+    pub fn a_close_with_children_asks_then_retries_with_children() {
+        let (guard, sent) = calling(vec![Reply::HasChildren]);
+        let (mut cx, window, frame) = on_model(guard);
+        act(&mut cx, window, "pane.close");
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "asks first");
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("stop", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert_eq!(
+            *sent.lock().unwrap(),
+            [
+                Cmd::Close {
+                    pane: "main.p0".into(),
+                    children: false,
+                },
+                Cmd::Close {
+                    pane: "main.p0".into(),
+                    children: true,
+                },
+            ]
+        );
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+    }
+
+    /// A new space is empty, so it gets its first tab.
+    pub fn a_new_space_gets_its_first_tab() {
+        let (guard, sent) = calling(vec![Reply::Space("w2".into())]);
+        let (mut cx, window, _) = on_model(guard);
+        act(&mut cx, window, "space.new");
+        assert_eq!(
+            *sent.lock().unwrap(),
+            [
+                Cmd::NewSpace {
+                    name: "Espacio 2".into()
+                },
+                Cmd::NewTab {
+                    workspace: "w2".into(),
+                    cwd: "/".into(),
+                    size: None,
+                },
+            ]
+        );
+    }
+
     /// A probe that starts and never answers: a core that hangs.
     fn silent() -> Guard {
         Guard {
@@ -988,7 +1141,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 24] = [
+        let cases: [(&str, fn()); 28] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -1084,6 +1237,22 @@ fn main() {
             (
                 "closing_an_idle_agent_pane_needs_no_dialog",
                 cases::closing_an_idle_agent_pane_needs_no_dialog,
+            ),
+            (
+                "the_model_actions_send_their_calls",
+                cases::the_model_actions_send_their_calls,
+            ),
+            (
+                "without_the_model_the_actions_send_nothing",
+                cases::without_the_model_the_actions_send_nothing,
+            ),
+            (
+                "a_close_with_children_asks_then_retries_with_children",
+                cases::a_close_with_children_asks_then_retries_with_children,
+            ),
+            (
+                "a_new_space_gets_its_first_tab",
+                cases::a_new_space_gets_its_first_tab,
             ),
         ];
         let mut failed = 0;

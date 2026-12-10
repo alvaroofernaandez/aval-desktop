@@ -1,5 +1,7 @@
 //! Core's workspace in the app: the link that keeps the tree (#4).
 
+pub mod commands;
+
 pub mod convert;
 
 pub mod frame;

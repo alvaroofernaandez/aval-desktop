@@ -44,6 +44,7 @@ mod cases {
             &Context {
                 agent_in_pane: false,
                 can_reopen: false,
+                model: false,
             },
         );
         let events: Events = Rc::default();

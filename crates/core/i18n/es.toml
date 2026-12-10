@@ -147,6 +147,7 @@
 
 # Window frame (design/canvas/Workspace.dc.html): a pane's accessible name.
 "frame.pane" = "Terminal: {name}"
+"workspace.default_name" = "Espacio {n}"
 
 # Sidebar (design/canvas/Sidebar.dc.html)
 "sidebar.title" = "Espacios"
@@ -224,6 +225,10 @@
 "keys.action.pane.swap_right" = "Intercambiar con el panel de la derecha"
 "keys.action.pane.swap_up" = "Intercambiar con el panel de arriba"
 "keys.action.pane.swap_down" = "Intercambiar con el panel de abajo"
+"keys.action.pane.resize_left" = "Mover el borde del panel a la izquierda"
+"keys.action.pane.resize_right" = "Mover el borde del panel a la derecha"
+"keys.action.pane.resize_up" = "Mover el borde del panel hacia arriba"
+"keys.action.pane.resize_down" = "Mover el borde del panel hacia abajo"
 "keys.action.tab.new" = "Nueva pestaña"
 "keys.action.tab.close" = "Cerrar pestaña"
 "keys.action.tab.next" = "Pestaña siguiente"

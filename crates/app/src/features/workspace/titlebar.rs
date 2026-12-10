@@ -110,6 +110,13 @@ pub struct Control {
 }
 
 impl Control {
+    pub fn available() -> Self {
+        Control {
+            enabled: true,
+            tip: None,
+        }
+    }
+
     pub fn unavailable() -> Self {
         Control {
             enabled: false,
@@ -158,6 +165,8 @@ pub enum TitleBarEvent {
     Decisions,
     /// The update button was clicked.
     Update,
+    /// The new tab button was clicked.
+    NewTab,
     /// The right panel button was clicked.
     RightPanel,
 }
@@ -198,7 +207,7 @@ impl Render for TitleBarView {
             )
             .child(space(&m.space, c))
             .child(div().w(px(1.)).h(px(16.)).flex_none().bg(c.border))
-            .child(tabs(&m.tabs, m.active, &m.new_tab, c))
+            .child(tabs(&m.tabs, m.active, &m.new_tab, c, cx))
             .child(div().flex_1())
             .children(m.chip.as_ref().map(|chip| core_chip(chip, c)))
             .when(m.decisions > 0, |d| {
@@ -320,7 +329,13 @@ fn space(space: &Space, c: &Colors) -> impl IntoElement {
         })
 }
 
-fn tabs(tabs: &[Tab], active: usize, new_tab: &Control, c: &'static Colors) -> impl IntoElement {
+fn tabs(
+    tabs: &[Tab],
+    active: usize,
+    new_tab: &Control,
+    c: &'static Colors,
+    cx: &mut Context<TitleBarView>,
+) -> impl IntoElement {
     div()
         .id("tabs")
         .role(Role::TabList)
@@ -363,11 +378,16 @@ fn tabs(tabs: &[Tab], active: usize, new_tab: &Control, c: &'static Colors) -> i
                     )
                 })
         }))
-        .child(unavailable(
-            icon_button_sized("new-tab", t("titlebar.new_tab"), Icon::Plus, 14., c),
-            new_tab,
-            c,
-        ))
+        .child(
+            unavailable(
+                icon_button_sized("new-tab", t("titlebar.new_tab"), Icon::Plus, 14., c),
+                new_tab,
+                c,
+            )
+            .when(new_tab.enabled, |b| {
+                b.on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::NewTab)))
+            }),
+        )
 }
 
 fn core_chip((glyph, tone, text): &Chip, c: &Colors) -> impl IntoElement {

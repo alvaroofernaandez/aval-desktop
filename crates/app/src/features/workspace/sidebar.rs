@@ -170,6 +170,8 @@ fn footer(link: &LinkState) -> Footer {
 pub enum Pick {
     Tab(String),
     Space(String),
+    /// The new space button.
+    NewSpace,
 }
 
 /// The sidebar, as the Sidebar board draws it: as big as its parent.
@@ -201,7 +203,7 @@ impl Render for SidebarView {
             .text_color(c.fg)
             .font_family("Inter")
             .text_size(px(13.))
-            .child(header(&m.new_space, c))
+            .child(header(&m.new_space, c, cx))
             .children(m.spaces.iter().enumerate().flat_map(|(i, s)| {
                 // A group is set apart from the one above it unless that one is folded.
                 let apart = i > 0 && !m.spaces[i - 1].collapsed;
@@ -239,7 +241,11 @@ fn small_button(id: &'static str, name: String, icon: Icon, c: &Colors) -> State
         .child(icon.view(10.).text_color(c.muted))
 }
 
-fn header(new_space: &Control, c: &'static Colors) -> impl IntoElement {
+fn header(
+    new_space: &Control,
+    c: &'static Colors,
+    cx: &mut Context<SidebarView>,
+) -> impl IntoElement {
     div()
         .h(px(28.))
         .flex_none()
@@ -254,11 +260,16 @@ fn header(new_space: &Control, c: &'static Colors) -> impl IntoElement {
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c.muted),
         )
-        .child(unavailable(
-            small_button("new-space", t("sidebar.new_space"), Icon::Plus, c),
-            new_space,
-            c,
-        ))
+        .child(
+            unavailable(
+                small_button("new-space", t("sidebar.new_space"), Icon::Plus, c),
+                new_space,
+                c,
+            )
+            .when(new_space.enabled, |b| {
+                b.on_click(cx.listener(|_, _, _, cx| cx.emit(Pick::NewSpace)))
+            }),
+        )
 }
 
 fn space_row(
