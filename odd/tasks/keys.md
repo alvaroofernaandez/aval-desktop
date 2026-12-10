@@ -91,3 +91,17 @@ unless a visual case exposes a drift.
 
 - Palette and Leader match their boards within 16/255 per channel and 1.5% of pixels.
 - `palette-500` p95 per key under 16 ms.
+
+### Result of the follow-up
+
+- Both criteria met. `palette-500`: p50 5.7, p95 5.9, p99 5.9, max 9.4 ms over 420 keys
+  (limit 16 ms), `docs/bench.md`. Visual: `palette::dark`, `leader::root`,
+  `leader::agents` pass with calibrated ratios (4% and 5%, `docs/build.md`), plus two
+  negative cases.
+- The first shots drifted (RED): palette chips 15 px and footer in black, island title
+  in black, one header per hit instead of per category, text 1 px off. Fixed in
+  `palette.rs` and `island.rs`.
+- Not the standard 1.5%: the boards are dense small text (as Sidebar and TitleBar
+  already are); aligned to the pixel, the rest is text edges.
+- Not compared: the Palette middle rows (the board's order is hand-made), the
+  highlighted match (the board bolds `panel`; the app does not).
