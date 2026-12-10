@@ -135,6 +135,7 @@
 "sidebar.progress" = "{a} de {b}"
 "sidebar.tabs" = "{n} pestañas"
 "sidebar.tab" = "1 pestaña"
+"sidebar.connected" = "Conectado a aval"
 
 # Core error codes (docs/core-contract.md section 5). New copy, not drawn.
 "core.error.version" = "aval necesita actualizarse"
