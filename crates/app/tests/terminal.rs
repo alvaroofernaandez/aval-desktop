@@ -2,6 +2,7 @@ use aval_desktop::features::terminal::keys::encode;
 use aval_desktop::features::terminal::pane::Pane;
 use aval_desktop::features::terminal::screen::Size;
 use aval_desktop_protocol::events::Event;
+use aval_desktop_protocol::types::TerminalState;
 use gpui::{Keystroke, Modifiers};
 
 fn pane() -> Pane {
@@ -19,6 +20,13 @@ fn output(seq: u64, data: &[u8]) -> Event {
 fn exited(pane_id: &str, code: Option<i32>) -> Event {
     let code = code.map_or(String::new(), |c| format!(r#","code":{c}"#));
     let json = format!(r#"{{"op":"state","pane":"{pane_id}","state":"exited"{code}}}"#);
+    Event::ModelChanged {
+        change: Box::new(serde_json::from_str(&json).unwrap()),
+    }
+}
+
+fn state(pane_id: &str, state: &str) -> Event {
+    let json = format!(r#"{{"op":"state","pane":"{pane_id}","state":"{state}"}}"#);
     Event::ModelChanged {
         change: Box::new(serde_json::from_str(&json).unwrap()),
     }
@@ -148,6 +156,52 @@ fn an_exit_without_a_code_says_terminado_alone() {
     assert_eq!(pane.exit_line().as_deref(), Some("Terminado"));
 }
 
+#[test]
+fn restoring_shows_the_tail_and_alive_is_a_new_stream() {
+    let mut pane = pane();
+    pane.set_state(TerminalState::Restoring);
+    pane.on(&output(4000, b"junk\nold tail"));
+    assert_eq!(
+        pane.screen.row_text(0),
+        "old tail",
+        "the tail shows while restoring"
+    );
+    assert!(pane.on(&state("t1.pane", "alive")), "the pane repaints");
+    assert_eq!(pane.screen.row_text(0), "", "the pane is cleared");
+    // The new process counts from 0, below the tail's offset: it must not be skipped.
+    pane.on(&output(0, b"fresh"));
+    assert_eq!(pane.screen.row_text(0), "fresh");
+}
+
+#[test]
+fn alive_from_ls_is_a_new_stream_too() {
+    let mut pane = pane();
+    pane.set_state(TerminalState::Restoring);
+    pane.on(&output(4000, b"junk\nold tail"));
+    assert!(pane.set_state(TerminalState::Alive));
+    assert_eq!(pane.screen.row_text(0), "");
+    pane.on(&output(0, b"fresh"));
+    assert_eq!(pane.screen.row_text(0), "fresh");
+}
+
+#[test]
+fn only_restoring_to_alive_clears_and_asks_for_the_size_again() {
+    let mut pane = pane();
+    assert!(
+        !pane.set_state(TerminalState::Alive),
+        "first sight of alive"
+    );
+    pane.on(&output(0, b"keep"));
+    assert!(!pane.on(&state("t1.pane", "alive")), "alive to alive");
+    assert!(!pane.on(&state("t2.pane", "restoring")), "another pane");
+    assert_eq!(pane.screen.row_text(0), "keep");
+    assert!(!pane.take_resend());
+    pane.on(&state("t1.pane", "restoring"));
+    pane.on(&state("t1.pane", "alive"));
+    assert!(pane.take_resend());
+    assert!(!pane.take_resend(), "taken once");
+}
+
 mod wired {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -169,6 +223,17 @@ mod wired {
     const SIZE: Size = Size { cols: 20, rows: 4 };
 
     fn serve(dir: &std::path::Path, requests: &str, events: &str) -> FakeCore {
+        serve_in(dir, "alive", requests, events)
+    }
+
+    /// `state` is what `ls` says about t1 when the pane opens.
+    fn serve_in(dir: &std::path::Path, state: &str, requests: &str, events: &str) -> FakeCore {
+        let ls = format!(
+            r#"
+{{"recv": {{"id": "@ls", "method": "ls"}}}}
+{{"send": {{"id": "@ls", "result": [{{"id": "t1", "command": ["zsh"], "cwd": "/w", "state": "{state}", "exit_code": 0}}]}}}}
+"#
+        );
         let script = |name, body: &str| Script::parse(name, body).unwrap();
         FakeCore::serve(
             dir,
@@ -176,7 +241,7 @@ mod wired {
             // subscribes first, and the script ends by closing the stream.
             vec![
                 script("events", &format!("{HELLO}{SUBSCRIBE}{events}")),
-                script("requests", &format!("{HELLO}{requests}")),
+                script("requests", &format!("{HELLO}{ls}{requests}")),
             ],
         )
         .unwrap()
@@ -194,6 +259,23 @@ mod wired {
         wired.send(b"ls\r".to_vec());
         core.finish().unwrap();
         wired.join();
+    }
+
+    #[test]
+    fn a_pane_opened_while_restoring_starts_over_when_core_says_alive() {
+        let events = r#"
+{"send": {"event": "terminal.output", "terminal": "t1", "data": "b2xkDQo=", "seq": 4000}}
+{"send": {"event": "model.changed", "change": {"op": "state", "pane": "t1.pane", "state": "alive"}}}
+{"send": {"event": "terminal.output", "terminal": "t1", "data": "bmV3", "seq": 0}}
+"#;
+        let dir = tempfile::tempdir().unwrap();
+        let core = serve_in(dir.path(), "restoring", "", events);
+        let mut wired = open(core.socket(), "t1", SIZE, || {}).unwrap();
+        core.finish().unwrap();
+        wired.join();
+        let mut pane = wired.pane.lock().unwrap();
+        assert_eq!(pane.screen.row_text(0), "new");
+        assert!(pane.take_resend());
     }
 
     #[test]
