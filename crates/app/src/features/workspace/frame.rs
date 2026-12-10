@@ -7,10 +7,18 @@ use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::workspace::Terminal;
 use aval_desktop_protocol::link::LinkState;
 
+use aval_desktop_core::settings::Theme;
+use gpui::{
+    Context, Entity, FontWeight, Hsla, IntoElement, Render, Role, SharedString, Window, div,
+    prelude::*, px,
+};
+
 use super::link::Workspace;
-use super::sidebar::SidebarModel;
-use super::titlebar::{self, TitleBarModel, Tone};
+use super::sidebar::{SidebarModel, SidebarView};
+use super::titlebar::{self, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
+use crate::theme::colors::Colors;
+use crate::theme::palette;
 
 /// The workspace core puts a terminal in when `run` names none; never drawn.
 const BG: &str = "bg";
@@ -203,4 +211,222 @@ impl FrameModel {
 fn program(terminal: &Terminal) -> String {
     let program = terminal.command.first().map_or("", String::as_str);
     program.rsplit('/').next().unwrap_or(program).to_string()
+}
+
+/// CoreStates draws the scrim at 45% black over the pane area.
+const SCRIM_ALPHA: f32 = 0.45;
+
+/// The window: title bar, then sidebar and pane boxes, then the banner.
+pub struct FrameView {
+    pub model: FrameModel,
+    /// Pinned by the caller: the window's `appearance.theme` setting.
+    pub theme: Theme,
+    titlebar: Option<Entity<TitleBarView>>,
+    sidebar: Option<Entity<SidebarView>>,
+}
+
+impl FrameView {
+    pub fn new(model: FrameModel, theme: Theme) -> Self {
+        FrameView {
+            model,
+            theme,
+            titlebar: None,
+            sidebar: None,
+        }
+    }
+
+    /// Draws `model` from the next frame on.
+    pub fn set_model(&mut self, model: FrameModel, cx: &mut Context<Self>) {
+        if let Some(bar) = &self.titlebar {
+            bar.update(cx, |v, cx| {
+                v.model = model.titlebar.clone();
+                cx.notify();
+            });
+        }
+        if let Some(side) = &self.sidebar {
+            side.update(cx, |v, cx| {
+                v.model = model.sidebar.clone();
+                cx.notify();
+            });
+        }
+        self.model = model;
+        cx.notify();
+    }
+}
+
+impl Render for FrameView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = palette(self.theme, window.appearance()).colors;
+        let (model, theme) = (&self.model, self.theme);
+        let titlebar = self
+            .titlebar
+            .get_or_insert_with(|| {
+                cx.new(|_| TitleBarView {
+                    model: model.titlebar.clone(),
+                    theme,
+                })
+            })
+            .clone();
+        let sidebar = self
+            .sidebar
+            .get_or_insert_with(|| {
+                cx.new(|_| SidebarView {
+                    model: model.sidebar.clone(),
+                    theme,
+                })
+            })
+            .clone();
+        let mut scrim = Hsla::from(c.scrim);
+        scrim.a = SCRIM_ALPHA;
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(c.win)
+            .text_color(c.fg)
+            .font_family("Inter")
+            .text_size(px(12.))
+            .child(titlebar)
+            .child(
+                div()
+                    .flex_1()
+                    .p(px(6.))
+                    .flex()
+                    .gap(px(6.))
+                    .child(div().w(px(260.)).h_full().flex_none().child(sidebar))
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .h_full()
+                            .flex()
+                            .gap(px(6.))
+                            .children(
+                                model
+                                    .columns
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, col)| column(i, col, c)),
+                            )
+                            .children(model.banner.as_ref().map(|b| {
+                                div()
+                                    .absolute()
+                                    .size_full()
+                                    .rounded(px(12.))
+                                    .bg(scrim)
+                                    .child(banner_card(b, c))
+                            })),
+                    ),
+            )
+    }
+}
+
+fn column(i: usize, col: &Column, c: &'static Colors) -> impl IntoElement {
+    let weight = col.weight as f32;
+    div()
+        .w(px(weight))
+        .flex_basis(px(weight))
+        .flex_grow(weight)
+        .flex_shrink(weight)
+        .h_full()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .children(col.panes.iter().enumerate().map(move |(j, pane)| {
+            div()
+                .id(("pane", i * 100 + j))
+                .role(Role::Group)
+                .aria_label(SharedString::from(pane.label.clone()))
+                .flex_1()
+                .rounded(px(12.))
+                .border_1()
+                .border_color(if pane.focused { c.strong } else { c.border })
+                .bg(c.panel)
+                .overflow_hidden()
+        }))
+}
+
+fn banner_card(b: &Banner, c: &'static Colors) -> impl IntoElement {
+    let tone = match b.tone {
+        Tone::Muted => c.muted,
+        Tone::Warn => c.warn,
+        Tone::Fail => c.fail,
+    };
+    div()
+        .id("core-banner")
+        .role(Role::Status)
+        .aria_label(SharedString::from(b.title.clone()))
+        .aria_description(SharedString::from(b.hint.clone()))
+        .absolute()
+        .top(px(12.))
+        .left(px(12.))
+        .right(px(12.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .py(px(12.))
+        .pl(px(16.))
+        .pr(px(12.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(c.border)
+        .bg(c.raised)
+        .child(
+            div()
+                .w(px(16.))
+                .flex_none()
+                .flex()
+                .justify_center()
+                .text_color(tone)
+                .font_family("JetBrains Mono")
+                .text_size(px(16.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(b.glyph),
+        )
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .line_height(px(18.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(b.title.clone()),
+                )
+                .child(
+                    div()
+                        .line_height(px(16.))
+                        .text_color(c.muted)
+                        .child(b.hint.clone()),
+                ),
+        )
+        .children(
+            b.secondary
+                .as_ref()
+                .map(|s| action("secondary", s, false, c)),
+        )
+        .child(action("primary", &b.primary, true, c))
+}
+
+fn action(id: &'static str, b: &Button, primary: bool, c: &'static Colors) -> impl IntoElement {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(SharedString::from(b.label.clone()))
+        .h(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .px(px(12.))
+        .rounded(px(8.))
+        .when(primary, |d| {
+            d.bg(c.fg)
+                .text_color(c.win)
+                .font_weight(FontWeight::SEMIBOLD)
+        })
+        .when(!primary, |d| d.border_1().border_color(c.border))
+        .child(div().relative().top(px(1.)).child(b.label.clone()))
 }
