@@ -89,6 +89,23 @@ fn an_unknown_tab_falls_back_to_the_first() {
 }
 
 #[test]
+fn a_tree_with_only_bg_shows_its_terminal() {
+    let mut ws = ready();
+    ws.tree.workspaces.retain(|s| s.id == "bg");
+    let m = FrameModel::new(&ws, None, None);
+    assert_eq!(m.titlebar.space.name, "Segundo plano");
+    assert_eq!(ids(&m), [vec!["t9.p0"]]);
+    assert_eq!(m.sidebar.spaces.len(), 1);
+}
+
+#[test]
+fn a_bg_tab_can_be_picked_among_named_spaces() {
+    let m = FrameModel::new(&ready(), Some("t9"), None);
+    assert_eq!(m.titlebar.space.name, "Segundo plano");
+    assert_eq!(ids(&m), [vec!["t9.p0"]]);
+}
+
+#[test]
 fn an_empty_tree_has_no_panes() {
     let m = FrameModel::new(&Workspace::default(), None, None);
     assert!(m.columns.is_empty());
