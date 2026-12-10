@@ -45,6 +45,7 @@ const FRAME_EDGE_RATIO: f64 = 0.01;
 const BANNER_DIFF_RATIO: f64 = 0.03;
 /// Calibrated on the DecisionQueue board (2026-12-10): the card differs on 8.87% dark and 8.96% light, all text edges; see docs/build.md.
 const CARD_DIFF_RATIO: f64 = 0.09;
+const QUEUE_DIFF_RATIO: f64 = 0.04;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -224,6 +225,7 @@ mod capture {
     use super::support::dialogs::{anatomy, anatomy_request};
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
+    use aval_desktop::features::decisions::queue::QueueView;
     use aval_desktop::features::dialogs::view::DialogView;
     use aval_desktop::features::keys::island::island_of;
     use aval_desktop::features::keys::palette::PaletteView;
@@ -461,6 +463,21 @@ mod capture {
         }
     }
 
+    /// The DecisionQueue board's open queue panel on its own.
+    pub struct QueueScene(pub bool, pub Option<Entity<QueueView>>);
+
+    impl Render for QueueScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let theme = if self.0 { Theme::Light } else { Theme::Dark };
+            self.1
+                .get_or_insert_with(|| {
+                    let items = super::support::decisions::queue_items();
+                    cx.new(|cx| QueueView::new(items, 360, "⌘J".into(), theme, cx))
+                })
+                .clone()
+        }
+    }
+
     /// The DecisionQueue board's pending card on the pane's own background.
     pub struct CardScene(pub bool);
 
@@ -618,6 +635,61 @@ fn dialogs_destructive_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn dialogs_destructive_dark() -> Outcome {
+    macos_only()
+}
+
+/// The DecisionQueue board's queue panel, 380x246 at (744, 40) of the 1280x820 sheet.
+#[cfg(target_os = "macos")]
+fn queue_case(light: bool, dx: u32) -> Outcome {
+    let panel = capture::shoot_view(380, 246, capture::QueueScene(light, None));
+    let mut actual = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut actual, &panel, 744 + i64::from(dx), 40);
+    let view = if light { "light" } else { "dark" };
+    // Masked, each a gap the queue panel has not closed: the board's time column reads
+    // "6 min / sin límite" with a chevron (the PTY MVP shows "hace 6 min"), its rows lead
+    // with the pane's logo mark, and its footer adds "Pulsa una para ir a ella".
+    let mut masks: Vec<_> = (0..3).map(|i| (252, 41 + 56 * i, 128, 56)).collect();
+    masks.extend((0..3).map(|i| (8, 41 + 56 * i, 34, 56)));
+    masks.push((200, 210, 180, 36));
+    let region = Region {
+        crop: Some((744, 40, 380, 246)),
+        masks: &masks,
+    };
+    assert_matches_board_in("DecisionQueue", view, &actual, region, QUEUE_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn queue_dark() -> Outcome {
+    queue_case(false, 0)
+}
+
+#[cfg(target_os = "macos")]
+fn queue_light() -> Outcome {
+    queue_case(true, 0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn queue_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn queue_light() -> Outcome {
+    macos_only()
+}
+
+/// The panel 8 px to the right does not pass: the 4% limit hides no anchoring slip.
+#[cfg(target_os = "macos")]
+fn queue_shift_fails() -> Outcome {
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| queue_case(false, 8))).is_err(),
+        "a queue 8 px off matched the board"
+    );
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn queue_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -1468,7 +1540,10 @@ const CASES: &[Case] = &[
     ("dialogs::destructive_dark", dialogs_destructive_dark),
     ("decisions::card-dark", card_dark),
     ("decisions::card-light", card_light),
+    ("decisions::queue-dark", queue_dark),
+    ("decisions::queue-light", queue_light),
     ("decisions::card_shift_fails", card_shift_fails),
+    ("decisions::queue_shift_fails", queue_shift_fails),
     (
         "settings::click_saves_and_esc_dismisses",
         settings_click_saves_and_esc_dismisses,

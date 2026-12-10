@@ -19,3 +19,34 @@ pub fn pending_card() -> CardView {
     queue.open("claude");
     queue.card_view(60).unwrap()
 }
+
+/// The board's three rows, oldest first: a secret, a plan, a permission.
+pub fn queue_items() -> Vec<Decision> {
+    let ask = |pane: &str, agent: &str, kind, msg: &str, since| Decision {
+        pane: pane.into(),
+        agent: agent.into(),
+        kind: Some(kind),
+        msg: Some(msg.into()),
+        tool: None,
+        why: None,
+        risk: None,
+        since,
+    };
+    vec![
+        ask("codex", "codex · web", Kind::Auth, "STRIPE_SECRET_KEY", 0),
+        ask(
+            "docs",
+            "claude · docs",
+            Kind::Question,
+            "El plan cambió desde su deck",
+            300,
+        ),
+        ask(
+            "claude",
+            "claude · api",
+            Kind::Permission,
+            "Borrar datos de Docker sin usar",
+            332,
+        ),
+    ]
+}
