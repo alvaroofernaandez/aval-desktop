@@ -19,10 +19,12 @@ use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 use super::link::Workspace;
 use super::panes;
 use super::sidebar::{Pick, SidebarModel, SidebarView};
-use super::titlebar::{self, TitleBarModel, TitleBarView, Tone};
+use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
+use aval_desktop_core::decisions::{Decision, Queue};
 use aval_desktop_core::dialogs::Request;
 
+use crate::features::decisions::queue::{self, QueueEvent, QueueView};
 use crate::features::dialogs::host::Host;
 use crate::features::dialogs::view::{self as dialog, Content, DialogEvent, DialogView};
 use crate::features::keys::island::island;
@@ -293,6 +295,10 @@ pub struct FrameView {
     focus: Option<FocusHandle>,
     /// The dialog over the scrim, if any (Settings today).
     host: Host,
+    /// The agents blocked now, oldest first.
+    decisions: Queue,
+    /// The clock the decision ages read, in seconds.
+    now: u64,
 }
 
 impl FrameView {
@@ -312,6 +318,8 @@ impl FrameView {
             palette: None,
             focus: None,
             host: Host::default(),
+            decisions: Queue::default(),
+            now: 0,
         }
     }
 
@@ -322,6 +330,59 @@ impl FrameView {
 
     pub fn dialog_open(&self) -> bool {
         self.host.is_open()
+    }
+
+    /// The agents blocked now; the pill counts them and ⌘J walks them.
+    pub fn set_decisions(&mut self, items: Vec<Decision>, now: u64, cx: &mut Context<Self>) {
+        self.now = now;
+        self.decisions.sync(items, now);
+        self.rebuild(cx);
+    }
+
+    /// Opens the decision queue over the scrim.
+    pub fn show_queue(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let binding = self.keys.keymap.chord_of("decisions.next");
+        let binding = binding
+            .map(|c| c.glyphs(self.keys.keymap.mac))
+            .unwrap_or_default();
+        let (items, now, theme) = (self.decisions.items().to_vec(), self.now, self.theme);
+        let queue = cx.new(|cx| QueueView::new(items, now, binding, theme, cx));
+        let focus = queue.read(cx).focus_handle(cx);
+        cx.subscribe_in(&queue, window, |this, _, ev: &QueueEvent, window, cx| {
+            this.host.close(window, cx);
+            if let QueueEvent::Pick(pane) = ev {
+                this.click(pane, cx);
+            }
+            cx.notify();
+        })
+        .detach();
+        let opener = window.focused(cx).unwrap_or_else(|| self.opener_focus(cx));
+        self.host.open(
+            queue.into(),
+            (queue::WIDTH, None),
+            &focus,
+            opener,
+            window,
+            cx,
+        );
+    }
+
+    /// ⌘J: focuses the pane of the decision after the focused pane's own, the oldest when it has none.
+    fn next_decision(&mut self, cx: &mut Context<Self>) {
+        let focused = self
+            .model
+            .columns
+            .iter()
+            .flat_map(|c| &c.panes)
+            .find(|p| p.focused)
+            .map(|p| p.id.clone());
+        let next = self
+            .decisions
+            .next(focused.as_deref())
+            .map(|d| d.pane.clone());
+        if let Some(pane) = next {
+            self.click(&pane, cx);
+        }
     }
 
     /// Hosts a dialog request over the scrim. Its own focus trap keeps the
@@ -427,6 +488,7 @@ impl FrameView {
         match id {
             "leader.open" => self.keys.leader.open(),
             "app.palette" => self.open_palette(window, cx),
+            "decisions.next" => self.next_decision(cx),
             "app.settings" => self.open_settings(window, cx),
             "app.quit" => cx.quit(),
             _ => match terminal_bytes(id) {
@@ -554,7 +616,8 @@ impl FrameView {
         self.show(model, cx);
     }
 
-    fn show(&mut self, model: FrameModel, cx: &mut Context<Self>) {
+    fn show(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
+        model.titlebar.decisions = self.decisions.items().len() as u32;
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
                 v.model = model.titlebar.clone();
@@ -593,15 +656,23 @@ impl Render for FrameView {
             }
         }
         let (model, theme) = (&self.model, self.theme);
-        let titlebar = self
-            .titlebar
-            .get_or_insert_with(|| {
-                cx.new(|_| TitleBarView {
+        let titlebar = match &self.titlebar {
+            Some(titlebar) => titlebar.clone(),
+            None => {
+                let titlebar = cx.new(|_| TitleBarView {
                     model: model.titlebar.clone(),
                     theme,
-                })
-            })
-            .clone();
+                });
+                cx.subscribe_in(
+                    &titlebar,
+                    window,
+                    |this, _, _: &TitleBarEvent, window, cx| this.show_queue(window, cx),
+                )
+                .detach();
+                self.titlebar = Some(titlebar.clone());
+                titlebar
+            }
+        };
         let sidebar = match &self.sidebar {
             Some(sidebar) => sidebar.clone(),
             None => {

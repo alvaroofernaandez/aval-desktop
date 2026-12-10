@@ -235,6 +235,7 @@
 "keys.action.layout.toggle_sidebar" = "Mostrar u ocultar la barra lateral"
 "keys.action.layout.toggle_right" = "Ver panel derecho"
 "keys.action.agent.open" = "Abrir el panel de este agente"
+"keys.action.decisions.next" = "Ir a la siguiente decisión"
 "keys.action.agent.next_waiting" = "Ir al panel del agente que te espera"
 "keys.action.agent.stop" = "Detener al agente de este panel"
 "keys.action.agent.review" = "Revisar los cambios de este agente"
@@ -288,6 +289,9 @@
 
 # Decisions (design/canvas/DecisionQueue.dc.html, #36)
 "decisions.chip" = "{n} por decidir"
+"decisions.title" = "Decisiones pendientes"
+"decisions.count" = "{n} pendientes"
+"decisions.next" = "siguiente"
 "decisions.waiting" = "{agent} te espera"
 "decisions.kind.permission" = "pide permiso"
 "decisions.kind.auth" = "necesita un secreto"

@@ -8,7 +8,9 @@ mod cases {
 
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
+    use aval_desktop_core::decisions::Decision;
     use aval_desktop_core::settings::Theme;
+    use aval_desktop_core::workspace::{Node, Space, State, Tab, Terminal, Tree};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     struct NoAssets;
@@ -143,12 +145,125 @@ mod cases {
             .unwrap();
         assert!(back, "the opener has the focus back");
     }
+
+    /// One space with a `main` tab of three panes: `main.p0`, `main.p1`, `main.p2`.
+    fn tree() -> Tree {
+        let terminal = |n: usize| Terminal {
+            id: format!("main.t{n}"),
+            cwd: "/".into(),
+            command: vec!["zsh".into()],
+            state: State::Alive,
+            exit_code: 0,
+            parent_id: None,
+        };
+        let tab = Tab {
+            id: "main".into(),
+            name: "main".into(),
+            layout: Node::Pane {
+                pane: "main.p0".into(),
+            },
+            panes: (0..3)
+                .map(|n| (format!("main.p{n}"), terminal(n)))
+                .collect(),
+        };
+        Tree {
+            workspaces: vec![Space {
+                id: "aval".into(),
+                name: "aval".into(),
+                tabs: vec![tab],
+            }],
+            stale: false,
+        }
+    }
+
+    /// Decision of the `main` tab's `pane`, blocked since `since` seconds.
+    fn decision(pane: &str, since: u64) -> Decision {
+        Decision {
+            pane: pane.into(),
+            agent: "claude".into(),
+            kind: None,
+            msg: None,
+            tool: None,
+            since,
+        }
+    }
+
+    fn focused_pane(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> String {
+        frame.read_with(cx, |v, _| {
+            let boxes = v.model.columns.iter().flat_map(|c| &c.panes);
+            boxes.filter(|p| p.focused).map(|p| p.id.clone()).collect()
+        })
+    }
+
+    /// Cmd+J focuses the pane of the oldest decision, then the next, and
+    /// wraps; the title-bar pill counts them.
+    pub fn command_j_focuses_the_next_decisions_pane() {
+        let (mut cx, window, frame) = open();
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                // The newest first on purpose: the queue sorts oldest first.
+                let items = vec![decision("main.p2", 20), decision("main.p1", 10)];
+                view.set_decisions(items, 60, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert_eq!(focused_pane(&cx, &frame), "main.p0");
+        assert_eq!(frame.read_with(&cx, |v, _| v.model.titlebar.decisions), 2);
+        for want in ["main.p1", "main.p2", "main.p1"] {
+            cx.simulate_keystrokes(window.into(), "cmd-j");
+            cx.run_until_parked();
+            assert_eq!(focused_pane(&cx, &frame), want);
+        }
+    }
+
+    /// The queue opens over the scrim; Esc closes it; Down then Enter picks
+    /// the second row, the newer decision, and focuses its pane.
+    pub fn the_queue_lists_oldest_first_and_picks_a_pane() {
+        let (mut cx, window, frame) = open();
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                let items = vec![decision("main.p2", 20), decision("main.p1", 10)];
+                view.set_decisions(items, 60, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+                view.show_queue(window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "open");
+        cx.simulate_keystrokes(window.into(), "escape");
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()), "Esc closes");
+        window
+            .update(&mut cx, |view, window, cx| view.show_queue(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        cx.simulate_keystrokes(window.into(), "down enter");
+        cx.run_until_parked();
+        assert!(
+            !frame.read_with(&cx, |v, _| v.dialog_open()),
+            "a pick closes"
+        );
+        assert_eq!(focused_pane(&cx, &frame), "main.p2");
+    }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 2] = [
+        let cases: [(&str, fn()); 4] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -156,6 +271,14 @@ fn main() {
             (
                 "a_dialog_request_is_hosted_and_esc_returns_the_focus",
                 cases::a_dialog_request_is_hosted_and_esc_returns_the_focus,
+            ),
+            (
+                "command_j_focuses_the_next_decisions_pane",
+                cases::command_j_focuses_the_next_decisions_pane,
+            ),
+            (
+                "the_queue_lists_oldest_first_and_picks_a_pane",
+                cases::the_queue_lists_oldest_first_and_picks_a_pane,
             ),
         ];
         let mut failed = 0;
