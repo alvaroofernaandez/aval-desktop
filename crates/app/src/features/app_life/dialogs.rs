@@ -21,6 +21,20 @@ pub fn quit(summary: &Summary) -> Content {
     }
 }
 
+/// The restart-to-update variant of the quit dialog for `version`.
+pub fn restart(summary: &Summary, version: &str) -> Content {
+    Content {
+        icon: Icon::TriangleAlert,
+        title: t("app_life.restart.title"),
+        subtitle: t_with("app_life.restart.body", &[("version", version)]),
+        origin: None,
+        does: quit_lines(summary),
+        data: Vec::new(),
+        safety: Safety::Undoable(t("app_life.restart.safe")),
+        labels: vec![t("app_life.quit.cancel"), t("app_life.restart.confirm")],
+    }
+}
+
 /// Closing the working pane of `agent`.
 pub fn close_pane(agent: &str) -> Content {
     let named = [("agent", agent)];

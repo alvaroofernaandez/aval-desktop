@@ -20,6 +20,8 @@ pub type Exists = Box<dyn Fn(&str) -> bool>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pending {
     Quit,
+    /// Restarting to finish an update.
+    Restart,
     ClosePane {
         terminals: Vec<String>,
     },
@@ -36,6 +38,8 @@ pub enum Done {
     Quit,
     /// The terminals were stopped; the dialog is closed.
     Stopped,
+    /// The user confirmed a restart: the app starts again.
+    Restart,
     /// A closed pane came back.
     Reopened,
     /// Not a button of the guard.
