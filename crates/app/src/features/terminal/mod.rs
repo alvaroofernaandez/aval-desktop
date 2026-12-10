@@ -4,4 +4,5 @@ pub mod keys;
 pub mod paint;
 pub mod pane;
 pub mod screen;
+pub mod view;
 pub mod wire;

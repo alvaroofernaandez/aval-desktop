@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 use aval_desktop_protocol::client::{ClientError, Connection};
+use aval_desktop_protocol::events::Event;
 use aval_desktop_protocol::types::{SendData, Subscribe};
 
 use super::pane::Pane;
@@ -41,12 +42,8 @@ pub fn open(
         let (pane, dirty) = (pane.clone(), dirty.clone());
         thread::spawn(move || {
             for event in events {
-                let Ok(mut pane) = pane.lock() else { return };
-                let changed = pane.on(&event);
-                drop(pane);
-                // Wake the view on the clean to dirty edge only: one repaint per frame.
-                if changed && !dirty.swap(true, Ordering::AcqRel) {
-                    notify();
+                if !apply(&pane, &dirty, &event, &notify) {
+                    return;
                 }
             }
         })
@@ -76,6 +73,20 @@ pub fn open(
     })
 }
 
+/// Applies one event; false when the pane lock is poisoned. Wakes the view on
+/// the clean to dirty edge only: one repaint per frame.
+fn apply(pane: &Mutex<Pane>, dirty: &AtomicBool, event: &Event, notify: &dyn Fn()) -> bool {
+    let Ok(mut pane) = pane.lock() else {
+        return false;
+    };
+    let changed = pane.on(event);
+    drop(pane);
+    if changed && !dirty.swap(true, Ordering::AcqRel) {
+        notify();
+    }
+    true
+}
+
 /// The first chunk plus everything already queued, as one `send`.
 pub fn coalesce(mut first: Vec<u8>, queue: &Receiver<Vec<u8>>) -> Vec<u8> {
     while let Ok(more) = queue.try_recv() {
@@ -85,6 +96,24 @@ pub fn coalesce(mut first: Vec<u8>, queue: &Receiver<Vec<u8>>) -> Vec<u8> {
 }
 
 impl Wired {
+    /// A wire with no threads: typed bytes go to the returned receiver and
+    /// events come through `apply`. For tests of the view.
+    pub fn local(pane: Pane) -> (Wired, Receiver<Vec<u8>>) {
+        let (input, queue) = mpsc::channel();
+        let wired = Wired {
+            pane: Arc::new(Mutex::new(pane)),
+            input,
+            dirty: Arc::new(AtomicBool::new(false)),
+            reader: None,
+        };
+        (wired, queue)
+    }
+
+    /// Applies an event as the reader thread does.
+    pub fn apply(&self, event: &Event, notify: &dyn Fn()) {
+        apply(&self.pane, &self.dirty, event, notify);
+    }
+
     /// Queues typed bytes for the writer thread.
     pub fn send(&self, bytes: Vec<u8>) {
         let _ = self.input.send(bytes);
