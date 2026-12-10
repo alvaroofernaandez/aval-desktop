@@ -14,6 +14,7 @@ pub fn model(link: &LinkState, focused: Option<&str>) -> FrameModel {
     let ws = Workspace {
         link: link.clone(),
         tree: sidebar::tree(),
+        ..Workspace::default()
     };
     let mut model = FrameModel::new(&ws, Some("main"), focused);
     model.titlebar = titlebar::model(link);

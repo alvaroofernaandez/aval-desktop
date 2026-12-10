@@ -244,3 +244,11 @@ fn rfc3339_becomes_epoch_seconds() {
     assert_eq!(epoch("2026-12-10T12:00:00+02:00"), Some(1_796_896_800));
     assert_eq!(epoch("not a time"), None);
 }
+
+#[test]
+fn a_second_offline_mark_keeps_the_first_time() {
+    let mut roster = fixture();
+    roster.set_offline(Some(T0));
+    roster.set_offline(Some(T0 + 600));
+    assert_eq!(roster.groups(T0 + 3600, &name)[0].rows[0].age, "8 min");
+}

@@ -122,7 +122,7 @@ enum Stop {
     },
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Roster {
     entries: Vec<Entry>,
     total_usd: Option<f64>,
@@ -193,9 +193,10 @@ impl Roster {
         Some(t_with("agents.total", &[("amount", &amount)]))
     }
 
-    /// Core went away at `now`, or came back (`None`).
+    /// Core went away at `now`, or came back (`None`). The first time wins
+    /// while it stays away.
     pub fn set_offline(&mut self, now: Option<u64>) {
-        self.offline_at = now;
+        self.offline_at = now.and(self.offline_at.or(now));
     }
 
     /// The non-empty groups with their rows; the longest-waiting row first.

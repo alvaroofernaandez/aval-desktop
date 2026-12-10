@@ -1,3 +1,4 @@
+pub mod agents;
 pub mod app_life;
 pub mod decisions;
 pub mod dialogs;
