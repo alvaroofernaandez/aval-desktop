@@ -1,0 +1,32 @@
+{
+  "title": "Empaquetar aval desktop",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #38 empaquetado", "title": "aval desktop se instala como cualquier app de Mac", "lede": "Un solo script convierte el binario en una app con su icono, y la CI la firma y la publica cuando hay credenciales.", "note": "Plan de #38, un PR."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un bundle es la carpeta que macOS trata como una sola app", "lede": "Dentro van el binario, un archivo de datos (Info.plist) y el icono; el Finder la muestra como un icono."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy solo se puede ejecutar desde cargo", "items": [
+      {"title": "Sin icono ni nombre", "text": "El binario no se parece a una app de Mac.", "tone": "warn"},
+      {"title": "Sin firma", "text": "macOS avisa o bloquea lo que no viene firmado.", "tone": "warn"},
+      {"title": "Sin descarga", "text": "Nadie puede bajarse una versión con su suma de control.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cuatro pasos, siempre en el mismo orden", "items": [
+      {"title": "Compilar", "text": "cargo build --release para arm64."},
+      {"title": "Montar", "text": "Carpeta .app, Info.plist e icono .icns."},
+      {"title": "Firmar", "text": "Con la identidad de Apple si existe; si no, firma ad-hoc."},
+      {"title": "Publicar", "text": "Un tag sube el .tar.gz y SHA256SUMS."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Sin secretos, la CI sigue en verde", "items": [
+      {"title": "Fork sin secretos", "text": "Construye sin firmar y lo dice en el resumen."},
+      {"title": "Ningún secreto en logs", "text": "Solo viven en archivos temporales y un llavero temporal."},
+      {"title": "Sin certificados inventados", "text": "La notarización espera las credenciales del dueño."},
+      {"title": "Linux", "text": "El job linux compila el binario release y lo guarda."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se monta así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["PNG del icono en el repo", "Montar el bundle solo necesita iconutil", "Renderizar SVG en cada CI"],
+      ["Solo arm64", "Es lo que pide el issue", "Binario universal"],
+      ["Firma por variables de entorno", "Sin variables se omite limpio", "Fallar en forks"],
+      ["Id dev.aval.desktop", "El issue no fija ninguno", "Adivinar un dominio"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero el test que falla", "lede": "scripts/tests/bundle_macos.sh, antes de escribir el script."}
+  ]
+}
