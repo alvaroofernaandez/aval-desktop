@@ -471,7 +471,7 @@ fn enter_runs_the_selected_enabled_action_only() {
 }
 
 #[test]
-fn settings_waits_for_its_host() {
+fn settings_opens_in_the_window() {
     let rows = entries(&Keymap::load("", true), &NO_AGENT);
-    assert!(!row(&rows, "app.settings").enabled);
+    assert!(row(&rows, "app.settings").enabled);
 }
