@@ -21,6 +21,9 @@ use super::panes;
 use super::sidebar::{Pick, SidebarModel, SidebarView};
 use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
+use crate::features::app_life::dialogs as guard_dialogs;
+use crate::features::app_life::guard::{Done, Guard, Pending};
+use aval_desktop_core::app_life::{self, Close, Quit, Summary, close_pane};
 use aval_desktop_core::decisions::{Decision, Queue};
 use aval_desktop_core::dialogs::Request;
 
@@ -36,6 +39,9 @@ use crate::features::settings::store::{Store, config_path};
 use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
+
+/// What had the focus when a guard dialog opened (the view restores real focus).
+const OPENER: &str = "frame";
 
 /// The workspace core puts a terminal in when `run` names none; never drawn.
 const BG: &str = "bg";
@@ -299,6 +305,8 @@ pub struct FrameView {
     decisions: Queue,
     /// The clock the decision ages read, in seconds.
     now: u64,
+    /// Quit and close-pane protection (#37).
+    guard: Guard,
 }
 
 impl FrameView {
@@ -320,7 +328,94 @@ impl FrameView {
             host: Host::default(),
             decisions: Queue::default(),
             now: 0,
+            guard: Guard::default(),
         }
+    }
+
+    /// Guards quit and close with `guard`.
+    pub fn with_guard(mut self, guard: Guard) -> Self {
+        self.guard = guard;
+        self
+    }
+
+    /// True when the app may quit now; else the dialog asks first.
+    pub fn guard_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(running) = self.guard.running() else {
+            return true;
+        };
+        let summary = Summary::of(&running.ls, &running.agents);
+        match app_life::quit(&summary, false, OPENER) {
+            Quit::Now => true,
+            Quit::Ask(request) => {
+                self.guard.pending = Some(Pending::Quit);
+                self.show_dialog(request, guard_dialogs::quit(&summary), window, cx);
+                false
+            }
+        }
+    }
+
+    /// True when pane `pane` may close now; else the dialog asks first.
+    pub fn guard_close(&mut self, pane: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let terminal = self
+            .model
+            .columns
+            .iter()
+            .flat_map(|c| &c.panes)
+            .find(|p| p.id == pane)
+            .map(|p| p.terminal.clone());
+        let (Some(terminal), Some(running)) = (terminal, self.guard.running()) else {
+            return true;
+        };
+        let state = running
+            .agents
+            .iter()
+            .find(|a| a.terminal == terminal)
+            .map(|a| a.state);
+        match close_pane(state, OPENER) {
+            Close::Now => true,
+            Close::Ask(request) => {
+                let name = self
+                    .program_of(&terminal)
+                    .unwrap_or_else(|| terminal.clone());
+                self.guard.pending = Some(Pending::ClosePane {
+                    terminals: vec![terminal],
+                });
+                self.show_dialog(request, guard_dialogs::close_pane(&name), window, cx);
+                false
+            }
+        }
+    }
+
+    /// The program terminal `id` runs, as the board names panes.
+    fn program_of(&self, id: &str) -> Option<String> {
+        let tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
+        let mut terminals = tabs.flat_map(|t| t.panes.values());
+        terminals.find(|t| t.id == id).map(program)
+    }
+
+    /// A button of a guard dialog ran. Quitting stops nothing: core keeps
+    /// running (docs/core-contract.md section 3); only "stop" kills.
+    pub fn dialog_activate(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Done {
+        let done = match (self.guard.pending.take(), id) {
+            (Some(Pending::Quit), "quit") => Done::Quit,
+            (Some(Pending::ClosePane { terminals }), "stop") => {
+                if let Some(stop) = &self.guard.stopper {
+                    stop(&terminals);
+                }
+                Done::Stopped
+            }
+            _ => Done::Nothing,
+        };
+        if done != Done::Nothing {
+            self.host.close(window, cx);
+            cx.notify();
+        }
+        done
     }
 
     /// The window's focus handle, made on first use.
@@ -399,10 +494,15 @@ impl FrameView {
         let focus = dialog.read(cx).focus_handle(cx);
         cx.subscribe_in(&dialog, window, |this, _, ev: &DialogEvent, window, cx| {
             match ev {
-                DialogEvent::Closed(_) => this.host.close(window, cx),
-                DialogEvent::Activate(id) => {
-                    tracing::info!("dialog button {id} has no handler yet")
+                DialogEvent::Closed(_) => {
+                    this.guard.pending = None;
+                    this.host.close(window, cx)
                 }
+                DialogEvent::Activate(id) => match this.dialog_activate(id, window, cx) {
+                    Done::Quit => cx.quit(),
+                    Done::Stopped => tracing::info!("stopped; the pane close waits for aval 0.7"),
+                    Done::Nothing => tracing::info!("dialog button {id} has no handler yet"),
+                },
             }
             cx.notify();
         })
@@ -490,7 +590,18 @@ impl FrameView {
             "app.palette" => self.open_palette(window, cx),
             "decisions.next" => self.next_decision(cx),
             "app.settings" => self.open_settings(window, cx),
-            "app.quit" => cx.quit(),
+            "app.quit" => {
+                if self.guard_quit(window, cx) {
+                    cx.quit()
+                }
+            }
+            "pane.close" => {
+                let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
+                let focused = panes.find(|p| p.focused).map(|p| p.id.clone());
+                if let Some(pane) = focused {
+                    self.guard_close(&pane, window, cx);
+                }
+            }
             _ => match terminal_bytes(id) {
                 Some(bytes) => self.send_to_focused(bytes, cx),
                 None => tracing::info!("action {id} has no handler yet"),
@@ -553,6 +664,7 @@ impl FrameView {
 
     /// Makes the boxes host terminals opened over the socket at `socket`.
     pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
+        self.guard = Guard::over(socket.clone());
         self.core = Some((socket, font_size));
         self
     }

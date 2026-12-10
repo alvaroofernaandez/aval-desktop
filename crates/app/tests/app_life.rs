@@ -40,7 +40,10 @@ fn the_quit_dialog_lists_what_runs_and_says_it_keeps_running() {
 fn the_close_dialog_names_the_agent_and_says_the_conversation_is_kept() {
     let c = close_pane("builder");
     assert_eq!(c.title, "¿Detener builder y cerrarlo?");
-    assert_eq!(c.subtitle, "builder está trabajando. Al cerrar, se detiene.");
+    assert_eq!(
+        c.subtitle,
+        "builder está trabajando. Al cerrar, se detiene."
+    );
     assert_eq!(c.labels, ["Cancelar", "Detener y cerrar"]);
     assert!(matches!(c.safety, Safety::Undoable(ref t)
         if t == "La conversación se guarda. Puedes reabrirla desde el aviso que aparece después."));

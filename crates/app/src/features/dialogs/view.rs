@@ -7,8 +7,8 @@ use aval_desktop_core::dialogs::{Host, Key, Outcome, Request, Role as ButtonRole
 use aval_desktop_core::i18n::t;
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    App, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
-    Render, Role, SharedString, Window, div, prelude::*, px, transparent_black,
+    App, ClickEvent, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
+    KeyDownEvent, Render, Role, SharedString, Window, div, prelude::*, px, transparent_black,
 };
 
 use crate::assets::Icon;
@@ -96,6 +96,24 @@ impl DialogView {
             "enter" => Key::Enter,
             _ => return,
         };
+        self.apply(key, cx);
+    }
+
+    /// A click on button `id`: Cancel closes like Esc, any other runs.
+    fn press(&mut self, id: &str, cx: &mut Context<Self>) {
+        let role = self
+            .host
+            .current()
+            .and_then(|r| r.buttons.iter().find(|b| b.id == id))
+            .map(|b| b.role);
+        match role {
+            Some(ButtonRole::Cancel) => self.apply(Key::Esc, cx),
+            Some(_) => cx.emit(DialogEvent::Activate(id.to_string())),
+            None => {}
+        }
+    }
+
+    fn apply(&mut self, key: Key, cx: &mut Context<Self>) {
         let closing = self.host.current().map(|r| r.id.clone());
         match self.host.key(key) {
             Outcome::Activate(id) => cx.emit(DialogEvent::Activate(id)),
@@ -162,7 +180,7 @@ impl Render for DialogView {
                 )
             })
             .child(safety(&content.safety, c))
-            .child(footer(request, content, focused, c))
+            .child(footer(request, content, focused, c, cx))
             .into_any_element()
     }
 }
@@ -278,6 +296,7 @@ fn footer(
     content: &Content,
     focused: Option<&Target>,
     c: &'static Colors,
+    cx: &mut Context<DialogView>,
 ) -> impl IntoElement {
     div()
         .flex()
@@ -315,7 +334,9 @@ fn footer(
                 .zip(&content.labels)
                 .map(|(button, label)| {
                     let on = focused == Some(&Target::Button(button.id.clone()));
-                    action(button.role, request.destructive, label, on, c)
+                    let id = button.id.clone();
+                    let press = cx.listener(move |this, _, _, cx| this.press(&id, cx));
+                    action(button.role, request.destructive, label, on, c, press)
                 }),
         )
 }
@@ -328,6 +349,7 @@ fn action(
     label: &str,
     focused: bool,
     c: &'static Colors,
+    press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let (bg, text, edge) = match role {
         ButtonRole::Primary if destructive => (c.fail, c.on_fail, transparent_black().into()),
@@ -360,6 +382,7 @@ fn action(
                 .bg(bg)
                 .text_color(text)
                 .font_weight(FontWeight::MEDIUM)
+                .on_click(press)
                 .child(label.to_string()),
         )
 }
