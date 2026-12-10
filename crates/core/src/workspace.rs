@@ -98,9 +98,20 @@ pub struct NewTerminal {
 }
 
 /// The workspace core puts a terminal in when `run` names none.
-const BG: &str = "bg";
+pub const BG: &str = "bg";
 
 impl Tree {
+    /// The spaces to draw: the named ones in tree order, then `bg` when it
+    /// holds a tab. An empty `bg` is never drawn.
+    pub fn shown(&self) -> Vec<&Space> {
+        let named = self.workspaces.iter().filter(|w| w.id != BG);
+        let bg = self
+            .workspaces
+            .iter()
+            .filter(|w| w.id == BG && !w.tabs.is_empty());
+        named.chain(bg).collect()
+    }
+
     /// The first tab of space `space`; none when the space is empty or unknown.
     pub fn first_tab(&self, space: &str) -> Option<&str> {
         let space = self.workspaces.iter().find(|w| w.id == space)?;
