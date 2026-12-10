@@ -2,6 +2,7 @@
 //! A runner of its own, because GPUI's Mac platform needs the main thread.
 
 mod support {
+    pub mod scenes;
     pub mod visual;
 }
 
@@ -175,9 +176,12 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 mod capture {
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
-    use aval_desktop::theme::colors::{Colors, LIGHT};
+    use aval_desktop::features::settings::dialog::SettingsDialog;
+    use aval_desktop::features::settings::sections::Section;
+    use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
-    use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
+    use aval_desktop_core::settings::Settings;
+    use gpui::{Context, Entity, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
     use image::RgbaImage;
 
     pub type Rect = (u32, u32, u32, u32);
@@ -211,6 +215,7 @@ mod capture {
             gpui_platform::current_platform(false),
             std::sync::Arc::new(Assets),
         );
+        cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
         let window = cx
             .open_offscreen_window(size(px(width as f32), px(height as f32)), |_, cx| {
                 cx.new(|_| view)
@@ -218,6 +223,27 @@ mod capture {
             .unwrap();
         cx.run_until_parked();
         cx.capture_screenshot(window.into()).unwrap()
+    }
+
+    /// The Settings board's scene: the dialog at (160, 50) on a 1280×820 `win` page.
+    pub struct SettingsScene(
+        pub Section,
+        pub Settings,
+        pub Option<Entity<SettingsDialog>>,
+    );
+
+    impl Render for SettingsScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (section, settings) = (self.0, self.1.clone());
+            let dialog = self
+                .2
+                .get_or_insert_with(|| cx.new(|_| SettingsDialog::new(section, settings)))
+                .clone();
+            div()
+                .size_full()
+                .bg(DARK.win)
+                .child(div().absolute().left(px(160.)).top(px(50.)).child(dialog))
+        }
     }
 
     pub struct BrandView(pub Brand, pub bool);
@@ -290,6 +316,34 @@ fn brand_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn brand_light() -> Outcome {
+    macos_only()
+}
+
+/// The Settings board's five scenes, dark, the dialog cropped at (160, 50, 960, 720).
+#[cfg(target_os = "macos")]
+fn settings_dark() -> Outcome {
+    let failures: Vec<String> = support::scenes::scenes()
+        .into_iter()
+        .filter_map(|(view, section, settings)| {
+            let actual =
+                capture::shoot_view(1280, 820, capture::SettingsScene(section, settings, None));
+            catch_unwind(AssertUnwindSafe(|| {
+                assert_matches_board("Settings", view, &actual, Some((160, 50, 960, 720)))
+            }))
+            .err()
+            .map(|e| {
+                e.downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| view.to_string())
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn settings_dark() -> Outcome {
     macos_only()
 }
 
@@ -440,6 +494,7 @@ const CASES: &[Case] = &[
     ("led::dark-error", led_dark_error),
     ("led::light-done", led_light_done),
     ("led::light-error", led_light_error),
+    ("settings::dark", settings_dark),
 ];
 
 fn main() {
