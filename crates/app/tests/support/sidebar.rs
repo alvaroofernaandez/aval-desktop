@@ -43,9 +43,9 @@ fn space(name: &str, tabs: Vec<Tab>) -> Space {
     }
 }
 
-/// The board's spaces, tabs and marks, `active` tab marked.
-pub fn sample(active: &str) -> SidebarModel {
-    let tree = Tree {
+/// The board's spaces and tabs; `main` holds the three panes the Workspace board draws.
+pub fn tree() -> Tree {
+    Tree {
         workspaces: vec![
             space(
                 "aval",
@@ -56,7 +56,17 @@ pub fn sample(active: &str) -> SidebarModel {
             space("dotfiles", vec![tab("nvim", 1)]),
         ],
         stale: false,
-    };
+    }
+}
+
+/// The board's spaces, tabs and marks, `active` tab marked.
+pub fn sample(active: &str) -> SidebarModel {
+    sample_with(active, &LinkState::Ready)
+}
+
+/// `sample` with the footer of `link`.
+pub fn sample_with(active: &str, link: &LinkState) -> SidebarModel {
+    let tree = tree();
     let extras = HashMap::from([
         (
             "agentes".to_string(),
@@ -83,5 +93,5 @@ pub fn sample(active: &str) -> SidebarModel {
         ),
     ]);
     let collapsed = BTreeSet::from(["site".to_string(), "dotfiles".to_string()]);
-    SidebarModel::new(&tree, &LinkState::Ready, Some(active), &collapsed, &extras)
+    SidebarModel::new(&tree, link, Some(active), &collapsed, &extras)
 }

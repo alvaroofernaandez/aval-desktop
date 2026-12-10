@@ -2,6 +2,8 @@
 //! A runner of its own, because GPUI's Mac platform needs the main thread.
 
 mod support {
+    #[cfg(target_os = "macos")]
+    pub mod frame;
     pub mod scenes;
     pub mod sidebar;
     #[cfg(target_os = "macos")]
@@ -26,6 +28,10 @@ use support::visual::{
 /// Calibrated on the TitleBar board (2026-12-10): Chrome and Metal place text up to 3 px apart
 /// by the end of the bar and the worst scene differs on 5.91%; see docs/build.md, Visual check.
 const TITLEBAR_DIFF_RATIO: f64 = 0.07;
+/// Calibrated on the Workspace and CoreStates boards (2026-12-10): a pane edge strip differs on
+/// 0.41-0.52% (corner antialiasing), the banner card on 0.68-2.40% (text); see docs/build.md.
+const FRAME_EDGE_RATIO: f64 = 0.01;
+const BANNER_DIFF_RATIO: f64 = 0.03;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -716,6 +722,164 @@ fn sidebar_light() -> Outcome {
     macos_only()
 }
 
+/// The window of `model` at 1280x820, shot in tiles.
+#[cfg(target_os = "macos")]
+fn shoot_frame(
+    model: &aval_desktop::features::workspace::frame::FrameModel,
+    theme: aval_desktop_core::settings::Theme,
+) -> image::RgbaImage {
+    use aval_desktop::features::workspace::frame::FrameView;
+    capture::shoot_tiled(1280, 820, || FrameView::new(model.clone(), theme))
+}
+
+/// `image` against `board/view` on each of `parts` (a crop and its limit): terminal text
+/// is not drawn yet, so the panes are compared on their edges.
+#[cfg(target_os = "macos")]
+fn frame_check(
+    board: &str,
+    view: &str,
+    image: &image::RgbaImage,
+    parts: &[(support::visual::Crop, f64)],
+) -> Outcome {
+    let mut failures = Vec::new();
+    for &(crop, limit) in parts {
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            assert_matches_board_within(board, view, image, Some(crop), limit)
+        }));
+        match outcome {
+            Ok(Outcome::Skip(why)) => return Outcome::Skip(why),
+            Ok(Outcome::Pass) => {}
+            Err(e) => failures.push(e.downcast_ref::<String>().cloned().unwrap_or_default()),
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Outcome::Pass
+}
+
+/// The parts of the window a board scene is compared on.
+#[cfg(target_os = "macos")]
+fn frame_parts(banner: bool) -> Vec<(support::visual::Crop, f64)> {
+    use support::frame::{BANNER, SIDEBAR, TITLE, edges};
+    let mut parts = vec![(TITLE, TITLEBAR_DIFF_RATIO), (SIDEBAR, SIDEBAR_DIFF_RATIO)];
+    parts.extend(edges(!banner).into_iter().map(|e| (e, FRAME_EDGE_RATIO)));
+    if banner {
+        parts.push((BANNER, BANNER_DIFF_RATIO));
+    }
+    parts
+}
+
+/// A Workspace board scene ("dark-ok", "light-reconnecting", ...): the board draws no banner.
+#[cfg(target_os = "macos")]
+fn workspace_case(view: &str) -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let (theme, scene) = view.split_once('-').unwrap();
+    let theme = if theme == "dark" {
+        Theme::Dark
+    } else {
+        Theme::Light
+    };
+    let (_, link) = support::titlebar::links()
+        .into_iter()
+        .find(|(name, _)| *name == scene)
+        .unwrap();
+    let mut model = support::frame::model(&link, None);
+    model.banner = None;
+    frame_check(
+        "Workspace",
+        view,
+        &shoot_frame(&model, theme),
+        &frame_parts(false),
+    )
+}
+
+/// A CoreStates board scene: the dark window under the scrim, with its banner.
+#[cfg(target_os = "macos")]
+fn core_states_case(scene: &str) -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let (_, link) = support::titlebar::links()
+        .into_iter()
+        .find(|(name, _)| *name == scene)
+        .unwrap();
+    let image = shoot_frame(&support::frame::model(&link, None), Theme::Dark);
+    frame_check("CoreStates", scene, &image, &frame_parts(true))
+}
+
+/// The wrong focused pane, a window 8 px down, or no banner fails against the board.
+#[cfg(target_os = "macos")]
+fn frame_mistakes_fail() -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let (ok, _) = (support::titlebar::links()[0].1.clone(), ());
+    let mut model = support::frame::model(&ok, Some("main.p1"));
+    model.banner = None;
+    let wrong_focus = shoot_frame(&model, Theme::Dark);
+    let mut model = support::frame::model(&ok, None);
+    model.banner = None;
+    let mut shifted = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut shifted, &shoot_frame(&model, Theme::Dark), 0, 8);
+    let reconnecting = support::titlebar::links()[2].1.clone();
+    let mut model = support::frame::model(&reconnecting, None);
+    model.banner = None;
+    let no_banner = shoot_frame(&model, Theme::Dark);
+    let cases = [
+        (
+            "wrong focused pane",
+            "Workspace",
+            "dark-ok",
+            wrong_focus,
+            false,
+        ),
+        ("8 px shift", "Workspace", "dark-ok", shifted, false),
+        (
+            "missing banner",
+            "CoreStates",
+            "reconnecting",
+            no_banner,
+            true,
+        ),
+    ];
+    for (what, board, view, image, banner) in cases {
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            frame_check(board, view, &image, &frame_parts(banner))
+        }));
+        match outcome {
+            Err(_) => {}
+            Ok(Outcome::Skip(why)) => return Outcome::Skip(why),
+            Ok(Outcome::Pass) => panic!("{what} matched the board"),
+        }
+    }
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn frame_mistakes_fail() -> Outcome {
+    macos_only()
+}
+
+macro_rules! frame_cases {
+    ($($name:ident => $case:ident($view:literal)),*) => {
+        $(
+            #[cfg(target_os = "macos")]
+            fn $name() -> Outcome { $case($view) }
+            #[cfg(not(target_os = "macos"))]
+            fn $name() -> Outcome { macos_only() }
+        )*
+    };
+}
+
+frame_cases!(
+    frame_dark_ok => workspace_case("dark-ok"),
+    frame_dark_connecting => workspace_case("dark-connecting"),
+    frame_dark_reconnecting => workspace_case("dark-reconnecting"),
+    frame_dark_mismatch => workspace_case("dark-mismatch"),
+    frame_light_ok => workspace_case("light-ok"),
+    frame_light_connecting => workspace_case("light-connecting"),
+    frame_light_reconnecting => workspace_case("light-reconnecting"),
+    frame_light_mismatch => workspace_case("light-mismatch"),
+    core_states_reconnecting => core_states_case("reconnecting"),
+    core_states_connecting => core_states_case("connecting"),
+    core_states_mismatch => core_states_case("mismatch")
+);
+
 #[cfg(target_os = "macos")]
 fn led_case(view: &str, state: LedState, colors: &'static Colors) -> Outcome {
     let (w, h) = LedSize::Lg.px();
@@ -875,6 +1039,18 @@ const CASES: &[Case] = &[
     ("sidebar::dark", sidebar_dark),
     ("sidebar::light", sidebar_light),
     ("sidebar::mistakes_fail", sidebar_mistakes_fail),
+    ("frame::dark-ok", frame_dark_ok),
+    ("frame::dark-connecting", frame_dark_connecting),
+    ("frame::dark-reconnecting", frame_dark_reconnecting),
+    ("frame::dark-mismatch", frame_dark_mismatch),
+    ("frame::light-ok", frame_light_ok),
+    ("frame::light-connecting", frame_light_connecting),
+    ("frame::light-reconnecting", frame_light_reconnecting),
+    ("frame::light-mismatch", frame_light_mismatch),
+    ("frame::mistakes_fail", frame_mistakes_fail),
+    ("core_states::reconnecting", core_states_reconnecting),
+    ("core_states::connecting", core_states_connecting),
+    ("core_states::mismatch", core_states_mismatch),
     ("settings::dark", settings_dark),
     (
         "settings::click_saves_and_esc_dismisses",
