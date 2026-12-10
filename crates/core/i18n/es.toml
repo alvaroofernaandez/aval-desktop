@@ -127,3 +127,7 @@
 "core.error.stale" = "El panel cambió. Se muestra la versión nueva."
 "core.error.spawn" = "No se pudo iniciar el comando."
 "core.error.internal" = "Algo falló en aval. Inténtalo de nuevo."
+
+# Terminal pane, last line of a terminal that exited (#4)
+"terminal.exited" = "Terminado"
+"terminal.exited_code" = "Terminado (código {code})"
