@@ -6,6 +6,8 @@ pub mod frame;
 
 pub mod link;
 
+pub mod panes;
+
 pub mod sidebar;
 
 pub mod titlebar;
