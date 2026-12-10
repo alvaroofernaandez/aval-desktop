@@ -64,4 +64,16 @@ step move to the first screen issue.
 
 ## Result
 
-Pending.
+Tasks 1-5 done on 2026-12-10, branch `test/visual-check`: d6158b3, 9703133,
+5253145 and the docs commit.
+
+- RED first: `cargo test -p aval-desktop --test visual` gave 8 failed, 0
+  passed against a stub that always passed; then 8 passed.
+- Final run on macOS: `visual: 10 passed; 0 failed; 0 skipped`, including the
+  GPUI capture case (exact match, and the 8 px shift fails).
+- `cargo test --workspace` passes; `cargo clippy --workspace --all-targets -- -D warnings`
+  and `cargo fmt --all --check` are clean; `scripts/check-docs.sh` exits 0.
+- Not run locally: the Linux job (the capture case should print a skip line);
+  CI checks it on the PR.
+- Still open, by decision: threshold calibration and the CI `shoot.mjs` step,
+  moved to the first screen issue.
