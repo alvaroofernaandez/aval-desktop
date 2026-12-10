@@ -121,6 +121,58 @@
    ]
   },
   {
+   "layout": "steps",
+   "eyebrow": "4b · la vista",
+   "title": "De la pantalla del emulador a píxeles",
+   "items": [
+    {
+     "title": "Mapea",
+     "text": "Cada celda pasa a texto, color y fondo con la paleta de la app."
+    },
+    {
+     "title": "Pinta",
+     "text": "JetBrains Mono al tamaño de los ajustes, con su cursor."
+    },
+    {
+     "title": "Teclea",
+     "text": "Cada tecla viaja traducida; las flechas respetan el modo del shell.",
+     "tone": "good"
+    },
+    {
+     "title": "Repinta",
+     "text": "Un solo repintado por fotograma, aunque llegue una inundación.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "4b · decisiones",
+   "title": "Qué se decide en la vista",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Mapear celdas a datos puros",
+     "Color, inverso y cursor se prueban sin ventana",
+     "Calcular dentro del pintado"
+    ],
+    [
+     "No enviar focus al hacer clic",
+     "focus es de la ventana, no de cada terminal",
+     "Un focus por panel"
+    ],
+    [
+     "Dejar el banco como está",
+     "Usa un pty local con contadores propios",
+     "Reescribirlo y cambiar sus cifras"
+    ]
+   ]
+  },
+  {
    "layout": "closing",
    "eyebrow": "Siguiente paso",
    "title": "Primera prueba en rojo: las teclas se traducen a los bytes del shell",
