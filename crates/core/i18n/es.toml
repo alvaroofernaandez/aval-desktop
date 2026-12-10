@@ -8,7 +8,8 @@
 "settings.close" = "Cerrar ajustes"
 "settings.nav" = "Secciones de ajustes"
 "settings.footer.saved" = "Los cambios se guardan al momento."
-"settings.footer.close" = "Esc para cerrar"
+"settings.footer.esc" = "Esc"
+"settings.footer.to_close" = "para cerrar"
 
 "settings.appearance.title" = "Apariencia"
 "settings.appearance.hint" = "Cómo se ve aval desktop. Los cambios se aplican al momento."

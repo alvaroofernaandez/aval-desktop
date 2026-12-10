@@ -16,6 +16,12 @@ pub struct Palette {
     pub ansi: &'static Ansi,
 }
 
+impl Palette {
+    pub fn is_light(&self) -> bool {
+        std::ptr::eq(self.colors, &LIGHT)
+    }
+}
+
 /// `appearance.theme` picks the palette; `system` follows the OS appearance.
 pub fn palette(theme: Theme, appearance: WindowAppearance) -> Palette {
     let dark = match theme {
