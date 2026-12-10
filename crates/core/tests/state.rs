@@ -1,0 +1,64 @@
+use std::time::{Duration, Instant};
+
+use aval_desktop_core::settings::{Debounce, State, Window};
+
+const STATE: &str = r#"{
+  "window": {"x": 10, "y": 20, "width": 1280, "height": 800, "maximized": false},
+  "splits": {"tab-1": [0.5, 0.25]},
+  "last_space": "space-2"
+}"#;
+
+#[test]
+fn a_missing_or_invalid_state_gives_the_defaults() {
+    assert_eq!(State::from_json(None), State::default());
+    assert_eq!(State::from_json(Some("{not json")), State::default());
+    assert_eq!(State::from_json(Some("[1, 2]")), State::default());
+}
+
+#[test]
+fn a_state_round_trips() {
+    let state = State::from_json(Some(STATE));
+    assert_eq!(
+        state.window,
+        Some(Window {
+            x: 10,
+            y: 20,
+            width: 1280,
+            height: 800,
+            maximized: false
+        })
+    );
+    assert_eq!(state.splits["tab-1"], [0.5, 0.25]);
+    assert_eq!(state.last_space.as_deref(), Some("space-2"));
+    assert_eq!(State::from_json(Some(&state.to_json())), state);
+}
+
+#[test]
+fn implausible_values_fall_back_to_defaults_and_keep_the_rest() {
+    let text = r#"{
+      "window": {"x": 0, "y": 0, "width": 0, "height": 800, "maximized": false},
+      "splits": {"tab-1": [0.5], "tab-2": [1.5], "tab-3": [0.0]},
+      "last_space": "space-2"
+    }"#;
+    let state = State::from_json(Some(text));
+    assert_eq!(state.window, None);
+    assert_eq!(state.splits.len(), 1);
+    assert_eq!(state.splits["tab-1"], [0.5]);
+    assert_eq!(state.last_space.as_deref(), Some("space-2"));
+}
+
+#[test]
+fn a_change_saves_once_2_s_later_and_later_changes_do_not_push_it_back() {
+    let t0 = Instant::now();
+    let s = Duration::from_secs;
+    let mut d = Debounce::default();
+    assert!(!d.due(t0));
+    d.changed(t0);
+    assert!(!d.due(t0 + Duration::from_millis(1999)));
+    d.changed(t0 + Duration::from_millis(1500));
+    assert_eq!(d.deadline(), Some(t0 + s(2)));
+    assert!(d.due(t0 + s(2)));
+    assert!(!d.due(t0 + s(3)));
+    d.changed(t0 + s(5));
+    assert_eq!(d.deadline(), Some(t0 + s(7)));
+}
