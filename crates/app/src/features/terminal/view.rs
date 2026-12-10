@@ -118,6 +118,12 @@ impl TerminalView {
         self.focus.clone()
     }
 
+    /// The cells the pane shows now, for a terminal that starts as big; none
+    /// before the first paint.
+    pub fn cells(&self) -> Option<aval_desktop_protocol::types::CellSize> {
+        self.size.map(super::resize::cells)
+    }
+
     /// The frame passes the new setting when `terminal.font_size` changes.
     pub fn set_font_size(&mut self, font_size: u8, cx: &mut Context<Self>) {
         self.font_size = font_size;

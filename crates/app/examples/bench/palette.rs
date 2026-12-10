@@ -50,6 +50,7 @@ fn entries() -> Vec<Entry> {
     let base = Keys::default().entries(&KeysContext {
         agent_in_pane: true,
         can_reopen: false,
+        model: false,
     });
     (0..ACTIONS)
         .map(|i| {

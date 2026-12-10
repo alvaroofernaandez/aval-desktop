@@ -342,3 +342,16 @@ fn a_model_tab_draws_core_s_splits() {
         "the views still open for every pane"
     );
 }
+
+/// Core's model can make a tab and a space, so the two buttons turn on; an
+/// older core keeps them off (the test above).
+#[test]
+fn the_model_turns_on_new_tab_and_new_space() {
+    let mut ws = ready();
+    ws.tree.model = true;
+    let m = FrameModel::new(&ws, None, None);
+    assert!(m.titlebar.new_tab.enabled);
+    assert!(m.sidebar.new_space.enabled);
+    assert_eq!(m.space.as_deref(), Some("aval"));
+    assert_eq!(m.tab.as_deref(), Some("main"));
+}

@@ -400,6 +400,7 @@ mod capture {
                     let mut entries = Keys::default().entries(&KeysContext {
                         agent_in_pane: true,
                         can_reopen: false,
+                        model: false,
                     });
                     entries.retain(|e| BOARD_ROWS.contains(&e.id));
                     for entry in &mut entries {
@@ -427,6 +428,7 @@ mod capture {
             let ctx = KeysContext {
                 agent_in_pane: true,
                 can_reopen: false,
+                model: false,
             };
             let mut leader = Leader::default();
             leader.open();

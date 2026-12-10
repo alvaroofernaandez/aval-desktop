@@ -11,10 +11,12 @@ use aval_desktop_core::keys::{
 const NO_AGENT: Context = Context {
     agent_in_pane: false,
     can_reopen: false,
+    model: false,
 };
 const AGENT: Context = Context {
     agent_in_pane: true,
     can_reopen: false,
+    model: false,
 };
 
 fn chord(text: &str) -> Chord {
@@ -495,7 +497,39 @@ fn reopen_is_enabled_only_when_a_pane_was_closed() {
     let closed = Context {
         agent_in_pane: false,
         can_reopen: true,
+        model: false,
     };
     assert!(!row(&entries(&keymap, &NO_AGENT), "pane.reopen").enabled);
     assert!(row(&entries(&keymap, &closed), "pane.reopen").enabled);
+}
+
+/// With the tree from core's `model` (G1) the actions it can do turn on; the
+/// ones it cannot (zoom, rename) and the unbuilt ones stay off.
+#[test]
+fn the_model_turns_on_what_core_can_do() {
+    let ctx = Context {
+        agent_in_pane: false,
+        can_reopen: false,
+        model: true,
+    };
+    let rows = entries(&Keymap::load("", true), &ctx);
+    for id in [
+        "pane.split_right",
+        "pane.split_down",
+        "pane.close",
+        "pane.swap_left",
+        "pane.swap_right",
+        "pane.swap_up",
+        "pane.swap_down",
+        "tab.new",
+        "tab.close",
+        "space.new",
+    ] {
+        assert!(row(&rows, id).enabled, "{id}");
+    }
+    for id in ["pane.zoom", "tab.rename", "space.rename"] {
+        assert!(!row(&rows, id).enabled, "{id}");
+    }
+    let old = entries(&Keymap::load("", true), &NO_AGENT);
+    assert!(!row(&old, "pane.split_right").enabled, "a core before G1");
 }

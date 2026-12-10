@@ -100,3 +100,23 @@ fn a_tree_from_the_model_says_so() {
     let tree = Tree::from_model(tree().workspaces);
     assert!(tree.model);
 }
+
+#[test]
+fn a_neighbour_is_the_nearest_pane_across_the_split_that_faces_that_way() {
+    use aval_desktop_core::workspace::Toward::{Down, Left, Right, Up};
+    // [1 | [2 / 3]]
+    let node: Node = serde_json::from_value(json!({
+        "dir": "row", "ratio": 500, "a": {"pane": "1"},
+        "b": {"dir": "column", "ratio": 500, "a": {"pane": "2"}, "b": {"pane": "3"}}
+    }))
+    .unwrap();
+    let near = |p: &str, to| node.neighbour(p, to);
+    assert_eq!(near("1", Right), Some(("2".into(), Dir::Row)));
+    assert_eq!(near("3", Left), Some(("1".into(), Dir::Row)));
+    assert_eq!(near("2", Down), Some(("3".into(), Dir::Column)));
+    assert_eq!(near("3", Up), Some(("2".into(), Dir::Column)));
+    assert_eq!(near("1", Left), None, "the edge");
+    assert_eq!(near("2", Up), None);
+    assert_eq!(near("1", Down), None, "no split that way");
+    assert_eq!(near("9", Right), None, "not in the layout");
+}

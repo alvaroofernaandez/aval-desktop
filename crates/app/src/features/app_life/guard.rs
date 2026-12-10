@@ -9,6 +9,7 @@ use aval_desktop_core::app_life::{Closed, PROBE_SECS, Reopen};
 use gpui::{BackgroundExecutor, Task};
 
 use super::calls::{self, Running};
+use crate::features::workspace::commands::{self, Caller};
 
 /// Starts asking core what runs; none in the answer when core cannot be
 /// reached (nothing to protect). The task may never finish: the caller times it out.
@@ -49,6 +50,12 @@ pub enum Pending {
     ClosePane {
         terminals: Vec<String>,
     },
+    /// `pane.close` found helpers under the pane's terminal: stopping them
+    /// is the retry with `children`.
+    ClosePaneTree {
+        pane: String,
+        terminal: String,
+    },
     /// The "folder not found" card of a pane that was being reopened.
     Folder {
         closed: Closed,
@@ -75,6 +82,8 @@ pub struct Guard {
     pub stopper: Option<Stopper>,
     pub runner: Option<Runner>,
     pub exists: Option<Exists>,
+    /// The calls that change core's model (G1).
+    pub caller: Option<Caller>,
     pub pending: Option<Pending>,
     /// How long to wait for the probe.
     pub timeout: Duration,
@@ -89,6 +98,7 @@ impl Default for Guard {
             stopper: None,
             runner: None,
             exists: None,
+            caller: None,
             pending: None,
             timeout: Duration::from_secs(PROBE_SECS),
             probing: false,
@@ -101,6 +111,7 @@ impl Guard {
     pub fn over(socket: PathBuf) -> Self {
         let on = socket.clone();
         let reopen = socket.clone();
+        let model = socket.clone();
         Guard {
             probe: Some(blocking(move || match calls::running(&on) {
                 Ok(running) => Some(running),
@@ -127,6 +138,7 @@ impl Guard {
                 });
             })),
             exists: Some(Box::new(|path| std::path::Path::new(path).is_dir())),
+            caller: Some(commands::blocking(move |cmd| commands::send(&model, &cmd))),
             ..Guard::default()
         }
     }

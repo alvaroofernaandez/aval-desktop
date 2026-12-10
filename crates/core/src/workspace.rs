@@ -71,6 +71,49 @@ impl Node {
     }
 }
 
+/// Where a pane looks for a neighbour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toward {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl Node {
+    /// The pane next to `pane` toward `toward`, and the `dir` that puts `pane`
+    /// beside it (`pane.move`). None at the edge, or for a pane not in the layout.
+    pub fn neighbour(&self, pane: &str, toward: Toward) -> Option<(String, Dir)> {
+        let (axis, forward) = match toward {
+            Toward::Left => (Dir::Row, false),
+            Toward::Right => (Dir::Row, true),
+            Toward::Up => (Dir::Column, false),
+            Toward::Down => (Dir::Column, true),
+        };
+        self.look(pane, axis, forward).flatten()
+    }
+
+    /// Some when `pane` is in this subtree; the inner option is the neighbour
+    /// found so far.
+    fn look(&self, pane: &str, axis: Dir, forward: bool) -> Option<Option<(String, Dir)>> {
+        match self {
+            Node::Pane { pane: id } => (id == pane).then_some(None),
+            Node::Split { dir, a, b, .. } => {
+                let (inner, first, other) = match a.look(pane, axis, forward) {
+                    Some(found) => (found, true, b),
+                    None => (b.look(pane, axis, forward)?, false, a),
+                };
+                if inner.is_some() || *dir != axis || first != forward {
+                    return Some(inner);
+                }
+                let panes = other.panes();
+                let near = if forward { panes.first() } else { panes.last() };
+                Some(near.map(|p| (p.to_string(), axis)))
+            }
+        }
+    }
+}
+
 /// What the gate says of one `model.changed`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
