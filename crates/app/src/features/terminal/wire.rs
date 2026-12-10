@@ -1,0 +1,102 @@
+//! One core terminal wired to a `Pane`: a reader thread applies its events, a
+//! writer thread sends the input (docs/core-contract.md sections 6 and 9).
+
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+
+use aval_desktop_protocol::client::{ClientError, Connection};
+use aval_desktop_protocol::types::{SendData, Subscribe};
+
+use super::pane::Pane;
+use super::screen::Size;
+
+pub struct Wired {
+    pub pane: Arc<Mutex<Pane>>,
+    input: Sender<Vec<u8>>,
+    dirty: Arc<AtomicBool>,
+    reader: Option<JoinHandle<()>>,
+}
+
+/// Connects for `id`: one connection subscribed with replay, one for `send`.
+/// `notify` runs when the pane changes after the view last took the flag.
+pub fn open(
+    socket: &Path,
+    id: &str,
+    size: Size,
+    notify: impl Fn() + Send + 'static,
+) -> Result<Wired, ClientError> {
+    // Subscribe first: events queue from this point, and replay covers the past.
+    let events = Connection::open(socket)?.subscribe(&Subscribe {
+        terminals: vec![id.to_owned()],
+        replay: true,
+    })?;
+    let mut requests = Connection::open(socket)?;
+    let pane = Arc::new(Mutex::new(Pane::new(id, size)));
+    let dirty = Arc::new(AtomicBool::new(false));
+
+    let reader = {
+        let (pane, dirty) = (pane.clone(), dirty.clone());
+        thread::spawn(move || {
+            for event in events {
+                let Ok(mut pane) = pane.lock() else { return };
+                let changed = pane.on(&event);
+                drop(pane);
+                // Wake the view on the clean to dirty edge only: one repaint per frame.
+                if changed && !dirty.swap(true, Ordering::AcqRel) {
+                    notify();
+                }
+            }
+        })
+    };
+
+    let (input, queue) = mpsc::channel::<Vec<u8>>();
+    let terminal = id.to_owned();
+    thread::spawn(move || {
+        while let Ok(first) = queue.recv() {
+            let data = coalesce(first, &queue);
+            if requests
+                .call(&SendData {
+                    id: terminal.clone(),
+                    data,
+                })
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    Ok(Wired {
+        pane,
+        input,
+        dirty,
+        reader: Some(reader),
+    })
+}
+
+/// The first chunk plus everything already queued, as one `send`.
+pub fn coalesce(mut first: Vec<u8>, queue: &Receiver<Vec<u8>>) -> Vec<u8> {
+    while let Ok(more) = queue.try_recv() {
+        first.extend(more);
+    }
+    first
+}
+
+impl Wired {
+    /// Queues typed bytes for the writer thread.
+    pub fn send(&self, bytes: Vec<u8>) {
+        let _ = self.input.send(bytes);
+    }
+
+    /// True once after the pane changed; the view calls it when it paints.
+    pub fn take_dirty(&self) -> bool {
+        self.dirty.swap(false, Ordering::AcqRel)
+    }
+
+    /// Waits for the reader to end, which it does when core closes the stream.
+    pub fn join(&mut self) {
+        let _ = self.reader.take().map(JoinHandle::join);
+    }
+}
