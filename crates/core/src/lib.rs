@@ -3,6 +3,7 @@
 pub mod decisions;
 pub mod dialogs;
 pub mod i18n;
+pub mod keys;
 pub mod settings;
 pub mod workspace;
 

@@ -131,9 +131,10 @@ File: `${XDG_CONFIG_HOME:-~/.config}/aval/desktop-keys.toml`.
 - The defaults are compiled into `crates/core/src/keys.rs`: the leader key
   `ctrl-space` (the Leader board), the palette `cmd-k`, and the leader table
   of the Leader board.
-- The file has one table, `[bindings]`. Each entry maps a chord to an action
-  id: `"leader.v" = "panel.split_right"`. An empty string removes a default
-  binding.
+- The file has one table, `[bindings]`. Each entry maps an action id to a
+  chord: `"pane.split_right" = "cmd-e"` (issue #8). An empty string removes a
+  default binding. A bad entry or two actions on one chord is reported and the
+  defaults stay for it.
 - Action ids are `<noun>.<verb>` in snake case and live in one registry in
   `crates/core/src/keys.rs`. The palette lists the same registry.
 - An invalid file follows the same rule as the settings file: defaults, log,
