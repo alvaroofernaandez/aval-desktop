@@ -45,3 +45,10 @@ One PR, branch `chore/packaging`, base `main`.
 Notarisation, `spctl` and `stapler` need the owner's Apple Developer ID and
 secrets; the steps are written and untested against Apple. The test tag in a
 fork is the owner's to run.
+
+## Result
+
+- `scripts/tests/bundle_macos.sh`: 19 checks ok, exit 0 (RED first: script missing, exit 1).
+- Real bundle: `scripts/bundle-macos.sh` exit 0, `plutil -lint` OK, `codesign --verify --deep --strict` exit 0, inner binary alive after 3 s.
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `scripts/check-docs.sh`: exit 0.
+- Not verified: Developer ID signing, notarisation, `spctl`, `stapler`, the release workflow and the CI jobs (no credentials, nothing run on CI yet).
