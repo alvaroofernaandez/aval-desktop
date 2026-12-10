@@ -1,6 +1,6 @@
 # Plan: Rust workspace, toolchain pin and CI (#30)
 
-Status: in progress. Branch `chore/rust-workspace` from `main`.
+Status: done (PR #56). Branch `chore/rust-workspace` from `main`.
 
 ## Goal
 
@@ -36,6 +36,16 @@ pin from ADR 0003, and CI jobs `check` (macOS) and `linux`.
 3. **Docs.** In docs/build.md:
    - add the `serde_json` row, with the version taken from the lock;
    - rewrite the Linux packages line with what the `linux` job needed.
+
+## Result
+
+- `cargo test --workspace` on macOS: 3 passed, 0 failed. fmt and clippy
+  `-D warnings`: exit 0.
+- CI on #56: `check` passed (4m20s cold, 1m0s cached); `linux` passed. A cold
+  run with no cache, the trimmed list
+  `libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev`,
+  built and passed the tests.
+- Not run: opening a window on Linux; nothing builds `gpui-kit` yet.
 
 ## Risks
 

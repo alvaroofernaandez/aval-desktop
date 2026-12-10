@@ -247,18 +247,18 @@ token, no secrets, actions pinned by commit SHA, as in `docs.yml`.
 | `linux` | `ubuntu-latest` | Installs the system packages below, then `cargo build --workspace` and `cargo test --workspace`. |
 | `conformance` | `ubuntu-latest` | Installs Go and aval v0.6.0, builds the adapter, runs the suite. |
 
-System packages for `linux`, from `script/linux` of the Zed repository (the
-Debian and Ubuntu list), read 2026-12-08. The GPUI README says Linux needs the
-`wayland`, `x11` or both backend features. Install:
+System packages for `linux`, verified by #30 on `ubuntu-latest` on 2026-12-10.
+A run with no cache built and linked `aval-desktop`, with the `wayland` and
+`x11` features of `gpui-pre-platform`, and passed the tests. It installed only:
 
-`gcc g++ clang lld cmake make libasound2-dev libfontconfig-dev libglib2.0-dev
-libva-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev
-libzstd-dev libssl-dev`.
+`libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev`.
 
-Zed's list also has `libgit2-dev`, `libsqlite3-dev`, `musl-tools`, `pipewire`
-and `xdg-desktop-portal`, which serve Zed and not necessarily this app.
-unverified: which packages this app needs. Spike #3 trims the list to what
-builds, and records it here.
+The runner image already has the compilers, `cmake` and `pkg-config`. That list
+was trimmed from Zed's `script/linux`, read 2026-12-08. The packages dropped
+from it (`libasound2-dev`, `libglib2.0-dev`, `libva-dev`, `libvulkan1`,
+`libzstd-dev`, `libssl-dev` and others) were not needed to build. unverified:
+what running a window on Linux needs at runtime (Vulkan, a display); no test
+opens one yet.
 
 Conformance job:
 
@@ -386,9 +386,10 @@ All versions checked 2026-12-08 on crates.io, unless a docs source is named.
 
 Settled by [ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md): `gpui-pre =0.3.16` and `gpui-pre-platform
 =0.3.16` (features `font-kit`, `runtime_shaders`), Rust 1.100.0, and
-`alacritty_terminal =0.26.0` (Apache-2.0). `gpui-kit` 0.13.0 depends on the
-same `gpui-pre`, and #30 builds it first. Linux packages and the visual
-thresholds stay open. The spike recorded:
+`alacritty_terminal =0.26.0` (Apache-2.0). On Linux the workspace also turns on
+`wayland` and `x11`; #30 settled the Linux packages (see [CI](#ci)).
+`gpui-kit` 0.13.0 depends on the same `gpui-pre`, and nothing builds it yet.
+The visual thresholds stay open. The spike recorded:
 
 1. The exact versions of `gpui`, `gpui-kit` and `gpui-component` (or the git
    revision), and the lock file that holds them.
