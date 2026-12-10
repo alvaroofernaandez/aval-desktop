@@ -1,0 +1,57 @@
+{
+  "title": "Lista de agentes",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #5", "title": "Ves todos tus agentes de un vistazo", "lede": "Una lista a la derecha dice quién trabaja, quién te espera y quién terminó, y te avisa cuando hace falta.", "note": "El cambio para la persona: no buscar en cada terminal qué pasa."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un agente es un programa que trabaja solo en una terminal", "lede": "Aval sabe en qué estado está: trabajando, esperando una respuesta tuya, terminado o fallido."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy hay que mirar cada terminal", "items": [
+      {"title": "Uno te espera y no lo sabes", "text": "Pide permiso y se queda parado.", "tone": "warn"},
+      {"title": "No ves el gasto", "text": "Cada agente cuesta dinero y no se nota.", "tone": "warn"},
+      {"title": "Terminan sin avisar", "text": "Miras otra cosa y pierdes tiempo.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cuatro cosas en el panel derecho", "items": [
+      {"title": "Grupos", "text": "Te espera, Trabajando, Terminado, Por empezar."},
+      {"title": "Filas", "text": "Nombre, hace cuánto, gasto y una línea de actividad."},
+      {"title": "Ir al agente", "text": "Un clic o Intro lleva a su terminal."},
+      {"title": "Detener", "text": "Pregunta antes y deja la salida intacta.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Una mañana con tres agentes", "items": [
+      {"tag": "10:00", "title": "light-theme pide permiso", "text": "Sube al primer grupo y se resalta."},
+      {"tag": "10:02", "title": "Haces clic", "text": "Vas a su terminal y respondes.", "tone": "good"},
+      {"tag": "10:20", "title": "core-link termina", "text": "Con la ventana en segundo plano, suena un aviso."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Garantías", "title": "Lo que no cambia", "items": [
+      {"title": "Sin sondeos", "text": "La lista cambia con los eventos de core.", "tone": "good"},
+      {"title": "Sonido apagado", "text": "Viene desactivado por defecto.", "tone": "good"},
+      {"title": "Sin aviso con la ventana en primer plano", "text": "Core lo calla si le dices que estás aquí.", "tone": "good"},
+      {"title": "Detener conserva la salida", "text": "Solo se para el agente.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Segunda parte", "title": "Por dentro: cómo se construye", "lede": "Las piezas y por qué así."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "De un evento de core a una fila", "items": [
+      {"title": "Protocolo", "text": "Lee kind, msg, tool y terminal.exit."},
+      {"title": "Registro de agentes", "text": "Agrupa, ordena y formatea.", "tone": "good"},
+      {"title": "Enlace", "text": "Lo mantiene con los eventos."},
+      {"title": "Panel", "text": "Dibuja filas y confirma el detener."},
+      {"title": "Avisos", "text": "Cuenta a core si la ventana tiene el foco."}
+    ]},
+    {"layout": "tree", "eyebrow": "Cómo decide", "title": "Qué pasa con una fila", "items": [
+      {"title": "¿Llega agent.state?", "tag": "Cambia de grupo", "tone": "good"},
+      {"title": "¿Llega terminal.exit?", "tag": "La fila desaparece"},
+      {"title": "¿Core se desconecta?", "tag": "Filas atenuadas, edad congelada", "tone": "warn"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Simple y comprobable", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Registro puro en core", "Se prueba sin ventana", "Lógica en la vista"],
+      ["No tocar notificaciones del sistema", "Core ya avisa y respeta el foco", "Un crate nuevo"],
+      ["Interruptor de sonido desactivado", "Core aún no lo puede cambiar (G11)", "Editar notify.toml"],
+      ["Gasto y edad sin modelo", "agents no trae modelo ni esfuerzo", "Inventar el dato"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Cinco PRs encadenados", "items": [
+      {"title": "1 · protocolo", "text": "kind, msg, tool y terminal.exit.", "tone": "good"},
+      {"title": "2 · registro", "text": "Lógica pura y textos."},
+      {"title": "3 · enlace", "text": "Sin sondeos, con prueba."},
+      {"title": "4 · panel", "text": "Vista, enfocar, detener y comparación visual."},
+      {"title": "5 · avisos", "text": "Foco de la ventana y sección Avisos."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Test en rojo de kind, msg y tool", "lede": "Primero el protocolo, después el registro."}
+  ]
+}

@@ -42,6 +42,7 @@ fn workspace(link: LinkState) -> Workspace {
             ],
             stale: false,
         },
+        ..Workspace::default()
     }
 }
 

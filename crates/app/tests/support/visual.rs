@@ -17,6 +17,11 @@ pub const WORDMARK_DIFF_RATIO: f64 = 0.05;
 /// shifting the sidebar 8 px differs on far more (see `sidebar::mistakes_fail`).
 pub const SIDEBAR_DIFF_RATIO: f64 = 0.02;
 
+/// Calibrated on the Agents board (2026-12-10): the panel's top 182 px, with the tab strip and the
+/// meta line masked, is mostly text, and Chrome and Metal place and antialias it differently on
+/// 6.44% (dark) and 6.24% (light). The panel 8 px down differs on 21% (`agents::shift_fails`).
+pub const AGENTS_DIFF_RATIO: f64 = 0.075;
+
 /// A rectangle in pixels: x, y, width, height.
 pub type Crop = (u32, u32, u32, u32);
 
