@@ -1,4 +1,4 @@
-use std::io::{BufReader, Write};
+use std::io::{BufReader, ErrorKind, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 
@@ -13,9 +13,13 @@ fn fixture(name: &str) -> Script {
 }
 
 fn exchange(stream: &mut UnixStream, request: Value) -> Option<Value> {
-    // A closed connection can refuse the write; the read then sees the end.
+    // A closed connection can refuse the write, and on Linux a peer that
+    // closes with unread input resets the read: both mean the end.
     let _ = writeln!(stream, "{request}");
-    let line = read_line(&mut BufReader::new(stream.try_clone().unwrap())).unwrap()?;
+    let line = match read_line(&mut BufReader::new(stream.try_clone().unwrap())) {
+        Err(e) if e.kind() == ErrorKind::ConnectionReset => return None,
+        read => read.unwrap()?,
+    };
     Some(serde_json::from_slice(&line).unwrap())
 }
 
