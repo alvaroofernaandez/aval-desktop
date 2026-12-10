@@ -1,0 +1,73 @@
+//! The workspace window: opened by `main`, fed by the link thread's updates.
+
+use aval_desktop_core::settings::Theme;
+use futures::StreamExt;
+use futures::channel::mpsc::UnboundedReceiver;
+use gpui::{
+    App, AppContext, Bounds, TitlebarOptions, WeakEntity, WindowBounds, WindowOptions, point, px,
+    size,
+};
+
+use super::frame::{FrameModel, FrameView};
+use super::link::{Update, Workspace};
+
+/// The board's window size.
+const WIDTH: f32 = 1280.;
+const HEIGHT: f32 = 820.;
+
+/// Applies each of `updates` to the workspace and redraws `view` with it, until
+/// the window closes or the link thread ends.
+pub fn follow(view: WeakEntity<FrameView>, mut updates: UnboundedReceiver<Update>, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        let mut ws = Workspace::default();
+        while let Some(update) = updates.next().await {
+            ws.on(update);
+            let model = FrameModel::new(&ws, None, None);
+            if view.update(cx, |v, cx| v.set_model(model, cx)).is_err() {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
+/// Opens the window, drawn in `theme` and fed by `updates`. Closing the last
+/// window quits the app; core keeps running.
+pub fn open(cx: &mut App, updates: UnboundedReceiver<Update>, theme: Theme) {
+    cx.on_window_closed(|cx, _| {
+        if cx.windows().is_empty() {
+            cx.quit();
+        }
+    })
+    .detach();
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(WIDTH), px(HEIGHT)),
+            cx,
+        ))),
+        titlebar: Some(TitlebarOptions {
+            title: Some("aval".into()),
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(14.), px(12.))),
+        }),
+        ..WindowOptions::default()
+    };
+    let opened = cx.open_window(options, move |_, cx| {
+        let first = FrameModel::new(&Workspace::default(), None, None);
+        cx.new(|_| FrameView::new(first, theme))
+    });
+    cx.spawn(async move |cx| match opened.await {
+        Ok(window) => {
+            let view = window.update(cx, |_, _, cx| cx.entity().downgrade());
+            if let Ok(view) = view {
+                cx.update(|cx| {
+                    follow(view, updates, cx);
+                    cx.activate(true);
+                });
+            }
+        }
+        Err(err) => tracing::error!("the window did not open: {err}"),
+    })
+    .detach();
+}

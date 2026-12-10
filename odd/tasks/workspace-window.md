@@ -141,3 +141,30 @@ Deviations:
 - Board quirks followed: 10 px plus/gear icons (browser button padding), a folded
   space after a folded one has no extra top margin. Not followed: monograms `d`/`f` of the
   board are hardcoded; the view uses the first letter.
+
+## Result (3c)
+
+Chained branches `feat/workspace-frame-01-model` (model, i18n, disabled controls),
+`-02-view` (frame view, tooltip), `-03-visual` (Workspace/CoreStates cases, docs, CI),
+`-04-window` (`window.rs`, `start()` returns the update channel, `main.rs`).
+
+- `FrameModel` (`features/workspace/frame.rs`): active tab (first when none), focused pane
+  (first when none), board layout (one pane fills; else first left 556, rest stacked 440),
+  banner per `LinkState` (none when Ready). `FrameView` composes `TitleBarView` and
+  `SidebarView` as child entities; `set_model` pushes a new model to all three.
+- New-tab and new-space are `Control`s, disabled with the tooltip "Disponible con aval 0.7"
+  (`titlebar.unavailable`), an `aria_description` and a `Tip` view; asserted in `tests/frame.rs`.
+  GPUI 0.3.16 has no aria-disabled and no cursor style for it: the button keeps its look and does nothing.
+- Visual: panes are empty, so a scene is compared on parts (title bar, sidebar, pane edges,
+  banner); limits and negatives in docs/build.md. New i18n keys: `frame.pane`,
+  `core.state.unreachable.static` (the Unresponsive card has no retry, so no "{seconds}" hint).
+- Window: `window::open` (1280x820, transparent title bar, native traffic lights over the
+  board's dots), `window::follow` polls the `futures` channel in a GPUI task;
+  `window::follows_the_link` (visual harness) feeds Ready, a tree, then Mismatch.
+  Closing the last window quits; core is never stopped by the app.
+- Manual run (isolated XDG dirs, own core): window opened, "Iniciando aval" banner and footer
+  "Conectando con aval" first, then Ready and the banner gone. Killing the isolated core made the
+  app respawn it at once: the banner showed Connecting again for under a second, then cleared.
+  The Reconnecting card was not caught on screen (covered by model and visual cases only).
+  The isolated core had no terminals, so the window showed no tabs or panes.
+- Not done: banner buttons have no handlers (PR 5); pane content (PR 4); agent marks.
