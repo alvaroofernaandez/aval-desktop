@@ -487,6 +487,8 @@ dependencies = [
  "aval-desktop-protocol",
  "gpui-pre",
  "gpui-pre-platform",
+ "serde",
+ "serde_json",
  "tempfile",
  "tracing",
  "tracing-subscriber",
