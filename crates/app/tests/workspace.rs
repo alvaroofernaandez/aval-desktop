@@ -140,3 +140,19 @@ fn a_lost_link_marks_the_tree_stale() {
     workspace.on(Update::Tree(tree));
     assert!(!workspace.tree.stale);
 }
+
+/// G1's fields reach the tree's own change: the gate reads `seq`, a split names
+/// its `target` and `dir`. A direction core does not know is none.
+#[test]
+fn a_change_keeps_its_seq_target_and_direction() {
+    let event: ModelEvent = serde_json::from_str(
+        r#"{"seq":7,"op":"split","target":"t1.pane","pane":"t2.pane","dir":"column"}"#,
+    )
+    .unwrap();
+    let change = convert::change(&event);
+    assert_eq!(change.seq, 7);
+    assert_eq!(change.target.as_deref(), Some("t1.pane"));
+    assert_eq!(change.dir, Some(aval_desktop_core::workspace::Dir::Column));
+    let odd: ModelEvent = serde_json::from_str(r#"{"op":"move","dir":"diagonal"}"#).unwrap();
+    assert_eq!(convert::change(&odd).dir, None);
+}

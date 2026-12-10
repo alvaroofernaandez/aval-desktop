@@ -41,6 +41,7 @@ fn workspace(link: LinkState) -> Workspace {
                 space("site", vec![tab("dev", 2)]),
             ],
             stale: false,
+            model: false,
         },
     }
 }

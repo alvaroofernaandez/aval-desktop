@@ -219,6 +219,7 @@ mod cases {
                 tabs: vec![tab],
             }],
             stale: false,
+            model: false,
         }
     }
 
