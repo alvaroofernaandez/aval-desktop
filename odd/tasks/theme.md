@@ -1,0 +1,92 @@
+# Theme: tokens, AA contrast and the motion rule (#9)
+
+Issue: #9 (size `l`, three chained PRs as the issue says). Spec: the issue
+body, `design/tokens.json`, boards Tokens, Motion, Led.
+
+## Goal
+
+`crates/app/src/theme/` holds every colour, ANSI, motion and LED token of
+`design/tokens.json` for dark and light; tests prove parity, AA contrast, zero
+motion under reduce-motion and no colour literal outside `theme/`.
+
+## Facts read before planning (2026-12-10)
+
+- `tokens.json` groups: `color.{dark,light}` (17 each, three tints and `scrim`
+  as `rgba(..)`), `ansi.{dark,light}` (10 each: `fg cur dim blue cyan green
+  yellow red violet pink`), `motion` (9 entries with ms and CSS easing), `led`
+  (11x9 cells, `offOpacity` .1, three sizes, six states).
+- The issue names the ANSI palettes `ink` and `kanagawa`; `tokens.json` keys
+  them `light` and `dark`. The table follows `tokens.json`.
+- There is no 16-colour ANSI palette in `tokens.json`: 10 named colours.
+- `gpui-pre` 0.3.16: `window.appearance()`, `window.observe_window_appearance`,
+  `cx.window_appearance()`; `Animation::with_easing`, `.repeat()`;
+  `App::reduce_motion()` and `App::set_reduce_motion()`. The macOS platform
+  never calls `set_reduce_motion`: nothing reads the OS setting.
+  `objc2-app-kit` 0.3.2 is already in `Cargo.lock` through GPUI.
+- `aval-desktop-core` settings already have `appearance.theme`,
+  `appearance.colors`, `motion.reduce`, `motion.fades`, `motion.cursor_blink`,
+  `motion.logo_animation`.
+- `gpui_kit` is not a dependency; `pulsating_between` is not needed: the pulse
+  is `from + (to - from) * eased(t)` over `Animation::repeat`.
+
+## Decisions
+
+| We decided | Because | Instead of |
+| --- | --- | --- |
+| Colours as `gpui::Rgba` consts built from `0xRRGGBBAA`; tints keep their alpha (`.12` -> `0x1f`, `.60` -> `0x99`) | One literal form; parity compares after rounding to 8 bits | Strings parsed at startup |
+| Parity test parses `tokens.json` with `serde_json` through `include_str!` | The issue's rule; the test breaks when the design changes | A build script that generates the table |
+| Only the groups the issue names: colours, ANSI, motion, LED | Type, radius, size and space belong to the screen issues that use them | The whole file now |
+| Faint `#5c5c5c` and ANSI comment `#727169` stay out | They are not in `tokens.json`; the design owner adds them there first | Adding board-only colours |
+| `no_literals` scans `crates/app/src/` only | `examples/bench` is a harness and keeps the spike's colours; tests build images | Scanning every target |
+| CSS `cubic-bezier` and `steps(1,end)` easings as plain functions in `motion.rs` | GPUI's `with_easing` takes any `Fn(f32) -> f32`; ~25 lines, no crate | A new easing dependency |
+| OS reduce-motion read with `NSWorkspace.accessibilityDisplayShouldReduceMotion` (objc2-app-kit, already locked) and passed to `App::set_reduce_motion` | GPUI has the flag but never sets it | Ignoring the OS |
+| 16-colour mapping: hypothesis `black=win`, `white=fg`, bright variants equal to normal, `magenta=violet`; `256` cube and greys computed; settled with the owner in PR 3 | `tokens.json` has 10 colours, not 16 | Inventing new colours |
+| The LED is the first view with a board, so PR 3 calibrates the visual thresholds and adds `shoot.mjs Led` to the `check` job | #34 left both to the first screen | A fake Workspace |
+
+## Tasks
+
+### PR 1: token table, parity, literals (branch `feat/theme-tokens`, base `main`)
+
+1. **Plan and deck.** This file and `docs/decks/theme.pdf`.
+2. **Parity.** RED first: `tests/theme.rs` reads `tokens.json` and expects
+   every `color` and `ansi` key of dark and light in `theme::colors`.
+   GREEN: `theme/mod.rs`, `theme/colors.rs`.
+3. **Literals.** RED first: `tests/no_literals.rs` over a temp tree holding a
+   literal outside `theme/`, then over `crates/app/src/` (exit 0). The
+   `// board-colours: <Board>` marker exempts a file.
+
+### PR 2: contrast and motion (branch `feat/theme-contrast-motion`, base PR 1)
+
+4. **Contrast.** RED first: `tests/contrast.rs` lists every pair (text 4.5,
+   glyph and focus 3) on every surface, dark and light, and asserts the
+   issue's numbers to two decimals. GREEN: `theme::contrast` (WCAG 2).
+5. **Motion.** RED first: `tests/motion.rs`: every motion token resolves to
+   zero under `reduce`; durations equal `tokens.json`; easings hit their
+   endpoints. GREEN: `theme/motion.rs`.
+
+### PR 3: OS appearance, reduce-motion, ANSI resolve, LED (branch `feat/theme-appearance-led`, base PR 2)
+
+6. **Appearance.** `appearance.theme = system` follows
+   `observe_window_appearance`; the OS reduce-motion value feeds
+   `set_reduce_motion`, overridden by `motion.reduce`. Test: the theme choice
+   as a pure function of setting and OS appearance.
+7. **ANSI resolve.** RED first: a 16, 256 and true-colour resolver built once
+   per frame from the active palette; a test counts builds.
+8. **LED.** RED first: the 11x9 cell grid from the Led board for six states and
+   three sizes; then `led.rs` view, visual cases `-- led`, threshold
+   calibration and the CI `shoot.mjs Led` step.
+9. **Result.** fmt, clippy, tests, check-docs; fill the Result below.
+
+## Acceptance (from the issue)
+
+- A test lists every token pair and fails if any is under AA, in light and dark.
+- The table equals `design/tokens.json` for dark and light.
+- Switching the OS between light and dark repaints without restart.
+- With OS reduce-motion on, every motion token resolves to zero duration.
+- No colour literal exists outside the token table (`no_literals`).
+- The 16, 256 and true-colour mapping resolves once per frame (test counts resolves).
+- The LED grid matches the board for all six states and three sizes.
+
+## Result
+
+Pending.

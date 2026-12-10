@@ -1,0 +1,40 @@
+{
+  "title": "El tema de aval desktop",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #9 tema", "title": "Cada color y cada animación salen de una sola tabla", "lede": "La app usa los colores y tiempos de design/tokens.json, en claro y oscuro, y unos tests impiden que se desvíen.", "note": "Plan de #9, en tres PRs encadenados."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un token es un valor de diseño con nombre", "lede": "panel es #0b0b0b en oscuro; appear dura 220 ms. La app pide panel, nunca escribe #0b0b0b."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Sin tabla, los colores se escapan", "items": [
+      {"title": "Colores sueltos", "text": "Cada vista podría escribir su propio gris.", "tone": "warn"},
+      {"title": "Contraste sin medir", "text": "Un texto puede quedar por debajo de AA sin que nadie lo note.", "tone": "warn"},
+      {"title": "Movimiento forzado", "text": "macOS pide reducir movimiento y GPUI no lo lee.", "tone": "warn"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que queda garantizado", "title": "Cinco tests vigilan la tabla", "items": [
+      {"title": "Paridad", "text": "La tabla es igual a tokens.json, claro y oscuro."},
+      {"title": "Contraste AA", "text": "Texto 4,5; glifos y foco 3, sobre cada superficie."},
+      {"title": "Sin literales", "text": "Ningún color fuera de theme/, salvo archivos marcados con su tablero."},
+      {"title": "Movimiento cero", "text": "Con reducir movimiento, todas las duraciones valen 0."},
+      {"title": "LED", "text": "La rejilla 11x9 coincide con el tablero en 6 estados y 3 tamaños."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Una tabla escrita a mano y tests que la comparan con el diseño."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "La tabla, y quien la consulta", "items": [
+      {"title": "Colores", "text": "colors.rs: superficies, texto, glifos, tintes, ANSI.", "tone": "good"},
+      {"title": "Movimiento", "text": "motion.rs: duraciones y curvas; cero si se reduce."},
+      {"title": "Apariencia", "text": "Sigue al sistema en vivo: claro u oscuro sin reiniciar."},
+      {"title": "LED", "text": "led.rs: la marca de puntos que indica el estado del agente."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Tabla a mano, test de paridad", "El test falla si el diseño cambia", "Generarla con un build script"],
+      ["Solo colores, ANSI, movimiento y LED", "Tamaños y tipografía son de cada pantalla", "Todo tokens.json ya"],
+      ["Gris faint y comentario ANSI fuera", "No están en tokens.json", "Copiar colores del tablero"],
+      ["Leer reducir movimiento de macOS", "GPUI tiene el ajuste pero no lo rellena", "Ignorar el sistema"],
+      ["El LED calibra los umbrales visuales", "Es la primera vista con tablero", "Una Workspace falsa"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Tres PRs encadenados", "items": [
+      {"title": "PR 1: tabla", "text": "Paridad con tokens.json y test de literales.", "tone": "good"},
+      {"title": "PR 2: contraste y movimiento", "text": "Ratios WCAG y duraciones a cero."},
+      {"title": "PR 3: sistema, ANSI y LED", "text": "Claro/oscuro en vivo, 16 y 256 colores, la rejilla LED."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, la paridad con tokens.json", "lede": "El primer test lee tokens.json y espera cada color en la tabla. Sin verificar: el mapeo de 16 colores ANSI (tokens.json trae 10) y los umbrales visuales."}
+  ]
+}
