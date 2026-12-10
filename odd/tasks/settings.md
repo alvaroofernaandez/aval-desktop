@@ -84,7 +84,17 @@ waits for #9 and #34 and gets its own plan.
 
 ## Result
 
-Not run yet.
+Tasks 1-7 done on 2026-12-10; PR 3 (the dialog) waits for #9 and #34.
+
+- `feat/settings-file` (tasks 1-5): 814f3b0, f27d943, 23fcd09, 8081c4a.
+- `feat/settings-state` (tasks 6-7, chained): 58c1078, f270a40.
+- Each task went RED on assertions first: settings 5, store 3, i18n 4,
+  state 3, state store 1, logging 5.
+- At f270a40: `cargo fmt --all --check` exit 0; `cargo clippy --workspace
+  --all-targets -- -D warnings` exit 0; `cargo test --workspace` 81 passed,
+  0 failed, 0 ignored; `scripts/check-docs.sh` exit 0.
+- Not run: `logging::init` against a real window (no test opens one);
+  the error strings are unreviewed new copy.
 
 ## Risks
 
