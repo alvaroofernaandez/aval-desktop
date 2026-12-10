@@ -1,4 +1,4 @@
-use aval_desktop_core::workspace::{Change, Listed, Tree};
+use aval_desktop_core::workspace::{Change, Listed, State, Tree};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -118,4 +118,45 @@ fn a_tab_in_an_unknown_workspace_marks_the_tree_stale() {
     ));
     assert!(tree.stale);
     assert!(tree.workspaces.is_empty());
+}
+
+fn listed(id: &str, workspace: Option<&str>) -> Listed {
+    Listed {
+        id: id.into(),
+        command: vec!["cat".into()],
+        cwd: "/".into(),
+        state: State::Alive,
+        exit_code: 0,
+        parent: None,
+        workspace: workspace.map(Into::into),
+    }
+}
+
+fn shown(ls: &[Listed]) -> Vec<String> {
+    let tree = Tree::from_ls(ls);
+    tree.shown().iter().map(|s| s.id.clone()).collect()
+}
+
+#[test]
+fn terminals_without_a_workspace_show_in_bg_after_the_named_spaces() {
+    let ls = [
+        listed("t1", None),
+        listed("t2", Some("proj")),
+        listed("t3", None),
+    ];
+    assert_eq!(shown(&ls), ["proj", "bg"]);
+}
+
+#[test]
+fn a_tree_with_only_unassigned_terminals_shows_bg() {
+    assert_eq!(shown(&[listed("t1", None)]), ["bg"]);
+}
+
+#[test]
+fn an_empty_bg_is_not_shown() {
+    let mut tree = Tree::from_ls(&[listed("t1", None), listed("t2", Some("proj"))]);
+    tree.workspaces[0].tabs.clear();
+    let ids: Vec<_> = tree.shown().iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["proj"]);
+    assert!(shown(&[]).is_empty());
 }

@@ -170,7 +170,7 @@ pub struct NewTerminal {
 }
 
 /// The workspace core puts a terminal in when `run` names none.
-const BG: &str = "bg";
+pub const BG: &str = "bg";
 
 impl Tree {
     /// The tree of core's `model` snapshot.
@@ -186,6 +186,17 @@ impl Tree {
     /// `model` again and never works the layout out itself.
     pub fn needs_model(change: &Change) -> bool {
         matches!(change.op.as_str(), "split" | "close" | "move" | "resize")
+    }
+
+    /// The spaces to draw: the named ones in tree order, then `bg` when it
+    /// holds a tab. An empty `bg` is never drawn.
+    pub fn shown(&self) -> Vec<&Space> {
+        let named = self.workspaces.iter().filter(|w| w.id != BG);
+        let bg = self
+            .workspaces
+            .iter()
+            .filter(|w| w.id == BG && !w.tabs.is_empty());
+        named.chain(bg).collect()
     }
 
     /// The first tab of space `space`; none when the space is empty or unknown.

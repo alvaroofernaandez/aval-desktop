@@ -19,7 +19,7 @@ use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 use super::link::Workspace;
 use super::panes;
-use super::sidebar::{Pick, SidebarModel, SidebarView};
+use super::sidebar::{Pick, SidebarModel, SidebarView, space_name};
 use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::app_life::dialogs as guard_dialogs;
@@ -61,9 +61,6 @@ enum Probing {
     Busy,
     Started,
 }
-
-/// The workspace core puts a terminal in when `run` names none; never drawn.
-const BG: &str = "bg";
 
 /// The board's left pane and right column, in px of its 1002 px pane area.
 const LEFT: u32 = 556;
@@ -255,7 +252,8 @@ impl FrameModel {
     /// The frame of `ws`: `active` names the tab shown (the first one of the
     /// first space when none), `focused` the focused pane (the first one).
     pub fn new(ws: &Workspace, active: Option<&str>, focused: Option<&str>) -> Self {
-        let spaces = || ws.tree.workspaces.iter().filter(|w| w.id != BG);
+        let shown = ws.tree.shown();
+        let spaces = || shown.iter().copied();
         let found = active.and_then(|id| {
             spaces().find_map(|s| s.tabs.iter().position(|t| t.id == id).map(|i| (s, i)))
         });
@@ -267,7 +265,7 @@ impl FrameModel {
         let titlebar = TitleBarModel::new(
             &ws.link,
             titlebar::Space {
-                name: space.map(|s| s.name.clone()).unwrap_or_default(),
+                name: space.map(space_name).unwrap_or_default(),
                 needs_you: false,
             },
             tabs.iter()

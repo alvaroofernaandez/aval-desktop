@@ -1,0 +1,31 @@
+{
+  "title": "Terminals without a workspace never show",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · sidebar", "title": "Every running terminal shows up in the app", "lede": "Terminals started without a space are hidden today, so the sidebar can be empty while terminals run. We show them under a Segundo plano space."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A space is a named group of terminals", "lede": "When none is named, aval keeps the terminal in a fallback space called bg."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The app says connected but shows nothing", "items": [
+      {"title": "Empty sidebar", "text": "Espacios has no rows although terminals are alive.", "tone": "warn"},
+      {"title": "No tab in the window", "text": "There is nothing to click to reach a terminal.", "tone": "warn"},
+      {"title": "Footer says all is fine", "text": "Conectado a aval, so it looks like a bug in aval.", "tone": "warn"}
+    ]},
+    {"layout": "compare", "eyebrow": "Before and after", "title": "The fallback space becomes visible", "items": [
+      {"tag": "today", "title": "bg always hidden", "text": "Only named spaces are drawn.", "tone": "muted"},
+      {"tag": "with this plan", "title": "bg shown when it holds terminals", "text": "Listed last, labelled Segundo plano.", "tone": "good"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Four steps", "items": [
+      {"title": "Failing tests", "text": "A tree with only bg must list one space."},
+      {"title": "One shared rule", "text": "A single function decides which spaces are drawn."},
+      {"title": "Use it in sidebar and window", "text": "Both read the same list."},
+      {"title": "Run it for real", "text": "Private core, terminals with and without a space.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Where the rule lives and what the evidence says."},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Hide bg only when empty", "Issue 4 hides the empty one, not terminals", "Hiding it always"],
+      ["bg listed last", "It is the fallback, not a user space", "Tree order"],
+      ["Label from the catalog", "No literals in features; wording is proposed", "Core's English name"],
+      ["One function in the core crate", "Sidebar and window must agree", "A filter in each file"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing tests", "lede": "Then the shared function and the two call sites."}
+  ]
+}

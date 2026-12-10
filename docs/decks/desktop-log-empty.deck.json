@@ -1,0 +1,29 @@
+{
+  "title": "desktop.log stays empty",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · desktop log", "title": "The app's log finally says what it does", "lede": "The log file exists but stays empty while the app runs. We make it record each connection state and each tree of spaces."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "A log that says nothing cannot help", "items": [
+      {"title": "Empty file", "text": "Zero lines while the app is open and connected.", "tone": "warn"},
+      {"title": "Doc promises more", "text": "The build guide says each link state is logged.", "tone": "warn"},
+      {"title": "Hard to debug", "text": "A blank sidebar leaves no trace to read.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The solution", "title": "Four small steps", "items": [
+      {"title": "Write a failing test", "text": "It expects the two lines and finds none."},
+      {"title": "Add one logging function", "text": "One line per link state, one per tree."},
+      {"title": "Call it from the link thread", "text": "Replaces a line the default level hides."},
+      {"title": "Run the app and read the file", "text": "Against a private core, not the real one.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "An example", "title": "What the file shows after a start", "items": [
+      {"tag": "t+0s", "title": "core link Connecting", "text": "The app starts looking for aval."},
+      {"tag": "t+1s", "title": "core link Ready", "text": "Connected.", "tone": "good"},
+      {"tag": "t+1s", "title": "core tree spaces=1 terminals=3", "text": "Counts only, never contents."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Why the file was empty and what changes."},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Log at info", "The default level is info; the old line was debug", "Telling users to set the level"],
+      ["Counts only for the tree", "The guide forbids logging contents", "Printing the whole tree"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing test", "lede": "Then the function that makes it pass."}
+  ]
+}

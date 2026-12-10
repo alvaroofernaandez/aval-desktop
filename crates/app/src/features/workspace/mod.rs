@@ -75,7 +75,7 @@ pub fn start() -> Started {
     };
     std::thread::spawn(move || {
         link::run(core, |update| {
-            tracing::debug!(?update, "core update");
+            link::log(&update);
             // The window closed: nobody listens, the thread ends with the app.
             let _ = tx.unbounded_send(update);
         })

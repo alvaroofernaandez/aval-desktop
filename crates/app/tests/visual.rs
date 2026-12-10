@@ -45,7 +45,8 @@ const FRAME_EDGE_RATIO: f64 = 0.01;
 const BANNER_DIFF_RATIO: f64 = 0.03;
 /// Calibrated on the DecisionQueue board (2026-12-10): the card differs on 8.87% dark and 8.96% light, all text edges; see docs/build.md.
 const CARD_DIFF_RATIO: f64 = 0.09;
-const QUEUE_DIFF_RATIO: f64 = 0.04;
+/// Local 3.26% dark and 2.85% light; CI runners gave 2.85-3.92% and once 4.59% light for the same code, all text edges; see docs/build.md.
+const QUEUE_DIFF_RATIO: f64 = 0.06;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -690,7 +691,7 @@ fn queue_light() -> Outcome {
     macos_only()
 }
 
-/// The panel 8 px to the right does not pass: the 4% limit hides no anchoring slip.
+/// The panel 8 px to the right does not pass: the 6% limit hides no anchoring slip.
 #[cfg(target_os = "macos")]
 fn queue_shift_fails() -> Outcome {
     shifted_must_fail("a queue 8 px off", || queue_case(false, 8))
