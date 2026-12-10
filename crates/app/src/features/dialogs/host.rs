@@ -1,0 +1,69 @@
+//! A window dialog over the scrim, and the focus back to its opener on close.
+
+use gpui::{AnyView, App, FocusHandle, Hsla, IntoElement, Window, div, prelude::*, px};
+
+struct Hosted {
+    view: AnyView,
+    /// What had the focus when the dialog opened.
+    opener: FocusHandle,
+    /// The dialog's width and, if fixed, its height in px.
+    size: (f32, Option<f32>),
+}
+
+/// One hosted dialog at a time; the dialog view queues its own requests.
+#[derive(Default)]
+pub struct Host {
+    hosted: Option<Hosted>,
+}
+
+impl Host {
+    pub fn is_open(&self) -> bool {
+        self.hosted.is_some()
+    }
+
+    /// Shows `view` (of `size`: width, fixed height) and moves the focus to `focus`, the
+    /// dialog's own handle; `opener` gets the focus back on close. Nothing
+    /// happens while a dialog is open.
+    pub fn open(
+        &mut self,
+        view: AnyView,
+        size: (f32, Option<f32>),
+        focus: &FocusHandle,
+        opener: FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if self.hosted.is_some() {
+            return;
+        }
+        window.focus(focus, cx);
+        self.hosted = Some(Hosted { view, opener, size });
+    }
+
+    /// Closes the dialog and gives the focus back to its opener.
+    pub fn close(&mut self, window: &mut Window, cx: &mut App) {
+        if let Some(hosted) = self.hosted.take() {
+            window.focus(&hosted.opener, cx);
+        }
+    }
+
+    /// The scrim with the dialog centred on it; none while closed.
+    pub fn overlay(&self, scrim: Hsla) -> Option<impl IntoElement + use<>> {
+        let Hosted { view, size, .. } = self.hosted.as_ref()?;
+        Some(
+            div()
+                .absolute()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(scrim)
+                .child(
+                    div()
+                        .w(px(size.0))
+                        .when_some(size.1, |d, h| d.h(px(h)))
+                        .child(view.clone()),
+                ),
+        )
+    }
+}

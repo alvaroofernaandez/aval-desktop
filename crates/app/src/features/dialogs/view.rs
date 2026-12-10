@@ -7,8 +7,8 @@ use aval_desktop_core::dialogs::{Host, Key, Outcome, Request, Role as ButtonRole
 use aval_desktop_core::i18n::t;
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, EventEmitter, FocusHandle, FontWeight, IntoElement, KeyDownEvent, Render, Role,
-    SharedString, Window, div, prelude::*, px, transparent_black,
+    App, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
+    Render, Role, SharedString, Window, div, prelude::*, px, transparent_black,
 };
 
 use crate::assets::Icon;
@@ -53,6 +53,12 @@ pub struct DialogView {
 }
 
 impl EventEmitter<DialogEvent> for DialogView {}
+
+impl Focusable for DialogView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
 
 impl DialogView {
     pub fn new(request: Request, content: Content, theme: Theme, cx: &mut Context<Self>) -> Self {
