@@ -2,6 +2,7 @@
 
 pub mod errors;
 pub mod events;
+pub mod fake;
 pub mod framing;
 pub mod path;
 pub mod types;
