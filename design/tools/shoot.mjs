@@ -27,8 +27,11 @@ for (const name of names) {
     const file = `${OUT}${name}/${Object.values(props).join('-') || 'default'}`;
     fs.writeFileSync(`${file}.html`, page(name, props));
     fs.rmSync(`${file}.png`, { force: true });
-    spawnSync(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${width},${height}`,
-      '--virtual-time-budget=5000', `--screenshot=${file}.png`, `file://${file}.html`], { stdio: 'ignore', timeout: 60000 });
+    // Headless Chrome on the CI runner now and then hangs on a shot: try it up to three times.
+    for (let tries = 0; tries < 3 && !fs.existsSync(`${file}.png`); tries++) {
+      spawnSync(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${width},${height}`,
+        '--virtual-time-budget=5000', `--screenshot=${file}.png`, `file://${file}.html`], { stdio: 'ignore', timeout: 60000 });
+    }
     if (!fs.existsSync(`${file}.png`)) throw new Error(`screenshot failed: ${file}.png`);
     n++;
   }
