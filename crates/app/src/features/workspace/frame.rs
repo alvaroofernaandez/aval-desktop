@@ -11,7 +11,7 @@ use aval_desktop_protocol::link::LinkState;
 use aval_desktop_core::settings::Theme;
 use gpui::{
     Context, Div, Entity, FontWeight, Hsla, IntoElement, MouseButton, Render, Role, SharedString,
-    Window, div, prelude::*, px,
+    Subscription, Window, div, prelude::*, px,
 };
 
 use super::link::Workspace;
@@ -266,6 +266,8 @@ pub struct FrameView {
     core: Option<(PathBuf, u8)>,
     /// One view per terminal the boxes show.
     terminals: HashMap<String, Entity<TerminalView>>,
+    /// Repaints on an OS appearance change; kept for as long as the view lives.
+    appearance: Option<Subscription>,
     /// The last state of core the model was built from.
     ws: Workspace,
     /// The tab and pane the user picked; none leaves the model's own (the first).
@@ -283,6 +285,7 @@ impl FrameView {
             sidebar: None,
             core: None,
             terminals: HashMap::new(),
+            appearance: None,
             ws: Workspace::default(),
             selection: Selection::default(),
             focus_pending: false,
@@ -376,6 +379,10 @@ impl FrameView {
 impl Render for FrameView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
+        if self.appearance.is_none() && self.theme == Theme::System {
+            // Every view reads the palette in `render`; a refresh redraws them all.
+            self.appearance = Some(window.observe_window_appearance(|window, _| window.refresh()));
+        }
         if std::mem::take(&mut self.focus_pending) {
             let focused = self
                 .model
