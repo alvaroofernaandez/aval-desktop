@@ -3,6 +3,8 @@
 
 mod support {
     #[cfg(target_os = "macos")]
+    pub mod dialogs;
+    #[cfg(target_os = "macos")]
     pub mod frame;
     pub mod scenes;
     pub mod sidebar;
@@ -186,8 +188,10 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 /// A GPUI view drawn with the real Metal renderer, captured off-screen.
 #[cfg(target_os = "macos")]
 mod capture {
+    use super::support::dialogs::{anatomy, anatomy_request};
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
+    use aval_desktop::features::dialogs::view::DialogView;
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
     use aval_desktop::features::settings::store::Store;
@@ -347,6 +351,20 @@ mod capture {
         }
     }
 
+    /// The Modals board's anatomy dialog, destructive, on its own.
+    pub struct DialogScene(pub Option<Entity<DialogView>>);
+
+    impl Render for DialogScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (request, content) = (anatomy_request(), anatomy());
+            self.0
+                .get_or_insert_with(|| {
+                    cx.new(|cx| DialogView::new(request, content, Theme::Dark, cx))
+                })
+                .clone()
+        }
+    }
+
     pub struct BrandView(pub Brand, pub bool);
 
     impl Render for BrandView {
@@ -417,6 +435,31 @@ fn brand_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn brand_light() -> Outcome {
+    macos_only()
+}
+
+/// The Modals board's anatomy dialog, 520x330 at (74, 505) of the dark sheet.
+#[cfg(target_os = "macos")]
+fn dialogs_destructive_dark() -> Outcome {
+    let dialog = capture::shoot_view(520, 330, capture::DialogScene(None));
+    let mut actual = image::RgbaImage::new(1440, 2178);
+    image::imageops::replace(&mut actual, &dialog, 74, 505);
+    // Measured 9.4% on 2026-12-10: the board draws ten numbered badges over
+    // this dialog and sets its text 1-2 px off ours. A dialog with a wrong
+    // size or colour differs on far more; tighten when the board has a scene
+    // without badges.
+    const DIALOG_DIFF_RATIO: f64 = 0.12;
+    assert_matches_board_within(
+        "Modals",
+        "dark",
+        &actual,
+        Some((74, 505, 520, 330)),
+        DIALOG_DIFF_RATIO,
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn dialogs_destructive_dark() -> Outcome {
     macos_only()
 }
 
@@ -1094,6 +1137,7 @@ const CASES: &[Case] = &[
     ("core_states::connecting", core_states_connecting),
     ("core_states::mismatch", core_states_mismatch),
     ("settings::dark", settings_dark),
+    ("dialogs::destructive_dark", dialogs_destructive_dark),
     (
         "settings::click_saves_and_esc_dismisses",
         settings_click_saves_and_esc_dismisses,
