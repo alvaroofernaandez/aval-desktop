@@ -78,8 +78,11 @@ fn leader_cells_have_copy() {
 #[test]
 fn default_bindings_do_not_conflict_on_either_platform() {
     for mac in [true, false] {
-        let keymap = Keymap::load("", mac);
-        assert!(keymap.errors.is_empty(), "{:?}", keymap.errors);
+        // An empty `[bindings]` runs the conflict check; no table skips it.
+        for text in ["", "[bindings]\n"] {
+            let keymap = Keymap::load(text, mac);
+            assert!(keymap.errors.is_empty(), "mac={mac}: {:?}", keymap.errors);
+        }
     }
 }
 
