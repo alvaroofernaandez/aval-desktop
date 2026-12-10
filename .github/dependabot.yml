@@ -1,5 +1,6 @@
-# Keeps the SHA-pinned GitHub Actions current: one weekly PR; CI runs on it
-# before merge. Add an ecosystem here when the app gains dependencies.
+# Keeps the SHA-pinned GitHub Actions and the cargo dependencies current: one
+# weekly PR per ecosystem; CI runs on it before merge. GPUI is pinned by
+# ADR 0003 and moves only with a new ADR.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,3 +10,12 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "gpui-pre*"
