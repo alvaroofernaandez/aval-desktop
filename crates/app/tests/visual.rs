@@ -8,11 +8,16 @@ mod support {
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 #[cfg(target_os = "macos")]
+use aval_desktop::brand::Brand;
+#[cfg(target_os = "macos")]
 use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
 #[cfg(target_os = "macos")]
 use aval_desktop::theme::led::{LedSize, LedState};
 use image::{Rgba, RgbaImage};
-use support::visual::{Outcome, assert_matches_board, check, compare};
+use support::visual::{
+    MAX_DIFF_RATIO, Outcome, WORDMARK_DIFF_RATIO, assert_matches_board,
+    assert_matches_board_within, check, compare,
+};
 
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
@@ -97,11 +102,12 @@ fn crop_compares_only_its_rectangle() -> Outcome {
             "Board",
             "view",
             &actual,
-            Some((0, 0, 100, 100))
+            Some((0, 0, 100, 100)),
+            MAX_DIFF_RATIO
         ),
         Ok(Outcome::Pass)
     );
-    assert!(check(&refs, &out, "Board", "view", &actual, None).is_err());
+    assert!(check(&refs, &out, "Board", "view", &actual, None, MAX_DIFF_RATIO).is_err());
     Outcome::Pass
 }
 
@@ -114,6 +120,7 @@ fn missing_reference_skips_with_shoot_command() -> Outcome {
         "dark-default",
         &blocks(4, 4, &[]),
         None,
+        MAX_DIFF_RATIO,
     );
     match outcome {
         Ok(Outcome::Skip(message)) => assert!(
@@ -140,6 +147,7 @@ fn failure_writes_diff_and_app_images() -> Outcome {
         "view",
         &blocks(200, 100, &[(28, 20, 40, 40)]),
         None,
+        MAX_DIFF_RATIO,
     )
     .err()
     .unwrap();
@@ -165,6 +173,7 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 /// A GPUI view drawn with the real Metal renderer, captured off-screen.
 #[cfg(target_os = "macos")]
 mod capture {
+    use aval_desktop::brand::{Assets, Brand, Tone, mark};
     use aval_desktop::theme::colors::{Colors, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
     use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
@@ -197,7 +206,10 @@ mod capture {
 
     /// Renders `view` in an off-screen window of `width` x `height` px and captures it.
     pub fn shoot_view<V: Render>(width: u32, height: u32, view: V) -> RgbaImage {
-        let mut cx = VisualTestAppContext::new(gpui_platform::current_platform(false));
+        let mut cx = VisualTestAppContext::with_asset_source(
+            gpui_platform::current_platform(false),
+            std::sync::Arc::new(Assets),
+        );
         let window = cx
             .open_offscreen_window(size(px(width as f32), px(height as f32)), |_, cx| {
                 cx.new(|_| view)
@@ -205,6 +217,17 @@ mod capture {
             .unwrap();
         cx.run_until_parked();
         cx.capture_screenshot(window.into()).unwrap()
+    }
+
+    pub struct BrandView(pub Brand, pub bool);
+
+    impl Render for BrandView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .bg(LIGHT.panel)
+                .child(mark(self.0, Tone::Brand, self.1, 16.0))
+        }
     }
 
     /// The Led board's view: the `lg` LED on the white page the board is shot on.
@@ -218,6 +241,55 @@ mod capture {
                 .child(led(self.0, LedSize::Lg, self.1, true))
         }
     }
+}
+
+/// The Brand board's view: one mark, tone `brand`, 16 px, at the top left of a white 64 px page.
+#[cfg(target_os = "macos")]
+fn brand_cases(light: bool) -> Outcome {
+    let theme = if light { "light" } else { "dark" };
+    let failures: Vec<String> = Brand::ALL
+        .into_iter()
+        .filter_map(|brand| {
+            let actual = capture::shoot_view(64, 64, capture::BrandView(brand, light));
+            let view = format!("{theme}-{}", brand.id());
+            let limit = if brand == Brand::MacOs {
+                WORDMARK_DIFF_RATIO
+            } else {
+                MAX_DIFF_RATIO
+            };
+            catch_unwind(AssertUnwindSafe(|| {
+                assert_matches_board_within("Brand", &view, &actual, None, limit)
+            }))
+            .err()
+            .map(|e| {
+                e.downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| view.clone())
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Outcome::Pass
+}
+
+#[cfg(target_os = "macos")]
+fn brand_dark() -> Outcome {
+    brand_cases(false)
+}
+
+#[cfg(target_os = "macos")]
+fn brand_light() -> Outcome {
+    brand_cases(true)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn brand_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn brand_light() -> Outcome {
+    macos_only()
 }
 
 #[cfg(target_os = "macos")]
@@ -280,10 +352,21 @@ fn captured_view_matches_and_shift_fails() -> Outcome {
         .save(refs.join("Blocks/shifted.png"))
         .unwrap();
     assert_eq!(
-        check(&refs, &out, "Blocks", "same", &actual, None),
+        check(&refs, &out, "Blocks", "same", &actual, None, MAX_DIFF_RATIO),
         Ok(Outcome::Pass)
     );
-    assert!(check(&refs, &out, "Blocks", "shifted", &actual, None).is_err());
+    assert!(
+        check(
+            &refs,
+            &out,
+            "Blocks",
+            "shifted",
+            &actual,
+            None,
+            MAX_DIFF_RATIO
+        )
+        .is_err()
+    );
     Outcome::Pass
 }
 
@@ -350,6 +433,8 @@ const CASES: &[Case] = &[
         "fonts::load_registers_both_families",
         fonts_load_registers_both_families,
     ),
+    ("brand::dark", brand_dark),
+    ("brand::light", brand_light),
     ("led::dark-done", led_dark_done),
     ("led::dark-error", led_dark_error),
     ("led::light-done", led_light_done),
