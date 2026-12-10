@@ -382,9 +382,10 @@ impl FrameView {
         })
         .detach();
         let opener = window.focused(cx).unwrap_or_else(|| self.opener_focus(cx));
-        self.host.open(
+        self.host.open_anchored(
             queue.into(),
-            (queue::WIDTH, None),
+            queue::WIDTH,
+            (queue::ANCHOR_TOP, queue::ANCHOR_RIGHT),
             &focus,
             opener,
             window,

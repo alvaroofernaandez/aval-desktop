@@ -8,6 +8,8 @@ struct Hosted {
     opener: FocusHandle,
     /// The dialog's width and, if fixed, its height in px.
     size: (f32, Option<f32>),
+    /// Hung at (top, right) px from the window's corner with no scrim; none is centred on the scrim.
+    anchor: Option<(f32, f32)>,
 }
 
 /// One hosted dialog at a time; the dialog view queues its own requests.
@@ -33,11 +35,46 @@ impl Host {
         window: &mut Window,
         cx: &mut App,
     ) {
+        self.open_at(view, size, None, focus, opener, window, cx);
+    }
+
+    /// Like `open`, but the view hangs `(top, right)` px from the window's top
+    /// right corner and nothing dims the rest (a popover under a title-bar control).
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_anchored(
+        &mut self,
+        view: AnyView,
+        width: f32,
+        anchor: (f32, f32),
+        focus: &FocusHandle,
+        opener: FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.open_at(view, (width, None), Some(anchor), focus, opener, window, cx);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn open_at(
+        &mut self,
+        view: AnyView,
+        size: (f32, Option<f32>),
+        anchor: Option<(f32, f32)>,
+        focus: &FocusHandle,
+        opener: FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         if self.hosted.is_some() {
             return;
         }
         window.focus(focus, cx);
-        self.hosted = Some(Hosted { view, opener, size });
+        self.hosted = Some(Hosted {
+            view,
+            opener,
+            size,
+            anchor,
+        });
     }
 
     /// Closes the dialog and gives the focus back to its opener.
@@ -49,21 +86,29 @@ impl Host {
 
     /// The scrim with the dialog centred on it; none while closed.
     pub fn overlay(&self, scrim: Hsla) -> Option<impl IntoElement + use<>> {
-        let Hosted { view, size, .. } = self.hosted.as_ref()?;
-        Some(
-            div()
+        let Hosted {
+            view, size, anchor, ..
+        } = self.hosted.as_ref()?;
+        let sized = div()
+            .w(px(size.0))
+            .when_some(size.1, |d, h| d.h(px(h)))
+            .child(view.clone());
+        Some(match *anchor {
+            Some((top, right)) => div()
+                .absolute()
+                .top(px(top))
+                .right(px(right))
+                .child(sized)
+                .into_any_element(),
+            None => div()
                 .absolute()
                 .size_full()
                 .flex()
                 .items_center()
                 .justify_center()
                 .bg(scrim)
-                .child(
-                    div()
-                        .w(px(size.0))
-                        .when_some(size.1, |d, h| d.h(px(h)))
-                        .child(view.clone()),
-                ),
-        )
+                .child(sized)
+                .into_any_element(),
+        })
     }
 }
