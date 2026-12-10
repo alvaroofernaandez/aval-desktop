@@ -10,9 +10,11 @@ use aval_desktop_core::keys::{
 
 const NO_AGENT: Context = Context {
     agent_in_pane: false,
+    can_reopen: false,
 };
 const AGENT: Context = Context {
     agent_in_pane: true,
+    can_reopen: false,
 };
 
 fn chord(text: &str) -> Chord {
@@ -483,4 +485,17 @@ fn command_j_jumps_to_the_next_decision() {
     let keymap = Keymap::load("", true);
     assert_eq!(keymap.action_for(&chord("cmd-j")), Some("decisions.next"));
     assert!(row(&entries(&keymap, &NO_AGENT), "decisions.next").enabled);
+}
+
+/// `pane.reopen` sits on Cmd+Alt+T and is enabled only once a pane was closed.
+#[test]
+fn reopen_is_enabled_only_when_a_pane_was_closed() {
+    let keymap = Keymap::load("", true);
+    assert_eq!(keymap.action_for(&chord("cmd-alt-t")), Some("pane.reopen"));
+    let closed = Context {
+        agent_in_pane: false,
+        can_reopen: true,
+    };
+    assert!(!row(&entries(&keymap, &NO_AGENT), "pane.reopen").enabled);
+    assert!(row(&entries(&keymap, &closed), "pane.reopen").enabled);
 }

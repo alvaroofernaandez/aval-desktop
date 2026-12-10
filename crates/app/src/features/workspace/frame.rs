@@ -561,6 +561,7 @@ impl FrameView {
     fn keys_context(&self) -> KeysContext {
         KeysContext {
             agent_in_pane: false,
+            can_reopen: false,
         }
     }
 

@@ -44,6 +44,8 @@ pub enum Gate {
     Open,
     /// An agent in the focused pane.
     Agent,
+    /// A pane closed this run (#37).
+    Reopen,
     /// A core method that waits for aval 0.7 (aval#409 G1).
     Core07,
     /// A feature of another issue that is not built yet.
@@ -65,6 +67,7 @@ impl Action {
         match self.gate {
             Gate::Open => true,
             Gate::Agent => ctx.agent_in_pane,
+            Gate::Reopen => ctx.can_reopen,
             Gate::Core07 | Gate::Pending => false,
         }
     }
@@ -73,6 +76,8 @@ impl Action {
 /// What the enabled predicates read from the window.
 pub struct Context {
     pub agent_in_pane: bool,
+    /// A pane closed this run can come back (#37).
+    pub can_reopen: bool,
 }
 
 const fn a(
@@ -92,7 +97,7 @@ const fn a(
 }
 
 use Category::{Agents, Git, Panes, Review, Settings};
-use Gate::{Agent, Core07, Open, Pending};
+use Gate::{Agent, Core07, Open, Pending, Reopen};
 
 /// The single list of actions: the palette, the leader and the file share it.
 /// The order is the order of the leader cells and of the palette.
@@ -106,6 +111,7 @@ pub const ACTIONS: &[Action] = &[
         Core07,
     ),
     a("pane.close", Panes, Some("cmd-w"), Some("x"), Core07),
+    a("pane.reopen", Panes, Some("cmd-alt-t"), None, Reopen),
     a(
         "pane.zoom",
         Panes,

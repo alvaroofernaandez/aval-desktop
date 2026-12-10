@@ -6,6 +6,7 @@ use gpui::Keystroke;
 
 const NO_AGENT: Context = Context {
     agent_in_pane: false,
+    can_reopen: false,
 };
 
 /// The platform modifier: the keymap maps cmd to ctrl off macOS, so a chord

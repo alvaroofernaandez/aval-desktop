@@ -196,6 +196,7 @@
 "keys.action.pane.split_right" = "Dividir panel a la derecha"
 "keys.action.pane.split_down" = "Dividir panel abajo"
 "keys.action.pane.close" = "Cerrar panel"
+"keys.action.pane.reopen" = "Reabrir el panel cerrado"
 "keys.action.pane.zoom" = "Ampliar panel"
 "keys.action.pane.go_left" = "Ir al panel de la izquierda"
 "keys.action.pane.go_right" = "Ir al panel de la derecha"
