@@ -111,3 +111,41 @@ visual`, `scripts/check-docs.sh`. `no_literals.rs` and `theme.rs` must pass.
 - A visual test: no board draws pane contents.
 - Deleting the spike code under `examples/bench/`: the bench keeps its copy
   until 4b lets it use `src/`.
+
+## Result
+
+Done 2026-12-10 on `feat/workspace-terminal` (base `origin/main` at start).
+4a only; 4b (the GPUI view) is left.
+
+Evidence (macOS, M4):
+
+- `cargo fmt --all --check`: exit 0. `cargo clippy --workspace --all-targets
+  -- -D warnings`: exit 0.
+- `cargo test --workspace`: 184 passed, 0 failed (`visual` counted: 17
+  passed, 4 skipped).
+- `cargo test -p aval-desktop --test visual`: 17 passed, 0 failed, 4 skipped.
+  The 4 are the Led references missing under `design/out/` (not generated in
+  this worktree); the terminal work adds no visual test.
+- `cargo test -p aval-desktop --test terminal`: 11 passed. Each was RED on an
+  assertion first (empty or `None` stubs; the send test failed on the fake's
+  `got ... want ...` mismatch).
+- `scripts/check-docs.sh`: exit 0.
+
+Deviations:
+
+- Size: 569 changed lines in `crates` and `docs/build.md` (about 330 of them
+  tests), over the 380 planned. The module is one unit; splitting tests from
+  code would break "tests with the code".
+- Tasks 2 to 4 share one commit (`Pane` and `Screen` are one unit).
+- `Wired::open` subscribes before it opens the `send` connection. `FakeCore`
+  plays connections one at a time, so with the order reversed a script that
+  waits for a request deadlocks the next `hello`. `docs/build.md` notes it.
+- `Wired::join(&mut self)` exists for tests (wait for the stream to end).
+- The exit text is "Terminado (código N)" (hypothesis, not on a board).
+- `docs/build.md` got only the fake-order note, not a module list: its Layout
+  table already names `features/terminal/`.
+
+Left for 4b: the GPUI view (paint `Pane.screen` with `theme::ansi::Resolver`,
+`terminal.font_size`, key handler calling `keys::encode` with the APP_CURSOR
+mode, scroll, resize, `focus` on click), calling `take_dirty` per paint and
+`notify` as `cx.notify`, and moving the bench example to `src/`.
