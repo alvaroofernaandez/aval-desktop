@@ -110,3 +110,33 @@ fn follow_builds_the_tree_until_the_stream_ends() {
     );
     assert!(!trees[2].stale);
 }
+
+/// While the link is down the tree stays, marked stale until `ls` returns.
+#[test]
+fn a_lost_link_marks_the_tree_stale() {
+    use aval_desktop::features::workspace::link::{Update, Workspace};
+    use aval_desktop_protocol::link::LinkState;
+    use std::time::Duration;
+
+    let ls: Vec<TerminalInfo> = serde_json::from_str(
+        r#"[{"id":"t1","command":["zsh"],"cwd":"/","state":"alive","exit_code":0}]"#,
+    )
+    .unwrap();
+    let tree = Tree::from_ls(&ls.iter().map(convert::listed).collect::<Vec<_>>());
+    let mut workspace = Workspace::default();
+    workspace.on(Update::Tree(tree.clone()));
+    for lost in [
+        LinkState::Reconnecting {
+            retry_in: Duration::from_secs(1),
+        },
+        LinkState::Connecting,
+        LinkState::Ready,
+    ] {
+        workspace.on(Update::Link(lost.clone()));
+        assert_eq!(workspace.link, lost);
+        assert!(workspace.tree.stale, "{lost:?}");
+        assert_eq!(workspace.tree.workspaces, tree.workspaces);
+    }
+    workspace.on(Update::Tree(tree));
+    assert!(!workspace.tree.stale);
+}

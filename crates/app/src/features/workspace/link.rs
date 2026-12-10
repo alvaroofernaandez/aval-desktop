@@ -2,7 +2,7 @@
 
 use aval_desktop_core::workspace::Tree;
 use aval_desktop_protocol::events::Event;
-use aval_desktop_protocol::link::Session;
+use aval_desktop_protocol::link::{LinkState, Session};
 
 use super::convert;
 
@@ -21,6 +21,45 @@ pub fn follow(session: Session, mut send: impl FnMut(Tree)) {
         if let Event::ModelChanged { change } = event {
             tree.apply(&convert::change(&change));
             send(tree.clone());
+        }
+    }
+}
+
+/// What the link thread tells the UI.
+#[derive(Debug)]
+pub enum Update {
+    Link(LinkState),
+    Tree(Tree),
+}
+
+/// The UI's copy of core: the link state and the last tree.
+#[derive(Debug)]
+pub struct Workspace {
+    pub link: LinkState,
+    pub tree: Tree,
+}
+
+impl Default for Workspace {
+    fn default() -> Self {
+        Workspace {
+            link: LinkState::Connecting,
+            tree: Tree::default(),
+        }
+    }
+}
+
+impl Workspace {
+    /// Any state but Ready means core may have changed unseen; only a new
+    /// tree, built from `ls`, clears the mark.
+    pub fn on(&mut self, update: Update) {
+        match update {
+            Update::Link(link) => {
+                if link != LinkState::Ready {
+                    self.tree.stale = true;
+                }
+                self.link = link;
+            }
+            Update::Tree(tree) => self.tree = tree,
         }
     }
 }
