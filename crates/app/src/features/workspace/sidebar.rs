@@ -11,7 +11,7 @@ use gpui::{
     Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px,
 };
 
-use super::titlebar::{self, chip};
+use super::titlebar::{self, Control, chip};
 use crate::assets::Icon;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
@@ -68,6 +68,7 @@ pub struct Footer {
 pub struct SidebarModel {
     pub spaces: Vec<SidebarSpace>,
     pub footer: Footer,
+    pub new_space: Control,
 }
 
 /// The workspace core puts a terminal in when `run` names none; never drawn.
@@ -118,6 +119,7 @@ impl SidebarModel {
         SidebarModel {
             spaces,
             footer: footer(link),
+            new_space: Control::unavailable(),
         }
     }
 }

@@ -2,6 +2,8 @@
 
 pub mod convert;
 
+pub mod frame;
+
 pub mod link;
 
 pub mod sidebar;
