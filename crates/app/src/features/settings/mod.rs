@@ -2,5 +2,6 @@
 
 mod controls;
 pub mod dialog;
+pub mod search;
 pub mod sections;
 pub mod store;
