@@ -49,7 +49,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # Reference PNGs for the boards that have a visual test (docs/build.md, Visual check).
-      - run: node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader
+      - run: node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Inbox
       - run: cargo test --workspace
 
   linux:

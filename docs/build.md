@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Inbox` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -526,6 +526,11 @@ and compares it with the board PNG.
   row's start, and the footer's "Pulsa una para ir a ella". What is left is
   text edges, plus the first line of each row sitting about half a pixel off.
   Shifted 8 px it fails.
+- **Inbox board** (2026-12-10, #10, the bell menu, 380x370 at (892, 40), dark
+  only: the board has one view; shot alone, hung 8 px from the right). Measured
+  5.83%, all text edges and the unread rows' title baseline, so the limit is 7%.
+  Masked: the close button the board draws on its first row. Shifted 8 px it
+  differs on 14.89% and fails.
 - **Palette and Leader boards** (2026-12-10, #8, shot at 1280x820 in tiles, on black:
   the workspace behind is not drawn). Compared on the dialog or the island only, no
   annotation badges to mask. Aligned to the pixel (best offset 0,0 at 1 px steps);
