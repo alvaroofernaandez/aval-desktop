@@ -1,0 +1,62 @@
+{
+ "title": "Pestañas, apariencia y movimiento",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #4",
+   "title": "La barra lateral cambia de pestaña y la ventana sigue al sistema",
+   "lede": "Clic en una pestaña la muestra; el modo oscuro y «reducir movimiento» del sistema se respetan.",
+   "note": "Las piezas que faltan del lado escritorio de #4."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Tres cosas que hoy no responden",
+   "items": [
+    {"title": "Las filas no hacen nada", "text": "Pulsar una pestaña o un espacio no cambia lo que ves.", "tone": "warn"},
+    {"title": "El tema se queda fijo", "text": "Si el sistema pasa a oscuro con tema «sistema», la ventana no cambia.", "tone": "warn"},
+    {"title": "El movimiento ignora al sistema", "text": "«Reducir movimiento» del sistema no llega a la app.", "tone": "warn"}
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo funciona",
+   "title": "Del clic al panel enfocado",
+   "items": [
+    {"title": "Clic", "text": "La fila avisa a la ventana de qué pestaña o espacio se eligió."},
+    {"title": "Selección", "text": "Una regla pura decide pestaña y panel; un espacio elige su primera pestaña.", "tone": "good"},
+    {"title": "Modelo", "text": "La ventana reconstruye lo que se ve con esa selección.", "tone": "good"},
+    {"title": "Foco", "text": "El primer panel de la pestaña recibe el foco y las teclas.", "tone": "good"}
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Qué se garantiza",
+   "title": "Lo que no cambia",
+   "items": [
+    {"title": "La selección sobrevive a las actualizaciones", "text": "Los eventos de aval no devuelven la ventana a la primera pestaña."},
+    {"title": "Un tema fijo no cambia", "text": "Solo el tema «sistema» sigue al sistema operativo."},
+    {"title": "Fuera de macOS no se lee el sistema", "text": "La llamada devuelve falso; la regla sigue probada."}
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Por qué se construye así",
+   "columns": ["Decidimos", "Porque", "En vez de"],
+   "rows": [
+    ["Una selección pura con pruebas", "Se prueba sin ventana", "Lógica dentro del clic"],
+    ["La fila emite un evento", "No cambia la vista que usan las escenas visuales", "Un callback dentro de la vista"],
+    ["Repintar al cambiar la apariencia", "Las vistas ya leen la paleta al dibujar", "Guardar una paleta"],
+    ["Movimiento leído una vez al arrancar", "Seguirlo en vivo es otra pieza", "Observar el sistema ahora"]
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Primera prueba en rojo: un espacio elige su primera pestaña",
+   "lede": "Sin comprobar contra un aval real hasta la prueba manual."
+  }
+ ]
+}
