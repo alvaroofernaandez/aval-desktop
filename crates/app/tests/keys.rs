@@ -17,8 +17,9 @@ const CMD: &str = if cfg!(target_os = "macos") {
 };
 
 fn press(keys: &mut Keys, key: &str) -> Press {
-    let key = key.replace("cmd-", &format!("{CMD}-"));
-    keys.on_key(&Keystroke::parse(&key).unwrap(), &NO_AGENT)
+    // `Keystroke::parse` wants `'static`; a leaked test string is fine.
+    let key: &'static str = Box::leak(key.replace("cmd-", &format!("{CMD}-")).into_boxed_str());
+    keys.on_key(&Keystroke::parse(key).unwrap(), &NO_AGENT)
 }
 
 /// A typed character, as GPUI reports it: the key and the text it makes.
