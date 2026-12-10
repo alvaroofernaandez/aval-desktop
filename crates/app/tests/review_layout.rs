@@ -62,3 +62,23 @@ fn moving_the_line_scrolls_the_least_that_shows_it() {
         "above: its top meets the edge"
     );
 }
+
+#[test]
+fn a_2000_row_file_windows_and_follows_a_move_within_a_frame() {
+    let heights: Vec<f32> = (0..2000)
+        .map(|i| {
+            height(
+                if i % 50 == 0 { Kind::Hunk } else { Kind::Add },
+                i % 97 == 0,
+                false,
+            )
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    let top = scroll_into_view(&heights, 1500, 0., 682.);
+    let w = window(&heights, top, 682.);
+    let took = started.elapsed();
+    assert!(w.end - w.first < 60, "{} rows drawn", w.end - w.first);
+    assert!(w.first <= 1500 && 1500 < w.end, "the moved row is drawn");
+    assert!(took.as_millis() < 16, "a move took {took:?}");
+}

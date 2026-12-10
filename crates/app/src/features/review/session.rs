@@ -272,6 +272,12 @@ impl<C: ReviewCore> Session<C> {
         }
     }
 
+    pub fn backspace(&mut self) {
+        if let Some(e) = self.editor.as_mut() {
+            e.backspace();
+        }
+    }
+
     pub fn cancel(&mut self) {
         self.editor = None;
     }
@@ -285,6 +291,11 @@ impl<C: ReviewCore> Session<C> {
 
     pub fn set_agents(&mut self, agents: Vec<Agent>) {
         self.picker.set_agents(agents);
+    }
+
+    /// The agent a review goes to; a `blocked` one is refused.
+    pub fn select_agent(&mut self, terminal: &str) -> bool {
+        self.picker.select(terminal)
     }
 
     /// One `review.send`. A refusal keeps the comments and says why.

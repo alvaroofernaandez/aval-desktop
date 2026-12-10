@@ -237,6 +237,22 @@ fn a_comment_is_added_edited_cancelled_and_deleted_with_one_call_each() {
 }
 
 #[test]
+fn backspace_edits_the_box_and_a_blocked_agent_cannot_be_picked() {
+    let mut s = opened();
+    s.down();
+    s.comment();
+    s.type_text("abc");
+    s.backspace();
+    assert_eq!(s.editor().unwrap().text(), "ab");
+    s.set_agents(vec![
+        agent("t1", AgentState::Idle),
+        agent("t2", AgentState::Blocked),
+    ]);
+    assert!(!s.select_agent("t2"));
+    assert!(s.select_agent("t1"));
+}
+
+#[test]
 fn a_header_row_takes_no_comment() {
     let mut s = opened();
     s.set_cursor(0);
