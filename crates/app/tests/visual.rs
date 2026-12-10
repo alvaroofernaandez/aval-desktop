@@ -8,7 +8,7 @@ mod support {
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use image::{Rgba, RgbaImage};
-use support::visual::{Outcome, check, compare};
+use support::visual::{Outcome, assert_matches_board, check, compare};
 
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
@@ -146,6 +146,83 @@ fn failure_writes_diff_and_app_images() -> Outcome {
     Outcome::Pass
 }
 
+fn assert_matches_board_skips_without_reference() -> Outcome {
+    match assert_matches_board("NoSuchBoard", "dark-default", &blocks(4, 4, &[]), None) {
+        Outcome::Skip(message) => assert!(
+            message.contains("design/out/NoSuchBoard/dark-default.png")
+                && message.contains("node design/tools/shoot.mjs NoSuchBoard"),
+            "{message}"
+        ),
+        Outcome::Pass => panic!("expected a skip"),
+    }
+    Outcome::Pass
+}
+
+/// A GPUI view drawn with the real Metal renderer, captured off-screen.
+#[cfg(target_os = "macos")]
+mod capture {
+    use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
+    use image::RgbaImage;
+
+    pub type Rect = (u32, u32, u32, u32);
+
+    struct Blocks(Vec<Rect>);
+
+    impl Render for Blocks {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .bg(rgb(0xffffff))
+                .children(self.0.iter().map(|&(x, y, w, h)| {
+                    div()
+                        .absolute()
+                        .left(px(x as f32))
+                        .top(px(y as f32))
+                        .w(px(w as f32))
+                        .h(px(h as f32))
+                        .bg(rgb(0x1a1a1a))
+                }))
+        }
+    }
+
+    pub fn shoot(width: u32, height: u32, rects: &[Rect]) -> RgbaImage {
+        let mut cx = VisualTestAppContext::new(gpui_platform::current_platform(false));
+        let rects = rects.to_vec();
+        let window = cx
+            .open_offscreen_window(size(px(width as f32), px(height as f32)), |_, cx| {
+                cx.new(|_| Blocks(rects))
+            })
+            .unwrap();
+        cx.run_until_parked();
+        cx.capture_screenshot(window.into()).unwrap()
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn captured_view_matches_and_shift_fails() -> Outcome {
+    let actual = capture::shoot(200, 100, &[(20, 20, 40, 40)]);
+    let dir = tempfile::tempdir().unwrap();
+    let (refs, out) = (dir.path().join("refs"), dir.path().join("out"));
+    std::fs::create_dir_all(refs.join("Blocks")).unwrap();
+    blocks(200, 100, &[(20, 20, 40, 40)])
+        .save(refs.join("Blocks/same.png"))
+        .unwrap();
+    blocks(200, 100, &[(28, 20, 40, 40)])
+        .save(refs.join("Blocks/shifted.png"))
+        .unwrap();
+    assert_eq!(
+        check(&refs, &out, "Blocks", "same", &actual, None),
+        Ok(Outcome::Pass)
+    );
+    assert!(check(&refs, &out, "Blocks", "shifted", &actual, None).is_err());
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn captured_view_matches_and_shift_fails() -> Outcome {
+    Outcome::Skip("visual capture runs on macOS only (docs/build.md, Visual check)".into())
+}
+
 type Case = (&'static str, fn() -> Outcome);
 
 const CASES: &[Case] = &[
@@ -168,6 +245,14 @@ const CASES: &[Case] = &[
     (
         "check::failure_writes_diff_and_app_images",
         failure_writes_diff_and_app_images,
+    ),
+    (
+        "check::assert_matches_board_skips_without_reference",
+        assert_matches_board_skips_without_reference,
+    ),
+    (
+        "capture::captured_view_matches_and_shift_fails",
+        captured_view_matches_and_shift_fails,
     ),
 ];
 

@@ -108,3 +108,25 @@ pub fn check(
         app_path.display()
     ))
 }
+
+/// The screen issues' entry point: compares with `design/out/<board>/<view>.png`, writes failures under `target/visual/`, panics on a drift.
+pub fn assert_matches_board(
+    board: &str,
+    view: &str,
+    actual: &RgbaImage,
+    crop: Option<Crop>,
+) -> Outcome {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let refs = root.join("design/out");
+    match check(
+        &refs,
+        &root.join("target/visual"),
+        board,
+        view,
+        actual,
+        crop,
+    ) {
+        Ok(outcome) => outcome,
+        Err(failure) => panic!("{failure}"),
+    }
+}
