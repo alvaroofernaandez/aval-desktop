@@ -45,8 +45,11 @@ pub mod b64 {
         s.serialize_str(&STANDARD.encode(bytes))
     }
 
+    /// Go writes a nil `[]byte` as `null`; it reads as empty.
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
-        let text = String::deserialize(d)?;
-        STANDARD.decode(text).map_err(D::Error::custom)
+        match Option::<String>::deserialize(d)? {
+            Some(text) => STANDARD.decode(text).map_err(D::Error::custom),
+            None => Ok(Vec::new()),
+        }
     }
 }
