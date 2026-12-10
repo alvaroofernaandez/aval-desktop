@@ -146,3 +146,28 @@ fn resize_errors_are_not_found_and_not_running() {
     let exited = Resize { id, size };
     assert_eq!(code(conn.call(&exited).unwrap_err()), ErrorCode::NotRunning);
 }
+
+#[test]
+fn ui_ls_lists_a_panel_shown_before_the_client_asked() {
+    use aval_desktop_protocol::types::{UiLs, UiShow};
+    let Some(core) = core() else { return };
+    let mut conn = connect(&core.socket);
+    let show = UiShow {
+        id: None,
+        kind: "confirm".into(),
+        payload: serde_json::json!({"q": "ok?"}),
+    };
+    let shown = conn.call(&show).unwrap();
+    let panels = match conn.call(&UiLs {}) {
+        Err(ClientError::Core(e)) if e.code == ErrorCode::BadRequest => {
+            eprintln!("skipped: this aval has no ui.ls (needs aval after #427)");
+            return;
+        }
+        other => other.unwrap(),
+    };
+    assert_eq!(panels.len(), 1);
+    assert_eq!(panels[0].id, shown.id);
+    assert_eq!(panels[0].rev, shown.rev);
+    assert_eq!(panels[0].kind, "confirm");
+    assert!(!panels[0].answered);
+}
