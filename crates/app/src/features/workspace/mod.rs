@@ -16,7 +16,7 @@ pub mod window;
 
 use std::path::PathBuf;
 
-use aval_desktop_core::settings::{Settings, Theme};
+use aval_desktop_core::settings::{ReduceMotion, Settings, Theme};
 use aval_desktop_protocol::link::SocketCore;
 use aval_desktop_protocol::path::socket_path;
 use futures::channel::mpsc::{UnboundedReceiver, unbounded};
@@ -27,6 +27,8 @@ use crate::features::settings::store::{Store, config_path};
 pub struct Started {
     pub updates: UnboundedReceiver<link::Update>,
     pub theme: Theme,
+    /// `motion.reduce`: whether the OS setting decides.
+    pub motion: ReduceMotion,
     /// Core's socket and the terminal font size; none without a socket path.
     pub core: Option<(PathBuf, u8)>,
 }
@@ -42,11 +44,15 @@ pub fn start() -> Started {
     let theme = settings
         .as_ref()
         .map_or_else(Theme::default, |s| s.appearance.theme);
+    let motion = settings
+        .as_ref()
+        .map_or_else(ReduceMotion::default, |s| s.motion.reduce);
     let Some(socket) = socket_path(var) else {
         tracing::warn!("no socket path: no XDG_RUNTIME_DIR, XDG_STATE_HOME or HOME");
         return Started {
             updates: rx,
             theme,
+            motion,
             core: None,
         };
     };
@@ -77,6 +83,7 @@ pub fn start() -> Started {
     Started {
         updates: rx,
         theme,
+        motion,
         core: Some((socket, font_size)),
     }
 }

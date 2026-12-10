@@ -41,7 +41,7 @@ pub enum Update {
 }
 
 /// The UI's copy of core: the link state and the last tree.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Workspace {
     pub link: LinkState,
     pub tree: Tree,

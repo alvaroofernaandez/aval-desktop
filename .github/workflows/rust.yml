@@ -11,6 +11,8 @@ on:
       - rust-toolchain.toml
       - crates/**
       - design/**
+      - scripts/**
+      - packaging/**
       - .github/workflows/rust.yml
   pull_request:
     paths:
@@ -19,6 +21,8 @@ on:
       - rust-toolchain.toml
       - crates/**
       - design/**
+      - scripts/**
+      - packaging/**
       - .github/workflows/rust.yml
   workflow_dispatch:
 
@@ -64,6 +68,35 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --workspace
       - run: cargo test --workspace
+      - run: cargo build --release -p aval-desktop
+      # Uploaded, not released (#38).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aval-desktop-linux-x86_64
+          path: target/release/aval-desktop
+          if-no-files-found: error
+
+  # The macOS bundle, always unsigned here: this workflow has no secrets, so
+  # fork PRs pass. release.yml signs and notarises on a tag (#38).
+  bundle:
+    name: bundle
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: scripts/tests/bundle_macos.sh
+      - run: scripts/bundle-macos.sh
+      - name: summary
+        run: echo "Bundle built unsigned (ad-hoc signature); signing and notarisation run in release.yml on a tag." >> "$GITHUB_STEP_SUMMARY"
+      - run: tar -czf aval-desktop-bundle.tar.gz -C target/bundle "aval desktop.app"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aval-desktop-macos-arm64-unsigned
+          path: aval-desktop-bundle.tar.gz
+          if-no-files-found: error
 
   # Core's conformance suite (aval docs/core-protocol.md, Conformance) against
   # the protocol crate, with the aval tag ADR 0002 pins.
