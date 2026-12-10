@@ -2,17 +2,43 @@
 //! it learns what runs, how it stops a terminal, and which dialog is open.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
-use aval_desktop_core::app_life::{Closed, Reopen};
+use aval_desktop_core::app_life::{Closed, PROBE_SECS, Reopen};
+use gpui::{BackgroundExecutor, Task};
 
 use super::calls::{self, Running};
 
-/// What runs now; none when core cannot be asked (nothing to protect).
-pub type Probe = Box<dyn Fn() -> Option<Running>>;
+/// Starts asking core what runs; none in the answer when core cannot be
+/// reached (nothing to protect). The task may never finish: the caller times it out.
+pub type Probe = Box<dyn Fn(&BackgroundExecutor) -> Task<Option<Running>>>;
+
+/// What the window learned about core before it decided.
+#[derive(Debug)]
+pub enum Found {
+    /// Core answered.
+    Known(Running),
+    /// Core is not there: nothing runs, nothing to protect.
+    Unreachable,
+    /// Core did not answer in time: what runs is not known.
+    Unknown,
+}
+
+/// A probe that runs the blocking `ask` on the background executor.
+pub fn blocking(ask: impl Fn() -> Option<Running> + Send + Sync + 'static) -> Probe {
+    let ask = Arc::new(ask);
+    Box::new(move |executor| {
+        let ask = ask.clone();
+        executor.spawn(async move { ask() })
+    })
+}
 /// Stops these terminals and the helpers they started.
 pub type Stopper = Box<dyn Fn(&[String])>;
 /// Brings a closed pane back; core opens the terminal.
 pub type Runner = Box<dyn Fn(&Reopen)>;
+/// Stops one agent; `Err` carries core's error code.
+pub type Killer = Box<dyn Fn(&str) -> Result<(), String>>;
 /// Whether a folder exists on this machine.
 pub type Exists = Box<dyn Fn(&str) -> bool>;
 
@@ -46,13 +72,32 @@ pub enum Done {
     Nothing,
 }
 
-#[derive(Default)]
 pub struct Guard {
     pub probe: Option<Probe>,
     pub stopper: Option<Stopper>,
     pub runner: Option<Runner>,
+    pub killer: Option<Killer>,
     pub exists: Option<Exists>,
     pub pending: Option<Pending>,
+    /// How long to wait for the probe.
+    pub timeout: Duration,
+    /// A probe is running: another ask is ignored until it ends.
+    pub probing: bool,
+}
+
+impl Default for Guard {
+    fn default() -> Self {
+        Guard {
+            probe: None,
+            stopper: None,
+            runner: None,
+            killer: None,
+            exists: None,
+            pending: None,
+            timeout: Duration::from_secs(PROBE_SECS),
+            probing: false,
+        }
+    }
 }
 
 impl Guard {
@@ -60,35 +105,40 @@ impl Guard {
     pub fn over(socket: PathBuf) -> Self {
         let on = socket.clone();
         let reopen = socket.clone();
+        let kill = socket.clone();
         Guard {
-            probe: Some(Box::new(move || match calls::running(&on) {
+            probe: Some(blocking(move || match calls::running(&on) {
                 Ok(running) => Some(running),
                 Err(err) => {
                     tracing::warn!("what runs was not read: {err}");
                     None
                 }
             })),
+            // Core may hang: the UI never waits for a call of these two.
             stopper: Some(Box::new(move |ids| {
-                if let Err(err) = calls::stop(&socket, ids) {
-                    tracing::warn!("terminals not stopped: {err}");
-                }
+                let (socket, ids) = (socket.clone(), ids.to_vec());
+                std::thread::spawn(move || {
+                    if let Err(err) = calls::stop(&socket, &ids) {
+                        tracing::warn!("terminals not stopped: {err}");
+                    }
+                });
             })),
             runner: Some(Box::new(move |plan| {
-                if let Err(err) = calls::reopen(&reopen, plan) {
-                    tracing::warn!("pane not reopened: {err}");
-                }
+                let (socket, plan) = (reopen.clone(), plan.clone());
+                std::thread::spawn(move || {
+                    if let Err(err) = calls::reopen(&socket, &plan) {
+                        tracing::warn!("pane not reopened: {err}");
+                    }
+                });
             })),
+            killer: Some(Box::new(move |id| calls::kill_one(&kill, id))),
             exists: Some(Box::new(|path| std::path::Path::new(path).is_dir())),
-            pending: None,
+            ..Guard::default()
         }
     }
 
     /// True when `path` is a folder; with no check wired, it is.
     pub fn folder_exists(&self, path: &str) -> bool {
         self.exists.as_ref().is_none_or(|exists| exists(path))
-    }
-
-    pub fn running(&self) -> Option<Running> {
-        self.probe.as_ref().and_then(|probe| probe())
     }
 }

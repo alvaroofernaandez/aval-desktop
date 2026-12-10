@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use aval_desktop::features::workspace::frame::{Act, FrameModel, PaneBox, banner, columns};
+use aval_desktop::features::workspace::frame::{Act, FrameModel, Layout, PaneBox, banner, columns};
 use aval_desktop::features::workspace::link::Workspace;
 use aval_desktop::features::workspace::titlebar::Tone;
 use aval_desktop_core::workspace::{Node, Space, State, Tab, Terminal, Tree};
@@ -41,7 +41,9 @@ fn workspace(link: LinkState) -> Workspace {
                 space("site", vec![tab("dev", 2)]),
             ],
             stale: false,
+            model: false,
         },
+        ..Workspace::default()
     }
 }
 
@@ -312,4 +314,50 @@ fn a_pane_pick_keeps_the_tab() {
     // The tab already shown keeps its focused pane.
     sel.pick_tab("main");
     assert_eq!(sel.pane.as_deref(), Some("main.p1"));
+}
+
+/// With G1 the frame draws core's layout as it is: ratios and nesting, no guess.
+#[test]
+fn a_model_tab_draws_core_s_splits() {
+    use aval_desktop_core::workspace::Dir;
+    let node: Node = serde_json::from_value(serde_json::json!({
+        "dir": "row", "ratio": 300,
+        "a": {"pane": "m.p0"},
+        "b": {"dir": "column", "ratio": 700, "a": {"pane": "m.p1"}, "b": {"pane": "m.p2"}}
+    }))
+    .unwrap();
+    let mut tab = tab("m", 3);
+    tab.layout = node;
+    let tree = Tree::from_model(vec![Space {
+        id: "aval".into(),
+        name: "aval".into(),
+        tabs: vec![tab],
+    }]);
+    let ws = Workspace {
+        link: LinkState::Ready,
+        tree,
+        ..Workspace::default()
+    };
+    let m = FrameModel::new(&ws, None, Some("m.p1"));
+    let Some(Layout::Split { dir, ratio, a, b }) = &m.layout else {
+        panic!("{:?}", m.layout)
+    };
+    assert_eq!((*dir, *ratio), (Dir::Row, 300));
+    assert!(matches!(**a, Layout::Pane(ref p) if p.id == "m.p0" && !p.focused));
+    let Layout::Split { ratio, a, .. } = &**b else {
+        panic!("{b:?}")
+    };
+    assert_eq!(*ratio, 700);
+    assert!(matches!(**a, Layout::Pane(ref p) if p.id == "m.p1" && p.focused));
+    let all: Vec<_> = m
+        .columns
+        .iter()
+        .flat_map(|c| &c.panes)
+        .map(|p| p.id.as_str())
+        .collect();
+    assert_eq!(
+        all,
+        ["m.p0", "m.p1", "m.p2"],
+        "the views still open for every pane"
+    );
 }

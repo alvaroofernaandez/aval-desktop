@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::framing::b64;
-use crate::types::{AgentState, TerminalState};
+use crate::types::{AgentState, BlockKind, TerminalState};
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(tag = "event")]
@@ -29,7 +29,17 @@ pub enum Event {
         at: String,
         #[serde(default)]
         spend_usd: Option<f64>,
+        /// Only while `blocked` (G4).
+        #[serde(default)]
+        kind: Option<BlockKind>,
+        #[serde(default)]
+        msg: Option<String>,
+        #[serde(default)]
+        tool: Option<String>,
     },
+    /// The terminal's program ended; sent after its last output (G6).
+    #[serde(rename = "terminal.exit")]
+    TerminalExit { terminal: String, exit_code: i32 },
     /// Only without `replay`; the client treats it like a resync.
     #[serde(rename = "terminal.gap")]
     TerminalGap { terminal: String, dropped: u64 },
@@ -58,6 +68,8 @@ pub enum Event {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct ModelEvent {
+    /// The change's place in core's journal; 0 from a core without G1.
+    pub seq: u64,
     pub op: String,
     pub workspace: Option<String>,
     pub tab: Option<String>,

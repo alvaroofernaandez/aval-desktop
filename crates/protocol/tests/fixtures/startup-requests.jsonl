@@ -2,6 +2,8 @@
 {"send": {"id": "@hello", "result": {"version": 1}}}
 {"recv": {"id": "@ls", "method": "ls"}}
 {"send": {"id": "@ls", "result": [{"id": "t1", "command": ["zsh"], "cwd": "/w", "state": "alive", "exit_code": 0}]}}
+{"recv": {"id": "@model", "method": "model"}}
+{"send": {"id": "@model", "error": {"code": "bad_request", "message": "unknown method model"}}}
 {"recv": {"id": "@agents", "method": "agents"}}
 {"send": {"id": "@agents", "result": []}}
 {"recv": {"id": "@tasks", "method": "task.ls", "params": {"cwd": "/w"}}}

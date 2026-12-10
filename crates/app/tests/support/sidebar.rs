@@ -56,6 +56,7 @@ pub fn tree() -> Tree {
             space("dotfiles", vec![tab("nvim", 1)]),
         ],
         stale: false,
+        model: false,
     }
 }
 

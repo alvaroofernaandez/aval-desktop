@@ -11,10 +11,11 @@ mod cases {
     use std::time::Duration;
 
     use aval_desktop::features::app_life::calls::Running;
-    use aval_desktop::features::app_life::guard::{Done, Guard};
+    use aval_desktop::features::app_life::guard::{Done, Found, Guard, blocking};
     use aval_desktop::features::settings::sections::UpdateAction;
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
+    use aval_desktop_core::app_life::PROBE_SECS;
     use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
     use aval_desktop_core::decisions::Decision;
     use aval_desktop_core::settings::Theme;
@@ -219,6 +220,7 @@ mod cases {
                 tabs: vec![tab],
             }],
             stale: false,
+            model: false,
         }
     }
 
@@ -434,7 +436,7 @@ mod cases {
             .collect();
         let seen = stopped.clone();
         Guard {
-            probe: Some(Box::new(move || {
+            probe: Some(blocking(move || {
                 Some(Running {
                     ls: ls.clone(),
                     agents: agents
@@ -493,6 +495,11 @@ mod cases {
                 let focus = view.opener_focus(cx);
                 window.focus(&focus, cx);
                 view.guard_close("main.p1", window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |view, window, cx| {
                 view.dialog_activate("stop", window, cx);
             })
             .unwrap();
@@ -731,9 +738,15 @@ mod cases {
     pub fn restarting_with_nothing_running_needs_no_dialog() {
         let (mut cx, window, frame) = open_with(guard(Vec::new(), Vec::new(), &Rc::default()));
         let may = window
-            .update(&mut cx, |view, window, cx| view.restart(window, cx))
+            .update(&mut cx, |view, window, cx| {
+                view.settle_restart(Found::Known(Running::default()), window, cx)
+            })
             .unwrap();
         assert!(may);
+        window
+            .update(&mut cx, |view, window, cx| view.restart(window, cx))
+            .unwrap();
+        cx.run_until_parked();
         assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
     }
 
@@ -742,9 +755,21 @@ mod cases {
         let stopped = Rc::default();
         let (mut cx, window, frame) = open_with(guard(Vec::new(), Vec::new(), &stopped));
         let may = window
-            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .update(&mut cx, |view, window, cx| {
+                view.settle_quit(Found::Known(Running::default()), window, cx)
+            })
             .unwrap();
         assert!(may, "nothing to protect");
+        let unreachable = window
+            .update(&mut cx, |view, window, cx| {
+                view.settle_quit(Found::Unreachable, window, cx)
+            })
+            .unwrap();
+        assert!(unreachable, "no core, nothing to protect");
+        window
+            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .unwrap();
+        cx.run_until_parked();
         assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
     }
 
@@ -790,9 +815,12 @@ mod cases {
             &stopped,
         );
         let (mut cx, window, _) = open_with(running);
+        window
+            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .unwrap();
+        cx.run_until_parked();
         let done = window
             .update(&mut cx, |view, window, cx| {
-                view.guard_quit(window, cx);
                 view.dialog_activate("quit", window, cx)
             })
             .unwrap();
@@ -816,14 +844,19 @@ mod cases {
         window
             .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
             .unwrap();
-        let (may, done) = window
+        window
             .update(&mut cx, |view, window, cx| {
-                let may = view.guard_close("main.p1", window, cx);
-                (may, view.dialog_activate("stop", window, cx))
+                view.guard_close("main.p1", window, cx)
             })
             .unwrap();
         cx.run_until_parked();
-        assert!(!may, "asks first");
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "asks first");
+        let done = window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("stop", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
         assert_eq!(done, Done::Stopped);
         assert_eq!(*stopped.borrow(), ["main.t1"]);
         assert!(!frame.read_with(&cx, |v, _| v.dialog_open()), "closed");
@@ -845,21 +878,117 @@ mod cases {
         window
             .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
             .unwrap();
-        let may = window
+        window
             .update(&mut cx, |view, window, cx| {
                 view.guard_close("main.p1", window, cx)
             })
             .unwrap();
-        assert!(may);
+        cx.run_until_parked();
         assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
         assert!(stopped.borrow().is_empty());
+    }
+
+    /// A probe that starts and never answers: a core that hangs.
+    fn silent() -> Guard {
+        Guard {
+            probe: Some(Box::new(|executor| {
+                executor.spawn(std::future::pending::<Option<Running>>())
+            })),
+            ..Guard::default()
+        }
+    }
+
+    fn wait_out_the_probe(cx: &mut VisualTestAppContext) {
+        cx.advance_clock(Duration::from_secs(PROBE_SECS + 1));
+        cx.run_until_parked();
+    }
+
+    /// A core that never answers does not block quit: the call returns, the
+    /// window still takes updates, and once the time is out the dialog asks.
+    pub fn quit_with_a_silent_core_asks_after_the_timeout() {
+        let (mut cx, window, frame) = open_with(silent());
+        let may = window
+            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!may, "does not quit before core answers");
+        assert!(
+            !frame.read_with(&cx, |v, _| v.dialog_open()),
+            "still probing"
+        );
+        window.update(&mut cx, |_, _, cx| cx.notify()).unwrap();
+        wait_out_the_probe(&mut cx);
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "asks anyway");
+        let done = window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("quit", window, cx)
+            })
+            .unwrap();
+        assert_eq!(done, Done::Quit, "confirming still quits; nothing killed");
+    }
+
+    /// The same for the restart to update.
+    pub fn restart_with_a_silent_core_asks_after_the_timeout() {
+        let (mut cx, window, frame) = open_with(silent());
+        window
+            .update(&mut cx, |view, window, cx| view.restart(window, cx))
+            .unwrap();
+        wait_out_the_probe(&mut cx);
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
+        let done = window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("quit", window, cx)
+            })
+            .unwrap();
+        assert_eq!(done, Done::Restart);
+    }
+
+    /// Closing a pane never kills on a guess: a silent core leaves it open.
+    pub fn closing_a_pane_with_a_silent_core_keeps_it() {
+        let stopped: Rc<RefCell<Vec<String>>> = Rc::default();
+        let seen = stopped.clone();
+        let mut guard = silent();
+        guard.stopper = Some(Box::new(move |ids| {
+            seen.borrow_mut().extend_from_slice(ids)
+        }));
+        let (mut cx, window, frame) = open_with(guard);
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.guard_close("main.p1", window, cx)
+            })
+            .unwrap();
+        wait_out_the_probe(&mut cx);
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(stopped.borrow().is_empty());
+    }
+
+    /// A second ask while one waits is ignored: one dialog, not two.
+    pub fn a_second_quit_while_probing_is_ignored() {
+        let (mut cx, window, frame) = open_with(silent());
+        for _ in 0..2 {
+            window
+                .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+                .unwrap();
+        }
+        wait_out_the_probe(&mut cx);
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
+        cx.simulate_keystrokes(window.into(), "escape");
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()), "one dialog");
     }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 20] = [
+        let cases: [(&str, fn()); 24] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -887,6 +1016,22 @@ fn main() {
             (
                 "a_closed_pane_reopens_with_the_shortcut",
                 cases::a_closed_pane_reopens_with_the_shortcut,
+            ),
+            (
+                "quit_with_a_silent_core_asks_after_the_timeout",
+                cases::quit_with_a_silent_core_asks_after_the_timeout,
+            ),
+            (
+                "restart_with_a_silent_core_asks_after_the_timeout",
+                cases::restart_with_a_silent_core_asks_after_the_timeout,
+            ),
+            (
+                "closing_a_pane_with_a_silent_core_keeps_it",
+                cases::closing_a_pane_with_a_silent_core_keeps_it,
+            ),
+            (
+                "a_second_quit_while_probing_is_ignored",
+                cases::a_second_quit_while_probing_is_ignored,
             ),
             (
                 "the_notice_goes_after_six_seconds",

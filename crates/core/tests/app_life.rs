@@ -1,4 +1,5 @@
 use aval_desktop_core::app_life::*;
+use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::workspace::{Listed, State};
 
 fn term(id: &str, state: State, parent: Option<&str>) -> Listed {
@@ -232,4 +233,19 @@ fn an_idle_agent_or_a_terminal_closes_at_once() {
     for state in [None, Some(AgentState::Idle), Some(AgentState::Done)] {
         assert_eq!(close_pane(state, "pane"), Close::Now);
     }
+}
+
+#[test]
+fn an_unreadable_core_still_asks_before_quitting() {
+    let Request {
+        id,
+        destructive,
+        buttons,
+        ..
+    } = ask_quit(false, "frame");
+    assert_eq!(id, "quit");
+    assert!(destructive);
+    assert_eq!(buttons[0].role, aval_desktop_core::dialogs::Role::Cancel);
+    assert_eq!(buttons[1].id, "quit");
+    assert_eq!(ask_quit(true, "frame").id, "restart");
 }

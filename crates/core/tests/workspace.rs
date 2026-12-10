@@ -5,7 +5,7 @@ use serde::Deserialize;
 #[serde(rename_all = "lowercase")]
 enum Line {
     Ls(Vec<Listed>),
-    Change(Change),
+    Change(Box<Change>),
     Model(Snapshot),
 }
 
@@ -26,7 +26,7 @@ fn rebuild(name: &str) -> (Tree, Tree) {
     for line in text.lines() {
         match serde_json::from_str(line).unwrap() {
             Line::Ls(l) => ls = Some(l),
-            Line::Change(c) => changes.push(c),
+            Line::Change(c) => changes.push(*c),
             Line::Model(s) => model = Some(s.model),
         }
     }
@@ -103,6 +103,7 @@ fn first_tab_of_a_space() {
             space("empty", vec![]),
         ],
         stale: false,
+        model: false,
     };
     assert_eq!(tree.first_tab("a"), Some("a1"));
     assert_eq!(tree.first_tab("empty"), None);

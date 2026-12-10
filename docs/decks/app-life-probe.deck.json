@@ -1,0 +1,34 @@
+{
+  "title": "Quit probe off the UI thread",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · app life", "title": "Quitting never freezes the window", "lede": "If aval core stops answering, the app still closes, and it asks before it guesses.", "note": "What changes for the person: no frozen window on quit."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "A silent core freezes the app", "items": [
+      {"title": "Quit waits", "text": "Cmd+Q asks core what runs and waits with no limit.", "tone": "warn"},
+      {"title": "Close waits too", "text": "The close button and restart ask the same way.", "tone": "warn"},
+      {"title": "Stop and reopen wait", "text": "Killing or reopening a terminal also blocks the window.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The fix", "title": "Ask in the background, with a time limit", "items": [
+      {"title": "Press Cmd+Q", "text": "The window keeps drawing."},
+      {"title": "Ask core on another thread", "text": "Nothing waits on the main thread."},
+      {"title": "Wait a few seconds", "text": "One limit for the answer."},
+      {"title": "Decide", "text": "Answer: as today. No answer: ask the user.", "tone": "good"}
+    ]},
+    {"layout": "tree", "eyebrow": "How it decides", "title": "Three possible outcomes", "items": [
+      {"title": "Core answers", "tag": "Quit or ask, as before", "tone": "good"},
+      {"title": "Core is down", "tag": "Nothing runs: quit now"},
+      {"title": "Core is silent", "tag": "Unknown: show the dialog", "tone": "warn"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Safety", "title": "What stays safe", "items": [
+      {"title": "Nothing is killed on a guess", "text": "A pane is never closed when core is silent."},
+      {"title": "Quitting leaves core running", "text": "Confirming the dialog stops nothing."},
+      {"title": "One probe at a time", "text": "A second Cmd+Q is ignored while one runs."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Timeout means unknown, ask", "Never act on a guess", "Quit silently"],
+      ["Probe is a task from the executor", "A silent fake core is deterministic in tests", "Blocking sockets in tests"],
+      ["Leave the blocked thread to end", "Std sockets cannot be cancelled", "Socket timeouts in the client"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing tests first", "lede": "A core that never answers must not block quit, restart or close."}
+  ]
+}

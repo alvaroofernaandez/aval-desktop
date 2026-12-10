@@ -20,6 +20,8 @@
 {"send": {"id": "@show", "result": {"id": "u1", "rev": 1}}}
 {"recv": {"id": "@answer", "method": "ui.answer", "params": {"id": "u1", "rev": 1, "answer": true}}}
 {"send": {"id": "@answer", "result": {}}}
+{"recv": {"id": "@uils", "method": "ui.ls", "params": {}}}
+{"send": {"id": "@uils", "result": [{"id": "u1", "kind": "confirm", "rev": 2, "payload": {"q": "ok?"}, "answered": false}]}}
 {"recv": {"id": "@tasknew", "method": "task.new", "params": {"cwd": "/w", "name": "fix"}}}
 {"send": {"id": "@tasknew", "result": {"name": "fix", "path": "/w/.worktrees/fix", "branch": "task/fix", "port": 4101, "workspace": "task-fix"}}}
 {"recv": {"id": "@taskls", "method": "task.ls", "params": {"cwd": "/w"}}}

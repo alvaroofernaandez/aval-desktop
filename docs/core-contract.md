@@ -287,6 +287,7 @@ except where noted.
 | `focus` | `{focused}` | `{}` | `bad_request` | `internal/core/api/agents_unix.go:52-68`, `internal/core/api/agents.go:14-18` |
 | `ui.show` | `{id?, kind, payload}` | `{id, rev}` | `bad_request`, `not_found` | `internal/core/api/ui_unix.go:19-48`, `internal/core/api/ui.go:21-33` |
 | `ui.answer` | `{id, rev, answer}` | `{}` | `bad_request`, `not_found`, `stale` | `internal/core/api/ui_unix.go:50-73`, `internal/core/api/ui.go:35-40` |
+| `ui.ls` | none | `[{id, kind, rev, payload, answered}]`, in creation order; `ui.shown` is not replayed, so call it after `subscribe` | none | aval `docs/core-protocol.md` (G5, aval#412) |
 | `ui.wait` | `{id, rev, timeout_ms?}` | `{answer}` | `not_found`, `stale`, `timeout`, `internal` | `internal/core/api/ui_unix.go:75-110`, `internal/core/api/ui.go:42-53` |
 | `task.new` | `{cwd, name, base?}` | `TaskInfo` | `bad_request`, `not_found` | `internal/core/api/task_unix.go:25-35`, `internal/core/api/task.go:8-35` |
 | `task.ls` | `{cwd}` | `TaskInfo[]` | `bad_request` | `internal/core/api/task_unix.go:37-51` |
@@ -329,7 +330,7 @@ Notes on the table:
 - `ui.show`. An empty `kind` or an invalid `payload` gives `bad_request`. An
   unknown `id` gives `not_found`. A new panel gets the id `uN`. Showing a
   panel again bumps `rev` and clears its answer. Core publishes `ui.shown` to
-  every subscriber. There is no way to list panels (gap G5).
+  every subscriber. List them with `ui.ls` after `subscribe` (G5).
 - `ui.answer`. The answer must be valid JSON. A second answer to the same
   revision gives `bad_request`.
 - `review.send`. With no `terminal`, core takes the only agent of the tab,
@@ -357,7 +358,8 @@ subscriber (`internal/core/api/events_unix.go:51-61`).
 | Event | Payload | Sent when | Source |
 | --- | --- | --- | --- |
 | `terminal.output` | `terminal`, `data` (base64), `seq?` | A terminal printed bytes. `seq` is the offset of the first byte and is omitted when `0`. | `internal/core/api/queue.go:12, 20-32` |
-| `agent.state` | `terminal`, `state`, `from`, `at`, `spend_usd?` | An agent in a terminal changed state. | `internal/core/api/events_unix.go:96-102` |
+| `agent.state` | `terminal`, `state`, `from`, `at`, `spend_usd?`, `kind?`, `msg?`, `tool?` | An agent in a terminal changed state. A `blocked` state may carry `kind` (`permission`, `question`, `auth`), `msg` and `tool`; a later state carries none. | `internal/core/api/events_unix.go:96-102`, aval `docs/core-protocol.md` (G4) |
+| `terminal.exit` | `terminal`, `exit_code` | A terminal's program ended, after its last output. `exit_code` 0 is sent. Not sent when core closes to run the terminal again. | aval `docs/core-protocol.md` (G6) |
 | `terminal.gap` | `terminal`, `dropped` | A non-lossless subscriber lost `dropped` output events. | `internal/core/api/queue.go:14, 82-96` |
 | `terminal.resync` | `terminal`, `seq?` | A lossless subscriber must reset its emulator. The replay starts at `seq`. | `internal/core/api/queue.go:16`, `internal/core/api/replay_unix.go:72-88` |
 | `model.changed` | `change` (a model event) | Core applied a change to the model. | `internal/core/api/queue.go:15`, `internal/core/model/model.go:74-100` |
@@ -385,7 +387,7 @@ The model event, in `change` (`internal/core/model/model.go:74-100`):
   on exit carries `code` and `tail` (up to 16 KiB, base64).
   observed: `{"op":"state","pane":"t3.pane","state":"exited","code":137,
   "tail":"..."}`.
-- Published model events never carry `seq`. The store sets it on a copy
+- Before G1, published model events never carry `seq`; with G1 they do. The store sets it on a copy
   (`internal/core/model/store.go:141-143`,
   `internal/core/api/terminals_unix.go:38-42`).
 - `size` is always `0x0`. Nothing sets it
@@ -475,10 +477,21 @@ backoff below.
     recipe: core v0.6.0 took 14.3 s to answer it on an M4 (#33). Repeat it
     when the usage board is open, not on a timer faster than 30 s.
 
-The model has no snapshot method (gap G1). The desktop builds the layout
-from `ls` and from the `model.changed` events it sees, so after a
-reconnect the layout can drift. Until G1 is closed, it keeps the last known
+A core before G1 has no `model` method: it answers `bad_request`. The
+desktop then builds the layout from `ls` and from the `model.changed` events
+it sees, so after a reconnect the layout can drift; it keeps the last known
 layout and marks it stale.
+
+A core with G1 (aval#409, PRs 426, 428 and 430) answers `model` with
+`{seq, workspaces}`: the desktop calls it right after `subscribe`, drops each
+`model.changed` whose `change.seq` is not above the snapshot's, and calls
+`model` again when a `change.seq` is more than one above the last it applied.
+A `split`, `close`, `move` or `resize` change also makes it call `model` again:
+core owns the layout, the desktop never works it out. The layout is a leaf
+`{pane}` or a split `{dir, ratio, a, b}` with `ratio` in thousandths for `a`.
+`pane.split`, `pane.close`, `pane.move`, `pane.resize`, `workspace.new`,
+`workspace.rename`, `tab.new` and `tab.rename` change it; no call closes a
+workspace or a tab.
 
 **Reconnect backoff.** On a lost connection wait 1 s, then 2 s, 4 s and
 8 s, doubling each time up to a cap of 30 s. Stay at 30 s until it works.
@@ -520,12 +533,12 @@ Rules for the desktop:
 
 | Id | Gap | Evidence | Desktop work it blocks | aval issue |
 | --- | --- | --- | --- | --- |
-| G1 | No method to split, move, resize or close a pane or tab, and no model snapshot. The layout can only be rebuilt from events. | `internal/core/api/server_unix.go:227-254` (no such method), `internal/core/model/model.go:74-82` | Workspace layout, split and close, a correct view after reconnect. | [aval#409](https://github.com/alvaroofernaandez/aval/issues/409) |
+| G1 | Closed by aval#409 (`model`, `pane.*`, `tab.*`, `workspace.*`). Was: no method to split, move, resize or close a pane or tab, and no model snapshot. The layout can only be rebuilt from events. | `internal/core/api/server_unix.go:227-254` (no such method), `internal/core/model/model.go:74-82` | Workspace layout, split and close, a correct view after reconnect. | [aval#409](https://github.com/alvaroofernaandez/aval/issues/409) |
 | G2 | Closed by aval#410 (`resize`, `run` size). Was: the pty size cannot be set. Core never sets it, and `Session.Resize` has no caller. observed: `stty size` printed `0 0`. | `internal/term/pty/pty_unix.go:20, 39-41`, `internal/term/pty/session.go:81`, `internal/core/model/model.go:38-48` | The terminal view: any full-screen program draws wrong. | [aval#410](https://github.com/alvaroofernaandez/aval/issues/410) |
 | G3 | Closed by aval#411 (`run` `restart`). Was: terminals do not restart after a core restart. Every `run` terminal has `no_restart`, so it is restored as `exited`. | `internal/core/model/store.go:194-211`, `internal/core/api/terminals_unix.go:167-185` | Recovery after a crash or an update of core. | [aval#411](https://github.com/alvaroofernaandez/aval/issues/411) |
-| G4 | `agent.state` `blocked` has no prompt text and no tool. Only `state=` is parsed from OSC 7501. | `internal/term/pty/osc.go:90-100`, `internal/core/api/events_unix.go:96-102` | The decision queue and the permission card. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
-| G5 | No `ui.ls`. Panels live in memory and there is no way to list them. | `internal/core/api/server_unix.go:227-254`, `internal/core/api/ui_unix.go:19-110` | Panels shown before the desktop connected, and after its reconnect. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
-| G6 | There is no terminal-exit event. The `state` op in `model.changed` carries `code` and `tail`, so it is enough, as long as the desktop reads it from a live subscription. A client that was offline reads `ls` instead. Close the gap only if a standalone event is wanted. | `internal/core/api/terminals_unix.go:303-317` | The exit state of a terminal. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
+| G4 | Closed by aval#412: `kind`, `msg` and `tool` on `agent.state` and `agents`. Was: `agent.state` `blocked` has no prompt text and no tool. Only `state=` is parsed from OSC 7501. | `internal/term/pty/osc.go:90-100`, `internal/core/api/events_unix.go:96-102` | The decision queue and the permission card. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
+| G5 | Closed in aval main: `ui.ls` lists the open panels (this client has `UiLs`). Panels still live in memory and are lost when core restarts. | `internal/core/api/server_unix.go:227-254`, `internal/core/api/ui_unix.go:19-110` | Panels shown before the desktop connected, and after its reconnect. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
+| G6 | Closed by aval#412: the `terminal.exit` event. Was: there is no terminal-exit event. The `state` op in `model.changed` carries `code` and `tail`, so it is enough, as long as the desktop reads it from a live subscription. A client that was offline reads `ls` instead. Close the gap only if a standalone event is wanted. | `internal/core/api/terminals_unix.go:303-317` | The exit state of a terminal. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G7 | No event when the diff changes (closed: `review.watch` and `diff.changed`). | `internal/core/api/queue.go:11-17` (no such event) | A live Review view. Watches; polls `review.diff` only against a core without `review.watch`. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G8 | No read methods for the hub: guard, secrets, backups, release, relay. | `internal/core/api/server_unix.go:227-254`, section 11 | The hub boards read text or files. | [aval#415](https://github.com/alvaroofernaandez/aval/issues/415) |
 | G9 | No read methods for decks, memory search, plan runs, and 5-hour usage. `usage` covers 7 days. | `internal/core/api/usage_unix.go:9-19`, section 11 | The decks, memory, runs and usage boards. | [aval#416](https://github.com/alvaroofernaandez/aval/issues/416) |
