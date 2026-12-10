@@ -92,14 +92,20 @@ fn confirm(id: &str, primary: &str, opener: &str) -> Request {
     }
 }
 
+/// The quit dialog's request, for when core could not say what runs. The
+/// primary is `quit` in both variants.
+pub fn ask_quit(restart: bool, opener: &str) -> Request {
+    let id = if restart { "restart" } else { "quit" };
+    confirm(id, "quit", opener)
+}
+
 /// Quit now when nothing runs, else ask. `restart` is the "restart to
 /// update" variant. The primary is `quit` in both.
 pub fn quit(summary: &Summary, restart: bool, opener: &str) -> Quit {
     if summary.is_empty() {
         return Quit::Now;
     }
-    let id = if restart { "restart" } else { "quit" };
-    Quit::Ask(confirm(id, "quit", opener))
+    Quit::Ask(ask_quit(restart, opener))
 }
 
 /// What closing a pane does.
@@ -137,6 +143,9 @@ pub fn quit_lines(summary: &Summary) -> Vec<String> {
 }
 
 const STACK_MAX: usize = 10;
+
+/// How long the app waits for core to say what runs, in seconds.
+pub const PROBE_SECS: u64 = 3;
 
 /// How long the "closed" notice stays, in seconds.
 pub const CLOSED_NOTICE_SECS: u64 = 6;

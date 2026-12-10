@@ -337,6 +337,7 @@
 "app_life.quit.helpers.other" = "{n} ayudantes en segundo plano"
 "app_life.quit.commands.one" = "{n} comando en un terminal"
 "app_life.quit.commands.other" = "{n} comandos en terminales"
+"app_life.quit.unknown" = "aval no respondió: no se sabe qué sigue en marcha"
 "app_life.quit.body" = "Seguirán en marcha en aval. Vuelve a abrir la app para verlos."
 "app_life.quit.safe" = "Tus espacios de trabajo se guardan y vuelven como los dejaste."
 "app_life.menu.quit" = "Salir de aval desktop"
