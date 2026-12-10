@@ -23,8 +23,8 @@ use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
 use aval_desktop::theme::led::{LedSize, LedState};
 use image::{Rgba, RgbaImage};
 use support::visual::{
-    MAX_DIFF_RATIO, Outcome, SIDEBAR_DIFF_RATIO, WORDMARK_DIFF_RATIO, assert_matches_board,
-    assert_matches_board_within, check, compare,
+    MAX_DIFF_RATIO, Outcome, Region, SIDEBAR_DIFF_RATIO, WORDMARK_DIFF_RATIO, assert_matches_board,
+    assert_matches_board_in, assert_matches_board_within, check, compare, compare_masked,
 };
 
 /// Calibrated on the TitleBar board (2026-12-10): Chrome and Metal place text up to 3 px apart
@@ -81,6 +81,28 @@ fn ratio_limit_is_1_5_percent() -> Outcome {
     let white = with_differing(0);
     assert!(compare(&white, &with_differing(150)).unwrap().passes());
     assert!(!compare(&white, &with_differing(151)).unwrap().passes());
+    Outcome::Pass
+}
+
+fn mask_ignores_its_rectangles() -> Outcome {
+    let reference = blocks(200, 100, &[]);
+    let drawn = blocks(200, 100, &[(20, 20, 10, 10), (150, 60, 10, 10)]);
+    let masks = [(18, 18, 14, 14), (148, 58, 14, 14)];
+    let diff = compare_masked(&reference, &drawn, &masks).unwrap();
+    assert_eq!(diff.differing, 0, "the blocks are inside the masks");
+    assert_eq!(
+        diff.total,
+        20_000 - 2 * 14 * 14,
+        "masked pixels leave the total"
+    );
+    // A difference outside every mask still counts.
+    let outside = blocks(200, 100, &[(20, 20, 10, 10), (100, 0, 10, 10)]);
+    assert_eq!(
+        compare_masked(&reference, &outside, &masks)
+            .unwrap()
+            .differing,
+        100
+    );
     Outcome::Pass
 }
 
@@ -444,16 +466,48 @@ fn dialogs_destructive_dark() -> Outcome {
     let dialog = capture::shoot_view(520, 330, capture::DialogScene(None));
     let mut actual = image::RgbaImage::new(1440, 2178);
     image::imageops::replace(&mut actual, &dialog, 74, 505);
-    // Measured 9.4% on 2026-12-10: the board draws ten numbered badges over
-    // this dialog and sets its text 1-2 px off ours. A dialog with a wrong
-    // size or colour differs on far more; tighten when the board has a scene
-    // without badges.
-    const DIALOG_DIFF_RATIO: f64 = 0.12;
-    assert_matches_board_within(
+    // The board draws ten numbered badges (18 px circles, centred on the
+    // dialog's corners and rows) over this dialog; they are masked. The rest
+    // is compared at the standard limit.
+    // Calibrated on 2026-12-10: with the badges masked 8.29% still differs,
+    // all of it text: Metal sets each line 1-2 px above Chrome (the title 2 px)
+    // and the shifted glyph edges count. A wrong size or colour differs on far
+    // more, and no crop holds 1.5% (the buttons row alone: 22.5%).
+    const DIALOG_DIFF_RATIO: f64 = 0.09;
+    const BADGES: [(i32, i32); 10] = [
+        (86, 518),
+        (386, 530),
+        (332, 551),
+        (564, 518),
+        (66, 584),
+        (65, 655),
+        (65, 730),
+        (126, 809),
+        (384, 801),
+        (499, 801),
+    ];
+    const BADGE: i32 = 18;
+    const PAD: i32 = 2;
+    let masks: Vec<_> = BADGES
+        .iter()
+        .filter_map(|&(x, y)| {
+            // Board to crop coordinates, clipped to the 520x330 crop.
+            let (x0, y0) = ((x - PAD - 74).max(0), (y - PAD - 505).max(0));
+            let (x1, y1) = (
+                (x + BADGE + PAD - 74).min(520),
+                (y + BADGE + PAD - 505).min(330),
+            );
+            (x1 > x0 && y1 > y0).then(|| (x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32))
+        })
+        .collect();
+    assert_matches_board_in(
         "Modals",
         "dark",
         &actual,
-        Some((74, 505, 520, 330)),
+        Region {
+            crop: Some((74, 505, 520, 330)),
+            masks: &masks,
+        },
         DIALOG_DIFF_RATIO,
     )
 }
@@ -1078,6 +1132,10 @@ const CASES: &[Case] = &[
     (
         "compare::ratio_limit_is_1_5_percent",
         ratio_limit_is_1_5_percent,
+    ),
+    (
+        "compare::mask_ignores_its_rectangles",
+        mask_ignores_its_rectangles,
     ),
     ("compare::channel_tolerance_is_24", channel_tolerance_is_24),
     ("compare::size_mismatch_fails", size_mismatch_fails),
