@@ -31,6 +31,8 @@ const RIGHT: u32 = 440;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaneBox {
     pub id: String,
+    /// The core terminal the box shows.
+    pub terminal: String,
     /// What a screen reader calls it.
     pub label: String,
     pub focused: bool,
@@ -179,6 +181,7 @@ impl FrameModel {
                     .iter()
                     .map(|(id, terminal)| PaneBox {
                         id: id.clone(),
+                        terminal: terminal.id.clone(),
                         label: t_with("frame.pane", &[("name", &program(terminal))]),
                         focused: false,
                     })
