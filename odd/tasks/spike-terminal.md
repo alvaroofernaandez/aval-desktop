@@ -59,31 +59,36 @@ after PR 1 is reviewed.
 ## Result (PR 1, macOS only)
 
 Machine: Mac16,1, Apple M4, macOS 26.5.1, on AC. Build: release, Rust 1.100.0,
-`gpui-pre 0.3.16` with `runtime_shaders`. Command: `cargo run --release -- bench`
-from `spike/` (3 runs, commit d7f5d1c). The bench window uses
-`inactive_frame_interval: None`, because a window started from a background shell
-does not become key and GPUI caps inactive windows at 30 fps.
+`gpui-pre 0.3.16` with `runtime_shaders`, commit d7f5d1c. The binary was wrapped
+in a minimal `.app` and started 3 times with
+`open -W -n --stdout <json> SpikeBench.app --args bench`, so LaunchServices made
+the window key; every run reports `window_active: true`.
 
 | Measure | Run 1 | Run 2 | Run 3 | Median |
 |---|---|---|---|---|
-| key-to-paint p50 (ms) | 3.2 | 25.0 | 4.3 | 4.3 |
-| key-to-paint p95 (ms) | 6.0 | 25.4 | 25.0 | 25.0 |
-| `yes` 10 s: draws per s | 179 | 57 | 36 | 57 |
-| `yes` 10 s: MiB/s received | 38.6 | 43.9 | 75.6 | 43.9 |
-| `yes` 10 s: layout p95 (ms) | 1.66 | 0.30 | 0.31 | 0.31 |
-| `cat` 100 MB: MiB/s | 108 | 75 | 90 | 90 |
-| idle RSS, 1 terminal (MiB) | 77.7 | 78.1 | 77.5 | 77.7 |
-| idle RSS, 8 terminals (MiB) | 209.7 | 177.6 | 131.9 | 177.6 |
+| key-to-paint p50 (ms) | 3.92 | 4.01 | 3.96 | 3.96 |
+| key-to-paint p95 (ms) | 6.35 | 8.33 | 6.70 | 6.70 |
+| key-to-paint p99 (ms) | 9.55 | 13.31 | 8.36 | 9.55 |
+| key-to-paint max (ms) | 16.2 | 21.4 | 27.3 | 21.4 |
+| `yes` 10 s: draws per s | 164.6 | 176.7 | 175.5 | 175.5 |
+| `yes` 10 s: frames over 33 ms | 3 | 0 | 0 | 0 |
+| `yes` 10 s: layout p95 (ms) | 1.67 | 1.69 | 1.67 | 1.67 |
+| `yes` 10 s: MiB/s received | 16.8 | 30.2 | 28.0 | 28.0 |
+| `cat` 100 MB: MiB/s | 41.7 | 65.0 | 62.8 | 62.8 |
+| idle RSS, 1 terminal (MiB) | 93.4 | 96.3 | 96.5 | 96.3 |
+| idle RSS, 8 terminals (MiB) | 213.0 | 178.5 | 211.2 | 211.2 |
 | binary (MiB) | 10.9 | 10.9 | 10.9 | 10.9 |
+
+Earlier runs started from a shell (window never key) gave p50 3.2 to 25 ms and
+p95 up to 25 ms: GPUI caps inactive windows at 30 fps and its frame source
+pauses for windows that are not visible or active.
 
 Findings:
 
 - Core is not the bottleneck: key to echo fed is p50 0.2 ms; layout is under 2 ms.
 - The spread is GPUI's macOS frame source: a demand-driven `CADisplayLink` that
-  pauses when the window is not visible or not active. A notify only wakes it
-  then. Runs 2 and 3 hit that state while the machine was in use; run 1 is the
-  window-visible case. A clean number needs a run with the window frontmost
-  and untouched.
+  pauses when the window is not visible or not active. A bench must run as a
+  launched app, not as a bare binary from a shell.
 - Resize via `stty` works only at a shell prompt and echoes into scrollback:
   core needs a resize method (G2, aval#410).
 - Key-to-paint ends when the scene is built, not at GPU present.
