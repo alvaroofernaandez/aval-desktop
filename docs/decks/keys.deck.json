@@ -1,0 +1,35 @@
+{
+ "title": "Teclas, líder y paleta",
+ "lang": "es",
+ "slides": [
+  {"layout": "cover", "eyebrow": "plan · #8", "title": "Todo se puede hacer con el teclado", "lede": "Cada acción de la app tiene un nombre, un atajo, una entrada en la paleta ⌘K y un sitio en tu archivo de atajos.", "note": "Dos PR encadenadas: la lógica y luego la vista."},
+  {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "La tecla líder abre un menú de letras", "lede": "Pulsas Ctrl+Espacio y una isla enseña qué hace cada letra."},
+  {"layout": "cards", "eyebrow": "El problema", "title": "Hoy solo se puede usar el ratón", "items": [
+   {"title": "Sin atajos", "text": "Dividir o cerrar un panel exige hacer clic.", "tone": "warn"},
+   {"title": "Sin buscador", "text": "No hay forma de encontrar una acción por su nombre.", "tone": "warn"},
+   {"title": "Sin personalizar", "text": "Nadie puede cambiar un atajo que le choca.", "tone": "warn"}
+  ]},
+  {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Una lista, cuatro formas de llegar", "items": [
+   {"title": "Atajo directo", "text": "Por ejemplo ⌘D divide el panel."},
+   {"title": "Tecla líder", "text": "Ctrl+Espacio, luego una letra o un nivel.", "tone": "good"},
+   {"title": "Paleta ⌘K", "text": "Escribes y eliges; ↵ ejecuta.", "tone": "good"},
+   {"title": "Tu archivo", "text": "desktop-keys.toml cambia cualquier atajo.", "tone": "good"}
+  ]},
+  {"layout": "checklist", "eyebrow": "Qué se garantiza", "title": "Los errores nunca rompen los atajos", "items": [
+   {"title": "Id desconocido", "text": "Se avisa con la clave y el id; los atajos por defecto siguen."},
+   {"title": "Dos acciones en un atajo", "text": "Se avisa nombrando ambas y ninguna cambia."},
+   {"title": "Teclas sin atajo", "text": "Siguen llegando a la terminal."},
+   {"title": "Acciones sin aval 0.7", "text": "Salen en la lista, apagadas."}
+  ]},
+  {"layout": "table", "eyebrow": "Decisiones", "title": "Lo que elegimos y lo que no", "columns": ["Elegimos", "Porque", "En vez de"], "rows": [
+   ["Una tabla de acciones en core", "Paleta, líder y archivo comparten lista", "Una lista por cada uno"],
+   ["Errores recogidos, no lanzados", "Los atajos por defecto se mantienen", "Rechazar todo el archivo"],
+   ["Lógica pura en core, vista fina", "Se prueba sin ventana", "Lógica dentro del dibujo"]
+  ]},
+  {"layout": "steps", "eyebrow": "El camino", "title": "Dos PR encadenadas", "items": [
+   {"title": "8a core", "text": "Registro, archivo, líder y filtro con pruebas.", "tone": "good"},
+   {"title": "8b vista", "text": "Paleta, isla del líder y despacho de teclas."}
+  ]},
+  {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero la prueba que falla", "lede": "Empezamos por el registro: sus ids únicos y todos en la paleta."}
+ ]
+}
