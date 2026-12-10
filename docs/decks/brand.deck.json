@@ -1,0 +1,170 @@
+{
+ "title": "La marca de aval desktop",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #35 marca",
+   "title": "La app lleva sus fuentes, su icono y las marcas de cada agente",
+   "lede": "Inter y JetBrains Mono van dentro de la app, el icono y el logo salen del tablero, y 19 marcas respetan el contraste.",
+   "note": "Plan de #35, en tres PRs encadenados."
+  },
+  {
+   "layout": "statement",
+   "eyebrow": "Primero, una palabra",
+   "title": "Un máster es el archivo original del que salen todos los tamaños",
+   "lede": "El icono se dibuja una vez en SVG; los PNG y el .icns se sacan de él más adelante, en #38."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Hoy la app depende de lo que tenga cada máquina",
+   "items": [
+    {
+     "title": "Fuentes del sistema",
+     "text": "Sin Inter instalada, el texto sale en otra letra.",
+     "tone": "warn"
+    },
+    {
+     "title": "Sin icono",
+     "text": "La app no tiene icono ni logo propios.",
+     "tone": "warn"
+    },
+    {
+     "title": "Marcas ilegibles",
+     "text": "El naranja de Claude casi desaparece sobre un fondo claro.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Lo que queda garantizado",
+   "title": "Cuatro tests vigilan la marca",
+   "items": [
+    {
+     "title": "Fuentes fijadas",
+     "text": "Cada archivo coincide con su SHA-256 de SOURCES.md."
+    },
+    {
+     "title": "Másters iguales al tablero",
+     "text": "Icono y logo se comparan con los SVG de AppIcons y LogoSystem."
+    },
+    {
+     "title": "Contraste 3:1",
+     "text": "Un color de marca se queda solo si llega a 3:1 sobre panel; si no, tinta."
+    },
+    {
+     "title": "Igual al tablero",
+     "text": "Las 38 vistas de Brand se comparan píxel a píxel."
+    }
+   ]
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Dentro",
+   "title": "Cómo se construye",
+   "lede": "Tres piezas, una por PR."
+  },
+  {
+   "layout": "flow",
+   "eyebrow": "Las piezas",
+   "title": "Cada pieza sale de su fuente",
+   "items": [
+    {
+     "title": "Fuentes",
+     "text": "fonts.rs carga los TTF con add_fonts al arrancar.",
+     "tone": "good"
+    },
+    {
+     "title": "Icono y logo",
+     "text": "SVG extraídos de AppIcons y LogoSystem.",
+     "tone": "good"
+    },
+    {
+     "title": "Marcas",
+     "text": "brand.rs: 19 SVG embebidos y la regla de color.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Lo que elegimos y lo que descartamos",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Extraer los SVG del tablero",
+     "El tablero es la fuente",
+     "Redibujarlos a mano"
+    ],
+    [
+     "PNG y .icns en #38",
+     "La issue deja esa lista como hipótesis",
+     "Exportar tamaños que pueden cambiar"
+    ],
+    [
+     "Animación del logo con onboarding y About",
+     "Ninguna pantalla de este alcance la muestra",
+     "Código sin nadie que lo use"
+    ],
+    [
+     "include_bytes! y un AssetSource pequeño",
+     "19 archivos no justifican una dependencia",
+     "rust-embed"
+    ],
+    [
+     "Fuentes de las releases oficiales",
+     "El hash fija exactamente lo que se envía",
+     "Builds de Google Fonts"
+    ]
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Sin verificar",
+   "title": "Dos cosas se comprueban al hacerlas",
+   "items": [
+    {
+     "title": "svg() de GPUI a 16 px",
+     "text": "Si no entra en los umbrales, el cambio se apunta; nunca se afloja en silencio."
+    },
+    {
+     "title": "Nombres de los TTF",
+     "text": "Que la release de Inter traiga TTF estáticos con esos nombres."
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "El camino",
+   "title": "Tres PRs encadenados",
+   "items": [
+    {
+     "title": "PR 1: fuentes",
+     "text": "TTF, licencias OFL, SOURCES.md y fonts.rs.",
+     "tone": "good"
+    },
+    {
+     "title": "PR 2: icono y logo",
+     "text": "Másters SVG y README con las reglas \"Nunca\"."
+    },
+    {
+     "title": "PR 3: marcas",
+     "text": "19 SVG, brand.rs, regla 3:1 y test visual."
+    }
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Descargar las fuentes y fijar sus hashes",
+   "lede": "Empieza PR 1 en la rama feat/brand-fonts."
+  }
+ ]
+}

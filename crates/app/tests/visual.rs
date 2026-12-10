@@ -299,6 +299,24 @@ fn macos_only() -> Outcome {
 
 type Case = (&'static str, fn() -> Outcome);
 
+#[cfg(target_os = "macos")]
+fn fonts_load_registers_both_families() -> Outcome {
+    let mut cx = gpui::VisualTestAppContext::new(gpui_platform::current_platform(false));
+    let names = cx.update(|cx| {
+        aval_desktop::fonts::load(cx).unwrap();
+        cx.text_system().all_font_names()
+    });
+    for family in ["Inter", "JetBrains Mono"] {
+        assert!(names.iter().any(|n| n == family), "{family} not registered");
+    }
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn fonts_load_registers_both_families() -> Outcome {
+    macos_only()
+}
+
 const CASES: &[Case] = &[
     ("compare::equal_images_pass", equal_images_pass),
     ("compare::block_shifted_8px_fails", block_shifted_8px_fails),
@@ -327,6 +345,10 @@ const CASES: &[Case] = &[
     (
         "capture::captured_view_matches_and_shift_fails",
         captured_view_matches_and_shift_fails,
+    ),
+    (
+        "fonts::load_registers_both_families",
+        fonts_load_registers_both_families,
     ),
     ("led::dark-done", led_dark_done),
     ("led::dark-error", led_dark_error),
