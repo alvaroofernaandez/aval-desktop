@@ -2,9 +2,7 @@
 //! plus OpenAI, ACP and Windows from their owners' files.
 // board-colours: Brand
 
-use std::borrow::Cow;
-
-use gpui::{AssetSource, Rgba, SharedString, Styled, Svg, px, rgb, svg};
+use gpui::{Rgba, SharedString, Styled, Svg, px, rgb, svg};
 
 use crate::theme::colors::{DARK, LIGHT, contrast};
 
@@ -261,7 +259,11 @@ impl Brand {
         self.mark().aspect
     }
 
-    /// The asset path `Assets` serves the mark at.
+    pub(crate) fn svg(self) -> &'static [u8] {
+        self.mark().svg
+    }
+
+    /// The asset path `assets::Assets` serves the mark at.
     pub fn path(self) -> SharedString {
         format!("brands/{}.svg", self.id()).into()
     }
@@ -282,26 +284,6 @@ pub fn fill(colour: Option<Rgba>, panel: Rgba, ink: Rgba) -> Rgba {
     colour
         .filter(|c| contrast(*c, panel) >= MIN_CONTRAST)
         .unwrap_or(ink)
-}
-
-/// Serves the embedded brand marks to GPUI's `svg()`.
-pub struct Assets;
-
-impl AssetSource for Assets {
-    fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
-        Ok(Brand::ALL
-            .iter()
-            .find(|b| b.path() == path)
-            .map(|b| Cow::Borrowed(b.mark().svg)))
-    }
-
-    fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
-        Ok(Brand::ALL
-            .iter()
-            .map(|b| b.path())
-            .filter(|p| p.starts_with(path))
-            .collect())
-    }
 }
 
 /// The mark `size` px high; `Tone::Mono` keeps the parent's text colour.

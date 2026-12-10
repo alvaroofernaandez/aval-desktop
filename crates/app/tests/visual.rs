@@ -2,6 +2,7 @@
 //! A runner of its own, because GPUI's Mac platform needs the main thread.
 
 mod support {
+    pub mod scenes;
     pub mod visual;
 }
 
@@ -173,9 +174,13 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 /// A GPUI view drawn with the real Metal renderer, captured off-screen.
 #[cfg(target_os = "macos")]
 mod capture {
-    use aval_desktop::brand::{Assets, Brand, Tone, mark};
+    use aval_desktop::assets::Assets;
+    use aval_desktop::brand::{Brand, Tone, mark};
+    use aval_desktop::features::settings::dialog::SettingsDialog;
+    use aval_desktop::features::settings::sections::Section;
     use aval_desktop::theme::colors::{Colors, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
+    use aval_desktop_core::settings::Settings;
     use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
     use image::RgbaImage;
 
@@ -210,6 +215,7 @@ mod capture {
             gpui_platform::current_platform(false),
             std::sync::Arc::new(Assets),
         );
+        cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
         let window = cx
             .open_offscreen_window(size(px(width as f32), px(height as f32)), |_, cx| {
                 cx.new(|_| view)
@@ -217,6 +223,18 @@ mod capture {
             .unwrap();
         cx.run_until_parked();
         cx.capture_screenshot(window.into()).unwrap()
+    }
+
+    /// The dialog, drawn from `top` px down: a shot holds only part of it.
+    pub struct DialogView(pub Section, pub Settings, pub f32);
+
+    impl Render for DialogView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (section, settings) = (self.0, self.1.clone());
+            div()
+                .mt(px(-self.2))
+                .child(cx.new(|_| SettingsDialog::new(section, settings)))
+        }
     }
 
     pub struct BrandView(pub Brand, pub bool);
@@ -289,6 +307,44 @@ fn brand_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn brand_light() -> Outcome {
+    macos_only()
+}
+
+/// The Settings board's five scenes, dark, the dialog cropped at (160, 50, 960, 720).
+#[cfg(target_os = "macos")]
+fn settings_dark() -> Outcome {
+    let failures: Vec<String> = support::scenes::scenes()
+        .into_iter()
+        .filter_map(|(view, section, settings)| {
+            // A macOS runner's screen clips a window past ~645 px: shoot two halves.
+            let mut actual = image::RgbaImage::new(1280, 820);
+            for top in [0, 360] {
+                let view = capture::DialogView(section, settings.clone(), top as f32);
+                let half = capture::shoot_view(960, 360, view);
+                assert_eq!(
+                    half.dimensions(),
+                    (960, 360),
+                    "the screen clipped the window"
+                );
+                image::imageops::replace(&mut actual, &half, 160, 50 + top);
+            }
+            catch_unwind(AssertUnwindSafe(|| {
+                assert_matches_board("Settings", view, &actual, Some((160, 50, 960, 720)))
+            }))
+            .err()
+            .map(|e| {
+                e.downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| view.to_string())
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn settings_dark() -> Outcome {
     macos_only()
 }
 
@@ -439,6 +495,7 @@ const CASES: &[Case] = &[
     ("led::dark-error", led_dark_error),
     ("led::light-done", led_light_done),
     ("led::light-error", led_light_error),
+    ("settings::dark", settings_dark),
 ];
 
 fn main() {

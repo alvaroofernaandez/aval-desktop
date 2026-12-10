@@ -5,7 +5,7 @@ fn main() {
     }
     aval_desktop::logging::init();
     gpui_platform::application()
-        .with_assets(aval_desktop::brand::Assets)
+        .with_assets(aval_desktop::assets::Assets)
         .run(|cx| {
             // Without them text falls back to the system fonts; the app still runs.
             if let Err(err) = aval_desktop::fonts::load(cx) {

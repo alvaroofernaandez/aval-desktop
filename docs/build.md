@@ -378,7 +378,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -386,6 +386,14 @@ and compares it with the board PNG.
   their antialiased edges differ on 4.32% of the page, so it alone gets
   `WORDMARK_DIFF_RATIO` = 5%. Moving it down 1 px differs on 10.94% and fails;
   drawing Claude in ink instead of its colour differs on 3.61% and fails.
+- **Settings board** (2026-12-10, #32, five dark scenes, the 960x720 dialog
+  cropped from 1280x820). The first screen with text: all five pass under the
+  1.5% limit and channel tolerance 24, so both numbers stay. GPUI rounds a
+  centred half pixel toward zero (`taffy.rs`, "Midpoints are rounded toward
+  zero") and Chrome rounds it down the page, so text and controls centred in
+  an odd height drew 1 px high (2.05-2.86%). One extra top pixel in the header
+  and the rows fixes it for children of either parity. Moving the dialog 1 px
+  down differs on 3.05-4.54% and 1 px right on 2.37-3.32%; both fail.
 
 ## Dependencies
 
