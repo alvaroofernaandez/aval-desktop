@@ -6,8 +6,15 @@ use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::workspace::Tree;
 use aval_desktop_protocol::link::LinkState;
 
+use aval_desktop_core::settings::Theme;
+use gpui::{
+    Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px,
+};
+
 use super::titlebar::{self, chip};
 use crate::assets::Icon;
+use crate::theme::colors::Colors;
+use crate::theme::palette;
 
 /// The colour role of the footer glyph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,4 +155,214 @@ fn footer(link: &LinkState) -> Footer {
             text,
         },
     }
+}
+
+/// The sidebar, as the Sidebar board draws it: as big as its parent.
+pub struct SidebarView {
+    pub model: SidebarModel,
+    /// Pinned by the caller: the window's `appearance.theme` setting.
+    pub theme: Theme,
+}
+
+impl Render for SidebarView {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let c = palette(self.theme, window.appearance()).colors;
+        let m = &self.model;
+        div()
+            .id("sidebar")
+            .role(Role::Navigation)
+            .aria_label(SharedString::from(t("sidebar.title")))
+            .size_full()
+            .p(px(8.))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .rounded(px(12.))
+            .border_1()
+            .border_color(c.border)
+            .bg(c.panel)
+            .text_color(c.fg)
+            .font_family("Inter")
+            .text_size(px(13.))
+            .child(header(c))
+            .children(m.spaces.iter().enumerate().flat_map(|(i, s)| {
+                // A group is set apart from the one above it unless that one is folded.
+                let apart = i > 0 && !m.spaces[i - 1].collapsed;
+                let rows = s.tabs.iter().map(|tab| tab_row(tab, c).into_any_element());
+                std::iter::once(space_row(i, apart, s, c).into_any_element()).chain(rows)
+            }))
+            .child(div().flex_1())
+            .child(footer_row(&m.footer, c))
+    }
+}
+
+/// A line of text one pixel down: GPUI rounds a centred half pixel toward
+/// zero where Chrome rounds it down the page, so text sits 1 px high.
+fn label(text: impl Into<SharedString>) -> Div {
+    div().relative().top(px(1.)).child(text.into())
+}
+
+fn small_button(id: &'static str, name: String, icon: Icon, c: &Colors) -> impl IntoElement {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(SharedString::from(name))
+        .size(px(22.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(6.))
+        .hover(|s| s.bg(c.hover))
+        // The board's <button> keeps the browser's 6 px side padding, so its 14 px
+        // icon shrinks to the 10 px left in the 22 px box.
+        .child(icon.view(10.).text_color(c.muted))
+}
+
+fn header(c: &Colors) -> impl IntoElement {
+    div()
+        .h(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .pl(px(8.))
+        .pr(px(4.))
+        .child(
+            label(t("sidebar.title"))
+                .flex_1()
+                .text_size(px(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c.muted),
+        )
+        .child(small_button(
+            "new-space",
+            t("sidebar.new_space"),
+            Icon::Plus,
+            c,
+        ))
+}
+
+fn space_row(i: usize, apart: bool, s: &SidebarSpace, c: &Colors) -> impl IntoElement {
+    let chevron = if s.collapsed {
+        Icon::ChevronRight
+    } else {
+        Icon::ChevronDown
+    };
+    div()
+        .id(("space", i))
+        .role(Role::Button)
+        .aria_label(SharedString::from(s.name.clone()))
+        .aria_expanded(!s.collapsed)
+        .when(apart, |d| d.mt(px(6.)))
+        .h(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .pl(px(4.))
+        .pr(px(8.))
+        .rounded(px(8.))
+        .font_weight(FontWeight::MEDIUM)
+        .hover(|d| d.bg(c.hover))
+        .child(chevron.view(12.).text_color(c.muted))
+        .child(
+            div()
+                .size(px(18.))
+                .flex_none()
+                .rounded(px(5.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(c.fg)
+                .text_color(c.panel)
+                .font_family("JetBrains Mono")
+                .text_size(px(11.))
+                .child(s.name.chars().next().map(String::from).unwrap_or_default()),
+        )
+        .child(label(s.name.clone()).flex_1())
+        .children(s.count.clone().map(|n| {
+            label(n)
+                .text_size(px(11.))
+                .font_weight(FontWeight::NORMAL)
+                .text_color(c.muted)
+        }))
+        .when(s.waits, |d| {
+            d.child(
+                div()
+                    .id(("waits", i))
+                    .role(Role::Status)
+                    .aria_label(SharedString::from(t("sidebar.agent_waits")))
+                    .size(px(6.))
+                    .flex_none()
+                    .rounded(px(3.))
+                    .bg(c.warn),
+            )
+        })
+}
+
+fn tab_row(tab: &SidebarTab, c: &Colors) -> impl IntoElement {
+    let text = if tab.active { c.fg } else { c.muted };
+    div()
+        .id(SharedString::from(format!("tab-{}", tab.id)))
+        .role(Role::Button)
+        .aria_label(SharedString::from(tab.name.clone()))
+        .aria_selected(tab.active)
+        .h(px(26.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .pl(px(30.))
+        .pr(px(8.))
+        .rounded(px(8.))
+        .text_color(text)
+        .when(tab.active, |d| d.bg(c.sel))
+        .when(!tab.active, |d| d.hover(|s| s.bg(c.hover)))
+        .child(tab.icon.view(14.).text_color(text))
+        .child(label(tab.name.clone()))
+        .children(tab.detail.clone().map(|detail| {
+            div()
+                .ml_auto()
+                .flex()
+                .gap(px(4.))
+                .text_size(px(11.))
+                .text_color(c.muted)
+                .when(tab.waits, |d| {
+                    d.child(
+                        label("!")
+                            .text_color(c.warn)
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
+                })
+                .child(label(detail))
+        }))
+}
+
+fn footer_row(f: &Footer, c: &Colors) -> impl IntoElement {
+    div()
+        .h(px(36.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .pl(px(8.))
+        .pr(px(4.))
+        .border_t_1()
+        .border_color(c.border)
+        .text_size(px(12.))
+        .text_color(c.muted)
+        .child(
+            div()
+                .text_color(match f.tone {
+                    Tone::Ok => c.ok,
+                    Tone::Muted => c.muted,
+                    Tone::Warn => c.warn,
+                    Tone::Fail => c.fail,
+                })
+                .font_family("JetBrains Mono")
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(f.glyph),
+        )
+        .child(label(f.text.clone()).flex_1())
+        .child(small_button("settings", t("settings.title"), Icon::Gear, c))
 }
