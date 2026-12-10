@@ -178,10 +178,10 @@ mod capture {
     use aval_desktop::brand::{Brand, Tone, mark};
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
-    use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
+    use aval_desktop::theme::colors::{Colors, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
     use aval_desktop_core::settings::Settings;
-    use gpui::{Context, Entity, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
+    use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
     use image::RgbaImage;
 
     pub type Rect = (u32, u32, u32, u32);
@@ -225,24 +225,13 @@ mod capture {
         cx.capture_screenshot(window.into()).unwrap()
     }
 
-    /// The Settings board's scene: the dialog at (160, 50) on a 1280×820 `win` page.
-    pub struct SettingsScene(
-        pub Section,
-        pub Settings,
-        pub Option<Entity<SettingsDialog>>,
-    );
+    /// The Settings dialog alone, at the window's origin.
+    pub struct DialogView(pub Section, pub Settings);
 
-    impl Render for SettingsScene {
+    impl Render for DialogView {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let (section, settings) = (self.0, self.1.clone());
-            let dialog = self
-                .2
-                .get_or_insert_with(|| cx.new(|_| SettingsDialog::new(section, settings)))
-                .clone();
-            div()
-                .size_full()
-                .bg(DARK.win)
-                .child(div().absolute().left(px(160.)).top(px(50.)).child(dialog))
+            cx.new(|_| SettingsDialog::new(section, settings))
         }
     }
 
@@ -325,8 +314,10 @@ fn settings_dark() -> Outcome {
     let failures: Vec<String> = support::scenes::scenes()
         .into_iter()
         .filter_map(|(view, section, settings)| {
-            let actual =
-                capture::shoot_view(1280, 820, capture::SettingsScene(section, settings, None));
+            // The dialog alone: a macOS runner's screen clips a 1280×820 window.
+            let dialog = capture::shoot_view(960, 720, capture::DialogView(section, settings));
+            let mut actual = image::RgbaImage::new(1280, 820);
+            image::imageops::replace(&mut actual, &dialog, 160, 50);
             catch_unwind(AssertUnwindSafe(|| {
                 assert_matches_board("Settings", view, &actual, Some((160, 50, 960, 720)))
             }))
