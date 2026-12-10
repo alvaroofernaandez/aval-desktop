@@ -383,7 +383,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -399,6 +399,18 @@ and compares it with the board PNG.
   an odd height drew 1 px high (2.05-2.86%). One extra top pixel in the header
   and the rows fixes it for children of either parity. Moving the dialog 1 px
   down differs on 3.05-4.54% and 1 px right on 2.37-3.32%; both fail.
+- **TitleBar board** (2026-12-10, #4, eight scenes: dark and light x `ok`,
+  `connecting`, `reconnecting`, `mismatch`; 1280x36, no crop). The scenes pin
+  the theme. GPUI rounds a text box's width up where Chrome keeps the
+  fraction, so labels and chips grow by under 1 px each and the drift builds
+  up to 3 px at the plus button and 1 px at the right end. Text also sat 1 px
+  high, fixed with a 1 px offset on labels, as in Settings. The scenes differ
+  on 3.83-5.91%, so the 1.5% limit cannot hold; the title bar alone gets
+  `TITLEBAR_DIFF_RATIO` = 7% (channel tolerance 24 stays). Drawing the bar 8 px
+  to the right fails it. It does not tell one chip from another: a scene drawn
+  for the next one differs on 5.35-6.78%, so the chip text is checked by the
+  `title_bar_model` tests, not by pixels. The `check` job shoots `TitleBar`
+  too.
 
 ## Dependencies
 

@@ -3,7 +3,15 @@
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_protocol::link::LinkState;
 
+use aval_desktop_core::settings::Theme;
+use gpui::{
+    Context, Div, FontWeight, Hsla, IntoElement, Render, Rgba, Role, SharedString, Window, div,
+    prelude::*, px,
+};
+
 use crate::assets::Icon;
+use crate::theme::colors::Colors;
+use crate::theme::palette;
 
 /// The colour role of a chip's glyph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,4 +81,318 @@ impl TitleBarModel {
             decisions: 0,
         }
     }
+}
+
+/// The TitleBar board's decisions pill border: the warn colour at 40%.
+const PILL_BORDER_ALPHA: f32 = 0.4;
+
+/// The title bar, 36 px high, as the TitleBar board draws it.
+pub struct TitleBarView {
+    pub model: TitleBarModel,
+    /// Pinned by the caller: the window's `appearance.theme` setting.
+    pub theme: Theme,
+}
+
+fn tone_color(tone: Tone, c: &Colors) -> Rgba {
+    match tone {
+        Tone::Muted => c.muted,
+        Tone::Warn => c.warn,
+        Tone::Fail => c.fail,
+    }
+}
+
+impl Render for TitleBarView {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let c = palette(self.theme, window.appearance()).colors;
+        let m = &self.model;
+        div()
+            .w_full()
+            .h(px(36.))
+            .flex_none()
+            .pl(px(14.))
+            .pr(px(8.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .bg(c.win)
+            .text_color(c.fg)
+            .font_family("Inter")
+            .text_size(px(12.))
+            .child(
+                div()
+                    .w(px(58.))
+                    .flex_none()
+                    .flex()
+                    .gap(px(8.))
+                    .children((0..3).map(|_| div().size(px(12.)).rounded(px(6.)).bg(c.border))),
+            )
+            .child(space(&m.space, c))
+            .child(div().w(px(1.)).h(px(16.)).flex_none().bg(c.border))
+            .child(tabs(&m.tabs, m.active, c))
+            .child(div().flex_1())
+            .children(m.chip.as_ref().map(|chip| core_chip(chip, c)))
+            .when(m.decisions > 0, |d| d.child(pill(m.decisions, c)))
+            .child(icon_button(
+                "layout",
+                t("titlebar.layout"),
+                Icon::Columns2,
+                c,
+            ))
+            .child(bell(m.bell, c))
+            .child(palette_button(c))
+            .child(icon_button(
+                "right-panel",
+                t("titlebar.right_panel"),
+                Icon::PanelRight,
+                c,
+            ))
+    }
+}
+
+/// A line of text one pixel down: GPUI rounds a centred half pixel toward
+/// zero where Chrome rounds it down the page, so text sits 1 px high.
+fn label(text: impl Into<SharedString>) -> Div {
+    div().relative().top(px(1.)).child(text.into())
+}
+
+fn space(space: &Space, c: &Colors) -> impl IntoElement {
+    let aria = if space.needs_you {
+        t_with("titlebar.space", &[("name", &space.name)])
+    } else {
+        space.name.clone()
+    };
+    div()
+        .id("space")
+        .role(Role::Button)
+        .aria_label(SharedString::from(aria))
+        .h(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .pl(px(4.))
+        .pr(px(8.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(c.border)
+        .bg(c.panel)
+        .font_weight(FontWeight::MEDIUM)
+        .child(
+            div()
+                .size(px(20.))
+                .rounded(px(6.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(c.fg)
+                .text_color(c.win)
+                .font_family("JetBrains Mono")
+                .child(
+                    space
+                        .name
+                        .chars()
+                        .next()
+                        .map(String::from)
+                        .unwrap_or_default(),
+                ),
+        )
+        .child(label(space.name.clone()))
+        .when(space.needs_you, |d| {
+            d.child(div().size(px(6.)).rounded(px(3.)).bg(c.warn))
+        })
+}
+
+fn tabs(tabs: &[Tab], active: usize, c: &Colors) -> impl IntoElement {
+    div()
+        .id("tabs")
+        .role(Role::TabList)
+        .aria_label(SharedString::from(t("titlebar.tabs")))
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .children(tabs.iter().enumerate().map(|(i, tab)| {
+            let on = i == active;
+            div()
+                .id(("tab", i))
+                .role(Role::Tab)
+                .aria_selected(on)
+                .h(px(28.))
+                .max_w(px(200.))
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .px(px(10.))
+                .rounded(px(8.))
+                .border_1()
+                .when(on, |d| {
+                    d.border_color(c.border).bg(c.raised).text_color(c.fg)
+                })
+                .when(!on, |d| {
+                    d.border_color(gpui::transparent_black())
+                        .text_color(c.muted)
+                })
+                .child(
+                    tab.icon
+                        .view(14.)
+                        .text_color(if on { c.fg } else { c.muted }),
+                )
+                .child(label(tab.title.clone()))
+                .when(tab.needs_you, |d| {
+                    d.child(
+                        label("!")
+                            .text_color(c.warn)
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
+                })
+        }))
+        .child(icon_button_sized(
+            "new-tab",
+            t("titlebar.new_tab"),
+            Icon::Plus,
+            14.,
+            c,
+        ))
+}
+
+fn core_chip((glyph, tone, text): &Chip, c: &Colors) -> impl IntoElement {
+    div()
+        // The board gives the chip `height: 24px` content-box: 26 with its border.
+        .h(px(26.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(8.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(c.border)
+        .bg(c.panel)
+        .child(
+            div()
+                .text_color(tone_color(*tone, c))
+                .font_family("JetBrains Mono")
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(*glyph),
+        )
+        .child(label(text.clone()))
+}
+
+fn pill(n: u32, c: &Colors) -> impl IntoElement {
+    let n = n.to_string();
+    div()
+        .id("decisions")
+        .role(Role::Status)
+        .aria_label(SharedString::from(t_with(
+            "titlebar.decisions.label",
+            &[("n", &n)],
+        )))
+        .h(px(24.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(8.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(Hsla::from(c.warn).opacity(PILL_BORDER_ALPHA))
+        .bg(c.warn_bg)
+        .text_color(c.warn)
+        .font_weight(FontWeight::MEDIUM)
+        .child(div().size(px(6.)).rounded(px(3.)).bg(c.warn))
+        .child(t_with("titlebar.decisions", &[("n", &n)]))
+}
+
+fn icon_button(id: &'static str, label: String, icon: Icon, c: &Colors) -> impl IntoElement {
+    icon_button_sized(id, label, icon, 16., c)
+}
+
+fn icon_button_sized(
+    id: &'static str,
+    label: String,
+    icon: Icon,
+    size: f32,
+    c: &Colors,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(SharedString::from(label))
+        .size(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.))
+        .text_color(c.muted)
+        .hover(|s| s.bg(c.hover))
+        .child(icon.view(size).text_color(c.muted))
+}
+
+fn bell(count: u32, c: &Colors) -> impl IntoElement {
+    div()
+        .id("bell")
+        .role(Role::Button)
+        .aria_label(SharedString::from(t_with(
+            "titlebar.bell",
+            &[("n", &count.to_string())],
+        )))
+        .relative()
+        .size(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.))
+        .hover(|s| s.bg(c.hover))
+        .child(Icon::Bell.view(16.).text_color(c.fg))
+        .when(count > 0, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top(px(1.))
+                    .right_0()
+                    .min_w(px(14.))
+                    .h(px(14.))
+                    .px(px(3.))
+                    .rounded(px(7.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(c.fg)
+                    .text_color(c.win)
+                    .text_size(px(10.))
+                    .line_height(px(14.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(count.to_string()),
+            )
+        })
+}
+
+fn palette_button(c: &Colors) -> impl IntoElement {
+    div()
+        .id("palette")
+        .role(Role::Button)
+        .aria_label(SharedString::from(t("titlebar.palette")))
+        .h(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(8.))
+        .rounded(px(8.))
+        .text_color(c.muted)
+        .hover(|s| s.bg(c.hover))
+        .child(Icon::Command.view(16.).text_color(c.muted))
+        .child(
+            div()
+                .px(px(5.))
+                .py(px(1.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(c.border)
+                .font_family("JetBrains Mono")
+                .text_size(px(11.))
+                .line_height(px(14.))
+                .child(t("titlebar.palette.kbd")),
+        )
 }

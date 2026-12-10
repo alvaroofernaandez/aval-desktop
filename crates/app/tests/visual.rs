@@ -3,6 +3,8 @@
 
 mod support {
     pub mod scenes;
+    #[cfg(target_os = "macos")]
+    pub mod titlebar;
     pub mod visual;
 }
 
@@ -20,6 +22,9 @@ use support::visual::{
     assert_matches_board_within, check, compare,
 };
 
+/// Calibrated on the TitleBar board (2026-12-10): Chrome and Metal place text up to 3 px apart
+/// by the end of the bar and the worst scene differs on 5.91%; see docs/build.md, Visual check.
+const TITLEBAR_DIFF_RATIO: f64 = 0.07;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -515,6 +520,84 @@ fn settings_dark() -> Outcome {
     macos_only()
 }
 
+/// The title bar of scene `scene` ("ok", "connecting", ...) in `theme`, 1280x36.
+#[cfg(target_os = "macos")]
+fn titlebar_shot(theme: aval_desktop_core::settings::Theme, scene: &str) -> image::RgbaImage {
+    use aval_desktop::features::workspace::titlebar::TitleBarView;
+    let (_, link) = support::titlebar::links()
+        .into_iter()
+        .find(|(name, _)| *name == scene)
+        .unwrap();
+    let model = support::titlebar::model(&link);
+    capture::shoot_view(1280, 36, TitleBarView { model, theme })
+}
+
+/// One TitleBar board scene, in the theme its name starts with.
+#[cfg(target_os = "macos")]
+fn titlebar_case(view: &str) -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let (theme, scene) = view.split_once('-').unwrap();
+    // Pinned: System would follow the host, and a CI runner is light.
+    let theme = if theme == "dark" {
+        Theme::Dark
+    } else {
+        Theme::Light
+    };
+    let actual = titlebar_shot(theme, scene);
+    assert_matches_board_within("TitleBar", view, &actual, None, TITLEBAR_DIFF_RATIO)
+}
+
+/// The calibrated limit still fails a bar drawn 8 px to the right.
+#[cfg(target_os = "macos")]
+fn titlebar_shift_fails() -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bar = titlebar_shot(Theme::Dark, "ok");
+    let mut shifted = image::RgbaImage::new(1280, 36);
+    image::imageops::replace(&mut shifted, &bar, 8, 0);
+    let outcome = check(
+        &root.join("design/out"),
+        &root.join("target/visual"),
+        "TitleBar",
+        "dark-ok",
+        &shifted,
+        None,
+        TITLEBAR_DIFF_RATIO,
+    );
+    match outcome {
+        Ok(Outcome::Skip(why)) => Outcome::Skip(why),
+        Ok(Outcome::Pass) => panic!("a bar 8 px to the right passes"),
+        Err(_) => Outcome::Pass,
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn titlebar_shift_fails() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn titlebar_case(_: &str) -> Outcome {
+    macos_only()
+}
+
+macro_rules! titlebar_cases {
+    ($($name:ident => $view:literal),*) => {
+        $(fn $name() -> Outcome { titlebar_case($view) })*
+    };
+}
+
+titlebar_cases!(
+    titlebar_dark_ok => "dark-ok",
+    titlebar_dark_connecting => "dark-connecting",
+    titlebar_dark_reconnecting => "dark-reconnecting",
+    titlebar_dark_mismatch => "dark-mismatch",
+    titlebar_light_ok => "light-ok",
+    titlebar_light_connecting => "light-connecting",
+    titlebar_light_reconnecting => "light-reconnecting",
+    titlebar_light_mismatch => "light-mismatch"
+);
+
 #[cfg(target_os = "macos")]
 fn led_case(view: &str, state: LedState, colors: &'static Colors) -> Outcome {
     let (w, h) = LedSize::Lg.px();
@@ -662,6 +745,15 @@ const CASES: &[Case] = &[
     ("led::dark-error", led_dark_error),
     ("led::light-done", led_light_done),
     ("led::light-error", led_light_error),
+    ("titlebar::dark-ok", titlebar_dark_ok),
+    ("titlebar::dark-connecting", titlebar_dark_connecting),
+    ("titlebar::dark-reconnecting", titlebar_dark_reconnecting),
+    ("titlebar::dark-mismatch", titlebar_dark_mismatch),
+    ("titlebar::light-ok", titlebar_light_ok),
+    ("titlebar::light-connecting", titlebar_light_connecting),
+    ("titlebar::light-reconnecting", titlebar_light_reconnecting),
+    ("titlebar::light-mismatch", titlebar_light_mismatch),
+    ("titlebar::shift_fails", titlebar_shift_fails),
     ("settings::dark", settings_dark),
     (
         "settings::click_saves_and_esc_dismisses",
