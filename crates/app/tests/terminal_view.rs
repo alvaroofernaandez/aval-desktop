@@ -13,6 +13,7 @@ mod cases {
     use aval_desktop::features::terminal::wire::Wired;
     use aval_desktop_core::settings::Theme;
     use aval_desktop_protocol::events::Event;
+    use aval_desktop_protocol::types::TerminalState;
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     struct NoAssets;
@@ -22,6 +23,13 @@ mod cases {
         }
         fn list(&self, _: &str) -> gpui::Result<Vec<gpui::SharedString>> {
             Ok(Vec::new())
+        }
+    }
+
+    fn alive() -> Event {
+        let json = r#"{"op":"state","pane":"t1.pane","state":"alive"}"#;
+        Event::ModelChanged {
+            change: Box::new(serde_json::from_str(json).unwrap()),
         }
     }
 
@@ -109,12 +117,41 @@ mod cases {
         let rows = view.read_with(&cx, |v, _| v.shown_rows().to_vec());
         assert!(rows.iter().any(|r| r.trim_end() == "hi"), "{rows:?}");
     }
+
+    /// The view tells core its grid once, and again after `restoring` to `alive`.
+    pub fn the_grid_goes_to_core_once_and_again_after_a_restart() {
+        let (mut cx, window, view, _input) = open();
+        let repaint = |cx: &mut VisualTestAppContext| {
+            cx.update_window(window.into(), |_, window, _| window.refresh())
+                .unwrap();
+            cx.run_until_parked();
+        };
+        let first = view
+            .read_with(&cx, |v, _| v.wired.take_size())
+            .expect("the first paint reports the grid");
+        assert!(
+            first.cols() > 20,
+            "wider than the 20 columns it started with"
+        );
+        repaint(&mut cx);
+        assert_eq!(view.read_with(&cx, |v, _| v.wired.take_size()), None);
+        view.read_with(&cx, |v, _| {
+            v.wired
+                .pane
+                .lock()
+                .unwrap()
+                .set_state(TerminalState::Restoring);
+            v.wired.apply(&alive(), &|| {});
+        });
+        repaint(&mut cx);
+        assert_eq!(view.read_with(&cx, |v, _| v.wired.take_size()), Some(first));
+    }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 3] = [
+        let cases: [(&str, fn()); 4] = [
             ("keys_reach_the_wire", cases::keys_reach_the_wire),
             (
                 "arrows_follow_the_cursor_mode",
@@ -123,6 +160,10 @@ fn main() {
             (
                 "one_wake_per_frame_and_the_rows_are_shaped",
                 cases::one_wake_per_frame_and_the_rows_are_shaped,
+            ),
+            (
+                "the_grid_goes_to_core_once_and_again_after_a_restart",
+                cases::the_grid_goes_to_core_once_and_again_after_a_restart,
             ),
         ];
         let mut failed = 0;
@@ -134,7 +175,7 @@ fn main() {
                 println!("test {name} ... FAILED");
             }
         }
-        println!("\nterminal_view: {} passed; {failed} failed", 3 - failed);
+        println!("\nterminal_view: {} passed; {failed} failed", 4 - failed);
         if failed > 0 {
             std::process::exit(1);
         }
