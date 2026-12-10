@@ -15,7 +15,6 @@ use std::time::{Duration, Instant};
 
 use aval_desktop::bench::stats::{Report, frame_gaps, percentile};
 use aval_desktop::bench::{Scenario, parse};
-use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::link::{SocketCore, establish};
 use aval_desktop_protocol::path::socket_path;
 use futures::StreamExt;
@@ -56,13 +55,9 @@ fn fail(msg: &str) -> ! {
     std::process::exit(2);
 }
 
-/// Core's socket. A core that answers `hello` is used as is: the startup
-/// recipe waits on `usage`, which can take seconds and is not what is measured.
+/// Core's socket, after starting core the way the app does (#31).
 fn connect() -> PathBuf {
     let socket = socket_path(|k| std::env::var(k).ok()).unwrap_or_else(|| fail("no HOME"));
-    if Connection::open(&socket).is_ok() {
-        return socket;
-    }
     let mut core = SocketCore {
         socket: socket.clone(),
         aval_path: None,

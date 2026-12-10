@@ -13,9 +13,7 @@ use crate::errors::ErrorCode;
 use crate::events::Event;
 use crate::path::desktop_dir;
 use crate::spawn::{find_aval, login_env, start_core};
-use crate::types::{
-    AgentInfo, Agents, Focus, Ls, ProviderUsage, Subscribe, TaskInfo, TaskLs, TerminalInfo, Usage,
-};
+use crate::types::{AgentInfo, Agents, Focus, Ls, Subscribe, TaskInfo, TaskLs, TerminalInfo};
 
 const POLL: Duration = Duration::from_millis(50);
 /// 100 polls of 50 ms: 5 s.
@@ -117,7 +115,6 @@ fn core_is_gone(err: &ClientError) -> bool {
 pub struct Snapshot {
     pub terminals: Vec<TerminalInfo>,
     pub agents: Vec<AgentInfo>,
-    pub usage: Vec<ProviderUsage>,
     /// `task.ls` per repository the desktop shows.
     pub tasks: Vec<(String, Vec<TaskInfo>)>,
 }
@@ -129,7 +126,7 @@ pub struct Session {
     pub events: Receiver<Event>,
 }
 
-/// Steps 1 to 9 of the recipe. The subscribed connection opens first, so a
+/// Steps 1 to 8 of the recipe; `usage` is sent after Ready (step 10). The subscribed connection opens first, so a
 /// terminal made before `ls` answers still reaches the event stream.
 pub fn startup(socket: &Path, repos: &[String], focused: bool) -> Result<Session, ClientError> {
     let events = Connection::open(socket)?.subscribe(&Subscribe {
@@ -139,7 +136,6 @@ pub fn startup(socket: &Path, repos: &[String], focused: bool) -> Result<Session
     let mut requests = Connection::open(socket)?;
     let terminals = requests.call(&Ls {})?;
     let agents = requests.call(&Agents {})?;
-    let usage = requests.call(&Usage {})?;
     let mut tasks = Vec::new();
     for cwd in repos {
         tasks.push((cwd.clone(), requests.call(&TaskLs { cwd: cwd.clone() })?));
@@ -150,7 +146,6 @@ pub fn startup(socket: &Path, repos: &[String], focused: bool) -> Result<Session
         snapshot: Snapshot {
             terminals,
             agents,
-            usage,
             tasks,
         },
         events,

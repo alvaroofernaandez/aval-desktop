@@ -27,9 +27,8 @@ scenario to the table below for every recorded run.
 - Run it from a terminal in front: the bench window must be the active window
   (`extra.window_active` must be `true`), or GPUI's inactive cap skews the
   numbers.
-- The harness uses a core that answers `hello` as is; otherwise it starts
-  one the way the app does. Core must implement protocol 1 (`aval` v0.6.0 or
-  later); the runs below used v0.6.0 with its own `XDG_STATE_HOME`.
+- The harness connects, or starts core, the way the app does. The runs
+  below used `aval` v0.6.0 with its own `XDG_STATE_HOME`.
 
 ## Results
 

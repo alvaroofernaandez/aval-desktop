@@ -154,7 +154,10 @@ fn startup_subscribes_before_ls_and_queues_events_after_the_snapshot() {
         vec![fixture("startup-subscribed"), fixture("startup-requests")],
     )
     .unwrap();
-    let session = startup(core.socket(), &["/w".to_string()], true).unwrap();
+    // `usage` is not in the recipe: it can take seconds and must not hold Ready.
+    let session = startup(core.socket(), &["/w".to_string()], true);
+    assert!(session.is_ok(), "{:?}", session.err());
+    let session = session.unwrap();
     assert_eq!(session.snapshot.terminals[0].id, "t1");
     assert!(session.snapshot.tasks[0].1.is_empty());
     let seqs: Vec<u64> = session
