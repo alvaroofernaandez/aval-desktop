@@ -375,15 +375,12 @@ All versions checked 2026-12-08 on crates.io, unless a docs source is named.
 | `gpui-component` | 0.13.0 (2026-12-07) | Pulled in by `gpui-kit`'s default `component` feature. | Same repository as `gpui-kit`. |
 | `alacritty_terminal` | 0.26.0 (2026-04-06), MSRV 1.85.0, Apache-2.0 | Terminal emulation, confirmed by spike #3 (ADR 0003). | gentle-shell-gpui ships it. |
 | `serde` | 1.0.229 | Settings and state types. | |
+| `serde_json` | 1.0.157, in `Cargo.lock` (2026-12-10) | `tokens.json` and the protocol types. | Already in the lock through GPUI. The spike's socket client used it. |
 | `toml` | 1.2.3+spec-1.1.0 | Settings and keymap files. | `toml::from_str` and `toml::to_string_pretty` confirmed on docs.rs (Context7, `/websites/rs_toml_toml`). `from_str` needs the `parse` and `serde` features. |
 | `tracing` | 0.1.44 | Logging macros. | |
 | `tracing-subscriber` | 0.3.23 | `fmt` layer and `EnvFilter`. | `EnvFilter::builder().with_env_var(..).try_from_env()` and `with_default_directive` confirmed on docs.rs (Context7, `/websites/rs_tracing-subscriber`). |
 | `image` | 0.25.10 | Reads and compares PNGs in the visual check. | A dev-dependency of `app`. |
 | `tempfile` | 3.27.0 | Temp directories for the fake server and for atomic writes in tests. | A dev-dependency. |
-
-unverified: `serde_json` for `tokens.json` and the protocol types. It is used
-by gentle-shell-gpui (ADR 0001) and is not checked here. The first code commit
-checks it and adds a row.
 
 ### The GPUI pin
 
