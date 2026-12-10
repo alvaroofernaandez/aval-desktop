@@ -7,6 +7,10 @@ mod support {
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+#[cfg(target_os = "macos")]
+use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
+#[cfg(target_os = "macos")]
+use aval_desktop::theme::led::{LedSize, LedState};
 use image::{Rgba, RgbaImage};
 use support::visual::{Outcome, assert_matches_board, check, compare};
 
@@ -60,10 +64,10 @@ fn ratio_limit_is_1_5_percent() -> Outcome {
     Outcome::Pass
 }
 
-fn channel_tolerance_is_16() -> Outcome {
+fn channel_tolerance_is_24() -> Outcome {
     let base = RgbaImage::from_pixel(4, 4, Rgba([100, 100, 100, 255]));
-    let within = RgbaImage::from_pixel(4, 4, Rgba([100, 116, 100, 255]));
-    let beyond = RgbaImage::from_pixel(4, 4, Rgba([100, 100, 117, 255]));
+    let within = RgbaImage::from_pixel(4, 4, Rgba([100, 124, 100, 255]));
+    let beyond = RgbaImage::from_pixel(4, 4, Rgba([100, 100, 125, 255]));
     assert_eq!(compare(&base, &within).unwrap().differing, 0);
     assert_eq!(compare(&base, &beyond).unwrap().differing, 16);
     Outcome::Pass
@@ -161,6 +165,8 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 /// A GPUI view drawn with the real Metal renderer, captured off-screen.
 #[cfg(target_os = "macos")]
 mod capture {
+    use aval_desktop::theme::colors::{Colors, LIGHT};
+    use aval_desktop::theme::led::{LedSize, LedState, led};
     use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
     use image::RgbaImage;
 
@@ -186,16 +192,79 @@ mod capture {
     }
 
     pub fn shoot(width: u32, height: u32, rects: &[Rect]) -> RgbaImage {
+        shoot_view(width, height, Blocks(rects.to_vec()))
+    }
+
+    /// Renders `view` in an off-screen window of `width` x `height` px and captures it.
+    pub fn shoot_view<V: Render>(width: u32, height: u32, view: V) -> RgbaImage {
         let mut cx = VisualTestAppContext::new(gpui_platform::current_platform(false));
-        let rects = rects.to_vec();
         let window = cx
             .open_offscreen_window(size(px(width as f32), px(height as f32)), |_, cx| {
-                cx.new(|_| Blocks(rects))
+                cx.new(|_| view)
             })
             .unwrap();
         cx.run_until_parked();
         cx.capture_screenshot(window.into()).unwrap()
     }
+
+    /// The Led board's view: the `lg` LED on the white page the board is shot on.
+    pub struct LedView(pub LedState, pub &'static Colors);
+
+    impl Render for LedView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .bg(LIGHT.panel)
+                .child(led(self.0, LedSize::Lg, self.1, true))
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn led_case(view: &str, state: LedState, colors: &'static Colors) -> Outcome {
+    let (w, h) = LedSize::Lg.px();
+    let actual = capture::shoot_view(w as u32, h as u32, capture::LedView(state, colors));
+    assert_matches_board("Led", view, &actual, None)
+}
+
+#[cfg(target_os = "macos")]
+fn led_dark_done() -> Outcome {
+    led_case("dark-done", LedState::Done, &DARK)
+}
+
+#[cfg(target_os = "macos")]
+fn led_dark_error() -> Outcome {
+    led_case("dark-error", LedState::Error, &DARK)
+}
+
+#[cfg(target_os = "macos")]
+fn led_light_done() -> Outcome {
+    led_case("light-done", LedState::Done, &LIGHT)
+}
+
+#[cfg(target_os = "macos")]
+fn led_light_error() -> Outcome {
+    led_case("light-error", LedState::Error, &LIGHT)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn led_dark_done() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn led_dark_error() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn led_light_done() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn led_light_error() -> Outcome {
+    macos_only()
 }
 
 #[cfg(target_os = "macos")]
@@ -220,6 +289,11 @@ fn captured_view_matches_and_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn captured_view_matches_and_shift_fails() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn macos_only() -> Outcome {
     Outcome::Skip("visual capture runs on macOS only (docs/build.md, Visual check)".into())
 }
 
@@ -232,7 +306,7 @@ const CASES: &[Case] = &[
         "compare::ratio_limit_is_1_5_percent",
         ratio_limit_is_1_5_percent,
     ),
-    ("compare::channel_tolerance_is_16", channel_tolerance_is_16),
+    ("compare::channel_tolerance_is_24", channel_tolerance_is_24),
     ("compare::size_mismatch_fails", size_mismatch_fails),
     (
         "check::crop_compares_only_its_rectangle",
@@ -254,6 +328,10 @@ const CASES: &[Case] = &[
         "capture::captured_view_matches_and_shift_fails",
         captured_view_matches_and_shift_fails,
     ),
+    ("led::dark-done", led_dark_done),
+    ("led::dark-error", led_dark_error),
+    ("led::light-done", led_light_done),
+    ("led::light-error", led_light_error),
 ];
 
 fn main() {

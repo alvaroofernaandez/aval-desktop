@@ -1,7 +1,9 @@
 //! The agent LED (design/canvas/Led.dc.html): the app icon's dot art, 11x9
 //! cells, lit in the state's colour; off cells are `fg` at `.1`.
 
-use gpui::Rgba;
+use std::time::Duration;
+
+use gpui::{Animation, AnimationExt, IntoElement, ParentElement, Rgba, Styled, div, px};
 
 use super::colors::Colors;
 use super::motion::Easing;
@@ -168,4 +170,38 @@ pub fn cells(state: LedState, colors: &Colors) -> Vec<Cell> {
         }
     }
     out
+}
+
+/// The LED as an element. Under `reduce` the loops stop and every cell keeps
+/// its static opacity.
+pub fn led(state: LedState, size: LedSize, colors: &Colors, reduce: bool) -> impl IntoElement {
+    let (w, h) = size.px();
+    let pitch = w / f32::from(COLS);
+    let diameter = 2.0 * size.radius() * pitch;
+    div().relative().w(px(w)).h(px(h)).flex_none().children(
+        cells(state, colors)
+            .into_iter()
+            .enumerate()
+            .map(move |(i, c)| {
+                let dot = div()
+                    .absolute()
+                    .left(px((f32::from(c.col) + 0.5) * pitch - diameter / 2.0))
+                    .top(px((f32::from(c.row) + 0.5) * pitch - diameter / 2.0))
+                    .size(px(diameter))
+                    .rounded_full()
+                    .bg(c.color)
+                    .opacity(c.opacity);
+                if reduce || c.anim == Anim::None {
+                    return dot.into_any_element();
+                }
+                let (anim, ms) = (c.anim, c.anim.ms());
+                let phase = c.delay_ms as f32 / ms as f32;
+                dot.with_animation(
+                    ("led-cell", i),
+                    Animation::new(Duration::from_millis(ms)).repeat(),
+                    move |dot, t| dot.opacity(anim.opacity((t - phase).rem_euclid(1.0))),
+                )
+                .into_any_element()
+            }),
+    )
 }

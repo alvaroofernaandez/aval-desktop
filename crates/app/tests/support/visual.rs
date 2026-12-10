@@ -4,9 +4,9 @@ use std::path::Path;
 
 use image::{GenericImageView, Rgba, RgbaImage};
 
-/// unverified: ADR 0003 values, calibrated by the first screen issue.
-pub const CHANNEL_TOLERANCE: u8 = 16;
-/// unverified: ADR 0003 values, calibrated by the first screen issue.
+/// Calibrated on the Led board (2026-12-10): dot edges differ by up to 19 between Chrome and Metal.
+pub const CHANNEL_TOLERANCE: u8 = 24;
+/// Calibrated on the Led board (2026-12-10): edges over 16 were 1.52%, over 24 none.
 pub const MAX_DIFF_RATIO: f64 = 0.015;
 
 /// A rectangle in pixels: x, y, width, height.
