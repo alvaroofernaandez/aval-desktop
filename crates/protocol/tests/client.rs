@@ -69,12 +69,19 @@ fn every_short_method_reaches_core_and_decodes() {
         command: vec![s("claude")],
         cwd: s("/w"),
         workspace: Some(s("w1")),
+        restart: true,
+        size: CellSize::new(100, 30),
         ..Run::default()
     };
     assert_eq!(c.call(&run).unwrap().id, "t2");
     c.call(&SendData {
         id: s("t2"),
         data: b"hi\r".to_vec(),
+    })
+    .unwrap();
+    c.call(&Resize {
+        id: s("t2"),
+        size: CellSize::new(90, 25).unwrap(),
     })
     .unwrap();
     c.call(&Kill {

@@ -8,12 +8,13 @@ fn decode<T: serde::de::DeserializeOwned>(v: Value) -> T {
 }
 
 #[test]
-fn the_22_methods_of_the_contract() {
+fn the_23_methods_of_the_contract() {
     let methods = [
         Hello::METHOD,
         Ls::METHOD,
         Run::METHOD,
         SendData::METHOD,
+        Resize::METHOD,
         Wait::METHOD,
         Kill::METHOD,
         Subscribe::METHOD,
@@ -35,7 +36,7 @@ fn the_22_methods_of_the_contract() {
     ];
     assert_eq!(
         methods.join(" "),
-        "hello ls run send wait kill subscribe agents usage focus ui.show ui.answer \
+        "hello ls run send resize wait kill subscribe agents usage focus ui.show ui.answer \
          ui.wait task.new task.ls task.rm review.diff review.ls review.add review.edit \
          review.rm review.send"
     );
@@ -202,4 +203,42 @@ fn agent_state_ui_shown_and_unknown_events() {
     assert!(matches!(ui, Event::UiShown { ui } if ui.rev == 2));
     let future: Event = decode(json!({"event": "terminal.size", "terminal": "t1"}));
     assert_eq!(future, Event::Unknown);
+}
+
+#[test]
+fn run_carries_restart_and_a_whole_size_and_resize_its_cells() {
+    let bare = Run {
+        command: vec!["zsh".into()],
+        cwd: "/w".into(),
+        ..Run::default()
+    };
+    assert_eq!(
+        serde_json::to_value(&bare).unwrap(),
+        json!({"command": ["zsh"], "cwd": "/w"}),
+        "older cores see the old request"
+    );
+    let run = Run {
+        restart: true,
+        size: CellSize::new(100, 30),
+        ..bare
+    };
+    assert_eq!(
+        serde_json::to_value(&run).unwrap(),
+        json!({"command": ["zsh"], "cwd": "/w", "restart": true, "cols": 100, "rows": 30})
+    );
+    let resize = Resize {
+        id: "t1".into(),
+        size: CellSize::new(90, 25).unwrap(),
+    };
+    assert_eq!(
+        serde_json::to_value(&resize).unwrap(),
+        json!({"id": "t1", "cols": 90, "rows": 25})
+    );
+}
+
+#[test]
+fn a_size_of_zero_is_not_a_size() {
+    assert!(CellSize::new(0, 24).is_none());
+    assert!(CellSize::new(80, 0).is_none());
+    assert!(CellSize::new(65535, 1).is_some());
 }
