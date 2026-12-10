@@ -1,0 +1,145 @@
+use aval_desktop_core::dialogs::*;
+
+fn button(id: &str, role: Role) -> Button {
+    Button {
+        id: id.into(),
+        role,
+    }
+}
+
+fn request(id: &str, destructive: bool, opener: &str) -> Request {
+    Request {
+        id: id.into(),
+        destructive,
+        fields: 0,
+        buttons: vec![button("cancel", Role::Cancel), button("go", Role::Primary)],
+        opener: opener.into(),
+        phase: Phase::Confirm,
+    }
+}
+
+fn focused(host: &Host) -> Option<Target> {
+    host.focus().cloned()
+}
+
+#[test]
+fn phases_advance_in_order() {
+    let mut phase = Phase::Preview;
+    for next in [Phase::Confirm, Phase::Run, Phase::Ok] {
+        phase = phase.to(next).unwrap();
+        assert_eq!(phase, next);
+    }
+}
+
+#[test]
+fn an_illegal_jump_is_rejected() {
+    assert_eq!(
+        Phase::Preview.to(Phase::Run),
+        Err(IllegalJump {
+            from: Phase::Preview,
+            to: Phase::Run
+        })
+    );
+    assert!(Phase::Ok.to(Phase::Confirm).is_err());
+    assert!(Phase::Run.to(Phase::Confirm).is_err());
+}
+
+#[test]
+fn a_run_may_fail_and_a_preview_may_be_blocked_or_rejected() {
+    assert_eq!(Phase::Run.to(Phase::Fail), Ok(Phase::Fail));
+    assert_eq!(Phase::Preview.to(Phase::Blocked), Ok(Phase::Blocked));
+    assert_eq!(Phase::Preview.to(Phase::Rejected), Ok(Phase::Rejected));
+}
+
+#[test]
+fn a_destructive_dialog_focuses_cancel_and_ignores_enter() {
+    let mut host = Host::default();
+    host.request(request("rm", true, "pane-1"));
+    assert_eq!(focused(&host), Some(Target::Button("cancel".into())));
+    assert_eq!(host.key(Key::Enter), Outcome::Ignored);
+    assert!(host.is_open());
+}
+
+#[test]
+fn a_safe_dialog_focuses_the_primary_and_enter_runs_it() {
+    let mut host = Host::default();
+    host.request(request("save", false, "pane-1"));
+    assert_eq!(focused(&host), Some(Target::Button("go".into())));
+    assert_eq!(host.key(Key::Enter), Outcome::Activate("go".into()));
+}
+
+#[test]
+fn a_field_takes_the_first_focus() {
+    let mut host = Host::default();
+    let mut r = request("name", false, "pane-1");
+    r.fields = 1;
+    host.request(r);
+    assert_eq!(focused(&host), Some(Target::Field(0)));
+}
+
+#[test]
+fn tab_stays_inside_in_both_directions() {
+    let mut host = Host::default();
+    let mut r = request("name", false, "pane-1");
+    r.fields = 1;
+    host.request(r);
+    let mut seen = vec![focused(&host).unwrap()];
+    for _ in 0..3 {
+        assert_eq!(host.key(Key::Tab), Outcome::Moved);
+        seen.push(focused(&host).unwrap());
+    }
+    assert_eq!(
+        seen,
+        vec![
+            Target::Field(0),
+            Target::Button("cancel".into()),
+            Target::Button("go".into()),
+            Target::Field(0),
+        ]
+    );
+    host.key(Key::ShiftTab);
+    assert_eq!(focused(&host), Some(Target::Button("go".into())));
+}
+
+#[test]
+fn escape_closes_and_returns_the_opener() {
+    let mut host = Host::default();
+    host.request(request("rm", true, "sidebar-row"));
+    assert_eq!(host.key(Key::Esc), Outcome::Close("sidebar-row".into()));
+    assert!(!host.is_open());
+    assert_eq!(focused(&host), None);
+}
+
+#[test]
+fn a_second_request_waits_for_the_first_to_close() {
+    let mut host = Host::default();
+    assert!(host.request(request("a", false, "one")));
+    assert!(!host.request(request("b", false, "two")));
+    assert_eq!(host.current().unwrap().id, "a");
+    assert_eq!(host.key(Key::Esc), Outcome::Close("one".into()));
+    assert_eq!(host.current().unwrap().id, "b");
+    assert_eq!(focused(&host), Some(Target::Button("go".into())));
+}
+
+#[test]
+fn while_it_runs_only_the_phase_moves_it() {
+    let mut host = Host::default();
+    host.request(request("run", false, "one"));
+    host.advance(Phase::Run).unwrap();
+    assert_eq!(host.key(Key::Esc), Outcome::Ignored);
+    assert_eq!(host.key(Key::Enter), Outcome::Ignored);
+    assert_eq!(host.key(Key::Tab), Outcome::Ignored);
+    assert!(host.advance(Phase::Confirm).is_err());
+    host.advance(Phase::Ok).unwrap();
+    assert_eq!(host.key(Key::Esc), Outcome::Close("one".into()));
+}
+
+#[test]
+fn the_role_is_alertdialog_only_if_destructive() {
+    let mut host = Host::default();
+    host.request(request("rm", true, "x"));
+    assert_eq!(host.current().unwrap().aria_role(), "alertdialog");
+    host.key(Key::Esc);
+    host.request(request("save", false, "x"));
+    assert_eq!(host.current().unwrap().aria_role(), "dialog");
+}
