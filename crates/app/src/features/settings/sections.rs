@@ -6,6 +6,8 @@ use aval_desktop_core::settings::{
     AppLanguage, Colors, FontSize, Formats, Layout, ReduceMotion, Settings, Theme, WaterInterval,
 };
 
+use aval_desktop_protocol::link::LinkState;
+
 use crate::assets::Icon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +92,32 @@ pub enum Control {
     Button {
         label: String,
     },
+    /// Teclado: the keymap path and a button that opens it.
+    OpenFile {
+        label: String,
+    },
+    /// Conexión: the link state, read-only.
+    Status,
+    /// Conexión: where aval listens, read-only.
+    Address,
+    /// A one-line text field.
+    Field {
+        value: String,
+    },
+}
+
+/// The CoreStates chip for `state`.
+pub fn status(state: &LinkState) -> String {
+    match state {
+        LinkState::Ready => t("core.state.connected"),
+        LinkState::Connecting => t("core.state.connecting"),
+        LinkState::Reconnecting { retry_in } => t_with(
+            "core.state.reconnecting",
+            &[("seconds", &retry_in.as_secs().to_string())],
+        ),
+        LinkState::Mismatch => t("core.state.mismatch.chip"),
+        LinkState::Unresponsive => t("core.state.unreachable"),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -148,7 +176,7 @@ fn switch(s: &Settings, on: bool, set: fn(&mut Settings, bool)) -> (Control, Vec
     )
 }
 
-/// The rows of `section` showing `s`; Teclado and Conexión have none yet.
+/// The rows of `section` showing `s`.
 pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
     match section {
         Section::Appearance => {
@@ -349,7 +377,38 @@ pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
                 ),
             ]
         }
-        Section::Keyboard | Section::Connection => Vec::new(),
+        Section::Keyboard => vec![row(
+            t("settings.keyboard.file.title"),
+            t("settings.keyboard.file.hint"),
+            (
+                Control::OpenFile {
+                    label: t("settings.keyboard.open"),
+                },
+                Vec::new(),
+            ),
+        )],
+        Section::Connection => vec![
+            row(
+                t("settings.connection.status.title"),
+                String::new(),
+                (Control::Status, Vec::new()),
+            ),
+            row(
+                t("settings.connection.address.title"),
+                t("settings.connection.address.hint"),
+                (Control::Address, Vec::new()),
+            ),
+            row(
+                t("settings.connection.aval_path.title"),
+                t("settings.connection.aval_path.hint"),
+                (
+                    Control::Field {
+                        value: s.core.aval_path.clone(),
+                    },
+                    Vec::new(),
+                ),
+            ),
+        ],
     }
 }
 
