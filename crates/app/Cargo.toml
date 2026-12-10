@@ -44,3 +44,8 @@ harness = false
 [[test]]
 name = "terminal_view"
 harness = false
+
+# Same reason: the dialog view test opens a GPUI window.
+[[test]]
+name = "dialogs"
+harness = false
