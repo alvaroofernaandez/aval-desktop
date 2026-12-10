@@ -6,3 +6,6 @@
 
 # Reference images, made by design/tools/shoot.mjs
 design/out/
+
+# Cargo build output
+target/
