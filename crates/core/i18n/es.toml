@@ -301,3 +301,22 @@
 # Dialog chrome (design/canvas/Modals.dc.html, #36)
 "dialogs.hint.key" = "esc"
 "dialogs.hint.cancel" = "Cancelar"
+
+# App life: quit guard and close (design/canvas/AppLife.dc.html, #37)
+"app_life.quit.title" = "¿Salir de aval desktop?"
+"app_life.quit.agents.one" = "{n} agente trabajando o esperándote"
+"app_life.quit.agents.other" = "{n} agentes trabajando o esperándote"
+"app_life.quit.helpers.one" = "{n} ayudante en segundo plano"
+"app_life.quit.helpers.other" = "{n} ayudantes en segundo plano"
+"app_life.quit.commands.one" = "{n} comando en un terminal"
+"app_life.quit.commands.other" = "{n} comandos en terminales"
+"app_life.quit.body" = "Seguirán en marcha en aval. Vuelve a abrir la app para verlos."
+"app_life.quit.confirm" = "Salir"
+"app_life.quit.cancel" = "Cancelar"
+"app_life.quit.hint" = "esc para cancelar"
+"app_life.restart.title" = "¿Reiniciar para actualizar?"
+"app_life.restart.confirm" = "Reiniciar igualmente"
+"app_life.close.title" = "¿Detener {agent} y cerrarlo?"
+"app_life.close.body" = "{agent} está trabajando. Al cerrar, se detiene."
+"app_life.close.saved" = "La conversación se guarda. Puedes reabrirla desde el aviso que aparece después."
+"app_life.close.confirm" = "Detener y cerrar"
