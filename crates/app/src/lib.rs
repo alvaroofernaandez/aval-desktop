@@ -3,3 +3,4 @@
 pub mod bench;
 pub mod features;
 pub mod logging;
+pub mod theme;
