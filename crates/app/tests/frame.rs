@@ -43,6 +43,7 @@ fn workspace(link: LinkState) -> Workspace {
             stale: false,
             model: false,
         },
+        ..Workspace::default()
     }
 }
 
@@ -86,6 +87,23 @@ fn a_named_tab_shows_with_its_space_and_marks_the_sidebar() {
 fn an_unknown_tab_falls_back_to_the_first() {
     let m = FrameModel::new(&ready(), Some("gone"), None);
     assert_eq!(m.titlebar.space.name, "aval");
+}
+
+#[test]
+fn a_tree_with_only_bg_shows_its_terminal() {
+    let mut ws = ready();
+    ws.tree.workspaces.retain(|s| s.id == "bg");
+    let m = FrameModel::new(&ws, None, None);
+    assert_eq!(m.titlebar.space.name, "Segundo plano");
+    assert_eq!(ids(&m), [vec!["t9.p0"]]);
+    assert_eq!(m.sidebar.spaces.len(), 1);
+}
+
+#[test]
+fn a_bg_tab_can_be_picked_among_named_spaces() {
+    let m = FrameModel::new(&ready(), Some("t9"), None);
+    assert_eq!(m.titlebar.space.name, "Segundo plano");
+    assert_eq!(ids(&m), [vec!["t9.p0"]]);
 }
 
 #[test]
@@ -318,6 +336,7 @@ fn a_model_tab_draws_core_s_splits() {
     let ws = Workspace {
         link: LinkState::Ready,
         tree,
+        ..Workspace::default()
     };
     let m = FrameModel::new(&ws, None, Some("m.p1"));
     let Some(Layout::Split { dir, ratio, a, b }) = &m.layout else {

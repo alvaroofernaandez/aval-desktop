@@ -167,6 +167,8 @@ pub enum TitleBarEvent {
     Update,
     /// The new tab button was clicked.
     NewTab,
+    /// The right panel button was clicked.
+    RightPanel,
 }
 
 impl EventEmitter<TitleBarEvent> for TitleBarView {}
@@ -224,12 +226,15 @@ impl Render for TitleBarView {
             ))
             .child(bell(m.bell, c))
             .child(palette_button(c))
-            .child(icon_button(
-                "right-panel",
-                t("titlebar.right_panel"),
-                Icon::PanelRight,
-                c,
-            ))
+            .child(
+                icon_button(
+                    "right-panel",
+                    t("titlebar.right_panel"),
+                    Icon::PanelRight,
+                    c,
+                )
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::RightPanel))),
+            )
     }
 }
 
@@ -503,7 +508,7 @@ fn progress(look: UpdateLook) -> Option<u8> {
     }
 }
 
-fn icon_button(id: &'static str, label: String, icon: Icon, c: &Colors) -> impl IntoElement {
+fn icon_button(id: &'static str, label: String, icon: Icon, c: &Colors) -> Stateful<Div> {
     icon_button_sized(id, label, icon, 16., c)
 }
 

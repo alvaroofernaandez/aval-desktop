@@ -55,10 +55,47 @@ fn model(collapsed: &[&str], extras: &HashMap<String, TabExtra>, link: &LinkStat
 }
 
 #[test]
-fn spaces_follow_the_tree_and_hide_bg() {
+fn spaces_follow_the_tree_and_bg_comes_last_with_its_own_label() {
     let m = model(&[], &HashMap::new(), &LinkState::Ready);
     let names: Vec<_> = m.spaces.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(names, ["aval", "site", "dotfiles"]);
+    assert_eq!(names, ["aval", "site", "dotfiles", "Segundo plano"]);
+    assert_eq!(m.spaces[3].id, "bg");
+    assert_eq!(m.spaces[3].tabs.len(), 1);
+}
+
+#[test]
+fn a_tree_with_only_bg_lists_it() {
+    let tree = Tree {
+        workspaces: vec![space("bg", vec![tab("t1", "cat", 1)])],
+        stale: false,
+        model: false,
+    };
+    let m = SidebarModel::new(
+        &tree,
+        &LinkState::Ready,
+        None,
+        &BTreeSet::new(),
+        &HashMap::new(),
+    );
+    assert_eq!(m.spaces.len(), 1);
+    assert_eq!(m.spaces[0].name, "Segundo plano");
+}
+
+#[test]
+fn an_empty_bg_is_not_listed() {
+    let tree = Tree {
+        workspaces: vec![space("bg", vec![])],
+        stale: false,
+        model: false,
+    };
+    let m = SidebarModel::new(
+        &tree,
+        &LinkState::Ready,
+        None,
+        &BTreeSet::new(),
+        &HashMap::new(),
+    );
+    assert!(m.spaces.is_empty());
 }
 
 #[test]

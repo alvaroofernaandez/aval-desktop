@@ -50,6 +50,21 @@ pub fn stop(socket: &Path, ids: &[String]) -> Result<(), ClientError> {
     Ok(())
 }
 
+/// `kill` for one agent, with its helpers; `Err` is core's error code, or
+/// `peer` when core could not be reached.
+pub fn kill_one(socket: &Path, id: &str) -> Result<(), String> {
+    let mut conn = Connection::open(socket).map_err(|_| "peer".to_string())?;
+    conn.call(&Kill {
+        id: id.into(),
+        children: true,
+    })
+    .map(|_| ())
+    .map_err(|e| match e {
+        ClientError::Core(e) => e.code.as_str().to_string(),
+        _ => "peer".to_string(),
+    })
+}
+
 /// `run` for a closed pane's plan. Before G1 only a new terminal in the
 /// workspace exists; a split plan is not sent.
 pub fn reopen(socket: &Path, plan: &Reopen) -> Result<(), ClientError> {

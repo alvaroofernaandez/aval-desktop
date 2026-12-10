@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use aval_desktop_core::i18n::{t, t_with};
-use aval_desktop_core::workspace::Tree;
+use aval_desktop_core::workspace::{BG, Space, Tree};
 use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
@@ -72,8 +72,14 @@ pub struct SidebarModel {
     pub new_space: Control,
 }
 
-/// The workspace core puts a terminal in when `run` names none; never drawn.
-const BG: &str = "bg";
+/// The name a space is drawn with: core's `bg` is named "background", English.
+pub fn space_name(space: &Space) -> String {
+    if space.id == BG {
+        t("sidebar.background")
+    } else {
+        space.name.clone()
+    }
+}
 
 impl SidebarModel {
     pub fn new(
@@ -84,9 +90,8 @@ impl SidebarModel {
         extras: &HashMap<String, TabExtra>,
     ) -> Self {
         let spaces = tree
-            .workspaces
-            .iter()
-            .filter(|w| w.id != BG)
+            .shown()
+            .into_iter()
             .map(|w| {
                 let tabs: Vec<SidebarTab> = w
                     .tabs
@@ -106,7 +111,7 @@ impl SidebarModel {
                 let collapsed = collapsed.contains(&w.id);
                 SidebarSpace {
                     id: w.id.clone(),
-                    name: w.name.clone(),
+                    name: space_name(w),
                     collapsed,
                     waits: tabs.iter().any(|t| t.waits),
                     count: collapsed.then(|| match tabs.len() {

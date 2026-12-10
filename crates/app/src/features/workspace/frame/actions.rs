@@ -163,7 +163,7 @@ impl FrameView {
             .tree
             .workspaces
             .iter()
-            .filter(|w| w.id != super::BG)
+            .filter(|w| w.id != aval_desktop_core::workspace::BG)
             .count();
         let name = t_with(
             "workspace.default_name",

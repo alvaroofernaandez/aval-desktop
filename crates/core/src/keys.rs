@@ -220,7 +220,7 @@ pub const ACTIONS: &[Action] = &[
     a("agent.next_waiting", Agents, None, Some("a n"), Open),
     a("agent.stop", Agents, None, Some("a s"), Agent),
     a("agent.review", Agents, None, Some("a r"), Agent),
-    a("agent.list", Agents, None, Some("a d"), Pending),
+    a("agent.list", Agents, None, Some("a d"), Open),
     a("agent.usage", Agents, None, Some("a u"), Pending),
     a("decisions.next", Agents, Some("cmd-j"), None, Open),
     a("review.open", Review, None, Some("r"), Pending),
