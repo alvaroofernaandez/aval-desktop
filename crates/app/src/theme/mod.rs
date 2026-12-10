@@ -2,6 +2,7 @@
 
 pub mod ansi;
 pub mod colors;
+pub mod led;
 pub mod motion;
 
 use aval_desktop_core::settings::Theme;
