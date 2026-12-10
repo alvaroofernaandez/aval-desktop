@@ -1,0 +1,219 @@
+use aval_desktop_core::inbox::{Inbox, Kind};
+
+fn blocked(inbox: &mut Inbox, terminal: &str, now: u64) {
+    inbox.raise(terminal, Kind::Blocked, "aval", None, now);
+}
+
+fn first_id(inbox: &Inbox) -> u64 {
+    let v = inbox.view(1_000_000);
+    v.fresh.iter().chain(&v.older).next().unwrap().id
+}
+
+#[test]
+fn two_blocked_events_one_notice() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t1", 10);
+    blocked(&mut inbox, "t1", 20);
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox.unread(), 1);
+    let v = inbox.view(20);
+    assert_eq!(v.fresh[0].times, None);
+}
+
+#[test]
+fn a_repeat_after_read_bumps_time_and_counter() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t1", 10);
+    let id = first_id(&inbox);
+    inbox.open(id);
+    assert_eq!(inbox.unread(), 0);
+    blocked(&mut inbox, "t1", 90);
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox.unread(), 1);
+    let v = inbox.view(90);
+    assert_eq!(v.fresh[0].times.as_deref(), Some("2 veces"));
+    assert_eq!(v.fresh[0].age, "ahora");
+}
+
+#[test]
+fn a_notice_clears_when_the_agent_leaves_blocked_and_its_counter_lives_on() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t1", 10);
+    inbox.resolve_blocked("t1");
+    assert_eq!(inbox.unread(), 0);
+    assert!(inbox.view(11).fresh.is_empty());
+    blocked(&mut inbox, "t1", 30);
+    let v = inbox.view(30);
+    assert_eq!(v.fresh[0].times.as_deref(), Some("2 veces"));
+}
+
+#[test]
+fn done_and_error_stay_until_read() {
+    let mut inbox = Inbox::default();
+    inbox.raise("t1", Kind::Done, "aval", None, 1);
+    inbox.raise("t2", Kind::Error, "aval", None, 2);
+    inbox.resolve_blocked("t1");
+    inbox.resolve_blocked("t2");
+    assert_eq!(inbox.unread(), 2);
+}
+
+#[test]
+fn the_badge_equals_the_unread_count_in_five_sequences() {
+    // Each step: b = blocked t1, r = resolve t1, d = done t2, o = open the
+    // newest, a = mark all read, g = terminal t2 gone.
+    let cases: [(&str, u32); 5] = [("bb", 1), ("br", 0), ("bdo", 1), ("bdoa", 0), ("bdog", 1)];
+    for (steps, want) in cases {
+        let mut inbox = Inbox::default();
+        for (i, step) in steps.chars().enumerate() {
+            let now = i as u64;
+            match step {
+                'b' => blocked(&mut inbox, "t1", now),
+                'r' => inbox.resolve_blocked("t1"),
+                'd' => inbox.raise("t2", Kind::Done, "aval", None, now),
+                'o' => {
+                    let id = inbox.view(now).fresh[0].id;
+                    inbox.open(id);
+                }
+                'a' => inbox.mark_all_read(),
+                'g' => inbox.terminal_gone("t2"),
+                _ => unreachable!(),
+            }
+        }
+        assert_eq!(inbox.unread(), want, "{steps}");
+        assert_eq!(inbox.badge(true), want, "{steps}");
+        assert_eq!(inbox.badge(false), 0, "{steps}");
+    }
+}
+
+#[test]
+fn opening_returns_the_terminal_and_marks_it_read() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t7", 1);
+    let id = first_id(&inbox);
+    let opened = inbox.open(id).unwrap();
+    assert_eq!(opened.terminal, "t7");
+    assert_eq!(inbox.unread(), 0);
+    assert!(inbox.open(999).is_none());
+}
+
+#[test]
+fn mark_all_leaves_zero_unread() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t1", 1);
+    inbox.raise("t2", Kind::Done, "aval", None, 2);
+    inbox.mark_all_read();
+    assert_eq!(inbox.view(3).unread, "0 sin leer");
+    assert_eq!(inbox.badge(true), 0);
+}
+
+#[test]
+fn the_list_keeps_200_and_drops_the_oldest() {
+    let mut inbox = Inbox::default();
+    for n in 0..205 {
+        inbox.raise(&format!("t{n}"), Kind::Done, "aval", None, n);
+    }
+    assert_eq!(inbox.len(), 200);
+    assert!(inbox.view(300).fresh.iter().all(|r| r.id >= 5));
+}
+
+#[test]
+fn a_panel_seen_by_ui_ls_and_ui_shown_is_one_notice() {
+    let mut inbox = Inbox::default();
+    inbox.panel("u1", 1, "aval", Some("Pregunta".into()), false, 5);
+    inbox.panel("u1", 1, "aval", Some("Pregunta".into()), false, 6);
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox.unread(), 1);
+}
+
+#[test]
+fn an_answered_panel_raises_nothing_and_clears_its_notice() {
+    let mut inbox = Inbox::default();
+    inbox.panel("u1", 1, "aval", None, true, 5);
+    assert_eq!(inbox.len(), 0);
+    inbox.panel("u2", 1, "aval", None, false, 5);
+    inbox.panel("u2", 1, "aval", None, true, 6);
+    assert_eq!(inbox.unread(), 0);
+}
+
+#[test]
+fn a_new_panel_revision_after_read_is_unread_again() {
+    let mut inbox = Inbox::default();
+    inbox.panel("u1", 1, "aval", None, false, 5);
+    inbox.mark_all_read();
+    inbox.panel("u1", 2, "aval", None, false, 9);
+    assert_eq!(inbox.unread(), 1);
+    assert_eq!(inbox.len(), 1);
+}
+
+#[test]
+fn a_gone_terminal_drops_only_its_read_or_cleared_notices() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t1", 1);
+    inbox.terminal_gone("t1");
+    assert_eq!(inbox.len(), 1);
+    inbox.mark_all_read();
+    inbox.terminal_gone("t1");
+    assert_eq!(inbox.len(), 0);
+}
+
+#[test]
+fn a_reconnect_adds_one_notice_with_the_counts() {
+    let mut inbox = Inbox::default();
+    inbox.connected(4, 9, 1);
+    inbox.connected(4, 9, 2);
+    assert_eq!(inbox.len(), 2);
+    let row = &inbox.view(2).fresh[0];
+    assert_eq!(row.title, "Conectado a aval");
+    assert_eq!(
+        row.sub.as_deref(),
+        Some("Se recuperaron 4 espacios y 9 paneles")
+    );
+}
+
+#[test]
+fn the_menu_lists_newest_first_then_the_read_ones() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t1", 0);
+    inbox.raise("t2", Kind::Done, "aval", None, 100);
+    inbox.mark_all_read();
+    inbox.raise("t3", Kind::Error, "aval-desktop", None, 200);
+    inbox.raise("t4", Kind::Blocked, "site", None, 300);
+    let v = inbox.view(360);
+    assert_eq!(v.title, "Avisos");
+    assert_eq!(v.unread, "2 sin leer");
+    assert_eq!(v.previous, "Anteriores");
+    let fresh: Vec<_> = v.fresh.iter().map(|r| r.title.as_str()).collect();
+    assert_eq!(
+        fresh,
+        [
+            "Un agente te espera en site",
+            "Fallaron los tests en aval-desktop"
+        ]
+    );
+    assert_eq!(v.fresh[0].age, "hace 1 min");
+    let older: Vec<_> = v.older.iter().map(|r| r.title.as_str()).collect();
+    assert_eq!(
+        older,
+        ["Un agente terminó en aval", "Un agente te espera en aval"]
+    );
+    assert_eq!(v.older[1].age, "hace 6 min");
+    assert_eq!(inbox.view(7300).older[0].age, "hace 2 h");
+}
+
+#[test]
+fn an_empty_inbox_says_so_and_has_no_badge() {
+    let inbox = Inbox::default();
+    let v = inbox.view(0);
+    assert_eq!(v.empty.as_deref(), Some("Sin avisos"));
+    assert_eq!(inbox.badge(true), 0);
+}
+
+#[test]
+fn the_list_round_trips_and_a_bad_file_gives_an_empty_inbox() {
+    let mut inbox = Inbox::default();
+    blocked(&mut inbox, "t1", 1);
+    inbox.raise("t2", Kind::Done, "aval", Some("9 archivos".into()), 2);
+    assert_eq!(Inbox::from_json(Some(&inbox.to_json())), inbox);
+    assert!(Inbox::from_json(Some("{nope")).is_empty());
+    assert!(Inbox::from_json(None).is_empty());
+}

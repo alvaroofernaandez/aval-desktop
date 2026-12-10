@@ -23,6 +23,7 @@ fn the_23_methods_of_the_contract() {
         Focus::METHOD,
         UiShow::METHOD,
         UiAnswer::METHOD,
+        UiLs::METHOD,
         UiWait::METHOD,
         TaskNew::METHOD,
         TaskLs::METHOD,
@@ -37,7 +38,7 @@ fn the_23_methods_of_the_contract() {
     assert_eq!(
         methods.join(" "),
         "hello ls run send resize wait kill subscribe agents usage focus ui.show ui.answer \
-         ui.wait task.new task.ls task.rm review.diff review.ls review.add review.edit \
+         ui.ls ui.wait task.new task.ls task.rm review.diff review.ls review.add review.edit \
          review.rm review.send"
     );
 }
