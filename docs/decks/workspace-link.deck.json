@@ -1,0 +1,130 @@
+{
+ "title": "Workspace link",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #4 PR 2",
+   "title": "La app se conecta sola a aval y sigue su árbol",
+   "lede": "Al arrancar, la app encuentra aval (o lo arranca) y mantiene al día los espacios, pestañas y paneles.",
+   "note": "Segunda de cinco PR de #4; aún sin ventana."
+  },
+  {
+   "layout": "statement",
+   "eyebrow": "Primero, una palabra",
+   "title": "El enlace es la conexión viva con aval",
+   "lede": "Mientras hay enlace, cada cambio de aval llega a la app; si se corta, la app reintenta sola."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Las piezas existen, pero sueltas",
+   "items": [
+    {
+     "title": "Hablan idiomas distintos",
+     "text": "El cliente de aval y el árbol usan tipos propios: falta traducir.",
+     "tone": "warn"
+    },
+    {
+     "title": "Nadie arranca el enlace",
+     "text": "La app abre y no conecta con aval.",
+     "tone": "warn"
+    },
+    {
+     "title": "Cortes sin aviso",
+     "text": "Si aval cae, el árbol debe saberse desfasado.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo funciona",
+   "title": "Conectar, construir, seguir, reintentar",
+   "items": [
+    {
+     "title": "Conecta",
+     "text": "Si aval no responde, lo arranca y espera hasta 5 s."
+    },
+    {
+     "title": "Construye",
+     "text": "Con ls hace el árbol entero.",
+     "tone": "good"
+    },
+    {
+     "title": "Sigue",
+     "text": "Cada cambio de aval actualiza el árbol.",
+     "tone": "good"
+    },
+    {
+     "title": "Reintenta",
+     "text": "Si se corta: árbol desfasado, espera 1, 2, 4, 8 s… y vuelve a empezar.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Qué se garantiza",
+   "title": "Lo mismo que aval guarda",
+   "items": [
+    {
+     "title": "Mismas sesiones grabadas",
+     "text": "Las tres de la PR 1, leídas ahora con los tipos del cliente."
+    },
+    {
+     "title": "Nada se borra al cortar",
+     "text": "El árbol se queda, marcado desfasado, hasta el próximo ls."
+    },
+    {
+     "title": "Sin bloquear la interfaz",
+     "text": "El enlace vive en su propio hilo."
+    }
+   ]
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Parte dos",
+   "title": "Por dentro",
+   "lede": "Decisiones y lo que queda fuera."
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Por qué se construye así",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Traducir en la app",
+     "Solo la app ve los dos crates",
+     "Que core dependa del cliente"
+    ],
+    [
+     "Estado desconocido → creado, o desfasado",
+     "No afirma nada que aval no dijo",
+     "Un estado nuevo"
+    ],
+    [
+     "follow termina al cortarse; el bucle es cableado",
+     "Cada pieza se prueba donde vive",
+     "Un bucle sin pruebas posibles"
+    ],
+    [
+     "Un hilo normal",
+     "establish duerme y bloquea",
+     "Reescribir el cliente en async"
+    ]
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Primera prueba en rojo: los tipos del cliente construyen la instantánea de aval",
+   "lede": "Después: follow, desfasado al cortar, y arrancar el enlace en main."
+  }
+ ]
+}
