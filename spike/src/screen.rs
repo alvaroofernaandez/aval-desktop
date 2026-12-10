@@ -42,7 +42,10 @@ impl Screen {
 
     /// Starts from a clean state, as after `subscribe` or `terminal.resync` (contract section 9).
     pub fn reset(&mut self, seq: u64) {
-        let size = Size { cols: self.term.columns(), rows: self.term.screen_lines() };
+        let size = Size {
+            cols: self.term.columns(),
+            rows: self.term.screen_lines(),
+        };
         *self = Screen::new(size);
         // A replay that starts past byte 0 may start inside a sequence or a character.
         self.skip_lead_in = seq > 0;

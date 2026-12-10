@@ -1,3 +1,4 @@
+mod bench;
 mod client;
 mod keys;
 mod screen;
@@ -25,8 +26,15 @@ use view::{Shared, TerminalView};
 fn main() {
     let socket = client::default_socket_path();
     if let Err(e) = ensure_core(&socket) {
-        eprintln!("spike: aval core is not reachable at {}: {e:?}", socket.display());
+        eprintln!(
+            "spike: aval core is not reachable at {}: {e:?}",
+            socket.display()
+        );
         std::process::exit(1);
+    }
+    if std::env::args().nth(1).as_deref() == Some("bench") {
+        bench::run(socket);
+        return;
     }
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let term = match open_terminal(&socket, vec![shell, "-l".into()]) {
@@ -47,7 +55,10 @@ fn ensure_core(socket: &Path) -> Result<(), Error> {
     let home = std::env::var("HOME").unwrap_or_default();
     let log_dir = PathBuf::from(&home).join(".local/state/aval/desktop");
     fs::create_dir_all(&log_dir)?;
-    let log = OpenOptions::new().create(true).append(true).open(log_dir.join("core.log"))?;
+    let log = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_dir.join("core.log"))?;
     let mut cmd = Command::new("aval");
     cmd.args(["ctl", "serve"])
         .stdin(Stdio::null())
@@ -91,6 +102,7 @@ fn wire(socket: &Path, id: String, mut req: Conn) -> Result<Wired, Error> {
         screen: Mutex::new(Screen::new(Size { cols: 80, rows: 24 })),
         dirty: AtomicBool::new(false),
         bytes_in: AtomicU64::new(0),
+        fed_at: Mutex::new(None),
     });
     let exited = Arc::new(AtomicBool::new(false));
 
@@ -108,14 +120,21 @@ fn wire(socket: &Path, id: String, mut req: Conn) -> Result<Wired, Error> {
                         let Ok(data) = B64.decode(ev["data"].as_str().unwrap_or("")) else {
                             continue;
                         };
-                        let Ok(mut s) = shared.screen.lock() else { break };
+                        let Ok(mut s) = shared.screen.lock() else {
+                            break;
+                        };
                         if !started {
                             s.reset(ev["seq"].as_u64().unwrap_or(0));
                             started = true;
                         }
                         s.feed(&data);
                         drop(s);
-                        shared.bytes_in.fetch_add(data.len() as u64, Ordering::AcqRel);
+                        shared
+                            .bytes_in
+                            .fetch_add(data.len() as u64, Ordering::AcqRel);
+                        if let Ok(mut f) = shared.fed_at.lock() {
+                            *f = Some(Instant::now());
+                        }
                     }
                     Some("terminal.resync" | "terminal.gap") if ev["terminal"] == id.as_str() => {
                         if let Ok(mut s) = shared.screen.lock() {
@@ -124,7 +143,10 @@ fn wire(socket: &Path, id: String, mut req: Conn) -> Result<Wired, Error> {
                     }
                     Some("model.changed") => {
                         let c = &ev["change"];
-                        if c["op"] == "state" && c["pane"] == pane.as_str() && c["state"] == "exited" {
+                        if c["op"] == "state"
+                            && c["pane"] == pane.as_str()
+                            && c["state"] == "exited"
+                        {
                             exited.store(true, Ordering::Release);
                         } else {
                             continue;
@@ -155,7 +177,13 @@ fn wire(socket: &Path, id: String, mut req: Conn) -> Result<Wired, Error> {
             }
         });
     }
-    Ok(Wired { id, shared, input, changed, exited })
+    Ok(Wired {
+        id,
+        shared,
+        input,
+        changed,
+        exited,
+    })
 }
 
 /// Resizes the pty through the shell, the hypothesis of #3 while core has no resize (aval#410).
@@ -174,10 +202,19 @@ fn kill(socket: &Path, id: &str) {
 fn run_window(socket: PathBuf, term: Wired) {
     gpui_platform::application().run(move |cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(900.0), px(560.0)), cx);
-        let Wired { id, shared, input, mut changed, .. } = term;
+        let Wired {
+            id,
+            shared,
+            input,
+            mut changed,
+            ..
+        } = term;
         let resize = stty_resizer(input.clone());
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             move |window, cx| {
                 let view = cx.new(|cx| TerminalView::new(shared, input, resize, cx));
                 window.focus(&view.read(cx).focus_handle(), cx);

@@ -25,6 +25,8 @@ pub fn default_socket_path() -> PathBuf {
     )
 }
 
+// Fields are only read through Debug, in error messages.
+#[allow(dead_code)]
 #[derive(Debug)]
 pub enum Error {
     Io(io::Error),
@@ -49,7 +51,11 @@ impl Conn {
     pub fn connect(path: &Path) -> Result<Self, Error> {
         let writer = UnixStream::connect(path)?;
         let reader = BufReader::new(writer.try_clone()?);
-        let mut conn = Conn { writer, reader, next_id: 1 };
+        let mut conn = Conn {
+            writer,
+            reader,
+            next_id: 1,
+        };
         conn.call("hello", hello())?;
         Ok(conn)
     }
@@ -192,7 +198,10 @@ mod tests {
     fn subscribed_connection_reads_events() {
         let (_dir, path) = fake(vec![
             ("subscribe", json!({"result": {}})),
-            ("", json!({"event": "terminal.output", "terminal": "t1", "data": "aGk="})),
+            (
+                "",
+                json!({"event": "terminal.output", "terminal": "t1", "data": "aGk="}),
+            ),
         ]);
         let mut conn = Conn::connect(&path).unwrap();
         conn.call("subscribe", json!({"replay": true})).unwrap();
