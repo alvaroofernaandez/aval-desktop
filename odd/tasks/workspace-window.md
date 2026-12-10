@@ -96,3 +96,34 @@ visual`, `scripts/check-docs.sh`.
 
 - Terminal panes and input (PR 4); G1/G2/G3 actions (PR 5).
 - Bell, decisions and agent data (#5, #10, #36); palette (#8); right panel.
+
+## Result (3a)
+
+Branch `feat/workspace-titlebar`, tasks 1-5 done.
+
+Evidence (2026-12-10, macOS):
+
+- `cargo fmt --all --check`: exit 0.
+- `cargo clippy --workspace --all-targets -- -D warnings`: exit 0.
+- `cargo test --workspace --no-fail-fast`: 159 passed, 0 failed.
+- `cargo test -p aval-desktop --test visual`: `visual: 30 passed; 0 failed; 0 skipped`.
+- `scripts/check-docs.sh`: exit 0.
+
+RED seen before GREEN: the icon files made `every_ui_file_is_an_icon` fail on
+its assertion (listed != files); the chip stub returning `None` failed
+`every_other_state_has_its_glyph_tone_and_text` on its assertion.
+
+Deviations:
+
+- The title bar does not hold the 1.5% limit: its eight scenes differ on
+  3.83-5.91% (GPUI rounds text box widths up, so the drift builds up to 3 px).
+  It gets `TITLEBAR_DIFF_RATIO` = 7%, justified in docs/build.md, Visual check.
+  The limit fails an 8 px shift but not a swapped chip (5.35-6.78%): the chip
+  text is covered by the model tests only. The global thresholds are intact.
+- `Chip` is a tuple alias `(glyph, Tone, text)`, as the task sketched.
+- The decisions pill is drawn when `decisions > 0` but static (no pulse), and
+  no scene draws it (board default 0); the new-tab button is not yet disabled
+  (task 10, PR 3c).
+- Title bar scenes live in `tests/support/titlebar.rs` (macOS only), because
+  `scenes.rs` is shared with `settings_rows` and would warn there.
+- Labels sit 1 px lower (`label()`), as Settings does for its centred text.
