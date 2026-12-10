@@ -292,4 +292,7 @@ fn a_pane_pick_keeps_the_tab() {
     sel.pick_pane("main.p1");
     assert_eq!(sel.tab.as_deref(), Some("main"));
     assert_eq!(sel.pane.as_deref(), Some("main.p1"));
+    // The tab already shown keeps its focused pane.
+    sel.pick_tab("main");
+    assert_eq!(sel.pane.as_deref(), Some("main.p1"));
 }

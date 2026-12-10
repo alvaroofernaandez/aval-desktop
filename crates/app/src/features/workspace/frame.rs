@@ -84,8 +84,10 @@ pub struct Selection {
 impl Selection {
     /// Shows tab `id`, on its first pane.
     pub fn pick_tab(&mut self, id: &str) {
-        self.tab = Some(id.to_string());
-        self.pane = None;
+        if self.tab.as_deref() != Some(id) {
+            self.tab = Some(id.to_string());
+            self.pane = None;
+        }
     }
 
     /// Shows the first tab of space `id`; false, and nothing changes, when
