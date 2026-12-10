@@ -20,6 +20,7 @@ tempfile.workspace = true
 alacritty_terminal.workspace = true
 futures.workspace = true
 image.workspace = true
+sha2.workspace = true
 
 # Capture needs test-support in both crates: gpui_platform turns on gpui_macos's render_to_image.
 [target.'cfg(target_os = "macos")'.dev-dependencies]

@@ -4,5 +4,10 @@ fn main() {
         return;
     }
     aval_desktop::logging::init();
-    gpui_platform::application().run(|_cx| {});
+    gpui_platform::application().run(|cx| {
+        // Without them text falls back to the system fonts; the app still runs.
+        if let Err(err) = aval_desktop::fonts::load(cx) {
+            tracing::warn!("bundled fonts not loaded: {err}");
+        }
+    });
 }

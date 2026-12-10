@@ -2,5 +2,6 @@
 
 pub mod bench;
 pub mod features;
+pub mod fonts;
 pub mod logging;
 pub mod theme;
