@@ -117,6 +117,16 @@ mod cases {
         assert_eq!(*events.borrow(), ["closed opener-a"]);
     }
 
+    /// Tab moves a destructive dialog to its primary; then Enter runs it.
+    pub fn enter_runs_a_destructive_primary_after_tab() {
+        let (mut cx, window, view, events) = open(true);
+        cx.simulate_keystrokes(window.into(), "tab");
+        assert_eq!(focus(&cx, &view), Some(Target::Button("go".into())));
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        assert_eq!(*events.borrow(), ["activate go"]);
+    }
+
     /// Enter runs the primary of a safe dialog; Tab and Shift+Tab stay inside.
     pub fn enter_runs_a_safe_primary_and_tab_wraps() {
         let (mut cx, window, view, events) = open(false);
@@ -148,10 +158,14 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 3] = [
+        let cases: [(&str, fn()); 4] = [
             (
                 "a_destructive_dialog_opens_on_cancel_and_ignores_enter",
                 cases::a_destructive_dialog_opens_on_cancel_and_ignores_enter,
+            ),
+            (
+                "enter_runs_a_destructive_primary_after_tab",
+                cases::enter_runs_a_destructive_primary_after_tab,
             ),
             (
                 "enter_runs_a_safe_primary_and_tab_wraps",
@@ -171,7 +185,10 @@ fn main() {
                 println!("test {name} ... FAILED");
             }
         }
-        println!("\ndialogs: {} passed; {failed} failed", 3 - failed);
+        println!(
+            "\ndialogs: {} passed; {failed} failed",
+            cases.len() - failed
+        );
         if failed > 0 {
             std::process::exit(1);
         }

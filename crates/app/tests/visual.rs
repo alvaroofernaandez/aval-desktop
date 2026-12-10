@@ -45,7 +45,8 @@ const FRAME_EDGE_RATIO: f64 = 0.01;
 const BANNER_DIFF_RATIO: f64 = 0.03;
 /// Calibrated on the DecisionQueue board (2026-12-10): the card differs on 8.87% dark and 8.96% light, all text edges; see docs/build.md.
 const CARD_DIFF_RATIO: f64 = 0.09;
-const QUEUE_DIFF_RATIO: f64 = 0.04;
+/// Local 3.26% dark and 2.85% light; CI runners gave 2.85-3.92% and once 4.59% light for the same code, all text edges; see docs/build.md.
+const QUEUE_DIFF_RATIO: f64 = 0.06;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -399,6 +400,7 @@ mod capture {
                     // The board's seven rows, all enabled (the real gates would grey some).
                     let mut entries = Keys::default().entries(&KeysContext {
                         agent_in_pane: true,
+                        can_reopen: false,
                     });
                     entries.retain(|e| BOARD_ROWS.contains(&e.id));
                     for entry in &mut entries {
@@ -425,6 +427,7 @@ mod capture {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let ctx = KeysContext {
                 agent_in_pane: true,
+                can_reopen: false,
             };
             let mut leader = Leader::default();
             leader.open();
@@ -638,6 +641,16 @@ fn dialogs_destructive_dark() -> Outcome {
     macos_only()
 }
 
+/// A shifted capture must make `case` panic; a skip (no reference) is forwarded, not read as a match.
+#[cfg(target_os = "macos")]
+fn shifted_must_fail(what: &str, case: impl FnOnce() -> Outcome) -> Outcome {
+    match catch_unwind(AssertUnwindSafe(case)) {
+        Err(_) => Outcome::Pass,
+        Ok(Outcome::Skip(why)) => Outcome::Skip(why),
+        Ok(Outcome::Pass) => panic!("{what} matched the board"),
+    }
+}
+
 /// The DecisionQueue board's queue panel, 380x246 at (744, 40) of the 1280x820 sheet.
 #[cfg(target_os = "macos")]
 fn queue_case(light: bool, dx: u32) -> Outcome {
@@ -678,14 +691,10 @@ fn queue_light() -> Outcome {
     macos_only()
 }
 
-/// The panel 8 px to the right does not pass: the 4% limit hides no anchoring slip.
+/// The panel 8 px to the right does not pass: the 6% limit hides no anchoring slip.
 #[cfg(target_os = "macos")]
 fn queue_shift_fails() -> Outcome {
-    assert!(
-        catch_unwind(AssertUnwindSafe(|| queue_case(false, 8))).is_err(),
-        "a queue 8 px off matched the board"
-    );
-    Outcome::Pass
+    shifted_must_fail("a queue 8 px off", || queue_case(false, 8))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -723,11 +732,7 @@ fn card_light() -> Outcome {
 /// The card drawn 8 px to the right does not pass: the limit is not so loose that it hides a layout slip.
 #[cfg(target_os = "macos")]
 fn card_shift_fails() -> Outcome {
-    assert!(
-        catch_unwind(AssertUnwindSafe(|| card_case(false, 8))).is_err(),
-        "a card 8 px off matched the board"
-    );
-    Outcome::Pass
+    shifted_must_fail("a card 8 px off", || card_case(false, 8))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -797,6 +802,7 @@ fn settings_click_saves_and_esc_dismisses() -> Outcome {
             seen.borrow_mut().push(match event {
                 SettingsEvent::Changed(s) => format!("changed {:?}", s.appearance.theme),
                 SettingsEvent::Dismissed => "dismissed".to_string(),
+                SettingsEvent::Update(_) => "update".to_string(),
             })
         })
         .detach()

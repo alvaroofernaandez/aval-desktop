@@ -61,6 +61,15 @@ fn a_destructive_dialog_focuses_cancel_and_ignores_enter() {
 }
 
 #[test]
+fn enter_runs_a_destructive_primary_only_after_the_user_tabbed_to_it() {
+    let mut host = Host::default();
+    host.request(request("rm", true, "pane-1"));
+    assert_eq!(host.key(Key::Tab), Outcome::Moved);
+    assert_eq!(focused(&host), Some(Target::Button("go".into())));
+    assert_eq!(host.key(Key::Enter), Outcome::Activate("go".into()));
+}
+
+#[test]
 fn a_safe_dialog_focuses_the_primary_and_enter_runs_it() {
     let mut host = Host::default();
     host.request(request("save", false, "pane-1"));

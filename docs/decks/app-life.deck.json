@@ -2,28 +2,24 @@
   "title": "App life",
   "lang": "en",
   "slides": [
-    {"layout": "cover", "eyebrow": "plan · app life", "title": "Quitting never loses running work by surprise", "lede": "The app asks before quitting or closing something that is working, and lets you reopen what you closed."},
-    {"layout": "cards", "eyebrow": "The problem", "title": "Today a stray shortcut can cut work", "items": [
-      {"title": "Quit with agents running", "text": "No warning that work is in progress.", "tone": "warn"},
-      {"title": "Closed the wrong pane", "text": "No way back to it.", "tone": "warn"},
-      {"title": "Folder moved", "text": "A tab points to a path that is gone.", "tone": "warn"}
+    {"layout": "cover", "eyebrow": "plan · app life, views", "title": "Quitting never loses running work by surprise", "lede": "The window now asks before quitting or closing something that works, lets you reopen it, and shows updates."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The logic exists but nothing shows it", "items": [
+      {"title": "Quit with agents running", "text": "Cmd+Q still exits at once.", "tone": "warn"},
+      {"title": "Closed pane is gone", "text": "No toast, no Alt+Cmd+T.", "tone": "warn"},
+      {"title": "No update pill", "text": "The state machine has no face.", "tone": "warn"}
     ]},
-    {"layout": "steps", "eyebrow": "How it works", "title": "Three small decisions, all testable", "items": [
-      {"title": "Count what runs", "text": "Agents, helpers and commands from core."},
-      {"title": "Nothing running", "text": "Quit at once, no dialog.", "tone": "good"},
-      {"title": "Something running", "text": "Ask, with Cancel focused."},
-      {"title": "Closed a pane", "text": "Keep command and folder to reopen it."}
+    {"layout": "steps", "eyebrow": "The road", "title": "Four chained PRs", "items": [
+      {"title": "Quit guard", "text": "Dialog, kill, close-pane confirm.", "tone": "good"},
+      {"title": "Reopen", "text": "Action, toast, missing-folder card."},
+      {"title": "Update", "text": "Pill, Ajustes App, failure cards."},
+      {"title": "Visual", "text": "Cases against the AppLife board."}
     ]},
+    {"layout": "section", "eyebrow": "Inside", "title": "How it is wired", "lede": "Small functions over core replies, shown in the existing host."},
     {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
-      ["Pure logic in core first", "Testable with fixtures", "Views first"],
-      ["Body says work keeps running", "The MVP never stops core", "Board wording, pending owner"],
-      ["No own modal host", "Another branch builds it", "A second host"]
+      ["Stub feed, no network", "The issue gives no URL; #38 owns assets", "Guessing endpoints"],
+      ["Additive edits to shared files", "Another agent edits the dialogs", "Refactoring the frame"],
+      ["Pane close stays gated", "Needs aval 0.7 (aval#409)", "Faking a close"]
     ]},
-    {"layout": "steps", "eyebrow": "The road", "title": "Three chained PRs", "items": [
-      {"title": "Quit guard", "text": "Summary and dialog requests.", "tone": "good"},
-      {"title": "Reopen and missing folder", "text": "Stack and resolution."},
-      {"title": "Update machine", "text": "Feed, cache, checksum."}
-    ]},
-    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing quit-summary test", "lede": "Views wait for the dialog host; unverified until that merges."}
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing quit-guard test", "lede": "Unverified: real update network, download and install."}
   ]
 }

@@ -199,8 +199,13 @@ impl Host {
                 open.at = (open.at + step) % n;
                 Outcome::Moved
             }
+            // A destructive dialog never runs on a blind Enter: only the
+            // primary the user moved to runs.
             Key::Enter => match open.request.primary() {
                 Some(b) if !open.request.destructive => Outcome::Activate(b.id.clone()),
+                Some(b) if open.targets.get(open.at) == Some(&Target::Button(b.id.clone())) => {
+                    Outcome::Activate(b.id.clone())
+                }
                 _ => Outcome::Ignored,
             },
             Key::Esc => {

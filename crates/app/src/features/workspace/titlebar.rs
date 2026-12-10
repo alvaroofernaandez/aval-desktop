@@ -1,6 +1,7 @@
 //! The title bar: its data (`TitleBarModel`) and, below, its view.
 
 use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_core::update::Update;
 use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
@@ -40,6 +41,49 @@ pub fn chip(link: &LinkState) -> Option<Chip> {
         LinkState::Mismatch => Some(("×", Tone::Fail, t("core.state.mismatch.chip"))),
         LinkState::Unresponsive => Some(("×", Tone::Fail, t("core.state.unreachable"))),
     }
+}
+
+/// The update button's look: what it says and how it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateLook {
+    /// A new version: outlined, with an up arrow.
+    Available,
+    /// Filling as the download goes, `percent` of the width.
+    Progress(u8),
+    /// Installed: green, with a restart arrow.
+    Restart,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdatePill {
+    pub label: String,
+    /// The tooltip: which version.
+    pub tip: String,
+    pub look: UpdateLook,
+}
+
+/// The button for `update`; none while there is nothing to do.
+pub fn update_pill(update: &Update) -> Option<UpdatePill> {
+    let pill = update.pill()?;
+    let named = [("version", pill.version.as_str())];
+    let (label, tip, look) = match pill.percent {
+        _ if pill.label_key == "update.pill.available" => (
+            t(pill.label_key),
+            t_with("update.pill.available.hint", &named),
+            UpdateLook::Available,
+        ),
+        Some(percent) => (
+            t_with(pill.label_key, &[("percent", &percent.to_string())]),
+            t_with("update.pill.updating.hint", &named),
+            UpdateLook::Progress(percent),
+        ),
+        None => (
+            t(pill.label_key),
+            t_with("update.pill.restart.hint", &named),
+            UpdateLook::Restart,
+        ),
+    };
+    Some(UpdatePill { label, tip, look })
 }
 
 /// The space button: its name and the warn dot of an agent waiting.
@@ -86,6 +130,8 @@ pub struct TitleBarModel {
     /// Decisions waiting (#10); the pill is hidden at 0.
     pub decisions: u32,
     pub new_tab: Control,
+    /// The update button (#37); none when there is nothing to do.
+    pub update: Option<UpdatePill>,
 }
 
 impl TitleBarModel {
@@ -98,6 +144,7 @@ impl TitleBarModel {
             bell: 0,
             decisions: 0,
             new_tab: Control::unavailable(),
+            update: None,
         }
     }
 }
@@ -109,6 +156,8 @@ const PILL_BORDER_ALPHA: f32 = 0.4;
 pub enum TitleBarEvent {
     /// The decisions pill was clicked.
     Decisions,
+    /// The update button was clicked.
+    Update,
 }
 
 impl EventEmitter<TitleBarEvent> for TitleBarView {}
@@ -154,6 +203,10 @@ impl Render for TitleBarView {
                 let open = cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::Decisions));
                 d.child(pill(m.decisions, c).on_click(open))
             })
+            .children(m.update.as_ref().map(|u| {
+                let open = cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::Update));
+                update_button(u, c).on_click(open)
+            }))
             .child(icon_button(
                 "layout",
                 t("titlebar.layout"),
@@ -362,6 +415,72 @@ fn pill(n: u32, c: &Colors) -> Stateful<Div> {
         .font_weight(FontWeight::MEDIUM)
         .child(div().size(px(6.)).rounded(px(3.)).bg(c.warn))
         .child(t_with("titlebar.decisions", &[("n", &n)]))
+}
+
+/// The update button, 22 px high: outlined, filling with the download, or green.
+fn update_button(u: &UpdatePill, c: &'static Colors) -> Stateful<Div> {
+    let tip = SharedString::from(u.tip.clone());
+    let (icon, edge, bg, text) = match u.look {
+        UpdateLook::Available => (Some(Icon::CircleArrowUp), c.strong, c.panel, c.fg),
+        UpdateLook::Progress(_) => (None, c.border, c.panel, c.fg),
+        UpdateLook::Restart => (
+            Some(Icon::RotateCcw),
+            gpui::transparent_black().into(),
+            c.ok_bg,
+            c.ok,
+        ),
+    };
+    div()
+        .id("update")
+        .role(match u.look {
+            UpdateLook::Progress(_) => Role::ProgressIndicator,
+            _ => Role::Button,
+        })
+        .aria_label(SharedString::from(u.label.clone()))
+        .aria_description(tip.clone())
+        .tooltip(move |_, cx| {
+            cx.new(|_| Tip {
+                text: tip.clone(),
+                c,
+            })
+            .into()
+        })
+        .relative()
+        .h(px(22.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .pl(px(if icon.is_some() { 7. } else { 10. }))
+        .pr(px(10.))
+        .rounded(px(11.))
+        .overflow_hidden()
+        .border_1()
+        .border_color(edge)
+        .bg(bg)
+        .text_color(text)
+        .font_weight(FontWeight::MEDIUM)
+        .when_some(progress(u.look), |d, percent| {
+            d.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left_0()
+                    .w(gpui::relative(f32::from(percent) / 100.))
+                    .bg(c.sel),
+            )
+        })
+        .children(icon.map(|i| i.view(13.).text_color(text)))
+        .child(div().relative().child(u.label.clone()))
+}
+
+/// How much of the button the download has filled.
+fn progress(look: UpdateLook) -> Option<u8> {
+    match look {
+        UpdateLook::Progress(percent) => Some(percent.min(100)),
+        _ => None,
+    }
 }
 
 fn icon_button(id: &'static str, label: String, icon: Icon, c: &Colors) -> impl IntoElement {

@@ -6,11 +6,20 @@
 mod cases {
     use std::sync::Arc;
 
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    use aval_desktop::features::app_life::calls::Running;
+    use aval_desktop::features::app_life::guard::{Done, Guard};
+    use aval_desktop::features::settings::sections::UpdateAction;
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
+    use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
     use aval_desktop_core::decisions::Decision;
     use aval_desktop_core::settings::Theme;
-    use aval_desktop_core::workspace::{Node, Space, State, Tab, Terminal, Tree};
+    use aval_desktop_core::update::Event as UpdateEvent;
+    use aval_desktop_core::workspace::{Listed, Node, Space, State, Tab, Terminal, Tree};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     struct NoAssets;
@@ -28,12 +37,34 @@ mod cases {
         WindowHandle<FrameView>,
         Entity<FrameView>,
     ) {
-        open_sized(1280., 820.)
+        open_with(Guard::default())
+    }
+
+    fn open_with(
+        guard: Guard,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        open_sized_with(1280., 820., guard)
     }
 
     fn open_sized(
         width: f32,
         height: f32,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        open_sized_with(width, height, Guard::default())
+    }
+
+    fn open_sized_with(
+        width: f32,
+        height: f32,
+        guard: Guard,
     ) -> (
         VisualTestAppContext,
         WindowHandle<FrameView>,
@@ -48,7 +79,11 @@ mod cases {
         let window = cx
             .open_offscreen_window(size(px(width), px(height)), |_, cx| {
                 let model = FrameModel::new(&Workspace::default(), None, None);
-                let view = cx.new(|_| FrameView::new(model, Theme::Dark));
+                let view = cx.new(|_| {
+                    FrameView::new(model, Theme::Dark)
+                        .with_guard(guard)
+                        .with_version("0.5.2")
+                });
                 entity = Some(view.clone());
                 view
             })
@@ -374,12 +409,457 @@ mod cases {
         );
         assert_eq!(focused_pane(&cx, &frame), "main.p2");
     }
+
+    fn listed(id: &str, parent: Option<&str>) -> Listed {
+        Listed {
+            id: id.into(),
+            command: vec!["zsh".into()],
+            cwd: "/".into(),
+            state: State::Alive,
+            exit_code: 0,
+            parent: parent.map(String::from),
+            workspace: None,
+        }
+    }
+
+    /// A guard whose core runs `ls` and `agents`; `stopped` collects what it kills.
+    fn guard(
+        ls: Vec<Listed>,
+        agents: Vec<(&str, AgentState)>,
+        stopped: &Rc<RefCell<Vec<String>>>,
+    ) -> Guard {
+        let agents: Vec<(String, AgentState)> = agents
+            .into_iter()
+            .map(|(t, s)| (t.to_string(), s))
+            .collect();
+        let seen = stopped.clone();
+        Guard {
+            probe: Some(Box::new(move || {
+                Some(Running {
+                    ls: ls.clone(),
+                    agents: agents
+                        .iter()
+                        .map(|(terminal, state)| Agent {
+                            terminal: terminal.clone(),
+                            state: *state,
+                        })
+                        .collect(),
+                })
+            })),
+            stopper: Some(Box::new(move |ids| {
+                seen.borrow_mut().extend_from_slice(ids)
+            })),
+            ..Guard::default()
+        }
+    }
+
+    /// `guard` plus a core that records what it is asked to reopen; `there`
+    /// says which folders exist.
+    fn reopening(
+        mut guard: Guard,
+        ran: &Rc<RefCell<Vec<Reopen>>>,
+        there: &Rc<RefCell<Vec<String>>>,
+    ) -> Guard {
+        let seen = ran.clone();
+        let folders = there.clone();
+        guard.runner = Some(Box::new(move |plan| seen.borrow_mut().push(plan.clone())));
+        guard.exists = Some(Box::new(move |path| {
+            folders.borrow().iter().any(|f| f == path)
+        }));
+        guard
+    }
+
+    /// A tree whose pane `main.p1` runs in `/gone`; the others are in `/`.
+    fn gone_tree() -> Tree {
+        let mut tree = tree();
+        let panes = &mut tree.workspaces[0].tabs[0].panes;
+        panes.get_mut("main.p1").unwrap().cwd = "/gone".into();
+        tree
+    }
+
+    /// Stops the working agent of `main.p1`: it lands on the closed stack.
+    fn close_the_working_pane(
+        cx: &mut VisualTestAppContext,
+        window: WindowHandle<FrameView>,
+        tree: Tree,
+    ) {
+        let ws = Workspace {
+            tree,
+            ..Workspace::default()
+        };
+        window
+            .update(cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+                view.guard_close("main.p1", window, cx);
+                view.dialog_activate("stop", window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn working() -> Guard {
+        guard(
+            vec![listed("main.t1", None)],
+            vec![("main.t1", AgentState::Working)],
+            &Rc::default(),
+        )
+    }
+
+    fn folders(list: &[&str]) -> Rc<RefCell<Vec<String>>> {
+        Rc::new(RefCell::new(list.iter().map(|s| s.to_string()).collect()))
+    }
+
+    /// A stopped agent pane can come back: a notice offers it, Cmd+Alt+T runs
+    /// it in a new terminal of its workspace, and nothing is left to reopen.
+    pub fn a_closed_pane_reopens_with_the_shortcut() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        assert!(!frame.read_with(&cx, |v, _| v.can_reopen()), "none yet");
+        close_the_working_pane(&mut cx, window, tree());
+        assert!(frame.read_with(&cx, |v, _| v.can_reopen()));
+        assert_eq!(
+            frame.read_with(&cx, |v, _| v.notice()).as_deref(),
+            Some("Se cerró zsh")
+        );
+        cx.simulate_keystrokes(window.into(), "cmd-alt-t");
+        cx.run_until_parked();
+        assert_eq!(
+            *ran.borrow(),
+            [Reopen::Terminal {
+                workspace: "aval".into(),
+                command: vec!["zsh".into()],
+                cwd: "/".into(),
+            }]
+        );
+        assert!(!frame.read_with(&cx, |v, _| v.can_reopen()));
+        assert_eq!(frame.read_with(&cx, |v, _| v.notice()), None);
+    }
+
+    /// The notice goes after six seconds; the pane stays reopenable.
+    pub fn the_notice_goes_after_six_seconds() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        close_the_working_pane(&mut cx, window, tree());
+        cx.advance_clock(Duration::from_secs(5));
+        assert!(frame.read_with(&cx, |v, _| v.notice()).is_some(), "at 5 s");
+        cx.advance_clock(Duration::from_secs(2));
+        assert_eq!(frame.read_with(&cx, |v, _| v.notice()), None, "at 7 s");
+        assert!(frame.read_with(&cx, |v, _| v.can_reopen()));
+    }
+
+    /// A pane whose folder is gone asks instead of opening: Retry opens it
+    /// once the folder is back.
+    pub fn a_missing_folder_asks_before_reopening() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        close_the_working_pane(&mut cx, window, gone_tree());
+        cx.simulate_keystrokes(window.into(), "cmd-alt-t");
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "the card");
+        assert!(
+            ran.borrow().is_empty(),
+            "nothing opened in a missing folder"
+        );
+        // Still missing: retry asks again.
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("retry", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "asks again");
+        there.borrow_mut().push("/gone".into());
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("retry", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(matches!(&ran.borrow()[..], [Reopen::Terminal { cwd, .. }] if cwd == "/gone"));
+    }
+
+    /// "Nueva conversación en el espacio de trabajo" opens in a folder the
+    /// workspace still has.
+    pub fn the_card_opens_a_new_one_in_the_workspace_folder() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        close_the_working_pane(&mut cx, window, gone_tree());
+        cx.simulate_keystrokes(window.into(), "cmd-alt-t");
+        cx.run_until_parked();
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("new", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(matches!(&ran.borrow()[..], [Reopen::Terminal { cwd, .. }] if cwd == "/"));
+    }
+
+    fn pill_label(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> Option<String> {
+        frame.read_with(cx, |v, _| v.model.titlebar.update.clone().map(|p| p.label))
+    }
+
+    /// The button follows the machine: nothing, then Actualizar, the progress
+    /// and Reiniciar. A version that is not newer shows nothing.
+    pub fn the_update_button_follows_the_machine() {
+        let (mut cx, window, frame) = open();
+        let feed = |cx: &mut VisualTestAppContext, event: UpdateEvent| {
+            window
+                .update(cx, |view, _, cx| view.update_event(event, cx))
+                .unwrap();
+        };
+        feed(&mut cx, UpdateEvent::Checked(Ok("0.5.2".into())));
+        assert_eq!(pill_label(&cx, &frame), None, "up to date");
+        feed(&mut cx, UpdateEvent::Checked(Ok("0.6.0".into())));
+        assert_eq!(pill_label(&cx, &frame).as_deref(), Some("Actualizar"));
+        feed(&mut cx, UpdateEvent::Start);
+        feed(&mut cx, UpdateEvent::Progress(62));
+        assert_eq!(
+            pill_label(&cx, &frame).as_deref(),
+            Some("Actualizando… 62 %")
+        );
+        feed(&mut cx, UpdateEvent::Progress(100));
+        let sums = "abc  app.tar.gz".to_string();
+        feed(
+            &mut cx,
+            UpdateEvent::Downloaded {
+                asset: "app.tar.gz".into(),
+                sha256: "abc".into(),
+                sums,
+            },
+        );
+        feed(&mut cx, UpdateEvent::Installed);
+        assert_eq!(
+            pill_label(&cx, &frame).as_deref(),
+            Some("Reiniciar para actualizar")
+        );
+    }
+
+    /// Ajustes > App buttons: Actualizar ahora downloads, Omitir hides the version
+    /// for good, Buscar actualizaciones asks the feed again.
+    pub fn the_app_section_buttons_step_the_machine() {
+        let (mut cx, window, frame) = open();
+        let act = |cx: &mut VisualTestAppContext, action| {
+            window
+                .update(cx, |view, window, cx| {
+                    view.update_action(action, window, cx)
+                })
+                .unwrap();
+        };
+        let feed = |cx: &mut VisualTestAppContext, event: UpdateEvent| {
+            window
+                .update(cx, |view, _, cx| view.update_event(event, cx))
+                .unwrap();
+        };
+        feed(&mut cx, UpdateEvent::Checked(Ok("0.6.0".into())));
+        act(&mut cx, UpdateAction::Start);
+        assert_eq!(
+            pill_label(&cx, &frame).as_deref(),
+            Some("Actualizando… 0 %")
+        );
+        let (mut cx, window, frame) = open();
+        let skip = |cx: &mut VisualTestAppContext| {
+            window
+                .update(cx, |view, window, cx| {
+                    view.update_event(UpdateEvent::Checked(Ok("0.6.0".into())), cx);
+                    view.update_action(UpdateAction::Skip, window, cx)
+                })
+                .unwrap();
+        };
+        skip(&mut cx);
+        assert_eq!(pill_label(&cx, &frame), None, "skipped: no button");
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.update_event(UpdateEvent::Checked(Ok("0.6.0".into())), cx)
+            })
+            .unwrap();
+        assert_eq!(
+            pill_label(&cx, &frame),
+            None,
+            "still skipped on a new check"
+        );
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.update_action(UpdateAction::Check, window, cx)
+            })
+            .unwrap();
+        assert_eq!(
+            pill_label(&cx, &frame),
+            None,
+            "the stub feed has nothing newer"
+        );
+    }
+
+    /// The stub feed names the running version: no button after a check.
+    pub fn the_stub_feed_finds_nothing_newer() {
+        let (mut cx, window, frame) = open();
+        window
+            .update(&mut cx, |view, _, cx| view.check_update(cx))
+            .unwrap();
+        assert_eq!(pill_label(&cx, &frame), None);
+    }
+
+    /// Restarting asks like quitting does when work runs; the primary restarts.
+    pub fn restarting_with_work_running_asks_first() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("t1", None)],
+            vec![("t1", AgentState::Working)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        let may = window
+            .update(&mut cx, |view, window, cx| view.restart(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!may, "asks first");
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
+        let done = window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("quit", window, cx)
+            })
+            .unwrap();
+        assert_eq!(done, Done::Restart);
+        assert!(stopped.borrow().is_empty(), "restarting kills nothing");
+    }
+
+    /// With nothing running a restart needs no dialog.
+    pub fn restarting_with_nothing_running_needs_no_dialog() {
+        let (mut cx, window, frame) = open_with(guard(Vec::new(), Vec::new(), &Rc::default()));
+        let may = window
+            .update(&mut cx, |view, window, cx| view.restart(window, cx))
+            .unwrap();
+        assert!(may);
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+    }
+
+    /// Nothing running: the app may quit with no dialog.
+    pub fn quit_with_nothing_running_needs_no_dialog() {
+        let stopped = Rc::default();
+        let (mut cx, window, frame) = open_with(guard(Vec::new(), Vec::new(), &stopped));
+        let may = window
+            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .unwrap();
+        assert!(may, "nothing to protect");
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+    }
+
+    /// A working agent: the dialog opens, Enter runs nothing, Esc keeps the app.
+    pub fn quit_with_a_working_agent_asks_and_enter_does_not_quit() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("t1", None)],
+            vec![("t1", AgentState::Working)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        window
+            .update(&mut cx, |view, window, cx| {
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        let may = window
+            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!may, "the dialog asks first");
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        assert!(
+            frame.read_with(&cx, |v, _| v.dialog_open()),
+            "Enter is safe"
+        );
+        cx.simulate_keystrokes(window.into(), "escape");
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(stopped.borrow().is_empty(), "quitting kills nothing");
+    }
+
+    /// Confirming the quit dialog quits and kills nothing: core keeps running.
+    pub fn confirming_quit_quits_without_killing() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("t1", None)],
+            vec![("t1", AgentState::Blocked)],
+            &stopped,
+        );
+        let (mut cx, window, _) = open_with(running);
+        let done = window
+            .update(&mut cx, |view, window, cx| {
+                view.guard_quit(window, cx);
+                view.dialog_activate("quit", window, cx)
+            })
+            .unwrap();
+        assert_eq!(done, Done::Quit);
+        assert!(stopped.borrow().is_empty());
+    }
+
+    /// A working agent's pane asks, and "Detener y cerrar" kills its terminal.
+    pub fn closing_a_working_pane_asks_and_stop_kills_its_terminal() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("main.t1", None)],
+            vec![("main.t1", AgentState::Working)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        let (may, done) = window
+            .update(&mut cx, |view, window, cx| {
+                let may = view.guard_close("main.p1", window, cx);
+                (may, view.dialog_activate("stop", window, cx))
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!may, "asks first");
+        assert_eq!(done, Done::Stopped);
+        assert_eq!(*stopped.borrow(), ["main.t1"]);
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()), "closed");
+    }
+
+    /// An idle agent closes with no dialog and no kill.
+    pub fn closing_an_idle_agent_pane_needs_no_dialog() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("main.t1", None)],
+            vec![("main.t1", AgentState::Idle)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        let may = window
+            .update(&mut cx, |view, window, cx| {
+                view.guard_close("main.p1", window, cx)
+            })
+            .unwrap();
+        assert!(may);
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(stopped.borrow().is_empty());
+    }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 6] = [
+        let cases: [(&str, fn()); 20] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -403,6 +883,62 @@ fn main() {
             (
                 "the_queue_lists_oldest_first_and_picks_a_pane",
                 cases::the_queue_lists_oldest_first_and_picks_a_pane,
+            ),
+            (
+                "a_closed_pane_reopens_with_the_shortcut",
+                cases::a_closed_pane_reopens_with_the_shortcut,
+            ),
+            (
+                "the_notice_goes_after_six_seconds",
+                cases::the_notice_goes_after_six_seconds,
+            ),
+            (
+                "a_missing_folder_asks_before_reopening",
+                cases::a_missing_folder_asks_before_reopening,
+            ),
+            (
+                "the_card_opens_a_new_one_in_the_workspace_folder",
+                cases::the_card_opens_a_new_one_in_the_workspace_folder,
+            ),
+            (
+                "the_update_button_follows_the_machine",
+                cases::the_update_button_follows_the_machine,
+            ),
+            (
+                "the_app_section_buttons_step_the_machine",
+                cases::the_app_section_buttons_step_the_machine,
+            ),
+            (
+                "the_stub_feed_finds_nothing_newer",
+                cases::the_stub_feed_finds_nothing_newer,
+            ),
+            (
+                "restarting_with_work_running_asks_first",
+                cases::restarting_with_work_running_asks_first,
+            ),
+            (
+                "restarting_with_nothing_running_needs_no_dialog",
+                cases::restarting_with_nothing_running_needs_no_dialog,
+            ),
+            (
+                "quit_with_nothing_running_needs_no_dialog",
+                cases::quit_with_nothing_running_needs_no_dialog,
+            ),
+            (
+                "quit_with_a_working_agent_asks_and_enter_does_not_quit",
+                cases::quit_with_a_working_agent_asks_and_enter_does_not_quit,
+            ),
+            (
+                "confirming_quit_quits_without_killing",
+                cases::confirming_quit_quits_without_killing,
+            ),
+            (
+                "closing_a_working_pane_asks_and_stop_kills_its_terminal",
+                cases::closing_a_working_pane_asks_and_stop_kills_its_terminal,
+            ),
+            (
+                "closing_an_idle_agent_pane_needs_no_dialog",
+                cases::closing_an_idle_agent_pane_needs_no_dialog,
             ),
         ];
         let mut failed = 0;

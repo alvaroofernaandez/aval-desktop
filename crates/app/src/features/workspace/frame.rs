@@ -10,8 +10,9 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement, KeyDownEvent,
-    MouseButton, Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
+    App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement,
+    KeyDownEvent, MouseButton, Render, Role, SharedString, Subscription, WeakEntity, Window, div,
+    prelude::*, px,
 };
 
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
@@ -21,8 +22,16 @@ use super::panes;
 use super::sidebar::{Pick, SidebarModel, SidebarView};
 use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
+use crate::features::app_life::dialogs as guard_dialogs;
+use crate::features::app_life::feed;
+use crate::features::app_life::guard::{Done, Guard, Pending};
+use aval_desktop_core::app_life::{
+    self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
+    reopen_plan, resolve_folder,
+};
 use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
 use aval_desktop_core::dialogs::Request;
+use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
 
 use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
@@ -33,10 +42,14 @@ use crate::features::keys::palette::{PaletteEvent, PaletteView};
 use crate::features::keys::state::{Keys, Press};
 use crate::features::settings::dialog::{self as settings_dialog, SettingsDialog, SettingsEvent};
 use crate::features::settings::sections::Section;
+use crate::features::settings::sections::UpdateAction;
 use crate::features::settings::store::{Store, config_path};
 use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
+
+/// What had the focus when a guard dialog opened (the view restores real focus).
+const OPENER: &str = "frame";
 
 /// The workspace core puts a terminal in when `run` names none; never drawn.
 const BG: &str = "bg";
@@ -300,6 +313,19 @@ pub struct FrameView {
     decisions: Queue,
     /// The clock the decision ages read, in seconds.
     now: u64,
+    /// Quit and close-pane protection (#37).
+    guard: Guard,
+    /// The panes closed this run, the last on top.
+    closed: ClosedStack,
+    /// The agent named by the notice on screen, and which notice it is.
+    notice: Option<String>,
+    notice_id: u64,
+    /// The update machine, the version that runs and the one the user skipped.
+    update: Update,
+    version: String,
+    skipped: Option<String>,
+    /// The open Settings dialog, to keep Ajustes > App current.
+    settings: Option<WeakEntity<SettingsDialog>>,
 }
 
 impl FrameView {
@@ -321,7 +347,307 @@ impl FrameView {
             host: Host::default(),
             decisions: Queue::default(),
             now: 0,
+            guard: Guard::default(),
+            closed: ClosedStack::default(),
+            notice: None,
+            notice_id: 0,
+            update: Update::Idle,
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            skipped: None,
+            settings: None,
         }
+    }
+
+    /// Guards quit and close with `guard`.
+    pub fn with_guard(mut self, guard: Guard) -> Self {
+        self.guard = guard;
+        self
+    }
+
+    /// True when the app may quit now; else the dialog asks first.
+    pub fn guard_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(running) = self.guard.running() else {
+            return true;
+        };
+        let summary = Summary::of(&running.ls, &running.agents);
+        match app_life::quit(&summary, false, OPENER) {
+            Quit::Now => true,
+            Quit::Ask(request) => {
+                self.guard.pending = Some(Pending::Quit);
+                self.show_dialog(request, guard_dialogs::quit(&summary), window, cx);
+                false
+            }
+        }
+    }
+
+    /// True when pane `pane` may close now; else the dialog asks first.
+    pub fn guard_close(&mut self, pane: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let terminal = self
+            .model
+            .columns
+            .iter()
+            .flat_map(|c| &c.panes)
+            .find(|p| p.id == pane)
+            .map(|p| p.terminal.clone());
+        let (Some(terminal), Some(running)) = (terminal, self.guard.running()) else {
+            return true;
+        };
+        let state = running
+            .agents
+            .iter()
+            .find(|a| a.terminal == terminal)
+            .map(|a| a.state);
+        match close_pane(state, OPENER) {
+            Close::Now => true,
+            Close::Ask(request) => {
+                let name = self
+                    .program_of(&terminal)
+                    .unwrap_or_else(|| terminal.clone());
+                self.guard.pending = Some(Pending::ClosePane {
+                    terminals: vec![terminal],
+                });
+                self.show_dialog(request, guard_dialogs::close_pane(&name), window, cx);
+                false
+            }
+        }
+    }
+
+    /// The program terminal `id` runs, as the board names panes.
+    fn program_of(&self, id: &str) -> Option<String> {
+        let tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
+        let mut terminals = tabs.flat_map(|t| t.panes.values());
+        terminals.find(|t| t.id == id).map(program)
+    }
+
+    /// A button of a guard dialog ran. Quitting stops nothing: core keeps
+    /// running (docs/core-contract.md section 3); only "stop" kills.
+    pub fn dialog_activate(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Done {
+        let done = match (self.guard.pending.take(), id) {
+            (Some(Pending::Quit), "quit") => Done::Quit,
+            (Some(Pending::Restart), "quit") => Done::Restart,
+            (Some(Pending::ClosePane { terminals }), "stop") => {
+                if let Some(stop) = &self.guard.stopper {
+                    stop(&terminals);
+                }
+                let closed = terminals.first().and_then(|t| self.closed_of(t));
+                if let Some(closed) = closed {
+                    self.show_notice(closed.name.clone(), cx);
+                    self.closed.push(closed);
+                }
+                Done::Stopped
+            }
+            (Some(Pending::Folder { closed }), "retry") => {
+                self.host.close(window, cx);
+                self.open_closed(closed, window, cx);
+                cx.notify();
+                return Done::Reopened;
+            }
+            (Some(Pending::Folder { closed }), "new") => {
+                let cwd = self.workspace_folder(&closed.workspace);
+                self.host.close(window, cx);
+                self.open_closed(Closed { cwd, ..closed }, window, cx);
+                cx.notify();
+                return Done::Reopened;
+            }
+            _ => Done::Nothing,
+        };
+        if done != Done::Nothing {
+            self.host.close(window, cx);
+            cx.notify();
+        }
+        done
+    }
+
+    /// Tells the window which version runs.
+    pub fn with_version(mut self, version: &str) -> Self {
+        self.version = version.to_string();
+        self
+    }
+
+    /// Looks for a newer version (the stub feed: none yet).
+    pub fn check_update(&mut self, cx: &mut Context<Self>) {
+        let latest = feed::check(&self.version);
+        self.update_event(UpdateEvent::Checked(latest), cx);
+    }
+
+    /// Feeds the update machine one event and redraws the button.
+    pub fn update_event(&mut self, event: UpdateEvent, cx: &mut Context<Self>) {
+        let ctx = UpdateContext {
+            current: &self.version,
+            skipped: self.skipped.as_deref(),
+        };
+        self.update = std::mem::replace(&mut self.update, Update::Idle).step(event, &ctx);
+        self.rebuild(cx);
+        self.show_update_in_settings(cx);
+    }
+
+    /// True when the app may restart now; else the dialog asks first. The
+    /// primary of the dialog restarts (`Done::Restart`).
+    pub fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(running) = self.guard.running() else {
+            return true;
+        };
+        let summary = Summary::of(&running.ls, &running.agents);
+        match app_life::quit(&summary, true, OPENER) {
+            Quit::Now => true,
+            Quit::Ask(request) => {
+                let version = match &self.update {
+                    Update::Ready(v) => v.clone(),
+                    _ => self.version.clone(),
+                };
+                self.guard.pending = Some(Pending::Restart);
+                self.show_dialog(
+                    request,
+                    guard_dialogs::restart(&summary, &version),
+                    window,
+                    cx,
+                );
+                false
+            }
+        }
+    }
+
+    /// A button of Ajustes > App.
+    pub fn update_action(
+        &mut self,
+        action: UpdateAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match action {
+            UpdateAction::Check => {
+                self.update = Update::Idle;
+                self.check_update(cx);
+            }
+            UpdateAction::Start => self.update_event(UpdateEvent::Start, cx),
+            UpdateAction::Skip => {
+                if let Update::Available(version) = &self.update {
+                    self.skipped = Some(version.clone());
+                    self.update = Update::Idle;
+                    self.rebuild(cx);
+                }
+            }
+            UpdateAction::Restart => {
+                if self.restart(window, cx) {
+                    cx.restart();
+                }
+            }
+        }
+        self.show_update_in_settings(cx);
+    }
+
+    /// Ajustes > App shows the machine as it is now.
+    fn show_update_in_settings(&self, cx: &mut Context<Self>) {
+        let (version, update, skipped) = (&self.version, &self.update, &self.skipped);
+        if let Some(dialog) = self.settings.as_ref().and_then(|d| d.upgrade()) {
+            dialog.update(cx, |d, cx| {
+                d.set_update(version.clone(), update.clone(), skipped.clone(), cx)
+            });
+        }
+    }
+
+    /// The update button: a finished update restarts; the others open Settings,
+    /// where the progress and the failures show.
+    fn update_clicked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.update {
+            Update::Ready(_) => {
+                if self.restart(window, cx) {
+                    cx.restart();
+                }
+            }
+            _ => self.open_settings(window, cx),
+        }
+    }
+
+    /// A pane closed this run can come back.
+    pub fn can_reopen(&self) -> bool {
+        self.closed.can_reopen()
+    }
+
+    /// The title of the notice on screen, if any.
+    pub fn notice(&self) -> Option<String> {
+        let agent = self.notice.as_deref()?;
+        Some(t_with("app_life.closed.title", &[("agent", agent)]))
+    }
+
+    /// Brings the last closed pane back.
+    pub fn reopen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.notice = None;
+        if let Some(closed) = self.closed.pop() {
+            self.open_closed(closed, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Opens `closed` where it was, or asks when its folder is gone. Only
+    /// agents come back this way, so a missing folder is always the card.
+    fn open_closed(&mut self, closed: Closed, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = self.workspace_folder(&closed.workspace);
+        let exists = |path: &str| self.guard.folder_exists(path);
+        match resolve_folder(&closed.cwd, &workspace, Kind::Agent, exists) {
+            Folder::Here(_) => self.run_plan(&closed),
+            Folder::Card { path } | Folder::Fallback { cwd: path } => {
+                self.guard.pending = Some(Pending::Folder { closed });
+                let request = guard_dialogs::folder_request(OPENER);
+                self.show_dialog(request, guard_dialogs::folder(&path), window, cx);
+            }
+        }
+    }
+
+    fn run_plan(&self, closed: &Closed) {
+        if let Some(run) = &self.guard.runner {
+            run(&reopen_plan(closed, false));
+        }
+    }
+
+    /// A folder of workspace `id` that exists: the first pane's that does.
+    fn workspace_folder(&self, id: &str) -> String {
+        let space = self.ws.tree.workspaces.iter().find(|w| w.id == id);
+        let panes = space.into_iter().flat_map(|w| &w.tabs);
+        let mut cwds = panes.flat_map(|t| t.panes.values()).map(|t| &t.cwd);
+        cwds.find(|cwd| self.guard.folder_exists(cwd))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// What closing terminal `id` leaves to reopen it.
+    fn closed_of(&self, id: &str) -> Option<Closed> {
+        self.ws.tree.workspaces.iter().find_map(|space| {
+            space.tabs.iter().find_map(|tab| {
+                let terminal = tab.panes.values().find(|t| t.id == id)?;
+                Some(Closed {
+                    name: program(terminal),
+                    tab: tab.id.clone(),
+                    workspace: space.id.clone(),
+                    command: terminal.command.clone(),
+                    cwd: terminal.cwd.clone(),
+                })
+            })
+        })
+    }
+
+    /// Shows the "closed" notice for six seconds.
+    fn show_notice(&mut self, agent: String, cx: &mut Context<Self>) {
+        self.notice = Some(agent);
+        self.notice_id += 1;
+        let id = self.notice_id;
+        cx.spawn(async move |this, cx| {
+            let wait = std::time::Duration::from_secs(CLOSED_NOTICE_SECS);
+            cx.background_executor().timer(wait).await;
+            this.update(cx, |view, cx| {
+                if view.notice_id == id {
+                    view.notice = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// The window's focus handle, made on first use.
@@ -425,10 +751,17 @@ impl FrameView {
         let focus = dialog.read(cx).focus_handle(cx);
         cx.subscribe_in(&dialog, window, |this, _, ev: &DialogEvent, window, cx| {
             match ev {
-                DialogEvent::Closed(_) => this.host.close(window, cx),
-                DialogEvent::Activate(id) => {
-                    tracing::info!("dialog button {id} has no handler yet")
+                DialogEvent::Closed(_) => {
+                    this.guard.pending = None;
+                    this.host.close(window, cx)
                 }
+                DialogEvent::Activate(id) => match this.dialog_activate(id, window, cx) {
+                    Done::Quit => cx.quit(),
+                    Done::Stopped => tracing::info!("stopped; the pane close waits for aval 0.7"),
+                    Done::Restart => cx.restart(),
+                    Done::Reopened => {}
+                    Done::Nothing => tracing::info!("dialog button {id} has no handler yet"),
+                },
             }
             cx.notify();
         })
@@ -457,7 +790,17 @@ impl FrameView {
                 return;
             }
         };
-        let dialog = cx.new(|cx| SettingsDialog::new(Section::Appearance, store, cx));
+        let dialog = cx.new(|cx| {
+            let mut dialog = SettingsDialog::new(Section::Appearance, store, cx);
+            dialog.set_update(
+                self.version.clone(),
+                self.update.clone(),
+                self.skipped.clone(),
+                cx,
+            );
+            dialog
+        });
+        self.settings = Some(dialog.downgrade());
         let focus = dialog.read(cx).focus_handle(cx);
         cx.subscribe_in(
             &dialog,
@@ -466,6 +809,7 @@ impl FrameView {
                 match ev {
                     SettingsEvent::Changed(settings) => this.theme = settings.appearance.theme,
                     SettingsEvent::Dismissed => this.host.close(window, cx),
+                    SettingsEvent::Update(action) => this.update_action(*action, window, cx),
                 }
                 cx.notify();
             },
@@ -487,6 +831,7 @@ impl FrameView {
     fn keys_context(&self) -> KeysContext {
         KeysContext {
             agent_in_pane: false,
+            can_reopen: self.closed.can_reopen(),
         }
     }
 
@@ -516,7 +861,19 @@ impl FrameView {
             "app.palette" => self.open_palette(window, cx),
             "decisions.next" => self.next_decision(cx),
             "app.settings" => self.open_settings(window, cx),
-            "app.quit" => cx.quit(),
+            "app.quit" => {
+                if self.guard_quit(window, cx) {
+                    cx.quit()
+                }
+            }
+            "pane.reopen" => self.reopen(window, cx),
+            "pane.close" => {
+                let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
+                let focused = panes.find(|p| p.focused).map(|p| p.id.clone());
+                if let Some(pane) = focused {
+                    self.guard_close(&pane, window, cx);
+                }
+            }
             _ => match terminal_bytes(id) {
                 Some(bytes) => self.send_to_focused(bytes, cx),
                 None => tracing::info!("action {id} has no handler yet"),
@@ -579,6 +936,7 @@ impl FrameView {
 
     /// Makes the boxes host terminals opened over the socket at `socket`.
     pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
+        self.guard = Guard::over(socket.clone());
         self.core = Some((socket, font_size));
         self
     }
@@ -652,6 +1010,7 @@ impl FrameView {
 
     fn show(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
         model.titlebar.decisions = self.decisions.items().len() as u32;
+        model.titlebar.update = titlebar::update_pill(&self.update);
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
                 v.model = model.titlebar.clone();
@@ -700,7 +1059,10 @@ impl Render for FrameView {
                 cx.subscribe_in(
                     &titlebar,
                     window,
-                    |this, _, _: &TitleBarEvent, window, cx| this.show_queue(window, cx),
+                    |this, _, ev: &TitleBarEvent, window, cx| match ev {
+                        TitleBarEvent::Decisions => this.show_queue(window, cx),
+                        TitleBarEvent::Update => this.update_clicked(window, cx),
+                    },
                 )
                 .detach();
                 self.titlebar = Some(titlebar.clone());
@@ -736,6 +1098,12 @@ impl Render for FrameView {
                 .map(|l| l.glyphs(self.keys.keymap.mac))
                 .unwrap_or_default();
             island(&self.keys.leader, &self.keys_context(), &lead, c)
+        });
+        let toast = self.notice().map(|title| {
+            let chord = self.keys.keymap.chord_of("pane.reopen");
+            let keys = chord.map(|k| k.glyphs(self.keys.keymap.mac));
+            let reopen = cx.listener(|this, _, window, cx| this.reopen(window, cx));
+            toast(title, keys.unwrap_or_default(), c, reopen)
         });
         div()
             .relative()
@@ -779,7 +1147,58 @@ impl Render for FrameView {
             .children(island)
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
+            .children(toast)
     }
+}
+
+/// The notice after a pane closes: what happened, that it is kept, and how to undo it.
+fn toast(
+    title: String,
+    keys: String,
+    c: &'static Colors,
+    reopen: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    div()
+        .absolute()
+        .bottom(px(24.))
+        .w_full()
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .p(px(12.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(c.border)
+                .bg(c.raised)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                        .child(div().text_color(c.muted).child(t("app_life.closed.saved"))),
+                )
+                .child(
+                    div()
+                        .id("reopen")
+                        .role(Role::Button)
+                        .aria_label(SharedString::from(t("app_life.closed.reopen")))
+                        .h(px(28.))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(12.))
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(c.border)
+                        .on_click(reopen)
+                        .child(t("app_life.closed.reopen"))
+                        .child(div().text_color(c.muted).child(keys)),
+                ),
+        )
 }
 
 fn column(

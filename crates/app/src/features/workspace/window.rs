@@ -1,10 +1,11 @@
 //! The workspace window: opened by `main`, fed by the link thread's updates.
 
+use aval_desktop_core::i18n::t;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
-    App, AppContext, Bounds, TitlebarOptions, WeakEntity, WindowBounds, WindowOptions, point, px,
-    size,
+    App, AppContext, Bounds, Menu, MenuItem, TitlebarOptions, WeakEntity, WindowBounds,
+    WindowOptions, actions, point, px, size,
 };
 
 use super::Started;
@@ -12,6 +13,37 @@ use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
 use crate::features::keys::state::Keys;
 use crate::theme::motion::{os_reduce_motion, should_reduce};
+
+actions!(app, [Quit]);
+
+/// The app menu: its Quit asks like Cmd+Q does.
+fn install_menu(cx: &mut App) {
+    cx.on_action(|_: &Quit, cx| {
+        let Some(window) = cx
+            .windows()
+            .into_iter()
+            .find_map(|w| w.downcast::<FrameView>())
+        else {
+            cx.quit();
+            return;
+        };
+        let asked = window.update(cx, |view, window, cx| {
+            let may = view.guard_quit(window, cx);
+            if may {
+                cx.quit();
+            }
+        });
+        if asked.is_err() {
+            cx.quit();
+        }
+    });
+    cx.set_menus([Menu::new("aval").items([MenuItem::action(t("app_life.menu.quit"), Quit)])]);
+}
+
+/// Looks for an update once the window exists.
+fn check_for_update(view: &gpui::Entity<FrameView>, cx: &mut App) {
+    view.update(cx, |view, cx| view.check_update(cx));
+}
 
 /// The board's window size.
 const WIDTH: f32 = 1280.;
@@ -45,6 +77,7 @@ pub fn open(cx: &mut App, started: Started) {
         core,
     } = started;
     cx.set_reduce_motion(should_reduce(motion, os_reduce_motion()));
+    install_menu(cx);
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {
             cx.quit();
@@ -64,15 +97,22 @@ pub fn open(cx: &mut App, started: Started) {
         }),
         ..WindowOptions::default()
     };
-    let opened = cx.open_window(options, move |_, cx| {
+    let opened = cx.open_window(options, move |window, cx| {
         let first = FrameModel::new(&Workspace::default(), None, None);
-        cx.new(|_| {
+        let view = cx.new(|_| {
             let view = FrameView::new(first, theme).with_keys(Keys::load());
             match core {
                 Some((socket, font_size)) => view.with_core(socket, font_size),
                 None => view,
             }
-        })
+        });
+        check_for_update(&view, cx);
+        // The close button asks like Cmd+Q: a working agent keeps the window open.
+        let guarded = view.clone();
+        window.on_window_should_close(cx, move |window, cx| {
+            guarded.update(cx, |view, cx| view.guard_quit(window, cx))
+        });
+        view
     });
     cx.spawn(async move |cx| match opened.await {
         Ok(window) => {

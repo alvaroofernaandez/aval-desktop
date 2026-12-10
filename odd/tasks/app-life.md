@@ -39,3 +39,37 @@ user reopen the last closed pane, offers updates, and handles a missing folder.
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
 warnings`, `cargo test --workspace`, `scripts/check-docs.sh`.
+
+## Result of the first three PRs
+
+Merged: `app_life.rs` (quit summary, `quit()`, `close_pane()`, `ClosedStack`,
+`reopen_plan()`, `resolve_folder()`) and `update.rs` (machine, cache, checksum),
+PRs #104-#106. The views were left for the dialog host, now merged (#103, #107).
+
+## Follow-up: views and wiring (PRs 04-07)
+
+Issue #37 gives no feed URL or asset names (settled by #38), so there is no
+real network check, download or install: a plain function stub feeds the
+state machine, and the real check stays out until #38 settles it (stated in
+the PR).
+
+- **04 `feat/app-life-04-quit`:** Cmd+Q, the menu Quit and the window close go
+  through `app_life::quit()` with `ls` and `agents` read from core; the dialog
+  shows in the host; "Salir" quits, Cancel and Esc stay. Closing a working pane
+  goes through `close_pane()`; "Detener y cerrar" sends `kill` for the listed
+  terminals. The `pane.close` action stays gated (aval#409) but its confirm
+  path is wired and tested.
+- **05 `feat/app-life-05-reopen`:** action `pane.reopen` (Alt+Cmd+T) in the
+  registry and the palette ("Reabrir el panel cerrado", disabled when the
+  stack is empty), the 6 s toast, the missing-folder card.
+- **06 `feat/app-life-06-update`:** the title-bar pill with its four states,
+  Ajustes > App, the four failure cards, fed by the stub.
+- **07 `feat/app-life-07-visual`:** visual cases against the AppLife board.
+
+### Decisions
+
+| We decided | Because | Instead of |
+| --- | --- | --- |
+| Stub feed, no network | No URL in the issue; #38 owns the assets | Guessing GitHub endpoints |
+| Shared files edited additively | Another agent works on the docked card | Refactoring frame.rs |
+| Quit logic as a plain function over core replies | Testable without a window | Logic inside the view |
