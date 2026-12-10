@@ -255,7 +255,8 @@ token, no secrets, actions pinned by commit SHA, as in `docs.yml`.
 | Job | Runner | Does |
 | --- | --- | --- |
 | `check` | `macos-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`. |
-| `linux` | `ubuntu-latest` | Installs the system packages below, then `cargo build --workspace` and `cargo test --workspace`. |
+| `linux` | `ubuntu-latest` | Installs the system packages below, then `cargo build --workspace`, `cargo test --workspace`, then `cargo build --release -p aval-desktop`, uploaded as the artefact `aval-desktop-linux-x86_64` (not released). |
+| `bundle` | `macos-latest` | `scripts/tests/bundle_macos.sh`, then `scripts/bundle-macos.sh`. Always unsigned (ad-hoc): `rust.yml` has no secrets, so fork PRs pass. Uploads the bundle as an artefact. |
 | `conformance` | `ubuntu-latest` | Installs Go and aval v0.6.0, builds the adapter, runs the suite. |
 
 System packages for `linux`, verified by #30 on `ubuntu-latest` on 2026-12-10.
@@ -304,6 +305,69 @@ each step it prints one JSON line to stdout and exits 0:
 | connect | `{"connect": "ok"}`, or `{"connect": "error", "code": "<code>"}` (`""` when the failure is not an error response) |
 | `{"call": method, "params": ...}` | `{"result": ...}` or `{"error": {"code", "message"}}` |
 | `{"events": n}` | `n` lines `{"event": <the event as received>}`, in arrival order |
+
+## Packaging
+
+Added for #38. macOS ships, arm64 only; universal is for the owner to settle.
+
+`scripts/bundle-macos.sh` builds `target/bundle/aval desktop.app`: the release
+binary, `Contents/Info.plist` from `packaging/macos/Info.plist` (version taken
+from `[workspace.package]` in `Cargo.toml`), and `AppIcon.icns` made with
+`iconutil` from `packaging/macos/AppIcon.iconset/`. The bundle does not embed
+core; `core.aval_path` finds `aval`.
+
+| Item | Value |
+| --- | --- |
+| Bundle name | `aval desktop` |
+| Bundle id | `dev.aval.desktop`. Not fixed by the issue; the owner confirms or changes it in `Info.plist`. |
+| Minimum macOS | 12.0. unverified: GPUI's own floor; the owner confirms it. |
+| Entitlements | `packaging/macos/entitlements.plist`, empty: hardened runtime with no exception. |
+
+The iconset PNGs are committed. `scripts/make-iconset.sh` renders them from the
+masters in `crates/app/assets/icons` (needs `rsvg-convert`): 256 px and above
+from `default.svg`, 128 px from `tier-128.svg`, 64 px and below from
+`tier-64.svg`.
+
+`scripts/tests/bundle_macos.sh` runs the script with a stub binary and asserts
+the layout, `plutil -lint`, the plist keys, the version, that every size of the
+icon comes out of the `.icns`, the ad-hoc signature, and that no secret reaches
+the log. The `bundle` job runs it.
+
+Environment of the script, all optional. The script never prints a value.
+
+| Variable | Does |
+| --- | --- |
+| `AVAL_BUNDLE_BINARY` | Use this binary instead of `cargo build --release`. |
+| `AVAL_BUNDLE_OUT` | Output folder, default `target/bundle`. |
+| `APPLE_SIGNING_IDENTITY` | Developer ID Application identity in the keychain. Absent or `-`: ad-hoc signature and no notarisation. |
+| `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | `notarytool` credentials. With a real identity and all three set, the script notarises, staples and runs `stapler validate`. Otherwise it says `notarisation skipped`. A rejection exits 1 and prints the `notarytool log`. |
+
+### Release
+
+File: `.github/workflows/release.yml`, on a `v*` tag. The tag must equal
+`v<version>` of `Cargo.toml`. Only the `macos` job has `contents: write`. It
+imports the certificate into a temporary keychain, runs the script, checks
+`codesign --verify --deep --strict`, `spctl --assess --type execute` and
+`stapler validate` when the bundle was notarised, and attaches
+`aval-desktop-<version>-macos-arm64.tar.gz` and `SHA256SUMS` to the release
+with `gh release`. With no secrets it builds unsigned and says so in the job
+summary.
+
+Repository secrets (names proposed, to be confirmed with the owner; none is
+in the repo):
+
+| Secret | Holds |
+| --- | --- |
+| `APPLE_CERTIFICATE` | The Developer ID Application certificate and key as a base64 `.p12`. |
+| `APPLE_CERTIFICATE_PASSWORD` | The password of that `.p12`. |
+| `APPLE_SIGNING_IDENTITY` | The identity name, `Developer ID Application: <name> (<team id>)`. |
+| `APPLE_ID` | The Apple ID used by `notarytool`. |
+| `APPLE_TEAM_ID` | The Apple developer team id. |
+| `APPLE_APP_PASSWORD` | An app-specific password for that Apple ID. |
+
+Signing, notarisation, `spctl` and `stapler` need the owner's Apple
+credentials and have not run against Apple: unverified until a test tag runs
+in a fork or the repository.
 
 ## Benchmarks
 

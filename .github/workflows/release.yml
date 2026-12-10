@@ -1,0 +1,89 @@
+# Release on a v* tag: builds the macOS bundle, signs and notarises it when the
+# Apple secrets exist (docs/build.md, Release), and attaches
+# aval-desktop-<version>-macos-arm64.tar.gz and SHA256SUMS to the release.
+# Actions pinned by commit SHA. No secret is ever echoed.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  macos:
+    name: macos
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: version matches the tag
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: import the signing certificate
+        run: |
+          set +x
+          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_CERTIFICATE_PASSWORD" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+            echo "Signing secrets absent: the bundle is built unsigned and notarisation is skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/aval-signing.keychain-db"
+          keychain_password=$(uuidgen)
+          echo "::add-mask::$keychain_password"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm -f "$RUNNER_TEMP/certificate.p12"
+      - name: bundle
+        shell: bash # pipefail: a rejected notarisation must fail the job
+        run: |
+          scripts/bundle-macos.sh 2>&1 | tee "$RUNNER_TEMP/bundle.log"
+          if grep -q "^notarised and stapled" "$RUNNER_TEMP/bundle.log"; then
+            echo "Bundle signed, notarised and stapled." >> "$GITHUB_STEP_SUMMARY"
+            echo "NOTARISED=1" >> "$GITHUB_ENV"
+          else
+            echo "Bundle NOT notarised (see the log above for why)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: verify the signed bundle
+        if: env.NOTARISED == '1'
+        run: |
+          codesign --verify --deep --strict "target/bundle/aval desktop.app"
+          spctl --assess --type execute --verbose "target/bundle/aval desktop.app"
+          xcrun stapler validate "target/bundle/aval desktop.app"
+      - name: archive and checksums
+        run: |
+          asset="aval-desktop-${VERSION}-macos-arm64.tar.gz"
+          mkdir -p dist
+          tar -czf "dist/$asset" -C target/bundle "aval desktop.app"
+          (cd dist && shasum -a 256 "$asset" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+      - name: attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "aval desktop $VERSION" --generate-notes
+          fi
