@@ -17,8 +17,12 @@ const BOTTOM: f32 = 20.;
 
 /// The island over a full-size layer; `lead` is the leader chord as the palette shows it.
 pub fn island(leader: &Leader, ctx: &Context, lead: &str, c: &Colors) -> Div {
+    island_of(leader, &leader.cells(ctx), lead, c)
+}
+
+/// The island drawing `cells`: the visual check shows every cell enabled, as the board does.
+pub fn island_of(leader: &Leader, cells: &[Cell], lead: &str, c: &Colors) -> Div {
     let level = leader.level();
-    let cells = leader.cells(ctx);
     let width = COLUMNS * CELL_W + (COLUMNS - 1.) * GAP_X + 2. * PAD_X + 2.;
     let hint = |key: &str, text: &str| {
         div()
@@ -30,6 +34,7 @@ pub fn island(leader: &Leader, ctx: &Context, lead: &str, c: &Colors) -> Div {
     };
     let header = div()
         .h(px(20.))
+        .pt(px(1.))
         .flex()
         .items_center()
         .gap(px(6.))
@@ -77,6 +82,7 @@ pub fn island(leader: &Leader, ctx: &Context, lead: &str, c: &Colors) -> Div {
                 .border_color(c.border)
                 .bg(c.raised)
                 .text_size(px(12.))
+                .text_color(c.fg)
                 .child(header)
                 .child(grid),
         )
@@ -93,6 +99,8 @@ fn cell_view(cell: &Cell, c: &Colors) -> impl IntoElement {
         .child(kbd(cell.key.to_string(), cell.enabled, c))
         .child(
             div()
+                .relative()
+                .top(px(-1.))
                 .line_height(px(16.))
                 .text_color(text)
                 .when(cell.group, |d| d.font_weight(FontWeight::SEMIBOLD))

@@ -3,6 +3,8 @@
 
 mod support {
     #[cfg(target_os = "macos")]
+    pub mod decisions;
+    #[cfg(target_os = "macos")]
     pub mod dialogs;
     #[cfg(target_os = "macos")]
     pub mod frame;
@@ -27,6 +29,13 @@ use support::visual::{
     assert_matches_board_in, assert_matches_board_within, check, compare, compare_masked,
 };
 
+/// Calibrated on the Palette board (2026-12-10): the compared parts differ on 2.61% and 3.50%,
+/// all text edges (the parts sit on the board to the pixel); see docs/build.md, Visual check.
+const PALETTE_DIFF_RATIO: f64 = 0.04;
+/// Calibrated on the Leader board (2026-12-10): the island is mostly 12 px text and key caps;
+/// root differs on 4.19%, agents on 3.05%, aligned to the pixel.
+const LEADER_DIFF_RATIO: f64 = 0.05;
+
 /// Calibrated on the TitleBar board (2026-12-10): Chrome and Metal place text up to 3 px apart
 /// by the end of the bar and the worst scene differs on 5.91%; see docs/build.md, Visual check.
 const TITLEBAR_DIFF_RATIO: f64 = 0.07;
@@ -34,6 +43,9 @@ const TITLEBAR_DIFF_RATIO: f64 = 0.07;
 /// 0.41-0.52% (corner antialiasing), the banner card on 0.68-2.40% (text); see docs/build.md.
 const FRAME_EDGE_RATIO: f64 = 0.01;
 const BANNER_DIFF_RATIO: f64 = 0.03;
+/// Calibrated on the DecisionQueue board (2026-12-10): the card differs on 8.87% dark and 8.96% light, all text edges; see docs/build.md.
+const CARD_DIFF_RATIO: f64 = 0.09;
+const QUEUE_DIFF_RATIO: f64 = 0.04;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -213,16 +225,22 @@ mod capture {
     use super::support::dialogs::{anatomy, anatomy_request};
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
+    use aval_desktop::features::decisions::queue::QueueView;
     use aval_desktop::features::dialogs::view::DialogView;
+    use aval_desktop::features::keys::island::island_of;
+    use aval_desktop::features::keys::palette::PaletteView;
+    use aval_desktop::features::keys::state::Keys;
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
     use aval_desktop::features::settings::store::Store;
     use aval_desktop::features::workspace::sidebar::{SidebarModel, SidebarView};
-    use aval_desktop::theme::colors::{Colors, LIGHT};
+    use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
+    use aval_desktop_core::keys::{Context as KeysContext, Leader, LeaderKey};
     use aval_desktop_core::settings::{Settings, Theme};
     use gpui::{
-        Context, Entity, VisualTestAppContext, Window, WindowHandle, div, prelude::*, px, rgb, size,
+        Context, Entity, Focusable, VisualTestAppContext, Window, WindowHandle, div, prelude::*,
+        px, rgb, size,
     };
     use image::RgbaImage;
     use std::path::Path;
@@ -359,6 +377,80 @@ mod capture {
         }
     }
 
+    /// The actions behind the Palette board's seven rows, in the board's order.
+    const BOARD_ROWS: [&str; 7] = [
+        "pane.split_right",
+        "pane.split_down",
+        "pane.close",
+        "pane.zoom",
+        "agent.stop",
+        "agent.next_waiting",
+        "review.open",
+    ];
+
+    /// The Palette board's view: the palette over the registry, typed `panel`, on a black page.
+    pub struct PaletteScene(pub Option<Entity<PaletteView>>);
+
+    impl Render for PaletteScene {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let palette = self
+                .0
+                .get_or_insert_with(|| {
+                    // The board's seven rows, all enabled (the real gates would grey some).
+                    let mut entries = Keys::default().entries(&KeysContext {
+                        agent_in_pane: true,
+                        can_reopen: false,
+                    });
+                    entries.retain(|e| BOARD_ROWS.contains(&e.id));
+                    for entry in &mut entries {
+                        entry.enabled = true;
+                    }
+                    let palette = cx.new(|cx| {
+                        let mut view =
+                            PaletteView::new(entries, Vec::new(), Vec::new(), Theme::Dark, cx);
+                        view.state.query = "panel".into();
+                        view
+                    });
+                    window.focus(&palette.read(cx).focus_handle(cx), cx);
+                    palette
+                })
+                .clone();
+            div().size_full().bg(rgb(0x000000)).child(palette)
+        }
+    }
+
+    /// The Leader board's view: the island at the root or inside the `a` level, on a black page.
+    pub struct LeaderScene(pub bool);
+
+    impl Render for LeaderScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let ctx = KeysContext {
+                agent_in_pane: true,
+                can_reopen: false,
+            };
+            let mut leader = Leader::default();
+            leader.open();
+            if self.0 {
+                leader.press(LeaderKey::Char('a'), &ctx);
+            }
+            // The board draws every cell enabled; the gates would grey the unbuilt ones.
+            let mut cells = leader.cells(&ctx);
+            for cell in &mut cells {
+                cell.enabled = true;
+            }
+            let keys = Keys::default();
+            let lead = keys
+                .keymap
+                .chord_of("leader.open")
+                .map(|c| c.glyphs(keys.keymap.mac))
+                .unwrap_or_default();
+            div()
+                .size_full()
+                .bg(rgb(0x000000))
+                .child(island_of(&leader, &cells, &lead, &DARK))
+        }
+    }
+
     /// The sidebar on the white page the board is shot on.
     pub struct SidebarScene {
         pub model: SidebarModel,
@@ -370,6 +462,37 @@ mod capture {
             let (model, theme) = (self.model.clone(), self.theme);
             let view = cx.new(|_| SidebarView { model, theme });
             div().size_full().bg(LIGHT.panel).child(view)
+        }
+    }
+
+    /// The DecisionQueue board's open queue panel on its own.
+    pub struct QueueScene(pub bool, pub Option<Entity<QueueView>>);
+
+    impl Render for QueueScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let theme = if self.0 { Theme::Light } else { Theme::Dark };
+            self.1
+                .get_or_insert_with(|| {
+                    let items = super::support::decisions::queue_items();
+                    cx.new(|cx| QueueView::new(items, 360, "⌘J".into(), theme, cx))
+                })
+                .clone()
+        }
+    }
+
+    /// The DecisionQueue board's pending card on the pane's own background.
+    pub struct CardScene(pub bool);
+
+    impl Render for CardScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let c: &'static Colors = if self.0 { &LIGHT } else { &DARK };
+            let view = aval_desktop::features::decisions::card::card(
+                &super::support::decisions::pending_card(),
+                true,
+                c,
+                |_| Box::new(|_, _, _| {}),
+            );
+            div().size_full().bg(c.panel).child(view)
         }
     }
 
@@ -514,6 +637,113 @@ fn dialogs_destructive_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn dialogs_destructive_dark() -> Outcome {
+    macos_only()
+}
+
+/// The DecisionQueue board's queue panel, 380x246 at (744, 40) of the 1280x820 sheet.
+#[cfg(target_os = "macos")]
+fn queue_case(light: bool, dx: u32) -> Outcome {
+    let panel = capture::shoot_view(380, 246, capture::QueueScene(light, None));
+    let mut actual = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut actual, &panel, 744 + i64::from(dx), 40);
+    let view = if light { "light" } else { "dark" };
+    // Masked, each a gap the queue panel has not closed: the board's time column reads
+    // "6 min / sin límite" with a chevron (the PTY MVP shows "hace 6 min"), its rows lead
+    // with the pane's logo mark, and its footer adds "Pulsa una para ir a ella".
+    let mut masks: Vec<_> = (0..3).map(|i| (252, 41 + 56 * i, 128, 56)).collect();
+    masks.extend((0..3).map(|i| (8, 41 + 56 * i, 34, 56)));
+    masks.push((200, 210, 180, 36));
+    let region = Region {
+        crop: Some((744, 40, 380, 246)),
+        masks: &masks,
+    };
+    assert_matches_board_in("DecisionQueue", view, &actual, region, QUEUE_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn queue_dark() -> Outcome {
+    queue_case(false, 0)
+}
+
+#[cfg(target_os = "macos")]
+fn queue_light() -> Outcome {
+    queue_case(true, 0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn queue_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn queue_light() -> Outcome {
+    macos_only()
+}
+
+/// The panel 8 px to the right does not pass: the 4% limit hides no anchoring slip.
+#[cfg(target_os = "macos")]
+fn queue_shift_fails() -> Outcome {
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| queue_case(false, 8))).is_err(),
+        "a queue 8 px off matched the board"
+    );
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn queue_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The DecisionQueue board's pending card, 464x228 at (289, 475) of the 1280x820 sheet.
+#[cfg(target_os = "macos")]
+fn card_case(light: bool, dx: i64) -> Outcome {
+    let card = capture::shoot_view(464, 228, capture::CardScene(light));
+    let mut actual = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut actual, &card, 289 + dx, 475);
+    let view = if light { "light" } else { "dark" };
+    // The board's header ends in a countdown ring and "4:32"; the PTY MVP has no
+    // time limit and shows the age instead (issue #36), so that slot is masked.
+    const AGE_SLOT: (u32, u32, u32, u32) = (360, 8, 92, 30);
+    let region = Region {
+        crop: Some((289, 475, 464, 228)),
+        masks: &[AGE_SLOT],
+    };
+    assert_matches_board_in("DecisionQueue", view, &actual, region, CARD_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn card_dark() -> Outcome {
+    card_case(false, 0)
+}
+
+#[cfg(target_os = "macos")]
+fn card_light() -> Outcome {
+    card_case(true, 0)
+}
+
+/// The card drawn 8 px to the right does not pass: the limit is not so loose that it hides a layout slip.
+#[cfg(target_os = "macos")]
+fn card_shift_fails() -> Outcome {
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| card_case(false, 8))).is_err(),
+        "a card 8 px off matched the board"
+    );
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn card_shift_fails() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn card_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn card_light() -> Outcome {
     macos_only()
 }
 
@@ -1107,6 +1337,115 @@ fn macos_only() -> Outcome {
     Outcome::Skip("visual capture runs on macOS only (docs/build.md, Visual check)".into())
 }
 
+/// The Palette board: the 680x560 palette at (300, 120) of the 1280x820 page. The board lists
+/// its rows in a hand-made order that the fuzzy ranking does not give (it puts "Cerrar panel"
+/// before "Dividir panel abajo"), so the middle rows are left out: the check covers the search
+/// row, chips, the first group and its selected row, and the last group with the footer.
+#[cfg(target_os = "macos")]
+fn palette_parts(dx: i64) -> Outcome {
+    let image = capture::shoot_tiled(1280, 820, || capture::PaletteScene(None));
+    let mut moved = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut moved, &image, dx, 0);
+    frame_check(
+        "Palette",
+        "default",
+        &moved,
+        &[
+            ((300, 120, 680, 178), PALETTE_DIFF_RATIO),
+            ((300, 548, 680, 132), PALETTE_DIFF_RATIO),
+        ],
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn palette_dark() -> Outcome {
+    palette_parts(0)
+}
+
+/// The palette 24 px to the right of its board.
+#[cfg(target_os = "macos")]
+fn palette_mistakes_fail() -> Outcome {
+    match catch_unwind(AssertUnwindSafe(|| palette_parts(24))) {
+        Ok(Outcome::Skip(why)) => Outcome::Skip(why),
+        Ok(Outcome::Pass) => panic!("a palette 24 px to the right passes"),
+        Err(_) => Outcome::Pass,
+    }
+}
+
+/// The Leader board's island, 682 px wide with 20 px under it: the root level is 186 px high,
+/// the `agents` level 118.
+#[cfg(target_os = "macos")]
+fn leader_case(view: &str, agents: bool, height: u32) -> Outcome {
+    let image = capture::shoot_tiled(1280, 820, || capture::LeaderScene(agents));
+    assert_matches_board_within(
+        "Leader",
+        view,
+        &image,
+        Some((299, 800 - height, 682, height)),
+        LEADER_DIFF_RATIO,
+    )
+}
+
+/// The `agents` level against the `root` board, and the root level 8 px to the right of its board.
+#[cfg(target_os = "macos")]
+fn leader_mistakes_fail() -> Outcome {
+    let level = catch_unwind(AssertUnwindSafe(|| leader_case("root", true, 186)));
+    match level {
+        Ok(Outcome::Skip(why)) => return Outcome::Skip(why),
+        Ok(Outcome::Pass) => panic!("the agents level passes as the root"),
+        Err(_) => {}
+    }
+    let image = capture::shoot_tiled(1280, 820, || capture::LeaderScene(false));
+    let mut shifted = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut shifted, &image, 8, 0);
+    let moved = catch_unwind(AssertUnwindSafe(|| {
+        assert_matches_board_within(
+            "Leader",
+            "root",
+            &shifted,
+            Some((299, 614, 682, 186)),
+            LEADER_DIFF_RATIO,
+        )
+    }));
+    assert!(moved.is_err(), "an island 8 px to the right passes");
+    Outcome::Pass
+}
+
+#[cfg(target_os = "macos")]
+fn leader_root() -> Outcome {
+    leader_case("root", false, 186)
+}
+
+#[cfg(target_os = "macos")]
+fn leader_agents() -> Outcome {
+    leader_case("agents", true, 118)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn palette_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn palette_mistakes_fail() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn leader_mistakes_fail() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn leader_root() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn leader_agents() -> Outcome {
+    macos_only()
+}
+
 type Case = (&'static str, fn() -> Outcome);
 
 #[cfg(target_os = "macos")]
@@ -1195,8 +1534,19 @@ const CASES: &[Case] = &[
     ("core_states::reconnecting", core_states_reconnecting),
     ("core_states::connecting", core_states_connecting),
     ("core_states::mismatch", core_states_mismatch),
+    ("palette::dark", palette_dark),
+    ("leader::root", leader_root),
+    ("leader::agents", leader_agents),
+    ("palette::mistakes_fail", palette_mistakes_fail),
+    ("leader::mistakes_fail", leader_mistakes_fail),
     ("settings::dark", settings_dark),
     ("dialogs::destructive_dark", dialogs_destructive_dark),
+    ("decisions::card-dark", card_dark),
+    ("decisions::card-light", card_light),
+    ("decisions::queue-dark", queue_dark),
+    ("decisions::queue-light", queue_light),
+    ("decisions::card_shift_fails", card_shift_fails),
+    ("decisions::queue_shift_fails", queue_shift_fails),
     (
         "settings::click_saves_and_esc_dismisses",
         settings_click_saves_and_esc_dismisses,
