@@ -1,0 +1,130 @@
+{
+ "title": "Workspace terminal",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #4 PR 4",
+   "title": "Una terminal de aval, viva en la app",
+   "lede": "La app muestra lo que imprime una terminal de aval y le envía lo que escribes.",
+   "note": "Cuarta de cinco PR de #4; esta primera parte aún sin dibujar."
+  },
+  {
+   "layout": "statement",
+   "eyebrow": "Primero, una palabra",
+   "title": "El emulador es quien entiende los códigos de la terminal",
+   "lede": "Convierte los bytes que llegan en una pantalla de letras y colores."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Tres cosas pueden salir mal",
+   "items": [
+    {
+     "title": "Bytes repetidos o perdidos",
+     "text": "Al reconectar, aval reenvía y la pantalla podría duplicar o romperse.",
+     "tone": "warn"
+    },
+    {
+     "title": "Teclas sin traducir",
+     "text": "Enter, flechas y Ctrl tienen que llegar como el shell espera.",
+     "tone": "warn"
+    },
+    {
+     "title": "Inundación",
+     "text": "Una salida enorme no debe repintar la ventana mil veces.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo funciona",
+   "title": "Escuchar, aplicar, avisar, enviar",
+   "items": [
+    {
+     "title": "Escucha",
+     "text": "Un hilo lee la salida de la terminal."
+    },
+    {
+     "title": "Aplica",
+     "text": "Descarta lo ya visto y reinicia si hay hueco o resync.",
+     "tone": "good"
+    },
+    {
+     "title": "Avisa",
+     "text": "Un solo aviso por fotograma, aunque lleguen miles de eventos.",
+     "tone": "good"
+    },
+    {
+     "title": "Envía",
+     "text": "Lo que escribes viaja junto a aval en una sola petición.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Qué se garantiza",
+   "title": "Lo que se comprueba",
+   "items": [
+    {
+     "title": "Escribir llega al shell",
+     "text": "Probado contra un aval falso."
+    },
+    {
+     "title": "Terminado con su código",
+     "text": "Una terminal que acaba lo dice y conserva su pantalla."
+    },
+    {
+     "title": "Nada pintado aún",
+     "text": "La vista gráfica va en la siguiente PR."
+    }
+   ]
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Parte dos",
+   "title": "Por dentro",
+   "lede": "Decisiones y lo que queda fuera."
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Por qué se construye así",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Un modelo puro de la terminal",
+     "Se prueba sin socket ni ventana",
+     "Lógica dentro del hilo lector"
+    ],
+    [
+     "Un aviso solo al pasar de limpio a sucio",
+     "Un repintado por fotograma sin temporizador",
+     "Un aviso por evento"
+    ],
+    [
+     "Unir lo escrito en un solo send",
+     "Pegar y teclear rápido es una petición",
+     "Una petición por tecla"
+    ],
+    [
+     "Dividir en dos PR",
+     "Cada una cabe en 400 líneas",
+     "Una PR de 650"
+    ]
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Primera prueba en rojo: las teclas se traducen a los bytes del shell",
+   "lede": "Después: pantalla por seq, resync, Terminado, send y aviso por fotograma."
+  }
+ ]
+}

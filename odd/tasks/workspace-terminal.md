@@ -1,0 +1,113 @@
+# Workspace terminal (#4 PR 4)
+
+Issue #4, milestone v0.5.0 · aval desktop MVP. PR 4 of five: terminal panes
+and input. PR 2 (#76) linked the app to core and keeps the tree; PR 3 (the
+window frame, title bar, sidebar) runs in parallel.
+
+## Goal
+
+One core terminal shows in the app and takes keystrokes: its output is kept
+in an emulator by the seq contract, typing reaches the shell through `send`,
+an exited terminal ends with "Terminado" and its exit code, and a flood
+wakes the UI once per frame.
+
+## Size and split
+
+The whole piece is about 650 changed lines (model, wire, GPUI view), over the
+400-line limit of the work-unit rule. It is split in two chained PRs:
+
+- **4a (this plan, this PR), about 380 lines with tests:** the pure terminal
+  model (`features/terminal/{keys,screen,pane}.rs`), the wire to core
+  (`wire.rs`), the exit line copy. No GPUI view.
+- **4b (next PR):** the GPUI pane view that paints `Pane` from theme tokens
+  and sends keys through `keys::encode` and `Wired::input`; resize hook;
+  `terminal.font_size`; scroll; optional bench wiring.
+
+## Facts read before planning
+
+- `crates/app/examples/bench/{screen,keys,terminal,view}.rs` is the spike's
+  proven design: an alacritty `Term` fed by `vte::ansi::Processor` (ADR 0003
+  item 6), a reader thread, a writer thread that merges queued input, a
+  `dirty` flag that wakes the view once per batch (`terminal.rs:76-99`,
+  `view.rs:34-41`). It is example code with spike colours; 4a moves the model
+  and the wire into `src/`, 4b the view.
+- `protocol::stream::TerminalStream::output` already applies the seq contract:
+  `Apply::Reset` on a first output or a gap in seq, `Feed` with the unseen
+  tail, `Skip` for a duplicate; `resync()` forgets the offset
+  (`crates/protocol/src/stream.rs:21-45`).
+- Replay can start inside an escape or a character: drop the lead-in up to the
+  first newline or escape when the first output has `seq > 0`
+  (`docs/core-contract.md` section 9; `examples/bench/screen.rs:48-65`).
+- `terminal.resync` and `terminal.gap` both reset the emulator
+  (`events.rs:34-45`; contract section 9). With `replay: true` the stream is
+  lossless (`types.rs` `Subscribe { terminals, replay }`).
+- No exit event exists: a `model.changed` `state` op with `pane` `tN.pane`,
+  `state: exited` and `code` is the signal (contract section 8, gap G6;
+  `events.rs:51-65`). Pane ids are `<terminal>.pane` (contract line 301).
+- `send` takes `{id, data}` with base64 data (`types.rs:118-123`); `Connection`
+  is one thread per connection, so the writer owns one and the reader another
+  (`client.rs`, "Open one for the short calls, one to subscribe").
+- `Keystroke` builds without an app, so key encoding is a pure function
+  (`examples/bench/keys.rs`).
+- `ansi.rs` already resolves cell colours from the palette (`theme/ansi.rs`);
+  4b uses it, 4a paints nothing.
+- Copy goes through `t(key)` and `t_with` (`docs/build.md`, Strings and i18n);
+  `core/tests/i18n.rs` checks every used key exists. "Terminado" is the board
+  word for done (`design/copy.md:105`).
+- `alacritty_terminal` is in `[workspace.dependencies]` and a dev-dependency of
+  the app; the model needs it as a normal dependency. No new crate.
+- `FakeCore::serve` plays one script per accepted connection in order
+  (`fake.rs:117-135`); `tests/workspace.rs` shows the pattern.
+
+## Decisions
+
+| We decided | Because | Instead of |
+| --- | --- | --- |
+| `Pane` (screen, stream, exit code) is pure: `on(&Event) -> bool` says whether the screen changed | Seq, resync and exit are tested without a socket or a window | Logic inside the reader thread |
+| `Screen` and `keys::encode` come from the spike, rewritten with tests | The spike proved them (ADR 0003); throwaway code is not copied as is | A fresh emulator wrapper |
+| `Wired` coalesces with a `dirty` flag: the reader notifies only on the clean to dirty edge; the view clears it when it paints | One repaint per frame under a flood (issue #4) without a timer | A notify per event, or a sleep |
+| The writer thread merges queued input into one `send` | Pastes and fast typing become one request | One request per key |
+| The exit line is `t_with("terminal.exited", code)`: "Terminado (código N)" | The issue says "Terminado" with the exit code; the board draws no wording for the code (hypothesis: parenthesis form) | A literal in the view |
+| An exit with no `code` in the event shows "Terminado" alone | `ls` has the code later (G6 fallback); a missing code is not a zero | Showing 0 |
+| 4a stops before GPUI; 4b adds the view | Each PR stays under 400 lines and is reviewable | One 650-line PR |
+
+## Tasks (4a)
+
+1. RED `crates/app/tests/terminal.rs::keys_encode_for_the_shell`: printable
+   and accented text, Enter `\r`, Backspace `0x7f`, arrows (normal and
+   application cursor mode), Ctrl-letter control bytes, Alt prefix, Cmd not
+   sent. GREEN `terminal::keys::encode`.
+2. RED `a_replay_cut_mid_escape_starts_clean` and
+   `output_seen_twice_is_fed_once`: `Pane::on` of `terminal.output` events
+   with seq (replay at 4096 with a lead-in; an overlapping chunk). GREEN
+   `terminal::{screen, pane}`.
+3. RED `resync_and_gap_reset_the_screen` and `a_seq_gap_resets_the_screen`.
+   GREEN in `Pane::on`.
+4. RED `an_exited_terminal_ends_with_terminado_and_its_code`: a `state`
+   `exited` change for `t1.pane` with code 137 gives "Terminado (código 137)";
+   another pane's change is ignored; no code gives "Terminado". GREEN
+   `Pane::exit_line` and `terminal.exited` in `es.toml`.
+5. RED `typing_reaches_send_as_base64` (FakeCore: hello, `send` with the
+   bytes, close): bytes typed fast reach core, merged. GREEN
+   `terminal::wire::open` writer thread.
+6. RED `a_flood_wakes_the_view_once_per_frame`: 500 `terminal.output` events
+   from a FakeCore subscribed script produce one notification until the view
+   takes the flag, and the screen holds the last line. GREEN reader thread and
+   `Wired::take_dirty`.
+7. Move `alacritty_terminal` to `[dependencies]`; `docs/build.md` notes the
+   module. Result section, checks, commit per task.
+
+## Checks
+
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
+warnings`, `cargo test --workspace`, `cargo test -p aval-desktop --test
+visual`, `scripts/check-docs.sh`. `no_literals.rs` and `theme.rs` must pass.
+
+## Out of scope
+
+- The GPUI view, scroll, `terminal.font_size`, focus calls (4b).
+- The window frame, title bar, sidebar (PR 3); resize, split, restart
+  (G1/G2/G3, PR 5).
+- A visual test: no board draws pane contents.
+- Deleting the spike code under `examples/bench/`: the bench keeps its copy
+  until 4b lets it use `src/`.
