@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use aval_desktop_core::i18n::{t, t_with};
-use aval_desktop_core::workspace::{Terminal, Tree};
+use aval_desktop_core::workspace::{Dir, Node, Terminal, Tree};
 use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
@@ -80,6 +80,19 @@ pub struct PaneBox {
     pub focused: bool,
 }
 
+/// A tab's layout as core draws it (G1): a pane, or two halves. `ratio` is
+/// the first half's share in thousandths.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Layout {
+    Pane(PaneBox),
+    Split {
+        dir: Dir,
+        ratio: u16,
+        a: Box<Layout>,
+        b: Box<Layout>,
+    },
+}
+
 /// A column of panes; columns share the width by `weight`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Column {
@@ -150,6 +163,8 @@ pub struct FrameModel {
     pub titlebar: TitleBarModel,
     pub sidebar: SidebarModel,
     pub columns: Vec<Column>,
+    /// Core's layout of the tab shown; none before G1, when `columns` draws.
+    pub layout: Option<Layout>,
     pub banner: Option<Banner>,
 }
 
@@ -222,6 +237,20 @@ pub fn columns(panes: &[PaneBox]) -> Vec<Column> {
     }
 }
 
+/// `node` with each leaf swapped for its box; none when a leaf names a pane
+/// the tab does not have (the tree and the layout disagree).
+fn layout(node: &Node, panes: &[PaneBox]) -> Option<Layout> {
+    Some(match node {
+        Node::Pane { pane } => Layout::Pane(panes.iter().find(|p| p.id == *pane)?.clone()),
+        Node::Split { dir, ratio, a, b } => Layout::Split {
+            dir: *dir,
+            ratio: *ratio,
+            a: Box::new(layout(a, panes)?),
+            b: Box::new(layout(b, panes)?),
+        },
+    })
+}
+
 impl FrameModel {
     /// The frame of `ws`: `active` names the tab shown (the first one of the
     /// first space when none), `focused` the focused pane (the first one).
@@ -270,6 +299,18 @@ impl FrameModel {
         if let Some(p) = panes.get_mut(at) {
             p.focused = true;
         }
+        // From core's model the layout is core's; the boxes stay in one column
+        // so every pane keeps its terminal view.
+        let layout = tab
+            .filter(|_| ws.tree.model)
+            .and_then(|t| layout(&t.layout, &panes));
+        let columns = match layout {
+            Some(_) => vec![Column {
+                weight: 1,
+                panes: panes.clone(),
+            }],
+            None => columns(&panes),
+        };
         FrameModel {
             titlebar,
             sidebar: SidebarModel::new(
@@ -279,7 +320,8 @@ impl FrameModel {
                 &BTreeSet::new(),
                 &HashMap::new(),
             ),
-            columns: columns(&panes),
+            columns,
+            layout,
             banner: banner(&ws.link),
         }
     }
@@ -1194,12 +1236,26 @@ impl Render for FrameView {
         };
         let docked = self.docked_card();
         let reduce = cx.reduce_motion();
-        let columns: Vec<_> = model
-            .columns
-            .iter()
-            .enumerate()
-            .map(|(i, col)| column(i, col, &self.terminals, docked.as_ref(), reduce, c, cx))
-            .collect();
+        let columns: Vec<_> = match &model.layout {
+            Some(layout) => vec![
+                split(
+                    layout,
+                    &mut 0,
+                    &self.terminals,
+                    docked.as_ref(),
+                    reduce,
+                    c,
+                    cx,
+                )
+                .flex_1(),
+            ],
+            None => model
+                .columns
+                .iter()
+                .enumerate()
+                .map(|(i, col)| column(i, col, &self.terminals, docked.as_ref(), reduce, c, cx))
+                .collect(),
+        };
         let mut scrim = Hsla::from(c.scrim);
         scrim.a = SCRIM_ALPHA;
         let island = self.keys.leader.is_open().then(|| {
@@ -1330,32 +1386,90 @@ fn column(
         .flex()
         .flex_col()
         .gap(px(6.))
-        .children(col.panes.iter().enumerate().map(|(j, pane)| {
-            let id = pane.id.clone();
-            let card = docked.filter(|(p, _)| *p == pane.id).map(|(_, view)| {
-                let press = |choice| -> OnAnswer {
-                    Box::new(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
-                };
-                card::dock(view, reduce, c, press)
-            });
+        .children(
+            col.panes
+                .iter()
+                .enumerate()
+                .map(|(j, pane)| pane_box(i * 100 + j, pane, terminals, docked, reduce, c, cx)),
+        )
+}
+
+/// Core's layout, drawn as it is: each split shares its space by the ratio
+/// (thousandths for the first side), a `row` side by side, a `column` stacked.
+fn split(
+    node: &Layout,
+    next: &mut usize,
+    terminals: &HashMap<String, Entity<TerminalView>>,
+    docked: Option<&(String, CardView)>,
+    reduce: bool,
+    c: &'static Colors,
+    cx: &mut Context<FrameView>,
+) -> Div {
+    match node {
+        Layout::Pane(pane) => {
+            *next += 1;
             div()
-                .id(("pane", i * 100 + j))
-                .relative()
-                .role(Role::Group)
-                .aria_label(SharedString::from(pane.label.clone()))
-                .flex_1()
-                .rounded(px(12.))
-                .border_1()
-                .border_color(if pane.focused { c.strong } else { c.border })
-                .bg(c.panel)
-                .overflow_hidden()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, cx| this.click(&id, cx)),
-                )
-                .children(terminals.get(&pane.terminal).cloned())
-                .children(card)
-        }))
+                .size_full()
+                .flex()
+                .child(pane_box(*next, pane, terminals, docked, reduce, c, cx))
+        }
+        Layout::Split { dir, ratio, a, b } => {
+            let side =
+                |share: u16, node: &Layout, next: &mut usize, cx: &mut Context<FrameView>| {
+                    let share = f32::from(share);
+                    split(node, next, terminals, docked, reduce, c, cx)
+                        .flex_basis(px(share))
+                        .flex_grow(share)
+                        .flex_shrink(share)
+                        .min_w(px(0.))
+                        .min_h(px(0.))
+                };
+            let first = side(*ratio, a, next, cx);
+            let second = side(1000u16.saturating_sub(*ratio), b, next, cx);
+            let base = div().size_full().flex().gap(px(6.));
+            match dir {
+                Dir::Row => base.flex_row(),
+                Dir::Column => base.flex_col(),
+            }
+            .child(first)
+            .child(second)
+        }
+    }
+}
+
+fn pane_box(
+    n: usize,
+    pane: &PaneBox,
+    terminals: &HashMap<String, Entity<TerminalView>>,
+    docked: Option<&(String, CardView)>,
+    reduce: bool,
+    c: &'static Colors,
+    cx: &mut Context<FrameView>,
+) -> gpui::Stateful<Div> {
+    let id = pane.id.clone();
+    let card = docked.filter(|(p, _)| *p == pane.id).map(|(_, view)| {
+        let press = |choice| -> OnAnswer {
+            Box::new(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
+        };
+        card::dock(view, reduce, c, press)
+    });
+    div()
+        .id(("pane", n))
+        .relative()
+        .role(Role::Group)
+        .aria_label(SharedString::from(pane.label.clone()))
+        .flex_1()
+        .rounded(px(12.))
+        .border_1()
+        .border_color(if pane.focused { c.strong } else { c.border })
+        .bg(c.panel)
+        .overflow_hidden()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| this.click(&id, cx)),
+        )
+        .children(terminals.get(&pane.terminal).cloned())
+        .children(card)
 }
 
 fn banner_card(b: &Banner, c: &'static Colors) -> impl IntoElement {
