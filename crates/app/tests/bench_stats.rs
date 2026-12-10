@@ -63,7 +63,6 @@ fn scenarios_that_exist_parse() {
 
 #[test]
 fn a_waiting_scenario_names_its_issue_and_unknown_ones_list_the_rest() {
-    assert!(parse("palette-500").unwrap_err().contains("#8"));
     assert!(parse("diff-2000").unwrap_err().contains("#6"));
     let usage = parse("nope").unwrap_err();
     for name in ["key-to-paint", "flood", "launch", "palette-500"] {

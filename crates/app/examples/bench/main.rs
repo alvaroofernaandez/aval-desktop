@@ -3,6 +3,7 @@
 //! The view keeps the spike's colour literals: it is a harness, not product UI.
 
 mod keys;
+mod palette;
 mod screen;
 mod terminal;
 mod view;
@@ -43,10 +44,14 @@ fn main() {
         return;
     }
     let scenario = parse(&arg).unwrap_or_else(|msg| fail(&msg));
-    let socket = connect();
     match scenario {
-        Scenario::Launch => write(launch()),
-        Scenario::KeyToPaint | Scenario::Flood => in_window(socket, scenario),
+        // The palette is local: no core.
+        Scenario::Palette500 => palette::run(),
+        Scenario::Launch => {
+            connect();
+            write(launch());
+        }
+        Scenario::KeyToPaint | Scenario::Flood => in_window(connect(), scenario),
     }
 }
 
