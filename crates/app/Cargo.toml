@@ -54,3 +54,8 @@ harness = false
 [[test]]
 name = "dialogs"
 harness = false
+
+# Same reason: the window host test opens a GPUI window.
+[[test]]
+name = "host"
+harness = false
