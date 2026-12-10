@@ -1,3 +1,4 @@
-//! The Settings feature: the file now, the dialog with #9 and #34.
+//! The Settings feature: the file now, and the dialog.
 
+pub mod sections;
 pub mod store;
