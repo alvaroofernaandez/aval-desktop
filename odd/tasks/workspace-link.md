@@ -69,3 +69,35 @@ warnings`, `cargo test --workspace`, `scripts/check-docs.sh`.
 - The window, title bar, sidebar and core-state cards (PR 3), terminal panes
   and input (PR 4), G1/G2/G3 actions (PR 5).
 - `agents`, `task.ls` and `usage` data: the agent list is #5.
+
+## Result
+
+Done 2026-12-10 on `feat/workspace-link` (base `main`).
+
+Evidence (macOS, M4):
+
+- `cargo fmt --all --check`: exit 0. `cargo clippy --workspace --all-targets
+  -- -D warnings`: exit 0.
+- `cargo test --workspace`: 156 passed, 0 failed, 0 ignored; `visual`: 21
+  passed, 0 failed, 0 skipped.
+- `cargo test -p aval-desktop --test workspace`: 4 passed. Each was RED on its
+  assertion first (an empty tree, 0 trees sent, the link state unchanged).
+  Mapping an unknown state to `Created` fails
+  `an_unknown_state_marks_the_tree_stale`.
+- `scripts/check-docs.sh`: exit 0.
+- Manual, with `XDG_RUNTIME_DIR`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME` in a
+  temp dir and no core there:
+  - The app logged `Connecting`, then `Ready` 145 ms later, then a tree with 0
+    spaces. `aval ctl ls` answered.
+  - `aval ctl run /bin/sleep 30` logged the new trees.
+  - A SIGTERM to that core logged `Connecting`, then `Ready`: the app started
+    core again, then logged a fresh tree.
+
+Deviations:
+
+- `an_unknown_state_marks_the_tree_stale` was added to task 1, because the
+  plan's decision on unknown states needed a test.
+- After a loss, the app reconnects at once. `establish` backs off only on a
+  failed connect, so a core that accepts and closes at once would be retried
+  without delay. hypothesis: no core does this; PR 3 can add a guard if one
+  shows up.
