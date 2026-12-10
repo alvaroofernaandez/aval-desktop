@@ -1,13 +1,17 @@
 //! The Settings dialog, 960×720, as the Settings board draws it.
 
 use aval_desktop_core::i18n::t;
+use std::rc::Rc;
+
 use aval_desktop_core::settings::Settings;
 use gpui::{
-    Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px,
+    App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
+    Render, Role, SharedString, Window, div, prelude::*, px,
 };
 
-use super::controls::{self, MONO};
+use super::controls::{self, MONO, Pick};
 use super::sections::{Control, Row, Section, rows};
+use super::store::Store;
 use crate::assets::Icon;
 use crate::brand::{Brand, Tone, mark};
 use crate::theme::colors::Colors;
@@ -16,23 +20,60 @@ use crate::theme::palette;
 pub const WIDTH: f32 = 960.;
 pub const HEIGHT: f32 = 720.;
 
+pub enum SettingsEvent {
+    /// Saved to `desktop.toml`; the app applies it.
+    Changed(Settings),
+    /// Esc or the close button.
+    Dismissed,
+}
+
 pub struct SettingsDialog {
     section: Section,
-    settings: Settings,
+    store: Store,
+    focus: FocusHandle,
+}
+
+impl EventEmitter<SettingsEvent> for SettingsDialog {}
+
+impl Focusable for SettingsDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
 }
 
 impl SettingsDialog {
-    pub fn new(section: Section, settings: Settings) -> Self {
-        SettingsDialog { section, settings }
+    /// Saves `next` and says so; a file that cannot be written keeps the old settings.
+    fn pick(&mut self, next: Settings, cx: &mut Context<Self>) {
+        match self.store.save(next.clone()) {
+            Ok(true) => cx.emit(SettingsEvent::Changed(next)),
+            Ok(false) => tracing::warn!("desktop.toml is invalid and is not overwritten"),
+            Err(err) => tracing::warn!("desktop.toml not saved: {err}"),
+        }
+        cx.notify();
+    }
+
+    pub fn new(section: Section, store: Store, cx: &mut Context<Self>) -> Self {
+        SettingsDialog {
+            section,
+            store,
+            focus: cx.focus_handle(),
+        }
     }
 }
 
 impl Render for SettingsDialog {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let palette = palette(self.settings.appearance.theme, window.appearance());
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let settings = self.store.settings().clone();
+        let palette = palette(settings.appearance.theme, window.appearance());
         let c = palette.colors;
         div()
             .id("settings")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|_, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.emit(SettingsEvent::Dismissed);
+                }
+            }))
             .role(Role::Dialog)
             .aria_label(SharedString::from(t("settings.title")))
             .w(px(WIDTH))
@@ -46,20 +87,20 @@ impl Render for SettingsDialog {
             .text_color(c.fg)
             .font_family("Inter")
             .text_size(px(13.))
-            .child(header(c))
+            .child(header(c, cx))
             .child(
                 div()
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .child(nav(self.section, c))
-                    .child(content(self.section, &self.settings, c, palette.is_light())),
+                    .child(nav(self.section, c, cx))
+                    .child(content(self.section, &settings, c, palette.is_light(), cx)),
             )
             .child(footer(c))
     }
 }
 
-fn header(c: &Colors) -> Div {
+fn header(c: &Colors, cx: &mut Context<SettingsDialog>) -> Div {
     div()
         .h(px(52.))
         .flex_none()
@@ -118,11 +159,12 @@ fn header(c: &Colors) -> Div {
                 .rounded(px(8.))
                 .text_color(c.muted)
                 .hover(|s| s.bg(c.hover))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Dismissed)))
                 .child(Icon::X.view(16.).text_color(c.muted)),
         )
 }
 
-fn nav(current: Section, c: &Colors) -> impl IntoElement {
+fn nav(current: Section, c: &Colors, cx: &mut Context<SettingsDialog>) -> impl IntoElement {
     div()
         .id("nav")
         .role(Role::Navigation)
@@ -149,6 +191,10 @@ fn nav(current: Section, c: &Colors) -> impl IntoElement {
                 .rounded(px(8.))
                 .when(on, |d| d.bg(c.sel).text_color(c.fg))
                 .when(!on, |d| d.text_color(c.muted).hover(|s| s.bg(c.hover)))
+                .on_click(cx.listener(move |dialog, _, _, cx| {
+                    dialog.section = section;
+                    cx.notify();
+                }))
                 .child(
                     section
                         .icon()
@@ -159,7 +205,13 @@ fn nav(current: Section, c: &Colors) -> impl IntoElement {
         }))
 }
 
-fn content(section: Section, settings: &Settings, c: &Colors, light: bool) -> Div {
+fn content(
+    section: Section,
+    settings: &Settings,
+    c: &Colors,
+    light: bool,
+    cx: &mut Context<SettingsDialog>,
+) -> Div {
     div()
         .flex_1()
         .min_w_0()
@@ -192,12 +244,19 @@ fn content(section: Section, settings: &Settings, c: &Colors, light: bool) -> Di
             div().flex().flex_col().children(
                 rows(section, settings)
                     .into_iter()
-                    .map(|r| row(r, c, light)),
+                    .map(|r| row(r, c, light, cx)),
             ),
         )
 }
 
-fn row(row: Row, c: &Colors, light: bool) -> Div {
+fn row(row: Row, c: &Colors, light: bool, cx: &mut Context<SettingsDialog>) -> Div {
+    let dialog = cx.entity().downgrade();
+    let picks = row.picks;
+    let pick: Pick = Rc::new(move |i, _, cx| {
+        if let Some(next) = picks.get(i).cloned() {
+            dialog.update(cx, |d, cx| d.pick(next, cx)).ok();
+        }
+    });
     let tall = matches!(row.control, Control::Cards { .. });
     let font_size = matches!(row.control, Control::Stepper { .. });
     let id = SharedString::from(row.title.clone());
@@ -236,18 +295,21 @@ fn row(row: Row, c: &Colors, light: bool) -> Div {
         )
         .child(match row.control {
             Control::Segmented { options, selected } => {
-                controls::segmented(id, &options, selected, c).into_any_element()
+                controls::segmented(id, &options, selected, &pick, c).into_any_element()
             }
             Control::Cards { options, selected } => {
-                controls::cards(id, &options, selected, c).into_any_element()
+                controls::cards(id, &options, selected, &pick, c).into_any_element()
             }
-            Control::Switch { on, .. } => controls::switch(id, on, c).into_any_element(),
+            Control::Switch { on, enabled } => {
+                controls::switch(id, on, enabled, &pick, c).into_any_element()
+            }
             Control::Stepper { value } => controls::stepper(
                 &value,
                 t("settings.appearance.font_size.smaller"),
                 t("settings.appearance.font_size.larger"),
                 t("settings.appearance.font_size.decrease"),
                 t("settings.appearance.font_size.increase"),
+                &pick,
                 c,
             )
             .into_any_element(),

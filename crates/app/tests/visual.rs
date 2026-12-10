@@ -178,11 +178,15 @@ mod capture {
     use aval_desktop::brand::{Brand, Tone, mark};
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
+    use aval_desktop::features::settings::store::Store;
     use aval_desktop::theme::colors::{Colors, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
     use aval_desktop_core::settings::Settings;
-    use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};
+    use gpui::{
+        Context, Entity, VisualTestAppContext, Window, WindowHandle, div, prelude::*, px, rgb, size,
+    };
     use image::RgbaImage;
+    use std::path::Path;
 
     pub type Rect = (u32, u32, u32, u32);
 
@@ -211,6 +215,16 @@ mod capture {
 
     /// Renders `view` in an off-screen window of `width` x `height` px and captures it.
     pub fn shoot_view<V: Render>(width: u32, height: u32, view: V) -> RgbaImage {
+        let (mut cx, window) = open(width, height, view);
+        cx.capture_screenshot(window.into()).unwrap()
+    }
+
+    /// `view` laid out in an off-screen window of `width` x `height` px, fonts loaded.
+    pub fn open<V: Render>(
+        width: u32,
+        height: u32,
+        view: V,
+    ) -> (VisualTestAppContext, WindowHandle<V>) {
         let mut cx = VisualTestAppContext::with_asset_source(
             gpui_platform::current_platform(false),
             std::sync::Arc::new(Assets),
@@ -222,18 +236,42 @@ mod capture {
             })
             .unwrap();
         cx.run_until_parked();
-        cx.capture_screenshot(window.into()).unwrap()
+        (cx, window)
     }
 
     /// The dialog, drawn from `top` px down: a shot holds only part of it.
-    pub struct DialogView(pub Section, pub Settings, pub f32);
+    pub struct SettingsScene {
+        section: Section,
+        store: Option<Store>,
+        pub dialog: Option<Entity<SettingsDialog>>,
+        pub top: f32,
+    }
 
-    impl Render for DialogView {
+    impl SettingsScene {
+        /// The dialog over a store at `path` holding `settings`.
+        pub fn new(section: Section, settings: Settings, path: &Path) -> Self {
+            let mut store = Store::open(path).unwrap();
+            store.save(settings).unwrap();
+            SettingsScene {
+                section,
+                store: Some(store),
+                dialog: None,
+                top: 0.,
+            }
+        }
+    }
+
+    impl Render for SettingsScene {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let (section, settings) = (self.0, self.1.clone());
-            div()
-                .mt(px(-self.2))
-                .child(cx.new(|_| SettingsDialog::new(section, settings)))
+            let (section, store) = (self.section, &mut self.store);
+            let dialog = self
+                .dialog
+                .get_or_insert_with(|| {
+                    let store = store.take().unwrap();
+                    cx.new(|cx| SettingsDialog::new(section, store, cx))
+                })
+                .clone();
+            div().mt(px(-self.top)).child(dialog)
         }
     }
 
@@ -319,8 +357,11 @@ fn settings_dark() -> Outcome {
             // A macOS runner's screen clips a window past ~645 px: shoot two halves.
             let mut actual = image::RgbaImage::new(1280, 820);
             for top in [0, 360] {
-                let view = capture::DialogView(section, settings.clone(), top as f32);
-                let half = capture::shoot_view(960, 360, view);
+                let dir = tempfile::tempdir().unwrap();
+                let path = dir.path().join("desktop.toml");
+                let mut scene = capture::SettingsScene::new(section, settings.clone(), &path);
+                scene.top = top as f32;
+                let half = capture::shoot_view(960, 360, scene);
                 assert_eq!(
                     half.dimensions(),
                     (960, 360),
@@ -341,6 +382,56 @@ fn settings_dark() -> Outcome {
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     Outcome::Pass
+}
+
+/// A click on Claro saves `theme = light` and says so; Esc dismisses the dialog.
+#[cfg(target_os = "macos")]
+fn settings_click_saves_and_esc_dismisses() -> Outcome {
+    use aval_desktop::features::settings::dialog::SettingsEvent;
+    use aval_desktop::features::settings::sections::Section;
+    use aval_desktop::features::settings::store::Store;
+    use aval_desktop_core::settings::{Settings, Theme};
+    use gpui::{Focusable, point, px};
+    use std::{cell::RefCell, rc::Rc};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("desktop.toml");
+    let scene = capture::SettingsScene::new(Section::Appearance, Settings::default(), &path);
+    let (mut cx, window) = capture::open(960, 720, scene);
+    let dialog = window
+        .read_with(&cx, |scene, _| scene.dialog.clone().unwrap())
+        .unwrap();
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let seen = events.clone();
+    cx.update(|cx| {
+        cx.subscribe(&dialog, move |_, event: &SettingsEvent, _| {
+            seen.borrow_mut().push(match event {
+                SettingsEvent::Changed(s) => format!("changed {:?}", s.appearance.theme),
+                SettingsEvent::Dismissed => "dismissed".to_string(),
+            })
+        })
+        .detach()
+    });
+
+    // Claro, in the Tema row of the Settings board's Appearance scene.
+    cx.simulate_click(window.into(), point(px(840.), px(228.)), Default::default());
+    cx.run_until_parked();
+    let saved = Store::open(&path).unwrap().settings().appearance.theme;
+    assert_eq!(saved, Theme::Light);
+
+    cx.update_window(window.into(), |_, window, cx| {
+        window.focus(&dialog.focus_handle(cx), cx)
+    })
+    .unwrap();
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(*events.borrow(), ["changed Light", "dismissed"]);
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn settings_click_saves_and_esc_dismisses() -> Outcome {
+    macos_only()
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -496,6 +587,10 @@ const CASES: &[Case] = &[
     ("led::light-done", led_light_done),
     ("led::light-error", led_light_error),
     ("settings::dark", settings_dark),
+    (
+        "settings::click_saves_and_esc_dismisses",
+        settings_click_saves_and_esc_dismisses,
+    ),
 ];
 
 fn main() {
