@@ -5,6 +5,7 @@ pub mod errors;
 pub mod events;
 pub mod fake;
 pub mod framing;
+pub mod link;
 pub mod path;
 pub mod spawn;
 pub mod stream;

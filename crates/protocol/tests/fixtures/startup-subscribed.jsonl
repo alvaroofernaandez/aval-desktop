@@ -1,0 +1,6 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe", "params": {"replay": true}}}
+{"send": {"id": "@sub", "result": {}}}
+{"send": {"event": "terminal.output", "terminal": "t1", "data": "YQ==", "seq": 10}}
+{"send": {"event": "terminal.output", "terminal": "t1", "data": "Yg==", "seq": 11}}
