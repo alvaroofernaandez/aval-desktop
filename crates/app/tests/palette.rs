@@ -86,7 +86,7 @@ mod cases {
         let mut o = open();
         keys(&mut o, "enter");
         keys(&mut o, "down enter");
-        assert_eq!(*o.3.borrow(), ["agent.next_waiting", "app.palette"]);
+        assert_eq!(*o.3.borrow(), ["agent.next_waiting", "decisions.next"]);
     }
 
     /// `j` and `k` move the selection while nothing is typed; typed, they are letters.

@@ -1,0 +1,29 @@
+{
+  "title": "App life",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · app life", "title": "Quitting never loses running work by surprise", "lede": "The app asks before quitting or closing something that is working, and lets you reopen what you closed."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Today a stray shortcut can cut work", "items": [
+      {"title": "Quit with agents running", "text": "No warning that work is in progress.", "tone": "warn"},
+      {"title": "Closed the wrong pane", "text": "No way back to it.", "tone": "warn"},
+      {"title": "Folder moved", "text": "A tab points to a path that is gone.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Three small decisions, all testable", "items": [
+      {"title": "Count what runs", "text": "Agents, helpers and commands from core."},
+      {"title": "Nothing running", "text": "Quit at once, no dialog.", "tone": "good"},
+      {"title": "Something running", "text": "Ask, with Cancel focused."},
+      {"title": "Closed a pane", "text": "Keep command and folder to reopen it."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Pure logic in core first", "Testable with fixtures", "Views first"],
+      ["Body says work keeps running", "The MVP never stops core", "Board wording, pending owner"],
+      ["No own modal host", "Another branch builds it", "A second host"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Three chained PRs", "items": [
+      {"title": "Quit guard", "text": "Summary and dialog requests.", "tone": "good"},
+      {"title": "Reopen and missing folder", "text": "Stack and resolution."},
+      {"title": "Update machine", "text": "Feed, cache, checksum."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing quit-summary test", "lede": "Views wait for the dialog host; unverified until that merges."}
+  ]
+}

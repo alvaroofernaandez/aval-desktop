@@ -10,8 +10,8 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, Entity, Focusable, FontWeight, Hsla, IntoElement, KeyDownEvent, MouseButton,
-    Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
+    Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement, KeyDownEvent,
+    MouseButton, Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
 };
 
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
@@ -19,11 +19,20 @@ use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 use super::link::Workspace;
 use super::panes;
 use super::sidebar::{Pick, SidebarModel, SidebarView};
-use super::titlebar::{self, TitleBarModel, TitleBarView, Tone};
+use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
+use aval_desktop_core::decisions::{Decision, Queue};
+use aval_desktop_core::dialogs::Request;
+
+use crate::features::decisions::queue::{self, QueueEvent, QueueView};
+use crate::features::dialogs::host::Host;
+use crate::features::dialogs::view::{self as dialog, Content, DialogEvent, DialogView};
 use crate::features::keys::island::island;
 use crate::features::keys::palette::{PaletteEvent, PaletteView};
 use crate::features::keys::state::{Keys, Press};
+use crate::features::settings::dialog::{self as settings_dialog, SettingsDialog, SettingsEvent};
+use crate::features::settings::sections::Section;
+use crate::features::settings::store::{Store, config_path};
 use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
@@ -282,6 +291,14 @@ pub struct FrameView {
     /// The keymap, the leader island and what ran last (#8).
     keys: Keys,
     palette: Option<Entity<PaletteView>>,
+    /// The window's own focus: what a dialog returns to when nothing else opened it.
+    focus: Option<FocusHandle>,
+    /// The dialog over the scrim, if any (Settings today).
+    host: Host,
+    /// The agents blocked now, oldest first.
+    decisions: Queue,
+    /// The clock the decision ages read, in seconds.
+    now: u64,
 }
 
 impl FrameView {
@@ -299,7 +316,139 @@ impl FrameView {
             focus_pending: false,
             keys: Keys::default(),
             palette: None,
+            focus: None,
+            host: Host::default(),
+            decisions: Queue::default(),
+            now: 0,
         }
+    }
+
+    /// The window's focus handle, made on first use.
+    pub fn opener_focus(&mut self, cx: &mut Context<Self>) -> FocusHandle {
+        self.focus.get_or_insert_with(|| cx.focus_handle()).clone()
+    }
+
+    pub fn dialog_open(&self) -> bool {
+        self.host.is_open()
+    }
+
+    /// The agents blocked now; the pill counts them and ⌘J walks them.
+    pub fn set_decisions(&mut self, items: Vec<Decision>, now: u64, cx: &mut Context<Self>) {
+        self.now = now;
+        self.decisions.sync(items, now);
+        self.rebuild(cx);
+    }
+
+    /// Opens the decision queue over the scrim.
+    pub fn show_queue(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let binding = self.keys.keymap.chord_of("decisions.next");
+        let binding = binding
+            .map(|c| c.glyphs(self.keys.keymap.mac))
+            .unwrap_or_default();
+        let (items, now, theme) = (self.decisions.items().to_vec(), self.now, self.theme);
+        let queue = cx.new(|cx| QueueView::new(items, now, binding, theme, cx));
+        let focus = queue.read(cx).focus_handle(cx);
+        cx.subscribe_in(&queue, window, |this, _, ev: &QueueEvent, window, cx| {
+            this.host.close(window, cx);
+            if let QueueEvent::Pick(pane) = ev {
+                this.click(pane, cx);
+            }
+            cx.notify();
+        })
+        .detach();
+        let opener = window.focused(cx).unwrap_or_else(|| self.opener_focus(cx));
+        self.host.open(
+            queue.into(),
+            (queue::WIDTH, None),
+            &focus,
+            opener,
+            window,
+            cx,
+        );
+    }
+
+    /// ⌘J: focuses the pane of the decision after the focused pane's own, the oldest when it has none.
+    fn next_decision(&mut self, cx: &mut Context<Self>) {
+        let focused = self
+            .model
+            .columns
+            .iter()
+            .flat_map(|c| &c.panes)
+            .find(|p| p.focused)
+            .map(|p| p.id.clone());
+        let next = self
+            .decisions
+            .next(focused.as_deref())
+            .map(|d| d.pane.clone());
+        if let Some(pane) = next {
+            self.click(&pane, cx);
+        }
+    }
+
+    /// Hosts a dialog request over the scrim. Its own focus trap keeps the
+    /// keys; Esc closes it. Running a button is not wired yet (no opener runs one).
+    pub fn show_dialog(
+        &mut self,
+        request: Request,
+        content: Content,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let theme = self.theme;
+        let dialog = cx.new(|cx| DialogView::new(request, content, theme, cx));
+        let focus = dialog.read(cx).focus_handle(cx);
+        cx.subscribe_in(&dialog, window, |this, _, ev: &DialogEvent, window, cx| {
+            match ev {
+                DialogEvent::Closed(_) => this.host.close(window, cx),
+                DialogEvent::Activate(id) => {
+                    tracing::info!("dialog button {id} has no handler yet")
+                }
+            }
+            cx.notify();
+        })
+        .detach();
+        let opener = window.focused(cx).unwrap_or_else(|| self.opener_focus(cx));
+        self.host.open(
+            dialog.into(),
+            (dialog::WIDTH, None),
+            &focus,
+            opener,
+            window,
+            cx,
+        );
+    }
+
+    /// Opens Settings over the scrim; Esc or its close button gives the focus back.
+    fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = config_path(|k| std::env::var(k).ok()) else {
+            tracing::warn!("no HOME: settings cannot open");
+            return;
+        };
+        let store = match Store::open(&path) {
+            Ok(store) => store,
+            Err(err) => {
+                tracing::warn!("{} not read: {err}", path.display());
+                return;
+            }
+        };
+        let dialog = cx.new(|cx| SettingsDialog::new(Section::Appearance, store, cx));
+        let focus = dialog.read(cx).focus_handle(cx);
+        cx.subscribe_in(
+            &dialog,
+            window,
+            |this, _, ev: &SettingsEvent, window, cx| {
+                match ev {
+                    SettingsEvent::Changed(settings) => this.theme = settings.appearance.theme,
+                    SettingsEvent::Dismissed => this.host.close(window, cx),
+                }
+                cx.notify();
+            },
+        )
+        .detach();
+        let opener = window.focused(cx).unwrap_or_else(|| self.opener_focus(cx));
+        let size = (settings_dialog::WIDTH, Some(settings_dialog::HEIGHT));
+        self.host
+            .open(dialog.into(), size, &focus, opener, window, cx);
     }
 
     /// Binds keys by `keys` (the window passes the user's keymap file).
@@ -317,7 +466,7 @@ impl FrameView {
 
     /// Every key reaches here before the terminal; what is not a binding goes on.
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.palette.is_some() {
+        if self.palette.is_some() || self.host.is_open() {
             return;
         }
         match self.keys.on_key(&ev.keystroke, &self.keys_context()) {
@@ -339,6 +488,8 @@ impl FrameView {
         match id {
             "leader.open" => self.keys.leader.open(),
             "app.palette" => self.open_palette(window, cx),
+            "decisions.next" => self.next_decision(cx),
+            "app.settings" => self.open_settings(window, cx),
             "app.quit" => cx.quit(),
             _ => match terminal_bytes(id) {
                 Some(bytes) => self.send_to_focused(bytes, cx),
@@ -465,7 +616,8 @@ impl FrameView {
         self.show(model, cx);
     }
 
-    fn show(&mut self, model: FrameModel, cx: &mut Context<Self>) {
+    fn show(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
+        model.titlebar.decisions = self.decisions.items().len() as u32;
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
                 v.model = model.titlebar.clone();
@@ -486,6 +638,7 @@ impl FrameView {
 
 impl Render for FrameView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let focus = self.opener_focus(cx);
         let c = palette(self.theme, window.appearance()).colors;
         if self.appearance.is_none() && self.theme == Theme::System {
             // Every view reads the palette in `render`; a refresh redraws them all.
@@ -503,15 +656,23 @@ impl Render for FrameView {
             }
         }
         let (model, theme) = (&self.model, self.theme);
-        let titlebar = self
-            .titlebar
-            .get_or_insert_with(|| {
-                cx.new(|_| TitleBarView {
+        let titlebar = match &self.titlebar {
+            Some(titlebar) => titlebar.clone(),
+            None => {
+                let titlebar = cx.new(|_| TitleBarView {
                     model: model.titlebar.clone(),
                     theme,
-                })
-            })
-            .clone();
+                });
+                cx.subscribe_in(
+                    &titlebar,
+                    window,
+                    |this, _, _: &TitleBarEvent, window, cx| this.show_queue(window, cx),
+                )
+                .detach();
+                self.titlebar = Some(titlebar.clone());
+                titlebar
+            }
+        };
         let sidebar = match &self.sidebar {
             Some(sidebar) => sidebar.clone(),
             None => {
@@ -543,6 +704,7 @@ impl Render for FrameView {
         div()
             .relative()
             .size_full()
+            .track_focus(&focus)
             .capture_key_down(
                 cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key(ev, window, cx)),
             )
@@ -579,6 +741,7 @@ impl Render for FrameView {
                     ),
             )
             .children(island)
+            .children(self.host.overlay(scrim))
             .children(self.palette.clone())
     }
 }

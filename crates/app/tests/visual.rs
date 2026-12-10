@@ -3,6 +3,8 @@
 
 mod support {
     #[cfg(target_os = "macos")]
+    pub mod dialogs;
+    #[cfg(target_os = "macos")]
     pub mod frame;
     pub mod scenes;
     pub mod sidebar;
@@ -21,8 +23,8 @@ use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
 use aval_desktop::theme::led::{LedSize, LedState};
 use image::{Rgba, RgbaImage};
 use support::visual::{
-    MAX_DIFF_RATIO, Outcome, SIDEBAR_DIFF_RATIO, WORDMARK_DIFF_RATIO, assert_matches_board,
-    assert_matches_board_within, check, compare,
+    MAX_DIFF_RATIO, Outcome, Region, SIDEBAR_DIFF_RATIO, WORDMARK_DIFF_RATIO, assert_matches_board,
+    assert_matches_board_in, assert_matches_board_within, check, compare, compare_masked,
 };
 
 /// Calibrated on the Palette board (2026-12-10): the compared parts differ on 2.61% and 3.50%,
@@ -86,6 +88,28 @@ fn ratio_limit_is_1_5_percent() -> Outcome {
     let white = with_differing(0);
     assert!(compare(&white, &with_differing(150)).unwrap().passes());
     assert!(!compare(&white, &with_differing(151)).unwrap().passes());
+    Outcome::Pass
+}
+
+fn mask_ignores_its_rectangles() -> Outcome {
+    let reference = blocks(200, 100, &[]);
+    let drawn = blocks(200, 100, &[(20, 20, 10, 10), (150, 60, 10, 10)]);
+    let masks = [(18, 18, 14, 14), (148, 58, 14, 14)];
+    let diff = compare_masked(&reference, &drawn, &masks).unwrap();
+    assert_eq!(diff.differing, 0, "the blocks are inside the masks");
+    assert_eq!(
+        diff.total,
+        20_000 - 2 * 14 * 14,
+        "masked pixels leave the total"
+    );
+    // A difference outside every mask still counts.
+    let outside = blocks(200, 100, &[(20, 20, 10, 10), (100, 0, 10, 10)]);
+    assert_eq!(
+        compare_masked(&reference, &outside, &masks)
+            .unwrap()
+            .differing,
+        100
+    );
     Outcome::Pass
 }
 
@@ -193,11 +217,13 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 /// A GPUI view drawn with the real Metal renderer, captured off-screen.
 #[cfg(target_os = "macos")]
 mod capture {
+    use super::support::dialogs::{anatomy, anatomy_request};
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
     use aval_desktop::features::keys::island::island_of;
     use aval_desktop::features::keys::palette::PaletteView;
     use aval_desktop::features::keys::state::Keys;
+    use aval_desktop::features::dialogs::view::DialogView;
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
     use aval_desktop::features::settings::store::Store;
@@ -431,6 +457,20 @@ mod capture {
         }
     }
 
+    /// The Modals board's anatomy dialog, destructive, on its own.
+    pub struct DialogScene(pub Option<Entity<DialogView>>);
+
+    impl Render for DialogScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (request, content) = (anatomy_request(), anatomy());
+            self.0
+                .get_or_insert_with(|| {
+                    cx.new(|cx| DialogView::new(request, content, Theme::Dark, cx))
+                })
+                .clone()
+        }
+    }
+
     pub struct BrandView(pub Brand, pub bool);
 
     impl Render for BrandView {
@@ -501,6 +541,63 @@ fn brand_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn brand_light() -> Outcome {
+    macos_only()
+}
+
+/// The Modals board's anatomy dialog, 520x330 at (74, 505) of the dark sheet.
+#[cfg(target_os = "macos")]
+fn dialogs_destructive_dark() -> Outcome {
+    let dialog = capture::shoot_view(520, 330, capture::DialogScene(None));
+    let mut actual = image::RgbaImage::new(1440, 2178);
+    image::imageops::replace(&mut actual, &dialog, 74, 505);
+    // The board draws ten numbered badges (18 px circles, centred on the
+    // dialog's corners and rows) over this dialog; they are masked. The rest
+    // is compared at the standard limit.
+    // Calibrated on 2026-12-10: with the badges masked 8.29% still differs,
+    // all of it text: Metal sets each line 1-2 px above Chrome (the title 2 px)
+    // and the shifted glyph edges count. A wrong size or colour differs on far
+    // more, and no crop holds 1.5% (the buttons row alone: 22.5%).
+    const DIALOG_DIFF_RATIO: f64 = 0.09;
+    const BADGES: [(i32, i32); 10] = [
+        (86, 518),
+        (386, 530),
+        (332, 551),
+        (564, 518),
+        (66, 584),
+        (65, 655),
+        (65, 730),
+        (126, 809),
+        (384, 801),
+        (499, 801),
+    ];
+    const BADGE: i32 = 18;
+    const PAD: i32 = 2;
+    let masks: Vec<_> = BADGES
+        .iter()
+        .filter_map(|&(x, y)| {
+            // Board to crop coordinates, clipped to the 520x330 crop.
+            let (x0, y0) = ((x - PAD - 74).max(0), (y - PAD - 505).max(0));
+            let (x1, y1) = (
+                (x + BADGE + PAD - 74).min(520),
+                (y + BADGE + PAD - 505).min(330),
+            );
+            (x1 > x0 && y1 > y0).then(|| (x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32))
+        })
+        .collect();
+    assert_matches_board_in(
+        "Modals",
+        "dark",
+        &actual,
+        Region {
+            crop: Some((74, 505, 520, 330)),
+            masks: &masks,
+        },
+        DIALOG_DIFF_RATIO,
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn dialogs_destructive_dark() -> Outcome {
     macos_only()
 }
 
@@ -1229,6 +1326,10 @@ const CASES: &[Case] = &[
         "compare::ratio_limit_is_1_5_percent",
         ratio_limit_is_1_5_percent,
     ),
+    (
+        "compare::mask_ignores_its_rectangles",
+        mask_ignores_its_rectangles,
+    ),
     ("compare::channel_tolerance_is_24", channel_tolerance_is_24),
     ("compare::size_mismatch_fails", size_mismatch_fails),
     (
@@ -1292,6 +1393,7 @@ const CASES: &[Case] = &[
     ("palette::mistakes_fail", palette_mistakes_fail),
     ("leader::mistakes_fail", leader_mistakes_fail),
     ("settings::dark", settings_dark),
+    ("dialogs::destructive_dark", dialogs_destructive_dark),
     (
         "settings::click_saves_and_esc_dismisses",
         settings_click_saves_and_esc_dismisses,

@@ -471,7 +471,16 @@ fn enter_runs_the_selected_enabled_action_only() {
 }
 
 #[test]
-fn settings_waits_for_its_host() {
+fn settings_opens_in_the_window() {
     let rows = entries(&Keymap::load("", true), &NO_AGENT);
-    assert!(!row(&rows, "app.settings").enabled);
+    assert!(row(&rows, "app.settings").enabled);
+}
+
+#[test]
+fn command_j_jumps_to_the_next_decision() {
+    let action = aval_desktop_core::keys::action("decisions.next");
+    assert_eq!(action.and_then(|a| a.chord), Some("cmd-j"));
+    let keymap = Keymap::load("", true);
+    assert_eq!(keymap.action_for(&chord("cmd-j")), Some("decisions.next"));
+    assert!(row(&entries(&keymap, &NO_AGENT), "decisions.next").enabled);
 }

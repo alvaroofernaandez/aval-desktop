@@ -282,6 +282,10 @@ pub struct State {
     /// Split ratios per tab id, each between 0 and 1.
     pub splits: BTreeMap<String, Vec<f64>>,
     pub last_space: Option<String>,
+    /// The update version the user chose to skip.
+    pub skipped_version: Option<String>,
+    /// Unix seconds of the last update check.
+    pub last_check: Option<u64>,
 }
 
 /// Wider or taller than any display: a corrupt value.
