@@ -3,7 +3,7 @@
 
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::{
-    AppLanguage, Colors, Formats, Layout, ReduceMotion, Settings, Theme,
+    AppLanguage, Colors, FontSize, Formats, Layout, ReduceMotion, Settings, Theme, WaterInterval,
 };
 
 use crate::assets::Icon;
@@ -97,112 +97,152 @@ pub struct Row {
     pub title: String,
     pub hint: String,
     pub control: Control,
+    /// The settings each choice makes, in the control's order: one per option, the
+    /// toggled settings for a switch, smaller then larger for the stepper.
+    pub picks: Vec<Settings>,
 }
 
-fn row(title: String, hint: String, control: Control) -> Row {
+fn row(title: String, hint: String, (control, picks): (Control, Vec<Settings>)) -> Row {
     Row {
         title,
         hint,
         control,
+        picks,
     }
 }
 
-fn segmented<const N: usize>(options: [String; N], selected: usize) -> Control {
-    Control::Segmented {
-        options: options.into(),
-        selected,
-    }
+fn with(s: &Settings, change: impl FnOnce(&mut Settings)) -> Settings {
+    let mut next = s.clone();
+    change(&mut next);
+    next
 }
 
-fn switch(on: bool) -> Control {
-    Control::Switch { on, enabled: true }
+/// Options that each set one value; the pressed one is the value `s` has.
+fn choice<T: Copy + PartialEq, const N: usize>(
+    s: &Settings,
+    labels: [String; N],
+    values: [T; N],
+    current: T,
+    set: fn(&mut Settings, T),
+) -> (Vec<String>, usize, Vec<Settings>) {
+    let selected = values.iter().position(|v| *v == current).unwrap_or(0);
+    let picks = values.iter().map(|&v| with(s, |n| set(n, v))).collect();
+    (labels.into(), selected, picks)
+}
+
+fn segmented<T: Copy + PartialEq, const N: usize>(
+    s: &Settings,
+    labels: [String; N],
+    values: [T; N],
+    current: T,
+    set: fn(&mut Settings, T),
+) -> (Control, Vec<Settings>) {
+    let (options, selected, picks) = choice(s, labels, values, current, set);
+    (Control::Segmented { options, selected }, picks)
+}
+
+fn switch(s: &Settings, on: bool, set: fn(&mut Settings, bool)) -> (Control, Vec<Settings>) {
+    (
+        Control::Switch { on, enabled: true },
+        vec![with(s, |n| set(n, !on))],
+    )
 }
 
 /// The rows of `section` showing `s`; Teclado and Conexión have none yet.
 pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
     match section {
-        Section::Appearance => vec![
-            row(
-                t("settings.appearance.layout.title"),
-                t("settings.appearance.layout.hint"),
-                segmented(
-                    [
-                        t("settings.appearance.layout.full"),
-                        t("settings.appearance.layout.narrow"),
-                        t("settings.appearance.layout.focus"),
-                    ],
-                    match s.appearance.layout {
-                        Layout::Full => 0,
-                        Layout::Narrow => 1,
-                        Layout::Focus => 2,
-                    },
-                ),
-            ),
-            row(
-                t("settings.appearance.theme.title"),
-                t("settings.appearance.theme.hint"),
-                segmented(
-                    [
-                        t("settings.appearance.theme.dark"),
-                        t("settings.appearance.theme.light"),
-                        t("settings.appearance.theme.system"),
-                    ],
-                    match s.appearance.theme {
-                        Theme::Dark => 0,
-                        Theme::Light => 1,
-                        Theme::System => 2,
-                    },
-                ),
-            ),
-            row(
-                t("settings.appearance.colors.title"),
-                t("settings.appearance.colors.hint"),
-                Control::Cards {
-                    options: vec![
-                        t("settings.appearance.colors.ink"),
-                        t("settings.appearance.colors.kanagawa"),
-                    ],
-                    selected: match s.appearance.colors {
-                        Colors::Ink => 0,
-                        Colors::Kanagawa => 1,
-                    },
-                },
-            ),
-            row(
-                t("settings.appearance.font_size.title"),
-                t("settings.appearance.font_size.hint"),
-                Control::Stepper {
-                    value: t_with(
-                        "settings.appearance.font_size.value",
-                        &[("px", &s.terminal.font_size.get().to_string())],
+        Section::Appearance => {
+            let px = s.terminal.font_size.get();
+            let size = |to: u8| {
+                with(s, |n| {
+                    n.terminal.font_size = FontSize::new(to).unwrap_or(n.terminal.font_size)
+                })
+            };
+            let (options, selected, colour_picks) = choice(
+                s,
+                [
+                    t("settings.appearance.colors.ink"),
+                    t("settings.appearance.colors.kanagawa"),
+                ],
+                [Colors::Ink, Colors::Kanagawa],
+                s.appearance.colors,
+                |n, v| n.appearance.colors = v,
+            );
+            vec![
+                row(
+                    t("settings.appearance.layout.title"),
+                    t("settings.appearance.layout.hint"),
+                    segmented(
+                        s,
+                        [
+                            t("settings.appearance.layout.full"),
+                            t("settings.appearance.layout.narrow"),
+                            t("settings.appearance.layout.focus"),
+                        ],
+                        [Layout::Full, Layout::Narrow, Layout::Focus],
+                        s.appearance.layout,
+                        |n, v| n.appearance.layout = v,
                     ),
-                },
-            ),
-        ],
+                ),
+                row(
+                    t("settings.appearance.theme.title"),
+                    t("settings.appearance.theme.hint"),
+                    segmented(
+                        s,
+                        [
+                            t("settings.appearance.theme.dark"),
+                            t("settings.appearance.theme.light"),
+                            t("settings.appearance.theme.system"),
+                        ],
+                        [Theme::Dark, Theme::Light, Theme::System],
+                        s.appearance.theme,
+                        |n, v| n.appearance.theme = v,
+                    ),
+                ),
+                row(
+                    t("settings.appearance.colors.title"),
+                    t("settings.appearance.colors.hint"),
+                    (Control::Cards { options, selected }, colour_picks),
+                ),
+                row(
+                    t("settings.appearance.font_size.title"),
+                    t("settings.appearance.font_size.hint"),
+                    (
+                        Control::Stepper {
+                            value: t_with(
+                                "settings.appearance.font_size.value",
+                                &[("px", &px.to_string())],
+                            ),
+                        },
+                        vec![size(px.saturating_sub(1)), size(px + 1)],
+                    ),
+                ),
+            ]
+        }
         Section::Language => vec![
             row(
                 t("settings.language.app.title"),
                 t("settings.language.app.hint"),
                 segmented(
+                    s,
                     [t("settings.language.app.en"), t("settings.language.app.es")],
-                    match s.language.app {
-                        AppLanguage::En => 0,
-                        AppLanguage::Es => 1,
-                    },
+                    [AppLanguage::En, AppLanguage::Es],
+                    s.language.app,
+                    |n, v| n.language.app = v,
                 ),
             ),
             row(
                 t("settings.language.formats.title"),
                 t("settings.language.formats.hint"),
                 segmented(
+                    s,
                     [
                         t("settings.language.formats.app"),
                         t("settings.language.formats.system"),
                     ],
-                    match s.language.formats {
-                        Formats::App => 0,
-                        Formats::System => 1,
-                    },
+                    [Formats::App, Formats::System],
+                    s.language.formats,
+                    |n, v| n.language.formats = v,
                 ),
             ),
         ],
@@ -211,89 +251,104 @@ pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
                 t("settings.motion.reduce.title"),
                 t("settings.motion.reduce.hint"),
                 segmented(
+                    s,
                     [
                         t("settings.motion.reduce.system"),
                         t("settings.motion.reduce.always"),
                         t("settings.motion.reduce.never"),
                     ],
-                    match s.motion.reduce {
-                        ReduceMotion::System => 0,
-                        ReduceMotion::Always => 1,
-                        ReduceMotion::Never => 2,
-                    },
+                    [
+                        ReduceMotion::System,
+                        ReduceMotion::Always,
+                        ReduceMotion::Never,
+                    ],
+                    s.motion.reduce,
+                    |n, v| n.motion.reduce = v,
                 ),
             ),
             row(
                 t("settings.motion.fades.title"),
                 t("settings.motion.fades.hint"),
-                switch(s.motion.fades),
+                switch(s, s.motion.fades, |n, v| n.motion.fades = v),
             ),
             row(
                 t("settings.motion.cursor_blink.title"),
                 t("settings.motion.cursor_blink.hint"),
-                switch(s.motion.cursor_blink),
+                switch(s, s.motion.cursor_blink, |n, v| n.motion.cursor_blink = v),
             ),
             row(
                 t("settings.motion.logo_animation.title"),
                 t("settings.motion.logo_animation.hint"),
-                switch(s.motion.logo_animation),
+                switch(s, s.motion.logo_animation, |n, v| {
+                    n.motion.logo_animation = v
+                }),
             ),
         ],
         Section::Notifications => vec![
             row(
                 t("settings.notifications.sounds.title"),
                 t("settings.notifications.sounds.hint"),
-                Control::Switch {
-                    on: false,
-                    enabled: false,
-                },
+                (
+                    Control::Switch {
+                        on: false,
+                        enabled: false,
+                    },
+                    Vec::new(),
+                ),
             ),
             row(
                 t("settings.notifications.toast_on_done.title"),
                 t("settings.notifications.toast_on_done.hint"),
-                switch(s.notifications.toast_on_done),
+                switch(s, s.notifications.toast_on_done, |n, v| {
+                    n.notifications.toast_on_done = v
+                }),
             ),
             row(
                 t("settings.notifications.unread_badge.title"),
                 t("settings.notifications.unread_badge.hint"),
-                switch(s.notifications.unread_badge),
+                switch(s, s.notifications.unread_badge, |n, v| {
+                    n.notifications.unread_badge = v
+                }),
             ),
         ],
-        Section::Water => vec![
-            row(
-                t("settings.water.enabled.title"),
-                t("settings.water.enabled.hint"),
-                switch(s.water.enabled),
-            ),
-            row(
-                t("settings.water.interval.title"),
-                t("settings.water.interval.hint"),
-                Control::Segmented {
-                    options: WATER_MINUTES
-                        .iter()
-                        .map(|m| {
+        Section::Water => {
+            let minutes = WATER_MINUTES.map(|m| WaterInterval::new(m).expect("a board interval"));
+            vec![
+                row(
+                    t("settings.water.enabled.title"),
+                    t("settings.water.enabled.hint"),
+                    switch(s, s.water.enabled, |n, v| n.water.enabled = v),
+                ),
+                row(
+                    t("settings.water.interval.title"),
+                    t("settings.water.interval.hint"),
+                    segmented(
+                        s,
+                        WATER_MINUTES.map(|m| {
                             t_with("settings.water.interval.value", &[("min", &m.to_string())])
-                        })
-                        .collect(),
-                    selected: WATER_MINUTES
-                        .iter()
-                        .position(|m| *m == s.water.interval_min.get())
-                        .unwrap_or(0),
-                },
-            ),
-            row(
-                t("settings.water.wait_for_agent.title"),
-                t("settings.water.wait_for_agent.hint"),
-                switch(s.water.wait_for_agent),
-            ),
-            row(
-                t("settings.water.preview.title"),
-                t("settings.water.preview.hint"),
-                Control::Button {
-                    label: t("settings.water.preview.button"),
-                },
-            ),
-        ],
+                        }),
+                        minutes,
+                        s.water.interval_min,
+                        |n, v| n.water.interval_min = v,
+                    ),
+                ),
+                row(
+                    t("settings.water.wait_for_agent.title"),
+                    t("settings.water.wait_for_agent.hint"),
+                    switch(s, s.water.wait_for_agent, |n, v| n.water.wait_for_agent = v),
+                ),
+                row(
+                    t("settings.water.preview.title"),
+                    t("settings.water.preview.hint"),
+                    (
+                        Control::Button {
+                            label: t("settings.water.preview.button"),
+                        },
+                        Vec::new(),
+                    ),
+                ),
+            ]
+        }
         Section::Keyboard | Section::Connection => Vec::new(),
     }
 }

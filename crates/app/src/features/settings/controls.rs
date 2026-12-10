@@ -1,17 +1,31 @@
 //! The Settings board's controls, drawn from tokens.
 
-use gpui::{Div, FontWeight, Role, SharedString, Stateful, Toggled, div, prelude::*, px};
+use std::rc::Rc;
+
+use gpui::{
+    App, ClickEvent, Div, FontWeight, Role, SharedString, Stateful, Toggled, Window, div,
+    prelude::*, px,
+};
 
 use crate::assets::Icon;
 use crate::theme::colors::{ANSI_DARK, Colors, DARK, LIGHT};
 
 pub const MONO: &str = "JetBrains Mono";
 
+/// Called with the index of the choice clicked, in the row's `picks` order.
+pub type Pick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
+fn on(pick: &Pick, i: usize) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let pick = pick.clone();
+    move |_, window, cx| pick(i, window, cx)
+}
+
 /// A row of buttons, one pressed: 28 px on `panel`, 22 px buttons.
 pub fn segmented(
     id: SharedString,
     options: &[String],
     selected: usize,
+    pick: &Pick,
     c: &Colors,
 ) -> Stateful<Div> {
     div()
@@ -42,12 +56,13 @@ pub fn segmented(
                 .text_size(px(12.))
                 .when(on, |b| b.bg(c.sel).text_color(c.fg))
                 .when(!on, |b| b.text_color(c.muted).hover(|s| s.bg(c.hover)))
+                .on_click(self::on(pick, i))
                 .child(option.clone())
         }))
 }
 
 /// 32×18 with a 12 px knob; `enabled: false` is drawn but takes no input.
-pub fn switch(id: SharedString, on: bool, c: &Colors) -> Stateful<Div> {
+pub fn switch(id: SharedString, on: bool, enabled: bool, pick: &Pick, c: &Colors) -> Stateful<Div> {
     div()
         .id(id.clone())
         .role(Role::Switch)
@@ -62,6 +77,7 @@ pub fn switch(id: SharedString, on: bool, c: &Colors) -> Stateful<Div> {
         .border_1()
         .when(on, |s| s.justify_end().border_color(c.fg).bg(c.fg))
         .when(!on, |s| s.justify_start().border_color(c.strong))
+        .when(enabled, |s| s.on_click(self::on(pick, 0)))
         .child(
             div()
                 .size(px(12.))
@@ -77,9 +93,10 @@ pub fn stepper(
     larger: String,
     minus: String,
     plus: String,
+    pick: &Pick,
     c: &Colors,
 ) -> Div {
-    let step = |id: &'static str, label: String, glyph: String| {
+    let step = |id: &'static str, label: String, glyph: String, i: usize| {
         div()
             .id(id)
             .role(Role::Button)
@@ -91,6 +108,7 @@ pub fn stepper(
             .justify_center()
             .text_size(px(14.))
             .text_color(c.muted)
+            .on_click(on(pick, i))
             .child(glyph)
     };
     div()
@@ -102,7 +120,7 @@ pub fn stepper(
         .border_1()
         .border_color(c.border)
         .bg(c.panel)
-        .child(step("smaller", smaller, minus))
+        .child(step("smaller", smaller, minus, 0))
         .child(
             div()
                 .w(px(40.))
@@ -112,7 +130,7 @@ pub fn stepper(
                 .text_size(px(12.))
                 .child(value.to_string()),
         )
-        .child(step("larger", larger, plus))
+        .child(step("larger", larger, plus, 1))
 }
 
 /// The swatches of the Tinta and Kanagawa cards, as the board draws them.
@@ -135,7 +153,13 @@ fn swatches(card: usize) -> Vec<gpui::Rgba> {
 }
 
 /// The Colores radio cards, 148×64, the checked one with an `fg` border and a check.
-pub fn cards(id: SharedString, options: &[String], selected: usize, c: &Colors) -> Stateful<Div> {
+pub fn cards(
+    id: SharedString,
+    options: &[String],
+    selected: usize,
+    pick: &Pick,
+    c: &Colors,
+) -> Stateful<Div> {
     div()
         .id(id.clone())
         .role(Role::RadioGroup)
@@ -162,6 +186,7 @@ pub fn cards(id: SharedString, options: &[String], selected: usize, c: &Colors) 
                 .border_color(if on { c.fg } else { c.border })
                 .bg(c.panel)
                 .text_color(if on { c.fg } else { c.muted })
+                .on_click(self::on(pick, i))
                 .child(
                     div()
                         .flex()
