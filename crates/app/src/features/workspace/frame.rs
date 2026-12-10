@@ -24,7 +24,7 @@ use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::app_life::dialogs as guard_dialogs;
 use crate::features::app_life::feed;
-use crate::features::app_life::guard::{Done, Guard, Pending};
+use crate::features::app_life::guard::{Done, Found, Guard, Pending};
 use aval_desktop_core::app_life::{
     self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
     reopen_plan, resolve_folder,
@@ -32,6 +32,7 @@ use aval_desktop_core::app_life::{
 use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
 use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
+use futures::future::Either;
 
 use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
@@ -50,6 +51,16 @@ use crate::theme::palette;
 
 /// What had the focus when a guard dialog opened (the view restores real focus).
 const OPENER: &str = "frame";
+
+/// What `probe_core` did with an ask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Probing {
+    /// No core is wired: the caller decides at once.
+    NotWired,
+    /// A probe is already running: this ask is dropped.
+    Busy,
+    Started,
+}
 
 /// The workspace core puts a terminal in when `run` names none; never drawn.
 const BG: &str = "bg";
@@ -364,23 +375,81 @@ impl FrameView {
         self
     }
 
-    /// True when the app may quit now; else the dialog asks first.
-    pub fn guard_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(running) = self.guard.running() else {
-            return true;
+    /// Asks core what runs without blocking the window: `then` runs with the
+    /// answer, or with `Found::Unknown` once the guard's time is out.
+    fn probe_core(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, Found, &mut Window, &mut Context<Self>) + 'static,
+    ) -> Probing {
+        let Some(probe) = &self.guard.probe else {
+            return Probing::NotWired;
         };
-        let summary = Summary::of(&running.ls, &running.agents);
-        match app_life::quit(&summary, false, OPENER) {
-            Quit::Now => true,
-            Quit::Ask(request) => {
-                self.guard.pending = Some(Pending::Quit);
-                self.show_dialog(request, guard_dialogs::quit(&summary), window, cx);
-                false
-            }
+        if self.guard.probing {
+            return Probing::Busy;
         }
+        self.guard.probing = true;
+        let task = probe(cx.background_executor());
+        let limit = self.guard.timeout;
+        cx.spawn_in(window, async move |this, cx| {
+            let timer = cx.background_executor().timer(limit);
+            let found = match futures::future::select(task, timer).await {
+                Either::Left((Some(running), _)) => Found::Known(running),
+                Either::Left((None, _)) => Found::Unreachable,
+                Either::Right(_) => Found::Unknown,
+            };
+            this.update_in(cx, |view, window, cx| {
+                view.guard.probing = false;
+                then(view, found, window, cx);
+            })
+            .ok();
+        })
+        .detach();
+        Probing::Started
     }
 
-    /// True when pane `pane` may close now; else the dialog asks first.
+    /// True when the app may quit now, because no core is wired. Otherwise it
+    /// asks core in the background and the answer decides: quit, or the
+    /// dialog. The window stays alive meanwhile.
+    pub fn guard_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let asked = self.probe_core(window, cx, |view, found, window, cx| {
+            if view.settle_quit(found, window, cx) {
+                cx.quit();
+            }
+        });
+        asked == Probing::NotWired
+    }
+
+    /// What `found` means for quitting: true to quit now, else the dialog is
+    /// open. A core that did not answer is unknown, never "nothing runs".
+    pub fn settle_quit(
+        &mut self,
+        found: Found,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let (request, content) = match found {
+            Found::Unreachable => return true,
+            Found::Unknown => (
+                app_life::ask_quit(false, OPENER),
+                guard_dialogs::quit_unknown(),
+            ),
+            Found::Known(running) => {
+                let summary = Summary::of(&running.ls, &running.agents);
+                match app_life::quit(&summary, false, OPENER) {
+                    Quit::Now => return true,
+                    Quit::Ask(request) => (request, guard_dialogs::quit(&summary)),
+                }
+            }
+        };
+        self.guard.pending = Some(Pending::Quit);
+        self.show_dialog(request, content, window, cx);
+        false
+    }
+
+    /// True when pane `pane` may close now, because nothing is to be asked.
+    /// Otherwise core is asked in the background and the answer decides.
     pub fn guard_close(&mut self, pane: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let terminal = self
             .model
@@ -389,8 +458,32 @@ impl FrameView {
             .flat_map(|c| &c.panes)
             .find(|p| p.id == pane)
             .map(|p| p.terminal.clone());
-        let (Some(terminal), Some(running)) = (terminal, self.guard.running()) else {
+        let Some(terminal) = terminal else {
             return true;
+        };
+        let asked = self.probe_core(window, cx, move |view, found, window, cx| {
+            view.settle_close(&terminal, found, window, cx);
+        });
+        asked == Probing::NotWired
+    }
+
+    /// What `found` means for closing the pane of `terminal`: true to close
+    /// now, else a dialog asks or the pane stays. A core that did not answer
+    /// keeps the pane: nothing is stopped on a guess.
+    pub fn settle_close(
+        &mut self,
+        terminal: &str,
+        found: Found,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let running = match found {
+            Found::Known(running) => running,
+            Found::Unreachable => return true,
+            Found::Unknown => {
+                tracing::warn!("core did not say if {terminal} works: the pane stays");
+                return false;
+            }
         };
         let state = running
             .agents
@@ -401,10 +494,10 @@ impl FrameView {
             Close::Now => true,
             Close::Ask(request) => {
                 let name = self
-                    .program_of(&terminal)
-                    .unwrap_or_else(|| terminal.clone());
+                    .program_of(terminal)
+                    .unwrap_or_else(|| terminal.to_string());
                 self.guard.pending = Some(Pending::ClosePane {
-                    terminals: vec![terminal],
+                    terminals: vec![terminal.to_string()],
                 });
                 self.show_dialog(request, guard_dialogs::close_pane(&name), window, cx);
                 false
@@ -486,30 +579,47 @@ impl FrameView {
         self.show_update_in_settings(cx);
     }
 
-    /// True when the app may restart now; else the dialog asks first. The
-    /// primary of the dialog restarts (`Done::Restart`).
+    /// True when the app may restart now, because no core is wired.
+    /// Otherwise core is asked in the background; the primary of the dialog
+    /// restarts (`Done::Restart`).
     pub fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(running) = self.guard.running() else {
-            return true;
-        };
-        let summary = Summary::of(&running.ls, &running.agents);
-        match app_life::quit(&summary, true, OPENER) {
-            Quit::Now => true,
-            Quit::Ask(request) => {
-                let version = match &self.update {
-                    Update::Ready(v) => v.clone(),
-                    _ => self.version.clone(),
-                };
-                self.guard.pending = Some(Pending::Restart);
-                self.show_dialog(
-                    request,
-                    guard_dialogs::restart(&summary, &version),
-                    window,
-                    cx,
-                );
-                false
+        let asked = self.probe_core(window, cx, |view, found, window, cx| {
+            if view.settle_restart(found, window, cx) {
+                cx.restart();
             }
-        }
+        });
+        asked == Probing::NotWired
+    }
+
+    /// What `found` means for restarting: true to restart now, else the
+    /// dialog is open.
+    pub fn settle_restart(
+        &mut self,
+        found: Found,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let version = match &self.update {
+            Update::Ready(v) => v.clone(),
+            _ => self.version.clone(),
+        };
+        let (request, content) = match found {
+            Found::Unreachable => return true,
+            Found::Unknown => (
+                app_life::ask_quit(true, OPENER),
+                guard_dialogs::restart_unknown(&version),
+            ),
+            Found::Known(running) => {
+                let summary = Summary::of(&running.ls, &running.agents);
+                match app_life::quit(&summary, true, OPENER) {
+                    Quit::Now => return true,
+                    Quit::Ask(request) => (request, guard_dialogs::restart(&summary, &version)),
+                }
+            }
+        };
+        self.guard.pending = Some(Pending::Restart);
+        self.show_dialog(request, content, window, cx);
+        false
     }
 
     /// A button of Ajustes > App.
