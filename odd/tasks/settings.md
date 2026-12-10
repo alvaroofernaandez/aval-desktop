@@ -36,10 +36,14 @@ waits for #9 and #34 and gets its own plan.
    the original table, so unknown keys survive. Enums are the documented
    lowercase strings; `water.interval_min` accepts 30, 45, 60, 90 only.
    `terminal.font_size` accepts 9 to 24 (hypothesis, settled at review).
-4. **Load and save.** `load(path) -> Loaded { settings, table, warning }`: a
-   missing file gives defaults and writes nothing; an invalid file gives
-   defaults plus a warning, and the loaded state refuses to save over it.
-   `save` writes a temp file in the same folder, then renames it.
+4. **Load and save.** `crates/core` has no I/O (`docs/build.md`, Layout), so
+   the decision is pure and the effects live in the app.
+   `Loaded::from_text(Option<&str>)` in core: a missing file gives defaults;
+   an invalid file gives defaults plus the error, and `Loaded::render`
+   returns `None` so nothing saves over it.
+   `crates/app/src/features/settings/store.rs`: reads the file, writes a temp
+   file in the same folder, then renames it. Nothing is written until a
+   setting changes.
 5. **i18n** (`i18n.rs`, `i18n/es.toml`). Flat dotted keys, embedded with
    `include_str!`. `t(key)` and `t_with(key, &[(name, value)])`; a missing key
    returns the key and logs a warning. `error_text(code)` maps

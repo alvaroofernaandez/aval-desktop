@@ -378,7 +378,7 @@ All versions checked 2026-12-08 on crates.io, unless a docs source is named.
 | `serde_json` | 1.0.157, in `Cargo.lock` (2026-12-10) | `tokens.json` and the protocol types. | Already in the lock through GPUI. The spike's socket client used it. |
 | `base64` | 0.23.1 (2026-12-10) | `[]byte` fields of the protocol (`data`, `tail`). | `STANDARD` engine through `base64::Engine`. |
 | `libc` | 0.2.191 (2026-12-10) | `setsid` in `pre_exec` when the client starts core detached. | Used by `protocol` only. |
-| `toml` | 1.2.3+spec-1.1.0 | Settings and keymap files. | `toml::from_str` and `toml::to_string_pretty` confirmed on docs.rs (Context7, `/websites/rs_toml_toml`). `from_str` needs the `parse` and `serde` features. |
+| `toml` | 1.2.3+spec-1.1.0 | Settings and keymap files. | Features `std`, `parse`, `serde`, `display` (default features off). `desktop.toml` is parsed into a `toml::Table`, read as `Settings` with `Deserialize`, and written back with `Table`'s `Display` after the typed values are laid over it. |
 | `tracing` | 0.1.44 | Logging macros. | |
 | `tracing-subscriber` | 0.3.23 | `fmt` layer and `EnvFilter`. | `EnvFilter::builder().with_env_var(..).try_from_env()` and `with_default_directive` confirmed on docs.rs (Context7, `/websites/rs_tracing-subscriber`). |
 | `image` | 0.25.10 | Reads and compares PNGs in the visual check. | A dev-dependency of `app`. |
