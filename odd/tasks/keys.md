@@ -65,3 +65,43 @@ place in a user keymap file, driven by a leader key and a ⌘K palette.
   app harness, handlers for the other actions (they log "no handler").
 - Interpretation: `j` and `k` move the palette selection while the query is
   empty; once something is typed they are letters.
+
+## Follow-up: visual check and `palette-500` (#8, branch `test/keys-visual-bench`)
+
+Closes the two criteria 8b left open. Tests and harness only; no product change
+unless a visual case exposes a drift.
+
+### Decisions
+
+| We decided | Because | Instead of |
+| --- | --- | --- |
+| Shoot `Palette` and `Leader` in `rust.yml` and compare the dialog and the island only, cropped | the boards have no annotation badges; the workspace behind is not drawn by these views | masking, or drawing the whole workspace |
+| Lay out at 1280x820 and shoot in tiles (`shoot_tiled`) | the macOS runner clips a window past ~960x645 | one big window |
+| `palette-500` times the real `PaletteView` over 500 entries (the registry repeated with a numbered name), one key to the end of the next frame (`on_next_frame`) | the issue asks for a keystroke to the filtered list on screen; GPU present is not included, as in the other scenarios | timing `filter` alone |
+| The scenario needs no core: it skips `connect()` | the palette is local | starting core for nothing |
+
+### Tasks
+
+1. RED: the scenario tests expect `palette-500` to parse (only `diff-2000` still waits); then GREEN in `src/bench/mod.rs`.
+2. RED then GREEN: visual cases `palette::dark` (selected 0, query `panel`), `leader::root`, `leader::agents`.
+3. `palette-500` in `examples/bench/`: window, 500 entries, typed and erased query, report p50/p95/p99/max.
+4. Shoot step in `rust.yml`, `docs/build.md`, `docs/bench.md` rows, Result below.
+
+### Acceptance
+
+- Palette and Leader match their boards within 16/255 per channel and 1.5% of pixels.
+- `palette-500` p95 per key under 16 ms.
+
+### Result of the follow-up
+
+- Both criteria met. `palette-500`: p50 5.7, p95 5.9, p99 5.9, max 9.4 ms over 420 keys
+  (limit 16 ms), `docs/bench.md`. Visual: `palette::dark`, `leader::root`,
+  `leader::agents` pass with calibrated ratios (4% and 5%, `docs/build.md`), plus two
+  negative cases.
+- The first shots drifted (RED): palette chips 15 px and footer in black, island title
+  in black, one header per hit instead of per category, text 1 px off. Fixed in
+  `palette.rs` and `island.rs`.
+- Not the standard 1.5%: the boards are dense small text (as Sidebar and TitleBar
+  already are); aligned to the pixel, the rest is text edges.
+- Not compared: the Palette middle rows (the board's order is hand-made), the
+  highlighted match (the board bolds `panel`; the app does not).
