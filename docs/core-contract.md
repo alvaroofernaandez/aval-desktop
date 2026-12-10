@@ -287,6 +287,7 @@ except where noted.
 | `focus` | `{focused}` | `{}` | `bad_request` | `internal/core/api/agents_unix.go:52-68`, `internal/core/api/agents.go:14-18` |
 | `ui.show` | `{id?, kind, payload}` | `{id, rev}` | `bad_request`, `not_found` | `internal/core/api/ui_unix.go:19-48`, `internal/core/api/ui.go:21-33` |
 | `ui.answer` | `{id, rev, answer}` | `{}` | `bad_request`, `not_found`, `stale` | `internal/core/api/ui_unix.go:50-73`, `internal/core/api/ui.go:35-40` |
+| `ui.ls` | none | `[{id, kind, rev, payload, answered}]`, in creation order; `ui.shown` is not replayed, so call it after `subscribe` | none | aval `docs/core-protocol.md` (G5, aval#412) |
 | `ui.wait` | `{id, rev, timeout_ms?}` | `{answer}` | `not_found`, `stale`, `timeout`, `internal` | `internal/core/api/ui_unix.go:75-110`, `internal/core/api/ui.go:42-53` |
 | `task.new` | `{cwd, name, base?}` | `TaskInfo` | `bad_request`, `not_found` | `internal/core/api/task_unix.go:25-35`, `internal/core/api/task.go:8-35` |
 | `task.ls` | `{cwd}` | `TaskInfo[]` | `bad_request` | `internal/core/api/task_unix.go:37-51` |
@@ -327,7 +328,7 @@ Notes on the table:
 - `ui.show`. An empty `kind` or an invalid `payload` gives `bad_request`. An
   unknown `id` gives `not_found`. A new panel gets the id `uN`. Showing a
   panel again bumps `rev` and clears its answer. Core publishes `ui.shown` to
-  every subscriber. There is no way to list panels (gap G5).
+  every subscriber. List them with `ui.ls` after `subscribe` (G5).
 - `ui.answer`. The answer must be valid JSON. A second answer to the same
   revision gives `bad_request`.
 - `review.send`. With no `terminal`, core takes the only agent of the tab,
@@ -521,7 +522,7 @@ Rules for the desktop:
 | G2 | Closed by aval#410 (`resize`, `run` size). Was: the pty size cannot be set. Core never sets it, and `Session.Resize` has no caller. observed: `stty size` printed `0 0`. | `internal/term/pty/pty_unix.go:20, 39-41`, `internal/term/pty/session.go:81`, `internal/core/model/model.go:38-48` | The terminal view: any full-screen program draws wrong. | [aval#410](https://github.com/alvaroofernaandez/aval/issues/410) |
 | G3 | Closed by aval#411 (`run` `restart`). Was: terminals do not restart after a core restart. Every `run` terminal has `no_restart`, so it is restored as `exited`. | `internal/core/model/store.go:194-211`, `internal/core/api/terminals_unix.go:167-185` | Recovery after a crash or an update of core. | [aval#411](https://github.com/alvaroofernaandez/aval/issues/411) |
 | G4 | `agent.state` `blocked` has no prompt text and no tool. Only `state=` is parsed from OSC 7501. | `internal/term/pty/osc.go:90-100`, `internal/core/api/events_unix.go:96-102` | The decision queue and the permission card. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
-| G5 | No `ui.ls`. Panels live in memory and there is no way to list them. | `internal/core/api/server_unix.go:227-254`, `internal/core/api/ui_unix.go:19-110` | Panels shown before the desktop connected, and after its reconnect. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
+| G5 | Closed in aval main: `ui.ls` lists the open panels (this client has `UiLs`). Panels still live in memory and are lost when core restarts. | `internal/core/api/server_unix.go:227-254`, `internal/core/api/ui_unix.go:19-110` | Panels shown before the desktop connected, and after its reconnect. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G6 | There is no terminal-exit event. The `state` op in `model.changed` carries `code` and `tail`, so it is enough, as long as the desktop reads it from a live subscription. A client that was offline reads `ls` instead. Close the gap only if a standalone event is wanted. | `internal/core/api/terminals_unix.go:303-317` | The exit state of a terminal. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G7 | No event when the diff changes. | `internal/core/api/queue.go:11-17` (no such event) | A live Review view. It polls `review.diff` until then. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G8 | No read methods for the hub: guard, secrets, backups, release, relay. | `internal/core/api/server_unix.go:227-254`, section 11 | The hub boards read text or files. | [aval#415](https://github.com/alvaroofernaandez/aval/issues/415) |
