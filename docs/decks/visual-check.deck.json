@@ -1,0 +1,45 @@
+{
+  "title": "Comparar la app con los tableros",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #34 test visual", "title": "Un test avisa cuando una pantalla se aparta de su tablero", "lede": "La app dibuja una vista, se fotografía y se compara píxel a píxel con el PNG del tablero de diseño.", "note": "Plan de #34: la herramienta que usarán todas las pantallas."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Una referencia es la foto del tablero", "lede": "node design/tools/shoot.mjs abre cada tablero en Chrome y guarda un PNG. Ese PNG es cómo debe verse la pantalla."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy nadie compara lo dibujado con el diseño", "items": [
+      {"title": "Se compara a ojo", "text": "Un margen de 8 px pasa sin que nadie lo vea.", "tone": "warn"},
+      {"title": "La captura estaba sin probar", "text": "El ADR 0003 decía que existía, pero nadie la había usado.", "tone": "warn"},
+      {"title": "Umbrales sin calibrar", "text": "16/255 por canal y 1,5 % de píxeles: escritos, no medidos.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Dibujar, fotografiar, comparar", "items": [
+      {"title": "Se abre la vista", "text": "En una ventana fuera de la pantalla, con el Metal real del Mac."},
+      {"title": "Se captura", "text": "capture_screenshot devuelve la imagen a escala 1, como el PNG."},
+      {"title": "Se compara", "text": "Un píxel difiere si un canal se aleja más de 16/255."},
+      {"title": "Se decide", "text": "Falla si difiere más del 1,5 % y escribe el diff.png.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que ya se probó", "title": "La captura funciona en el Mac", "items": [
+      {"title": "Ventana de 320x200", "text": "Dio una imagen de 320x200, blanco y #1a1a1a donde tocaba."},
+      {"title": "Hilo principal", "text": "Con el arnés normal de tests GPUI entra en pánico; hace falta harness = false."},
+      {"title": "Feature test-support", "text": "Hace falta también en gpui_platform, o no hay render_to_image."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Un comparador puro y un caso de captura en el Mac."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "El comparador no sabe de ventanas", "items": [
+      {"title": "Ejecutor", "text": "tests/visual.rs: un main propio que filtra por nombre."},
+      {"title": "Comparador", "text": "assert_matches_board(tablero, vista, imagen, recorte).", "tone": "good"},
+      {"title": "Captura", "text": "Solo en macOS; en Linux imprime que se salta."},
+      {"title": "Informe", "text": "target/visual/<Board>/<view>.diff.png y la imagen de la app."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["harness = false con main propio", "La plataforma Mac exige el hilo principal", "Funciones #[test]"],
+      ["El helper recibe la imagen", "Quien abre la ventana es la pantalla", "Abrirla dentro del helper"],
+      ["Tamaños distintos fallan", "Una ventana mal medida es un bug", "Redimensionar"],
+      ["Sin calibrar ni paso shoot.mjs en CI", "Aún no hay vista Workspace; lo hará la primera pantalla", "Una Workspace falsa"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Cinco pasos, un PR", "items": [
+      {"title": "Plan y deck", "text": "Este documento.", "tone": "good"},
+      {"title": "Comparador con tests", "text": "Primero: bloque movido 8 px falla, 1,5 % justo pasa."},
+      {"title": "Captura en el Mac", "text": "Bloques dibujados por GPUI contra la misma imagen en memoria."},
+      {"title": "Docs", "text": "docs/build.md con lo que se probó."},
+      {"title": "Resultado", "text": "fmt, clippy, tests y check-docs."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, el test del 1,5 %", "lede": "Compara dos imágenes en memoria y falla antes de que exista el comparador. Sin verificar: los dos umbrales y que la captura funcione en el runner de CI."}
+  ]
+}
