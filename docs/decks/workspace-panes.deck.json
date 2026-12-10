@@ -1,0 +1,62 @@
+{
+ "title": "Terminales en los paneles",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #4 PR 5",
+   "title": "Cada panel de la ventana muestra su terminal real",
+   "lede": "Hoy los paneles son cajas vacías; ahora escribes en ellos y el shell responde.",
+   "note": "Une la ventana con la vista de terminal ya hecha."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Dos piezas que aún no se tocan",
+   "items": [
+    {"title": "La ventana", "text": "Dibuja las cajas de los paneles, pero vacías.", "tone": "warn"},
+    {"title": "La vista de terminal", "text": "Funciona sola contra aval, pero ninguna caja la aloja.", "tone": "warn"},
+    {"title": "El foco", "text": "Hacer clic en un panel no cambia a cuál llegan las teclas.", "tone": "warn"}
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo funciona",
+   "title": "Del árbol a la caja",
+   "items": [
+    {"title": "Árbol", "text": "La pestaña activa lista sus paneles y el terminal de cada uno."},
+    {"title": "Plan", "text": "Compara lo abierto con lo que toca: abrir, conservar, cerrar.", "tone": "good"},
+    {"title": "Caja", "text": "Cada caja aloja la vista de su terminal.", "tone": "good"},
+    {"title": "Clic", "text": "El panel pulsado recibe el foco y el borde fuerte.", "tone": "good"}
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Qué se garantiza",
+   "title": "Lo que no cambia",
+   "items": [
+    {"title": "Las vistas se conservan", "text": "Un cambio del árbol no reabre terminales que siguen ahí."},
+    {"title": "Un fallo no rompe la ventana", "text": "Si un terminal no abre, su caja queda vacía y se anota."},
+    {"title": "Las escenas visuales siguen igual", "text": "Sin conexión a aval, las cajas se dibujan vacías."}
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Por qué se construye así",
+   "columns": ["Decidimos", "Porque", "En vez de"],
+   "rows": [
+    ["Un plan puro abrir/cerrar", "Se prueba sin ventana", "Probarlo con ventanas"],
+    ["La ventana guarda una vista por terminal", "Conserva pantalla y conexión", "Reabrir en cada cambio"],
+    ["El foco vive en la ventana y se reaplica", "El enlace no conoce el foco", "Pasarlo por el enlace"],
+    ["Elegir pestaña en la barra lateral queda fuera", "Las filas aún no tienen clic", "Mezclarlo aquí"]
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Primera prueba en rojo: el plan abre lo nuevo y cierra lo que sobra",
+   "lede": "Después: terminal en cada caja, foco con clic y prueba manual contra un aval aislado."
+  }
+ ]
+}
