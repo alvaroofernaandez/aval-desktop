@@ -208,3 +208,37 @@ or `main.rs`.
 Same as 4a. `no_literals.rs` must pass: no colour literal in the view.
 
 ## Result (4b)
+
+Done 2026-12-10 on `feat/terminal-view` (base `origin/main` `ef2d253`).
+
+Evidence (macOS):
+
+- `cargo fmt --all --check`: exit 0. `cargo clippy --workspace --all-targets
+  -- -D warnings`: exit 0.
+- `cargo test --workspace`: 180 libtest passed, plus the two custom harnesses
+  `visual` (19 passed, 14 skipped for missing board references) and
+  `terminal_view` (3 passed): 202 passed, 0 failed.
+- `cargo test -p aval-desktop --test visual`: 19 passed, 0 failed, 14 skipped.
+- `scripts/check-docs.sh`: exit 0. `no_literals.rs` passes.
+- RED first: `terminal_paint` (4 tests) and `terminal_view` (3) failed against
+  empty stubs, two of them on an index panic of the empty result rather than
+  an assertion; the rest on assertions.
+- Manual: an isolated core (temp XDG dirs), terminal `t2` running `zsh -f`,
+  `examples/terminal_view t2 --type "echo hi"` printed the shown rows
+  `% echo hi`, `hi`, `%`. The isolated core was stopped by pid.
+
+Deviations:
+
+- 698 changed lines in `crates` (about 264 tests, 60 example), over 400. One
+  unit, kept whole: paint data, view and wire seam need each other's tests.
+  Could be split as paint (task 1-2) and view (3-5) if review asks.
+- The GPUI test runs in its own `harness = false` binary (`terminal_view`),
+  as `visual` does, because the Mac platform needs the main thread.
+- `futures` moved from dev to normal dependencies (already in the workspace).
+- Dim named colours draw as their normal hue; the palette has one `dim` grey.
+- The exit line is painted in `ansi.dim` under the cursor row.
+
+Left: scroll (no wheel handling), resize to core (G1), `terminal.font_size`
+live wiring by the frame (`set_font_size` exists), the frame placing the view,
+`focus` per window (the frame's), the bench still on its spike copy (it drives
+a local pty with its own counters; moving it would change the bench numbers).
