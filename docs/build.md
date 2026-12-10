@@ -17,15 +17,15 @@ pinned in [docs/core-contract.md](core-contract.md).
 | Root | A virtual workspace: `Cargo.toml` with `[workspace]` and no `[package]`. |
 | `Cargo.lock` | Committed. |
 | Toolchain | `rust-toolchain.toml` pins `channel = "1.100.0"`, `profile = "minimal"`, `components = ["rustfmt", "clippy"]`. |
-| Edition and resolver | Edition 2024, `resolver = "3"`. unverified: the editions the pinned GPUI compiles with; spike #3 confirms. |
+| Edition and resolver | Edition 2024, `resolver = "3"`. `gpui-pre`, `gpui-pre-platform` and `gpui-kit` are edition 2024 ([ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md)). |
 | Platforms | macOS ships. Linux builds and tests in CI. Windows is not built until core has a Windows transport. |
 
 Toolchain source: `rust-toolchain.toml` on the `main` branch of
 `zed-industries/zed`, `channel = "1.100.0"`, read 2026-12-08. The GPUI README
-says to use the latest stable Rust. Spike #3 checks that the pinned GPUI
-revision builds on 1.100.0 and changes the pin only if it does not. The
-machine used to write this page has rustc 1.97.1, so `rustup` installs the pin
-on first use.
+says to use the latest stable Rust. Spike #3 built `gpui-pre` 0.3.16 on
+1.100.0; it does not build on 1.97.1 (unstable `drop_guard` and
+`trim_prefix_suffix`) ([ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md)). `rustup` installs the pin on first
+use.
 
 ### Packages
 
@@ -326,8 +326,12 @@ record the median run.
 Targets in the issues: the palette filters 500 actions in under 16 ms per
 keystroke (#8), and a window that is usable in under 1 s (#4, "usable" is the
 `launch` definition above). The other scenarios have no target. Spike #3
-records the first numbers. unverified: the GPUI calls that give the frame end
-and inject a key; spike #3 names them here.
+records the first numbers ([ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md)). Inject a key with
+`cx.update_window(handle.into(), |_, window, cx| window.dispatch_keystroke(..))`,
+never inside an update of the root view. The frame ends when the paint closure
+of a `canvas` element runs. On macOS the bench runs as a launched `.app` with
+`inactive_frame_interval: None`, and records whether the window was key: a
+window that is not key is capped at 30 fps.
 
 ## Visual check
 
@@ -355,11 +359,10 @@ and compares it with the board PNG.
 - **Why this one.** It runs in CI, needs no window server session, and gives
   a number a test can assert. A debug flag plus `screencapture` needs a live
   desktop and a window id, and is not repeatable in CI.
-- unverified: that `VisualTestAppContext` and `capture_screenshot` exist in the
-  GPUI revision spike #3 pins. They are in `zed-industries/zed` `main` under
-  the `test-support` feature. The published `gpui` 0.2.2 and `gpui-pre`
-  0.3.16 were not read. If the pinned revision lacks them, spike #3 reports it
-  and this section is amended before any screen issue starts.
+- `VisualTestAppContext` and `capture_screenshot` exist in `gpui-pre` 0.3.16,
+  gated by `cfg(all(target_os = "macos", any(test, feature = "test-support")))`
+  ([ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md)). unverified: the two thresholds; the spike had no
+  Workspace view, so the first screen issue calibrates them.
 
 ## Dependencies
 
@@ -370,7 +373,7 @@ All versions checked 2026-12-08 on crates.io, unless a docs source is named.
 | `gpui` | 0.2.2 on crates.io, last published 2025-10-22 | The UI framework (ADR 0011 in aval). | The crate is stale. `gpui-pre` 0.3.16 (2026-12-07) is the pre-release line that `gpui-kit` 0.13.0 uses. `#[gpui::test]` is documented on docs.rs (Context7, `/websites/rs_gpui`). |
 | `gpui-kit` | 0.13.0 (2026-12-07), Apache-2.0 | Components the Components board maps to. | Depends on `gpui-pre =0.3.16` (optional, default) and `gpui-fast ^0.1.22` (optional). Features include `test-support` and `inspector`. |
 | `gpui-component` | 0.13.0 (2026-12-07) | Pulled in by `gpui-kit`'s default `component` feature. | Same repository as `gpui-kit`. |
-| `alacritty_terminal` | 0.26.0 (2026-04-06), MSRV 1.85.0 | Terminal emulation, if spike #3 confirms it (ADR 0001). | gentle-shell-gpui ships it. |
+| `alacritty_terminal` | 0.26.0 (2026-04-06), MSRV 1.85.0, Apache-2.0 | Terminal emulation, confirmed by spike #3 (ADR 0003). | gentle-shell-gpui ships it. |
 | `serde` | 1.0.229 | Settings and state types. | |
 | `toml` | 1.2.3+spec-1.1.0 | Settings and keymap files. | `toml::from_str` and `toml::to_string_pretty` confirmed on docs.rs (Context7, `/websites/rs_toml_toml`). `from_str` needs the `parse` and `serde` features. |
 | `tracing` | 0.1.44 | Logging macros. | |
@@ -382,11 +385,13 @@ unverified: `serde_json` for `tokens.json` and the protocol types. It is used
 by gentle-shell-gpui (ADR 0001) and is not checked here. The first code commit
 checks it and adds a row.
 
-### The GPUI pin is open
+### The GPUI pin
 
-Spike #3 pins GPUI and gpui-kit. Today the choice is between `gpui-pre`
-`=0.3.16` through `gpui-kit` 0.13.0, and gentle-shell-gpui's `gpui-pre =0.3.11`
-with `gpui-kit` 0.9.0 (ADR 0001). The spike records in this section:
+Settled by [ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md): `gpui-pre =0.3.16` and `gpui-pre-platform
+=0.3.16` (features `font-kit`, `runtime_shaders`), Rust 1.100.0, and
+`alacritty_terminal =0.26.0` (Apache-2.0). `gpui-kit` 0.13.0 depends on the
+same `gpui-pre`, and #30 builds it first. Linux packages and the visual
+thresholds stay open. The spike recorded:
 
 1. The exact versions of `gpui`, `gpui-kit` and `gpui-component` (or the git
    revision), and the lock file that holds them.
