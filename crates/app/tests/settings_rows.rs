@@ -87,7 +87,9 @@ fn app_row(row: &Row) -> String {
         Control::Switch { on, .. } => (if *on { "on" } else { "off" }).to_string(),
         Control::Stepper { value } => value.clone(),
         Control::Button { label } | Control::OpenFile { label } => format!("<{label}>"),
-        Control::Status | Control::Address => String::new(),
+        Control::Status | Control::Address | Control::Actions(_) | Control::Percent(_) => {
+            String::new()
+        }
         Control::Field { value } => format!("_{value}_"),
     };
     format!("{} | {} | {control}", row.title, row.hint)

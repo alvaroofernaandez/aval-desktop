@@ -5,6 +5,7 @@ use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::{
     AppLanguage, Colors, FontSize, Formats, Layout, ReduceMotion, Settings, Theme, WaterInterval,
 };
+use aval_desktop_core::update::{Failure, Update};
 
 use aval_desktop_protocol::link::LinkState;
 
@@ -19,11 +20,13 @@ pub enum Section {
     Notifications,
     Water,
     Connection,
+    /// Ajustes > App: the version and the update (#37).
+    App,
 }
 
 impl Section {
     /// In nav order.
-    pub const ALL: [Section; 7] = [
+    pub const ALL: [Section; 8] = [
         Section::Appearance,
         Section::Keyboard,
         Section::Language,
@@ -31,6 +34,7 @@ impl Section {
         Section::Notifications,
         Section::Water,
         Section::Connection,
+        Section::App,
     ];
 
     pub fn title(self) -> String {
@@ -42,6 +46,7 @@ impl Section {
             Section::Notifications => t("settings.notifications.title"),
             Section::Water => t("settings.water.title"),
             Section::Connection => t("settings.connection.title"),
+            Section::App => t("settings.app.title"),
         }
     }
 
@@ -52,7 +57,7 @@ impl Section {
             Section::Motion => Some(t("settings.motion.hint")),
             Section::Notifications => Some(t("settings.notifications.hint")),
             Section::Water => Some(t("settings.water.hint")),
-            Section::Keyboard | Section::Connection => None,
+            Section::Keyboard | Section::Connection | Section::App => None,
         }
     }
 
@@ -65,6 +70,7 @@ impl Section {
             Section::Notifications => Icon::Bell,
             Section::Water => Icon::GlassWater,
             Section::Connection => Icon::Plug,
+            Section::App => Icon::CircleArrowUp,
         }
     }
 }
@@ -104,6 +110,97 @@ pub enum Control {
     Field {
         value: String,
     },
+    /// Ajustes > App: buttons, each doing one update step.
+    Actions(Vec<(UpdateAction, String)>),
+    /// Ajustes > App: how far the download is, read-only.
+    Percent(u8),
+}
+
+/// What a button of Ajustes > App asks the app to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateAction {
+    /// Look for a version again.
+    Check,
+    /// Download, check and install the one offered.
+    Start,
+    /// Stop offering the one offered.
+    Skip,
+    /// Restart on the installed version.
+    Restart,
+}
+
+/// The rows of Ajustes > App for the running `version`, the state of the update
+/// and the version the user skipped.
+pub fn app_rows(version: &str, update: &Update, skipped: Option<&str>) -> Vec<Row> {
+    let action = |a: UpdateAction, key: &str| (a, t(key));
+    let check = || action(UpdateAction::Check, "settings.app.action.check");
+    let retry = || action(UpdateAction::Check, "update.fail.retry");
+    let with_version = |key: &str, v: &str| t_with(key, &[("version", v)]);
+    let (title, hint, control) = match update {
+        Update::Idle => match skipped {
+            Some(v) => (
+                with_version("settings.app.skipped", v),
+                t("settings.app.skipped.hint"),
+                Control::Actions(vec![check()]),
+            ),
+            None => (
+                t("settings.app.latest"),
+                with_version("settings.app.version", version),
+                Control::Actions(vec![check()]),
+            ),
+        },
+        Update::Available(v) => (
+            with_version("settings.app.available", v),
+            t("settings.app.available.hint"),
+            Control::Actions(vec![
+                action(UpdateAction::Start, "settings.app.action.now"),
+                action(UpdateAction::Skip, "settings.app.action.skip"),
+            ]),
+        ),
+        Update::Downloading {
+            version: v,
+            percent,
+        } => (
+            with_version("settings.app.downloading", v),
+            t_with("settings.app.downloading.hint", &[("current", version)]),
+            Control::Percent(*percent),
+        ),
+        Update::Ready(v) => (
+            with_version("settings.app.ready", v),
+            t("settings.app.ready.hint"),
+            Control::Actions(vec![action(
+                UpdateAction::Restart,
+                "settings.app.action.restart",
+            )]),
+        ),
+        Update::Failed(why) => failure(why, retry()),
+    };
+    vec![row(title, hint, (control, Vec::new()))]
+}
+
+/// The card of a failed check or update: what happened, why, and the way out.
+fn failure(why: &Failure, retry: (UpdateAction, String)) -> (String, String, Control) {
+    let again = Control::Actions(vec![retry]);
+    match why {
+        Failure::Offline => (
+            t("update.fail.offline"),
+            t("update.fail.offline.detail"),
+            again,
+        ),
+        Failure::RateLimited => (t("update.fail.rate"), t("update.fail.rate.hint"), again),
+        Failure::Check(detail) => (t("update.fail.offline"), detail.clone(), again),
+        Failure::ChecksumMismatch => (t("update.fail.checksum"), String::new(), again),
+        Failure::Translocated => (
+            t("update.fail.translocated"),
+            String::new(),
+            Control::Actions(Vec::new()),
+        ),
+        Failure::CannotReplace => (
+            t("update.fail.replace"),
+            String::new(),
+            Control::Actions(Vec::new()),
+        ),
+    }
 }
 
 /// The CoreStates chip for `state`.
@@ -387,6 +484,7 @@ pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
                 Vec::new(),
             ),
         )],
+        Section::App => app_rows(env!("CARGO_PKG_VERSION"), &Update::Idle, None),
         Section::Connection => vec![
             row(
                 t("settings.connection.status.title"),

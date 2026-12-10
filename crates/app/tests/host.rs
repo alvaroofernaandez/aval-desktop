@@ -12,6 +12,7 @@ mod cases {
 
     use aval_desktop::features::app_life::calls::Running;
     use aval_desktop::features::app_life::guard::{Done, Guard};
+    use aval_desktop::features::settings::sections::UpdateAction;
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
     use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
@@ -638,6 +639,61 @@ mod cases {
         );
     }
 
+    /// Ajustes > App buttons: Actualizar ahora downloads, Omitir hides the version
+    /// for good, Buscar actualizaciones asks the feed again.
+    pub fn the_app_section_buttons_step_the_machine() {
+        let (mut cx, window, frame) = open();
+        let act = |cx: &mut VisualTestAppContext, action| {
+            window
+                .update(cx, |view, window, cx| {
+                    view.update_action(action, window, cx)
+                })
+                .unwrap();
+        };
+        let feed = |cx: &mut VisualTestAppContext, event: UpdateEvent| {
+            window
+                .update(cx, |view, _, cx| view.update_event(event, cx))
+                .unwrap();
+        };
+        feed(&mut cx, UpdateEvent::Checked(Ok("0.6.0".into())));
+        act(&mut cx, UpdateAction::Start);
+        assert_eq!(
+            pill_label(&cx, &frame).as_deref(),
+            Some("Actualizando… 0 %")
+        );
+        let (mut cx, window, frame) = open();
+        let skip = |cx: &mut VisualTestAppContext| {
+            window
+                .update(cx, |view, window, cx| {
+                    view.update_event(UpdateEvent::Checked(Ok("0.6.0".into())), cx);
+                    view.update_action(UpdateAction::Skip, window, cx)
+                })
+                .unwrap();
+        };
+        skip(&mut cx);
+        assert_eq!(pill_label(&cx, &frame), None, "skipped: no button");
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.update_event(UpdateEvent::Checked(Ok("0.6.0".into())), cx)
+            })
+            .unwrap();
+        assert_eq!(
+            pill_label(&cx, &frame),
+            None,
+            "still skipped on a new check"
+        );
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.update_action(UpdateAction::Check, window, cx)
+            })
+            .unwrap();
+        assert_eq!(
+            pill_label(&cx, &frame),
+            None,
+            "the stub feed has nothing newer"
+        );
+    }
+
     /// The stub feed names the running version: no button after a check.
     pub fn the_stub_feed_finds_nothing_newer() {
         let (mut cx, window, frame) = open();
@@ -803,7 +859,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 19] = [
+        let cases: [(&str, fn()); 20] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -847,6 +903,10 @@ fn main() {
             (
                 "the_update_button_follows_the_machine",
                 cases::the_update_button_follows_the_machine,
+            ),
+            (
+                "the_app_section_buttons_step_the_machine",
+                cases::the_app_section_buttons_step_the_machine,
             ),
             (
                 "the_stub_feed_finds_nothing_newer",
