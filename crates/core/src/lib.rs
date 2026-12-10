@@ -6,6 +6,7 @@ pub mod dialogs;
 pub mod i18n;
 pub mod keys;
 pub mod settings;
+pub mod update;
 pub mod workspace;
 
 pub const NAME: &str = env!("CARGO_PKG_NAME");

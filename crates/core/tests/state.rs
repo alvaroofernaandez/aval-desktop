@@ -16,6 +16,19 @@ fn a_missing_or_invalid_state_gives_the_defaults() {
 }
 
 #[test]
+fn the_update_memory_round_trips_and_defaults_to_none() {
+    let old = State::from_json(Some(STATE));
+    assert_eq!(old.skipped_version, None);
+    assert_eq!(old.last_check, None);
+    let state = State::from_json(Some(
+        r#"{"skipped_version": "0.6.0", "last_check": 1700000000}"#,
+    ));
+    assert_eq!(state.skipped_version.as_deref(), Some("0.6.0"));
+    assert_eq!(state.last_check, Some(1_700_000_000));
+    assert_eq!(State::from_json(Some(&state.to_json())), state);
+}
+
+#[test]
 fn a_state_round_trips() {
     let state = State::from_json(Some(STATE));
     assert_eq!(
