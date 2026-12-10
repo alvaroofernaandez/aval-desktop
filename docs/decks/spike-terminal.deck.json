@@ -1,0 +1,50 @@
+{
+  "title": "Spike #3: una ventana GPUI sobre un terminal de aval core",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · spike #3", "title": "La primera ventana de aval desktop", "lede": "Una ventana nativa en Rust que muestra un terminal real de aval core. Si es tan rápida como Herdr, todo lo demás se construye encima.", "note": "Es la primera línea de código del proyecto: decide versiones y valida que GPUI sirve."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un spike es un prototipo para decidir", "lede": "Código de usar y tirar que vive en spike/ y se borra en #33. Lo que se queda son los números y las decisiones del ADR 0003."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Nada se puede construir sin estas respuestas", "items": [
+      {"title": "Qué versión de GPUI", "text": "gpui-pre 0.3.16 con gpui-kit 0.13, o 0.3.11 con gpui-kit 0.9. Sin fijarla, cada issue elegiría una.", "tone": "warn"},
+      {"title": "Si es lo bastante rápida", "text": "Una tecla debe pintarse en menos de 16 ms. Nadie lo ha medido todavía.", "tone": "warn"},
+      {"title": "Si aval core basta", "text": "Core no cambia el tamaño del terminal. Probamos un atajo con stty.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo se hace", "title": "Cinco pasos, un commit cada uno", "items": [
+      {"title": "Proyecto Cargo en spike/", "text": "Con su propio Cargo.lock. Primero 0.3.16; si no compila, 0.3.11."},
+      {"title": "Cliente mínimo del socket", "text": "hello, subscribe, run, send, ls y kill, probado contra un socket falso."},
+      {"title": "Emulador fuera del hilo de la UI", "text": "alacritty_terminal. Primero el test que falla: un replay cortado a mitad de escape."},
+      {"title": "La ventana", "text": "Pinta la rejilla, envía teclas, redimensiona y hace scroll."},
+      {"title": "Medir y anotar", "text": "bench imprime JSON (tecla a pintado, yes, cat 100 MB, memoria, frames); los números van al PR.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Cuándo decimos que sí", "title": "El criterio de go", "items": [
+      {"title": "p95 de tecla a pintado < 16 ms", "text": "En macOS, build release.", "tone": "good"},
+      {"title": "Sin frames perdidos con yes 10 s", "text": "El caso de inundación.", "tone": "good"},
+      {"title": "Escribir, redimensionar y scroll funcionan", "text": "Sobre un terminal real de core."},
+      {"title": "Si falla, el ADR dice no-go", "text": "Con los números, sin maquillar.", "tone": "warn"}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Las piezas y por qué van así."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Del socket a la pantalla sin bloquear", "items": [
+      {"title": "Lector de eventos", "text": "Hilo propio; lee terminal.output del socket suscrito."},
+      {"title": "Emulador", "text": "alacritty_terminal::Term; convierte bytes en rejilla.", "tone": "good"},
+      {"title": "Vista GPUI", "text": "Pinta solo las filas que cambiaron."},
+      {"title": "Teclado", "text": "Cada tecla va a core con send por otra conexión."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["spike/ aparte, con su lock", "Se borra entero sin tocar crates/", "Empezar ya el workspace (#30)"],
+      ["Cliente de usar y tirar", "El bueno es #31, con su servidor falso", "Escribir ya el crate protocol"],
+      ["Redimensionar con stty", "Core no expone resize (aval#410)", "Esperar a core"],
+      ["alacritty_terminal 0.26", "MIT/Apache, MSRV 1.85, lo usa gentle-shell", "Escribir un emulador propio"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Sin verificar todavía", "title": "Lo que el spike tiene que demostrar", "items": [
+      {"title": "Que gpui-pre 0.3.16 compila en rustc 1.97", "text": "docs/build.md apunta a 1.100.0.", "tone": "warn"},
+      {"title": "Que stty cambia el tamaño del PTY", "text": "Hipótesis; si falla, se pide aval#410.", "tone": "warn"},
+      {"title": "Las llamadas de GPUI para medir", "text": "Fin de frame e inyección de teclas, sin nombrar aún.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Tres PR encadenados", "items": [
+      {"title": "PR 1: app del spike y medidas", "text": "Este plan.", "tone": "good"},
+      {"title": "PR 2: ADR 0003 y docs", "text": "Fija versiones, toolchain y paquetes de Linux."},
+      {"title": "PR 3: enmienda al ADR 0011 de aval", "text": "Go o no-go, con los números, en el repo de aval."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Compilar GPUI en spike/", "lede": "Si compila, el resto del spike es código; si no, ya sabemos qué pin cambiar."}
+  ]
+}
