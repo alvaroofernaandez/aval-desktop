@@ -17,6 +17,9 @@ alacritty_terminal.workspace = true
 futures.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSWorkspace", "NSAccessibility"] }
+
 [dev-dependencies]
 tempfile.workspace = true
 image.workspace = true
@@ -45,4 +48,9 @@ harness = false
 # Same reason: the palette test opens a GPUI window.
 [[test]]
 name = "palette"
+harness = false
+
+# Same reason: the dialog view test opens a GPUI window.
+[[test]]
+name = "dialogs"
 harness = false

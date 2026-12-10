@@ -285,3 +285,19 @@
 "keys.leader.agent.review" = "Revisar sus cambios"
 "keys.leader.agent.list" = "Ver agentes"
 "keys.leader.agent.usage" = "Ver gasto"
+
+# Decisions (design/canvas/DecisionQueue.dc.html, #36)
+"decisions.chip" = "{n} por decidir"
+"decisions.waiting" = "{agent} te espera"
+"decisions.kind.permission" = "pide permiso"
+"decisions.kind.auth" = "necesita un secreto"
+"decisions.kind.question" = "plan por revisar"
+"decisions.age" = "hace {n} min"
+"decisions.receipt.once" = "Permitido una vez"
+"decisions.receipt.always" = "Permitido siempre"
+"decisions.receipt.deny" = "No permitido"
+"decisions.stale.already" = "Ya estaba respondida"
+
+# Dialog chrome (design/canvas/Modals.dc.html, #36)
+"dialogs.hint.key" = "esc"
+"dialogs.hint.cancel" = "Cancelar"
