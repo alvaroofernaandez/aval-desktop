@@ -1,0 +1,87 @@
+use aval_desktop_core::settings::*;
+
+#[test]
+fn defaults() {
+    let s = Settings::default();
+    assert_eq!(s.appearance.layout, Layout::Full);
+    assert_eq!(s.appearance.theme, Theme::System);
+    assert_eq!(s.appearance.colors, Colors::Ink);
+    assert_eq!(s.terminal.font_size.get(), 13);
+    assert_eq!(s.language.app, AppLanguage::Es);
+    assert_eq!(s.language.formats, Formats::System);
+    assert_eq!(s.motion.reduce, ReduceMotion::System);
+    assert!(s.motion.fades);
+    assert!(s.motion.cursor_blink);
+    assert!(s.motion.logo_animation);
+    assert!(s.notifications.toast_on_done);
+    assert!(s.notifications.unread_badge);
+    assert!(!s.water.enabled);
+    assert_eq!(s.water.interval_min.get(), 45);
+    assert!(s.water.wait_for_agent);
+    assert!(!s.onboarding.seen);
+    assert_eq!(s.core.aval_path, "");
+}
+
+#[test]
+fn a_missing_file_gives_the_defaults() {
+    let loaded = Loaded::from_text(None);
+    assert_eq!(loaded.settings, Settings::default());
+    assert_eq!(loaded.invalid, None);
+}
+
+#[test]
+fn missing_keys_take_their_default() {
+    let loaded = Loaded::from_text(Some("[terminal]\nfont_size = 15\n"));
+    assert_eq!(loaded.settings.terminal.font_size.get(), 15);
+    assert_eq!(loaded.settings.appearance, Settings::default().appearance);
+    assert_eq!(loaded.invalid, None);
+}
+
+#[test]
+fn an_invalid_file_gives_defaults_and_is_never_saved_over() {
+    for text in [
+        "not toml [",
+        "appearance = 3",
+        "[appearance]\ntheme = \"blue\"",
+        "[water]\ninterval_min = 50",
+        "[terminal]\nfont_size = 40",
+        "[terminal]\nfont_size = 8",
+    ] {
+        let loaded = Loaded::from_text(Some(text));
+        assert_eq!(loaded.settings, Settings::default(), "{text}");
+        assert!(loaded.invalid.is_some(), "{text}");
+        assert_eq!(loaded.render(&Settings::default()), None, "{text}");
+    }
+}
+
+#[test]
+fn unknown_keys_and_their_values_survive_a_save() {
+    let text = "[appearance]\ntheme = \"dark\"\nfuture = 1\n\n[extra]\nx = \"y\"\n";
+    let loaded = Loaded::from_text(Some(text));
+    let mut changed = loaded.settings.clone();
+    changed.terminal.font_size = FontSize::new(16).unwrap();
+    let saved = loaded.render(&changed).unwrap();
+
+    let table: toml::Table = saved.parse().unwrap();
+    assert_eq!(table["appearance"]["future"].as_integer(), Some(1));
+    assert_eq!(table["extra"]["x"].as_str(), Some("y"));
+    let again = Loaded::from_text(Some(&saved));
+    assert_eq!(again.settings, changed);
+    assert_eq!(again.settings.appearance.theme, Theme::Dark);
+}
+
+#[test]
+fn values_are_the_documented_strings() {
+    let mut s = Settings::default();
+    s.appearance.layout = Layout::Narrow;
+    s.motion.reduce = ReduceMotion::Always;
+    s.water.interval_min = WaterInterval::new(90).unwrap();
+    let saved = Loaded::from_text(None).render(&s).unwrap();
+    let table: toml::Table = saved.parse().unwrap();
+    assert_eq!(table["appearance"]["layout"].as_str(), Some("narrow"));
+    assert_eq!(table["motion"]["reduce"].as_str(), Some("always"));
+    assert_eq!(table["water"]["interval_min"].as_integer(), Some(90));
+    assert_eq!(table["language"]["formats"].as_str(), Some("system"));
+    assert_eq!(WaterInterval::new(50), None);
+    assert_eq!(FontSize::new(25), None);
+}

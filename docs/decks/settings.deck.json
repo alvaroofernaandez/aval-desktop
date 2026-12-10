@@ -1,0 +1,54 @@
+{
+  "title": "Ajustes, textos y registro",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #32 ajustes", "title": "Tus ajustes se guardan y nunca se pierden", "lede": "La app lee y guarda tus ajustes en un archivo, habla en español desde un catálogo y recuerda tu ventana al volver a abrirla.", "note": "Este plan cubre las dos primeras partes de #32; el diálogo de Ajustes llega después."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un ajuste es una preferencia que la app recuerda", "lede": "El tema, el tamaño de letra o el recordatorio de agua. Viven en un archivo de texto, desktop.toml, que también puedes editar a mano."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy la app no recuerda nada", "items": [
+      {"title": "Sin archivo de ajustes", "text": "Cada arranque empieza desde los valores de fábrica.", "tone": "warn"},
+      {"title": "Textos sin catálogo", "text": "Sin un sitio único para el copy, el español se reparte por el código.", "tone": "warn"},
+      {"title": "Sin registro", "text": "Si algo falla, no queda rastro para entenderlo.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "De abrir la app a guardar un cambio", "items": [
+      {"title": "Lee desktop.toml", "text": "Si no existe, usa los valores por defecto y no escribe nada."},
+      {"title": "Si el archivo está mal", "text": "Usa los valores por defecto, avisa y no lo toca.", "tone": "warn"},
+      {"title": "Cambias un ajuste", "text": "Se aplica y se guarda al momento."},
+      {"title": "Guarda sin riesgo", "text": "Escribe un archivo temporal y lo cambia por el bueno de una vez.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Un lunes cualquiera", "items": [
+      {"tag": "09:00", "title": "Abres aval desktop", "text": "La ventana vuelve al tamaño y la posición del viernes.", "tone": "good"},
+      {"tag": "09:05", "title": "Subes la letra a 14 px", "text": "desktop.toml se reescribe; una clave que añadiste a mano sigue ahí."},
+      {"tag": "11:20", "title": "aval se cae", "text": "El aviso dice qué pasó en español; el detalle queda en desktop.log."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Tu archivo está a salvo", "items": [
+      {"title": "Nunca se sobrescribe uno inválido", "text": "Primero lo arreglas tú."},
+      {"title": "Las claves desconocidas se conservan", "text": "Aunque esta versión no las use."},
+      {"title": "Escritura atómica", "text": "Un corte a mitad no deja un archivo roto."},
+      {"title": "Un texto que falta no rompe la pantalla", "text": "Se muestra la clave y queda en el registro."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Las piezas, en qué crate viven y por qué el diálogo espera."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Cuatro piezas, dos PRs", "items": [
+      {"title": "Lector de ajustes", "text": "settings.rs: lee, valida y reescribe desktop.toml.", "tone": "good"},
+      {"title": "Catálogo", "text": "i18n.rs y es.toml: t(clave) y los 14 errores de core."},
+      {"title": "Memoria de ventana", "text": "state.json: ventana, divisiones y último espacio, guardado cada 2 s como máximo."},
+      {"title": "Registro", "text": "desktop.log, con el anterior en desktop.log.1."}
+    ]},
+    {"layout": "tree", "eyebrow": "Cómo decide", "title": "Al leer desktop.toml", "items": [
+      {"title": "¿No existe?", "tag": "Valores por defecto, no escribe", "tone": "good"},
+      {"title": "¿No se puede leer como ajustes?", "tag": "Valores por defecto, aviso, no lo toca", "tone": "warn"},
+      {"title": "¿Tiene claves que no conoce?", "tag": "Las guarda tal cual"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["El diálogo espera a #9 y #34", "No puede llevar colores sueltos y debe pasar la comparación visual", "Dibujarlo ya y rehacerlo"],
+      ["Leer dos veces y superponer", "Conserva las claves desconocidas sin código extra", "Fusionar a mano dos estructuras"],
+      ["Escribir ya el texto de los errores", "Solo están dibujados los de conexión", "Dejar claves sin texto"],
+      ["El entorno se inyecta", "Los tests no tocan tu HOME real", "Leer std::env dentro de la lógica"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Dos PRs ahora, el diálogo después", "items": [
+      {"title": "PR 1 · archivo y catálogo", "text": "toml, settings.rs, i18n.rs, es.toml.", "tone": "good"},
+      {"title": "PR 2 · estado y registro", "text": "state.json con espera de 2 s; tracing con rotación."},
+      {"title": "PR 3 · diálogo de Ajustes", "text": "Cuando existan los tokens de #9 y la comparación de #34.", "tone": "muted"}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, los valores por defecto", "lede": "El primer test comprueba cada valor por defecto de docs/build.md. Sin verificar: el rango 9-24 de la letra y el texto nuevo de los errores."}
+  ]
+}
