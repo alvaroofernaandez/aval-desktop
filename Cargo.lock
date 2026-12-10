@@ -484,6 +484,7 @@ name = "aval-desktop"
 version = "0.0.0"
 dependencies = [
  "aval-desktop-core",
+ "aval-desktop-protocol",
  "gpui-pre",
  "gpui-pre-platform",
  "tempfile",
@@ -494,6 +495,7 @@ name = "aval-desktop-core"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "toml 1.2.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",

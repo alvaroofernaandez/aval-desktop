@@ -5,7 +5,8 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use aval_desktop_core::settings::{Loaded, Settings};
+use aval_desktop_core::settings::{Loaded, Settings, State};
+use aval_desktop_protocol::path::desktop_dir;
 
 /// `${XDG_CONFIG_HOME:-~/.config}/aval/desktop.toml`; a relative
 /// `XDG_CONFIG_HOME` is ignored, as the XDG spec says.
@@ -72,4 +73,19 @@ fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
     }
     result
+}
+
+/// `<state>/aval/desktop/state.json`, beside `core.log`.
+pub fn state_path(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    Some(desktop_dir(var)?.join("state.json"))
+}
+
+/// A missing or unreadable file gives the defaults.
+pub fn load_state(path: &Path) -> State {
+    State::from_json(fs::read_to_string(path).ok().as_deref())
+}
+
+/// On quit, and when `Debounce::due` says so.
+pub fn save_state(path: &Path, state: &State) -> io::Result<()> {
+    write_atomic(path, &state.to_json())
 }

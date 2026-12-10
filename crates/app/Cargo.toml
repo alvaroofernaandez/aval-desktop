@@ -9,6 +9,7 @@ publish.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 aval-desktop-core = { path = "../core" }
+aval-desktop-protocol = { path = "../protocol" }
 
 [dev-dependencies]
 tempfile.workspace = true

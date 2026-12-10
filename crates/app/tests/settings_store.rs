@@ -71,3 +71,30 @@ fn a_save_keeps_unknown_keys_and_leaves_no_temp_file() {
         .collect();
     assert_eq!(names, ["desktop.toml"]);
 }
+
+#[test]
+fn state_json_reads_defaults_when_missing_and_round_trips_atomically() {
+    use aval_desktop::features::settings::store::{load_state, save_state, state_path};
+    use aval_desktop_core::settings::State;
+
+    let home = |k: &str| (k == "HOME").then(|| "/h".to_string());
+    assert_eq!(
+        state_path(home),
+        Some(PathBuf::from("/h/.local/state/aval/desktop/state.json"))
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("desktop/state.json");
+    assert_eq!(load_state(&path), State::default());
+    let state = State {
+        last_space: Some("space-1".into()),
+        ..State::default()
+    };
+    save_state(&path, &state).unwrap();
+    assert_eq!(load_state(&path), state);
+    let names: Vec<_> = fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["state.json"]);
+}

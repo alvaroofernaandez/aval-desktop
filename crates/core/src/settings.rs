@@ -1,6 +1,9 @@
 //! `desktop.toml`: the settings and their rules (docs/build.md, Settings).
 //! String in, string out; the app reads and writes the file.
 
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
 use serde::{Deserialize, Serialize};
 use toml::Table;
 
@@ -268,5 +271,78 @@ impl Loaded {
             }
         }
         Some(out.to_string())
+    }
+}
+
+/// `state.json`: what the app remembers between runs that is not a setting.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct State {
+    pub window: Option<Window>,
+    /// Split ratios per tab id, each between 0 and 1.
+    pub splits: BTreeMap<String, Vec<f64>>,
+    pub last_space: Option<String>,
+}
+
+/// Wider or taller than any display: a corrupt value.
+const MAX_SIDE: u32 = 16_384;
+
+const SAVE_AFTER: Duration = Duration::from_secs(2);
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Window {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub maximized: bool,
+}
+
+impl State {
+    /// `None` is a missing file. Anything unreadable gives the defaults.
+    pub fn from_json(text: Option<&str>) -> Self {
+        let Some(mut state) = text.and_then(|t| serde_json::from_str::<State>(t).ok()) else {
+            return State::default();
+        };
+        state.window = state.window.filter(Window::plausible);
+        state
+            .splits
+            .retain(|_, ratios| ratios.iter().all(|r| *r > 0.0 && *r < 1.0));
+        state
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).unwrap_or_default()
+    }
+}
+
+impl Window {
+    fn plausible(&self) -> bool {
+        (1..=MAX_SIDE).contains(&self.width) && (1..=MAX_SIDE).contains(&self.height)
+    }
+}
+
+/// At most one save per 2 s after a change. Time is passed in.
+#[derive(Debug, Default)]
+pub struct Debounce {
+    deadline: Option<Instant>,
+}
+
+impl Debounce {
+    pub fn changed(&mut self, now: Instant) {
+        self.deadline.get_or_insert(now + SAVE_AFTER);
+    }
+
+    pub fn deadline(&self) -> Option<Instant> {
+        self.deadline
+    }
+
+    /// True once when the save is due.
+    pub fn due(&mut self, now: Instant) -> bool {
+        let due = self.deadline.is_some_and(|d| now >= d);
+        if due {
+            self.deadline = None;
+        }
+        due
     }
 }
