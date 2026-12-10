@@ -1,0 +1,124 @@
+{
+ "title": "Workspace window",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #4 PR 3",
+   "title": "Por fin una ventana: tus espacios y el estado de aval a la vista",
+   "lede": "La app abre su ventana principal con la barra de título, la barra lateral y avisos claros si aval no está listo.",
+   "note": "Tercera de cinco PR de #4; los paneles de terminal son la PR 4."
+  },
+  {
+   "layout": "statement",
+   "eyebrow": "Primero, una palabra",
+   "title": "El marco es todo lo que rodea a las terminales",
+   "lede": "Barra de título arriba, espacios a la izquierda, y en el centro los huecos donde la PR 4 pondrá las terminales."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Hoy la app arranca y no se ve nada",
+   "items": [
+    {
+     "title": "Sin ventana",
+     "text": "El enlace funciona, pero solo escribe en el log.",
+     "tone": "warn"
+    },
+    {
+     "title": "Sin aviso",
+     "text": "Si aval no responde, nadie lo ve.",
+     "tone": "warn"
+    },
+    {
+     "title": "Pantalla del CI",
+     "text": "El runner corta ventanas de más de 645 px de alto.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo se entrega",
+   "title": "Tres PR encadenadas",
+   "items": [
+    {
+     "title": "3a · Barra de título",
+     "text": "Iconos, textos y el chip de estado de aval."
+    },
+    {
+     "title": "3b · Barra lateral",
+     "text": "Espacios y pestañas con sus contadores."
+    },
+    {
+     "title": "3c · Marco",
+     "text": "La ventana entera, abierta desde main y viva con el enlace.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Qué se garantiza",
+   "title": "Igual a los tableros, en oscuro y claro",
+   "items": [
+    {
+     "title": "Comparación píxel a píxel",
+     "text": "Cada escena contra su tablero, con el umbral ya calibrado."
+    },
+    {
+     "title": "Lógica separada",
+     "text": "Qué mostrar se decide en funciones puras con pruebas propias."
+    },
+    {
+     "title": "Antes de G1, botones apagados",
+     "text": "Nueva pestaña y nuevo espacio, desactivados con su aviso."
+    }
+   ]
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Parte dos",
+   "title": "Por dentro",
+   "lede": "Decisiones."
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Por qué se construye así",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Vistas con datos simples",
+     "El mapeo se prueba sin GPUI",
+     "Vistas que leen el árbol"
+    ],
+    [
+     "Captura por bandas compartida",
+     "Tres vistas pasan de 645 px",
+     "Copiar el truco de las mitades"
+    ],
+    [
+     "Partes de otras issues como datos a cero",
+     "El tablero las dibuja; la app solo cuando haya datos",
+     "Recortar el tablero"
+    ],
+    [
+     "Renombrar las claves de desactualizado",
+     "Los nombres estaban cruzados",
+     "Convivir con el cruce"
+    ]
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "3a: diez iconos, los textos y la barra de título contra su tablero",
+   "lede": "Después la barra lateral y el marco completo."
+  }
+ ]
+}
