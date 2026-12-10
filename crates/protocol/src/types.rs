@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::errors::CoreError;
-use crate::events::Event;
 use crate::framing::b64;
 
 /// The protocol version this client speaks.
@@ -30,7 +29,8 @@ pub struct Envelope<'a, P> {
     pub params: &'a P,
 }
 
-/// A line from core: a response matched by `id`, or an event.
+/// A line from core: a response matched by `id`, or an event as received,
+/// which `events::Event` decodes.
 #[derive(Debug, PartialEq)]
 pub enum Incoming {
     /// An `id` of `0` was not matched to a request (contract section 4).
@@ -38,14 +38,14 @@ pub enum Incoming {
         id: u64,
         outcome: Result<Value, CoreError>,
     },
-    Event(Event),
+    Event(Value),
 }
 
 impl Incoming {
     pub fn parse(line: &[u8]) -> serde_json::Result<Self> {
         let value: Value = serde_json::from_slice(line)?;
         if value.get("event").is_some() {
-            return serde_json::from_value(value).map(Incoming::Event);
+            return Ok(Incoming::Event(value));
         }
         let wire: WireResponse = serde_json::from_value(value)?;
         let outcome = match wire.error {

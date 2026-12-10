@@ -286,3 +286,42 @@ fn closing_a_waiting_connection_cancels_the_wait() {
     let err = core.finish().unwrap_err();
     assert!(err.contains("connection closed"), "{err}");
 }
+
+#[test]
+fn a_call_by_method_name_sends_the_params_as_given() {
+    let script = Script::parse(
+        "by-name.jsonl",
+        r#"{"recv": {"id": "@a", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@a", "result": {"version": 1}}}
+{"recv": {"id": "@b", "method": "send", "params": {"id": "t1"}}}
+{"send": {"id": "@b", "error": {"code": "bad_request", "message": "data is missing"}}}
+{"recv": {"id": "@c", "method": "usage"}}
+{"send": {"id": "@c", "result": [{"provider": "pi", "share_percent": null}]}}"#,
+    )
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![script]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let err = conn.call_value("send", &json!({"id": "t1"})).unwrap_err();
+    assert_eq!(code(err), ErrorCode::BadRequest);
+    let usage = conn.call_value("usage", &json!({})).unwrap();
+    assert_eq!(usage, json!([{"provider": "pi", "share_percent": null}]));
+    drop(conn);
+    assert_eq!(core.finish(), Ok(()));
+}
+
+#[test]
+fn raw_events_arrive_unchanged_and_in_order() {
+    let (_dir, core) = serve(&["events"]);
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let subscribed = conn.call_value("subscribe", &json!({"replay": true}));
+    assert_eq!(subscribed.unwrap(), json!({}));
+    let events: Vec<serde_json::Value> = conn.events().iter().collect();
+    assert_eq!(events.len(), 6);
+    assert_eq!(
+        events[1],
+        json!({"event": "agent.state", "terminal": "t1", "state": "blocked", "from": "working", "at": "2026-12-10T10:00:00Z"})
+    );
+    assert_eq!(events[4]["change"]["pane"], "t1.pane");
+    assert_eq!(core.finish(), Ok(()));
+}
