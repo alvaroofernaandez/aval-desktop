@@ -52,7 +52,27 @@ One PR, branch `test/bench-harness`, base `main`.
 
 ## Result
 
-Not run yet.
+Tasks 1-6 done on 2026-12-10, branch `test/bench-harness`: 36ce3ba, b9a4bc8,
+ad63034, 82b0e6b.
+
+- RED first: `tests/bench_stats.rs` 5 failed on assertions, then 5 passed.
+- `palette-500` and `diff-2000` exit 2 and name #8 and #6; an unknown name
+  prints the usage line and exits 2.
+- macOS runs at ad63034 (M4, release, window active), in `docs/bench.md`:
+  `launch` p50 155.7 ms, `key-to-paint` p95 6.4 ms (target under 16 ms),
+  `flood` 0 dropped frames, 162 fps.
+- At the head: `cargo fmt --all --check` exit 0; `cargo clippy --workspace
+  --all-targets -- -D warnings` exit 0; `cargo test --workspace` 97 passed,
+  0 failed, 0 ignored (11 of them the spike's screen and key tests, now run
+  through `[[example]] test = true`); `scripts/check-docs.sh` exit 0.
+- Dropped from the spike bench: the 100 MB `cat` and the idle RSS with 8
+  terminals; the issue keeps three scenarios. `flood` still records peak RSS.
+- Found: in core v0.6.0 `usage` took 14.3 s on this machine (`ls`, `agents`
+  and `focus` under 0.2 ms). The #31 startup recipe waits on it before
+  `Ready`, so the app would wait 14 s for core. The bench skips the recipe
+  when core answers `hello`. The local `aval dev` core (2026-12-07) has no
+  `usage` at all, so the recipe fails with `bad_request` and `establish`
+  retries forever without saying why.
 
 ## Risks
 
