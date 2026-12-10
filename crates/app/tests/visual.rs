@@ -2,6 +2,7 @@
 //! A runner of its own, because GPUI's Mac platform needs the main thread.
 
 mod support {
+    pub mod agents;
     #[cfg(target_os = "macos")]
     pub mod decisions;
     #[cfg(target_os = "macos")]
@@ -25,8 +26,9 @@ use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
 use aval_desktop::theme::led::{LedSize, LedState};
 use image::{Rgba, RgbaImage};
 use support::visual::{
-    MAX_DIFF_RATIO, Outcome, Region, SIDEBAR_DIFF_RATIO, WORDMARK_DIFF_RATIO, assert_matches_board,
-    assert_matches_board_in, assert_matches_board_within, check, compare, compare_masked,
+    AGENTS_DIFF_RATIO, MAX_DIFF_RATIO, Outcome, Region, SIDEBAR_DIFF_RATIO, WORDMARK_DIFF_RATIO,
+    assert_matches_board, assert_matches_board_in, assert_matches_board_within, check, compare,
+    compare_masked,
 };
 
 /// Calibrated on the Palette board (2026-12-10): the compared parts differ on 2.61% and 3.50%,
@@ -225,6 +227,7 @@ mod capture {
     use super::support::dialogs::{anatomy, anatomy_request};
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
+    use aval_desktop::features::agents::panel::PanelView;
     use aval_desktop::features::decisions::queue::QueueView;
     use aval_desktop::features::dialogs::view::DialogView;
     use aval_desktop::features::keys::island::island_of;
@@ -462,6 +465,27 @@ mod capture {
             let (model, theme) = (self.model.clone(), self.theme);
             let view = cx.new(|_| SidebarView { model, theme });
             div().size_full().bg(LIGHT.panel).child(view)
+        }
+    }
+
+    /// The agents panel of the Agents board, on its own.
+    pub struct AgentsScene {
+        pub roster: aval_desktop_core::agents::Roster,
+        pub theme: Theme,
+    }
+
+    impl Render for AgentsScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (roster, theme) = (self.roster.clone(), self.theme);
+            let view = cx.new(|_| PanelView {
+                roster,
+                theme,
+                now: super::support::agents::NOW,
+                names: Box::new(|id| id.to_string()),
+                sounds: Some(false),
+                current: None,
+            });
+            div().size_full().child(view)
         }
     }
 
@@ -1052,6 +1076,77 @@ fn sidebar_light() -> Outcome {
     macos_only()
 }
 
+/// The agents panel of the Agents board in a 1280x820 window, `down` px lower than it sits.
+#[cfg(target_os = "macos")]
+fn agents_window(theme: aval_desktop_core::settings::Theme, down: i64) -> image::RgbaImage {
+    let panel = capture::shoot_tiled(260, 772, || capture::AgentsScene {
+        roster: support::agents::roster(),
+        theme,
+    });
+    let mut window = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut window, &panel, 1014, 42 + down);
+    window
+}
+
+/// The panel's top 182 px against the board. The tab strip (five tabs are not built) and the
+/// first row's meta line (core describes no model or effort) are masked.
+#[cfg(target_os = "macos")]
+fn agents_check(window: &image::RgbaImage, view: &str) -> Outcome {
+    let masks = [(0, 6, 200, 28), (0, 137, 260, 16)];
+    assert_matches_board_in(
+        "Agents",
+        view,
+        window,
+        Region {
+            crop: Some((1014, 42, 260, 182)),
+            masks: &masks,
+        },
+        AGENTS_DIFF_RATIO,
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn agents_cases(theme: aval_desktop_core::settings::Theme, name: &str) -> Outcome {
+    agents_check(&agents_window(theme, 0), &format!("{name}-confirm"))
+}
+
+/// The panel 8 px down fails against the dark board.
+#[cfg(target_os = "macos")]
+fn agents_shift_fails() -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let shifted = agents_window(Theme::Dark, 8);
+    match catch_unwind(AssertUnwindSafe(|| agents_check(&shifted, "dark-confirm"))) {
+        Err(_) => Outcome::Pass,
+        Ok(Outcome::Skip(why)) => Outcome::Skip(why),
+        Ok(Outcome::Pass) => panic!("an 8 px shift matched the board"),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn agents_dark() -> Outcome {
+    agents_cases(aval_desktop_core::settings::Theme::Dark, "dark")
+}
+
+#[cfg(target_os = "macos")]
+fn agents_light() -> Outcome {
+    agents_cases(aval_desktop_core::settings::Theme::Light, "light")
+}
+
+#[cfg(not(target_os = "macos"))]
+fn agents_shift_fails() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn agents_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn agents_light() -> Outcome {
+    macos_only()
+}
+
 /// The window of `model` at 1280x820, shot in tiles.
 #[cfg(target_os = "macos")]
 fn shoot_frame(
@@ -1523,6 +1618,9 @@ const CASES: &[Case] = &[
     ("sidebar::dark", sidebar_dark),
     ("sidebar::light", sidebar_light),
     ("sidebar::mistakes_fail", sidebar_mistakes_fail),
+    ("agents::dark", agents_dark),
+    ("agents::light", agents_light),
+    ("agents::shift_fails", agents_shift_fails),
     ("frame::dark-ok", frame_dark_ok),
     ("frame::dark-connecting", frame_dark_connecting),
     ("frame::dark-reconnecting", frame_dark_reconnecting),
