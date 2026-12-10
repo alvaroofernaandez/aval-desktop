@@ -224,24 +224,53 @@ mod capture {
         cx.capture_screenshot(window.into()).unwrap()
     }
 
-    /// A `width` x `height` view shot in windows `tile_h` high and stitched. The
-    /// macOS CI runner clips a window past ~645 px, so `tile_h` stays under 360;
-    /// `make_view(top)` returns the view offset up by `top` px.
-    pub fn shoot_tiled<V: Render>(
-        width: u32,
-        height: u32,
-        tile_h: u32,
-        make_view: impl Fn(f32) -> V,
-    ) -> RgbaImage {
-        assert!(tile_h <= 360, "tiles over 360 px high risk clipping");
+    /// A `width` x `height` view shot in tiles of at most 960 x 360 and
+    /// stitched: the macOS CI runner clips a window past 1024 x ~645 px.
+    pub fn shoot_tiled<V: Render>(width: u32, height: u32, make_view: impl Fn() -> V) -> RgbaImage {
         let mut image = RgbaImage::new(width, height);
-        for top in (0..height).step_by(tile_h as usize) {
-            let h = tile_h.min(height - top);
-            let tile = shoot_view(width, h, make_view(top as f32));
-            assert_eq!(tile.dimensions(), (width, h), "the screen clipped the tile");
-            image::imageops::replace(&mut image, &tile, 0, i64::from(top));
+        for top in (0..height).step_by(360) {
+            for left in (0..width).step_by(960) {
+                let (w, h) = (960.min(width - left), 360.min(height - top));
+                let view = Shifted {
+                    view: Some(make_view()),
+                    entity: None,
+                    at: (left as f32, top as f32),
+                    size: (width as f32, height as f32),
+                };
+                let tile = shoot_view(w, h, view);
+                assert_eq!(tile.dimensions(), (w, h), "the screen clipped the tile");
+                image::imageops::replace(&mut image, &tile, i64::from(left), i64::from(top));
+            }
         }
         image
+    }
+
+    /// `view` laid out at `size`, drawn from `at`: a tile shows part of it.
+    struct Shifted<V: 'static> {
+        view: Option<V>,
+        entity: Option<Entity<V>>,
+        at: (f32, f32),
+        size: (f32, f32),
+    }
+
+    impl<V: Render> Render for Shifted<V> {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let view = &mut self.view;
+            let entity = self
+                .entity
+                .get_or_insert_with(|| {
+                    let view = view.take().unwrap();
+                    cx.new(|_| view)
+                })
+                .clone();
+            div()
+                .flex_none()
+                .ml(px(-self.at.0))
+                .mt(px(-self.at.1))
+                .w(px(self.size.0))
+                .h(px(self.size.1))
+                .child(entity)
+        }
     }
 
     /// `view` laid out in an off-screen window of `width` x `height` px, fonts loaded.
@@ -264,12 +293,11 @@ mod capture {
         (cx, window)
     }
 
-    /// The dialog, drawn from `top` px down: a shot holds only part of it.
+    /// The Settings dialog over a store holding `settings`.
     pub struct SettingsScene {
         section: Section,
         store: Option<Store>,
         pub dialog: Option<Entity<SettingsDialog>>,
-        pub top: f32,
     }
 
     impl SettingsScene {
@@ -281,7 +309,6 @@ mod capture {
                 section,
                 store: Some(store),
                 dialog: None,
-                top: 0.,
             }
         }
     }
@@ -289,14 +316,12 @@ mod capture {
     impl Render for SettingsScene {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let (section, store) = (self.section, &mut self.store);
-            let dialog = self
-                .dialog
+            self.dialog
                 .get_or_insert_with(|| {
                     let store = store.take().unwrap();
                     cx.new(|cx| SettingsDialog::new(section, store, cx))
                 })
-                .clone();
-            div().mt(px(-self.top)).child(dialog)
+                .clone()
         }
     }
 
@@ -381,10 +406,8 @@ fn settings_dark() -> Outcome {
         .filter_map(|(view, section, settings)| {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("desktop.toml");
-            let dialog = capture::shoot_tiled(960, 720, 360, |top| {
-                let mut scene = capture::SettingsScene::new(section, settings.clone(), &path);
-                scene.top = top;
-                scene
+            let dialog = capture::shoot_tiled(960, 720, || {
+                capture::SettingsScene::new(section, settings.clone(), &path)
             });
             let mut actual = image::RgbaImage::new(1280, 820);
             image::imageops::replace(&mut actual, &dialog, 160, 50);
@@ -529,7 +552,10 @@ fn titlebar_shot(theme: aval_desktop_core::settings::Theme, scene: &str) -> imag
         .find(|(name, _)| *name == scene)
         .unwrap();
     let model = support::titlebar::model(&link);
-    capture::shoot_view(1280, 36, TitleBarView { model, theme })
+    capture::shoot_tiled(1280, 36, || TitleBarView {
+        model: model.clone(),
+        theme,
+    })
 }
 
 /// One TitleBar board scene, in the theme its name starts with.
