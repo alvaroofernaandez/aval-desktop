@@ -1,46 +1,277 @@
 {
-  "title": "Diálogos de ventana y tarjetas de decisión",
-  "lang": "es",
-  "slides": [
-    {"layout": "cover", "eyebrow": "plan · #36 diálogos", "title": "Toda pregunta de la app se ve y se maneja igual", "lede": "Un solo sistema de diálogos para confirmar, ver resultados y responder a un agente que te espera.", "note": "Plan de #36 en tres PR encadenados."},
-    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un diálogo modal bloquea lo de detrás hasta que lo cierras", "lede": "El foco se queda dentro, Esc lo cierra y al terminar vuelves a donde estabas."},
-    {"layout": "cards", "eyebrow": "El problema", "title": "Sin sistema, cada aviso se comporta distinto", "items": [
-      {"title": "Foco perdido", "text": "El teclado se escapa del diálogo y actúa sobre lo de detrás.", "tone": "warn"},
-      {"title": "Enter peligroso", "text": "Un Enter descuidado podría borrar algo sin querer.", "tone": "warn"},
-      {"title": "Agentes sin respuesta", "text": "Un agente bloqueado espera y nadie lo ve.", "tone": "warn"}
-    ]},
-    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Un diálogo recorre fases en orden", "items": [
-      {"title": "Vista previa", "text": "Se carga lo que va a pasar."},
-      {"title": "Confirmar", "text": "Tú decides; si es destructivo el foco está en Cancelar."},
-      {"title": "Ejecutar", "text": "Solo se puede cancelar."},
-      {"title": "Resultado", "text": "Correcto o fallido, con Cerrar.", "tone": "good"}
-    ]},
-    {"layout": "checklist", "eyebrow": "Qué se garantiza", "title": "Reglas que siempre se cumplen", "items": [
-      {"title": "Uno a la vez", "text": "Una segunda petición espera su turno."},
-      {"title": "Enter seguro", "text": "En un diálogo destructivo Enter no hace nada."},
-      {"title": "Foco atrapado", "text": "Tab y Mayús+Tab dan la vuelta dentro."},
-      {"title": "Vuelta al origen", "text": "Al cerrar, el foco regresa a quien lo abrió."}
-    ]},
-    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Primero la lógica pura con pruebas; luego las vistas."},
-    {"layout": "flow", "eyebrow": "Las piezas", "title": "Lógica pura, vista y decisiones", "items": [
-      {"title": "Modelo de diálogos", "text": "Fases, cola, foco, Esc y Enter."},
-      {"title": "Vista del diálogo", "text": "Dibuja el modelo sobre el velo de la ventana.", "tone": "good"},
-      {"title": "Cola de decisiones", "text": "Agentes bloqueados, la más antigua primero."}
-    ]},
-    {"layout": "table", "eyebrow": "Decisiones", "title": "Qué decidimos y por qué", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
-      ["Fases con salto ilegal rechazado", "La vista no puede saltarse un paso", "Fijar la fase libremente"],
-      ["Cola de peticiones FIFO", "Un diálogo a la vez", "Apilar diálogos"],
-      ["Campos de agente opcionales", "El núcleo aún no los da (aval#412)", "Inventar campos"]
-    ]},
-    {"layout": "checklist", "eyebrow": "Seguridad", "title": "Qué no se toca", "items": [
-      {"title": "Sin llamadas nuevas al núcleo", "text": "Responder un permiso es solo send."},
-      {"title": "Sin colores ni textos sueltos", "text": "Todo sale de tokens y de t(clave)."}
-    ]},
-    {"layout": "steps", "eyebrow": "El camino", "title": "Tres PR encadenados", "items": [
-      {"title": "1 · Modelo", "text": "Fases, host, cola y textos, con pruebas.", "tone": "good"},
-      {"title": "2 · Vista", "text": "Diálogo sobre el velo y caso visual."},
-      {"title": "3 · Decisiones", "text": "Panel de cola y tarjeta acoplada."}
-    ]},
-    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por la prueba que falla", "lede": "phases_advance_in_order en crates/core/tests/dialogs.rs."}
-  ]
+ "title": "Diálogos de ventana y tarjetas de decisión",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #36 diálogos",
+   "title": "Toda pregunta de la app se ve y se maneja igual",
+   "lede": "Un solo sistema de diálogos para confirmar, ver resultados y responder a un agente que te espera.",
+   "note": "Plan de #36 en tres PR encadenados."
+  },
+  {
+   "layout": "statement",
+   "eyebrow": "Primero, una palabra",
+   "title": "Un diálogo modal bloquea lo de detrás hasta que lo cierras",
+   "lede": "El foco se queda dentro, Esc lo cierra y al terminar vuelves a donde estabas."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Sin sistema, cada aviso se comporta distinto",
+   "items": [
+    {
+     "title": "Foco perdido",
+     "text": "El teclado se escapa del diálogo y actúa sobre lo de detrás.",
+     "tone": "warn"
+    },
+    {
+     "title": "Enter peligroso",
+     "text": "Un Enter descuidado podría borrar algo sin querer.",
+     "tone": "warn"
+    },
+    {
+     "title": "Agentes sin respuesta",
+     "text": "Un agente bloqueado espera y nadie lo ve.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo funciona",
+   "title": "Un diálogo recorre fases en orden",
+   "items": [
+    {
+     "title": "Vista previa",
+     "text": "Se carga lo que va a pasar."
+    },
+    {
+     "title": "Confirmar",
+     "text": "Tú decides; si es destructivo el foco está en Cancelar."
+    },
+    {
+     "title": "Ejecutar",
+     "text": "Solo se puede cancelar."
+    },
+    {
+     "title": "Resultado",
+     "text": "Correcto o fallido, con Cerrar.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Qué se garantiza",
+   "title": "Reglas que siempre se cumplen",
+   "items": [
+    {
+     "title": "Uno a la vez",
+     "text": "Una segunda petición espera su turno."
+    },
+    {
+     "title": "Enter seguro",
+     "text": "En un diálogo destructivo Enter no hace nada."
+    },
+    {
+     "title": "Foco atrapado",
+     "text": "Tab y Mayús+Tab dan la vuelta dentro."
+    },
+    {
+     "title": "Vuelta al origen",
+     "text": "Al cerrar, el foco regresa a quien lo abrió."
+    }
+   ]
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Parte dos",
+   "title": "Por dentro: cómo se construye",
+   "lede": "Primero la lógica pura con pruebas; luego las vistas."
+  },
+  {
+   "layout": "flow",
+   "eyebrow": "Las piezas",
+   "title": "Lógica pura, vista y decisiones",
+   "items": [
+    {
+     "title": "Modelo de diálogos",
+     "text": "Fases, cola, foco, Esc y Enter."
+    },
+    {
+     "title": "Vista del diálogo",
+     "text": "Dibuja el modelo sobre el velo de la ventana.",
+     "tone": "good"
+    },
+    {
+     "title": "Cola de decisiones",
+     "text": "Agentes bloqueados, la más antigua primero."
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Qué decidimos y por qué",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Fases con salto ilegal rechazado",
+     "La vista no puede saltarse un paso",
+     "Fijar la fase libremente"
+    ],
+    [
+     "Cola de peticiones FIFO",
+     "Un diálogo a la vez",
+     "Apilar diálogos"
+    ],
+    [
+     "Campos de agente opcionales",
+     "El núcleo aún no los da (aval#412)",
+     "Inventar campos"
+    ]
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Seguridad",
+   "title": "Qué no se toca",
+   "items": [
+    {
+     "title": "Sin llamadas nuevas al núcleo",
+     "text": "Responder un permiso es solo send."
+    },
+    {
+     "title": "Sin colores ni textos sueltos",
+     "text": "Todo sale de tokens y de t(clave)."
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "El camino",
+   "title": "Tres PR encadenados",
+   "items": [
+    {
+     "title": "1 · Modelo",
+     "text": "Fases, host, cola y textos, con pruebas.",
+     "tone": "good"
+    },
+    {
+     "title": "2 · Vista",
+     "text": "Diálogo sobre el velo y caso visual."
+    },
+    {
+     "title": "3 · Decisiones",
+     "text": "Panel de cola y tarjeta acoplada."
+    }
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Empezar por la prueba que falla",
+   "lede": "phases_advance_in_order en crates/core/tests/dialogs.rs."
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Seguimiento",
+   "title": "Tarjeta acoplada, cola anclada y casos visuales",
+   "lede": "Lo que queda de #36 tras el host y la cola."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "Qué cambia",
+   "title": "El agente que te espera se ve en su panel",
+   "items": [
+    {
+     "title": "Tarjeta acoplada",
+     "text": "Sobre el borde inferior del panel con decisión: pendiente, recibo, caducada y reconectando.",
+     "tone": "good"
+    },
+    {
+     "title": "Cola bajo el contador",
+     "text": "El panel de 380 px se ancla bajo la píldora, como en el diseño."
+    },
+    {
+     "title": "Casos visuales",
+     "text": "Tarjeta y cola contra DecisionQueue; la caducada contra Panels.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Responder sigue desactivado",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Botones desactivados con «Disponible con aval 0.7»",
+     "Sin aval#412 no se puede enviar la respuesta",
+     "Mostrar un recibo falso"
+    ],
+    [
+     "Estado de la tarjeta en el núcleo",
+     "Se prueba sin ventana",
+     "Textos en la vista"
+    ],
+    [
+     "Casos visuales solo con imagen del diseño",
+     "No inventar referencias",
+     "Referencias a mano"
+    ]
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Seguridad",
+   "title": "Nada se envía a un agente",
+   "items": [
+    {
+     "title": "Sin llamadas al núcleo",
+     "text": "El clic en un botón no cambia nada."
+    },
+    {
+     "title": "Sin literales",
+     "text": "Colores y textos salen de tokens y t(clave)."
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "El camino",
+   "title": "Tres PR más, encadenados",
+   "items": [
+    {
+     "title": "07 · Modelo",
+     "text": "Estados y botones de la tarjeta.",
+     "tone": "good"
+    },
+    {
+     "title": "08 · Vista",
+     "text": "Tarjeta acoplada y casos visuales."
+    },
+    {
+     "title": "09 · Cola",
+     "text": "Anclaje bajo la píldora y su caso visual."
+    }
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Empezar por la prueba roja del modelo de la tarjeta",
+   "lede": "Después la vista y, al final, el anclaje."
+  }
+ ]
 }
