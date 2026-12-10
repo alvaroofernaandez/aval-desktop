@@ -14,11 +14,11 @@ serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 alacritty_terminal.workspace = true
+futures.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
 [dev-dependencies]
 tempfile.workspace = true
-futures.workspace = true
 image.workspace = true
 sha2.workspace = true
 
@@ -35,4 +35,9 @@ test = true
 # GPUI's Mac platform must be created on the main thread, so no libtest harness.
 [[test]]
 name = "visual"
+harness = false
+
+# Same reason: the terminal view test opens a GPUI window.
+[[test]]
+name = "terminal_view"
 harness = false
