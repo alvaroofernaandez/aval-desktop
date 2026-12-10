@@ -56,6 +56,8 @@ fn scenarios_that_exist_parse() {
     assert_eq!(parse("key-to-paint"), Ok(Scenario::KeyToPaint));
     assert_eq!(parse("flood"), Ok(Scenario::Flood));
     assert_eq!(parse("launch"), Ok(Scenario::Launch));
+    assert_eq!(parse("palette-500"), Ok(Scenario::Palette500));
+    assert_eq!(Scenario::Palette500.name(), "palette-500");
     assert_eq!(Scenario::KeyToPaint.name(), "key-to-paint");
 }
 
@@ -64,7 +66,7 @@ fn waiting_scenarios_name_their_issue_and_unknown_ones_list_the_rest() {
     assert!(parse("palette-500").unwrap_err().contains("#8"));
     assert!(parse("diff-2000").unwrap_err().contains("#6"));
     let usage = parse("nope").unwrap_err();
-    for name in ["key-to-paint", "flood", "launch"] {
+    for name in ["key-to-paint", "flood", "launch", "palette-500"] {
         assert!(usage.contains(name), "{usage}");
     }
 }
