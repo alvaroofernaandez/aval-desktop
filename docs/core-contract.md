@@ -553,10 +553,12 @@ is a small adapter that plays a scripted case and prints what it saw
 - **Scope.** Protocol 1 checks `hello`, `ls`, `subscribe` and the errors
   (`docs/core-protocol.md:283-286`). The other methods have no case.
 
-CI runs this on every push, with the adapter built from the `protocol` crate:
+CI runs this as the `conformance` job of `.github/workflows/rust.yml`, with
+`aval` v0.6.0 and the adapter in `crates/protocol/examples/conformance.rs`:
 
 ```sh
-aval ctl conformance --protocol 1 -- <adapter command>
+cargo build -p aval-desktop-protocol --example conformance
+aval ctl conformance --protocol 1 -- target/debug/examples/conformance
 ```
 
 The runner is part of the `aval` binary, so CI must run the binary of the

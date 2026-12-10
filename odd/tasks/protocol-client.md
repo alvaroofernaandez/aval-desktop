@@ -107,7 +107,26 @@ and 11.
 
 ## Result
 
-Not run yet.
+Tasks 1-13 done on 2026-12-10, in three chained branches, none pushed:
+
+- `feat/protocol-wire`: plan, path, framing, types, fake core.
+- `feat/protocol-client`: connections, seq/resync, spawn, link
+  (+1242/-5 without the lock: a size exception, the split the issue sets).
+- `ci/protocol-conformance`: `Connection::call_value` and `events` (raw
+  events, so the adapter passes them on unchanged), the adapter, the CI job.
+
+Checks on `ci/protocol-conformance`:
+
+- `cargo fmt --all --check`: exit 0.
+- `cargo clippy --workspace --all-targets -- -D warnings`: exit 0.
+- `cargo test --workspace`: 56 passed, 0 failed, 0 ignored.
+- `scripts/check-docs.sh`: exit 0.
+- `aval ctl conformance --protocol 1 -- target/debug/examples/conformance`
+  with `aval` built from tag v0.6.0: 7/7 ok, exit 0. The CI job's
+  `go install` path is unconfirmed until its first run.
+
+Not covered: `Connection::open` does not check that hello repeats the
+version; the fake core does not refuse two `@names` with the same value.
 
 ## Risks
 

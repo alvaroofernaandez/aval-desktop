@@ -99,13 +99,16 @@ fn an_error_line_carries_its_code_and_id_zero_is_kept() {
 
 #[test]
 fn an_event_line_is_an_event() {
-    let got = Incoming::parse(br#"{"event":"terminal.resync","terminal":"t1","seq":9}"#).unwrap();
+    let line = br#"{"event":"terminal.resync","terminal":"t1","seq":9}"#;
+    let Incoming::Event(raw) = Incoming::parse(line).unwrap() else {
+        panic!("not an event");
+    };
     assert_eq!(
-        got,
-        Incoming::Event(Event::TerminalResync {
+        serde_json::from_value::<Event>(raw).unwrap(),
+        Event::TerminalResync {
             terminal: "t1".into(),
             seq: 9
-        })
+        }
     );
 }
 

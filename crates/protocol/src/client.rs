@@ -12,6 +12,7 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::errors::CoreError;
@@ -53,7 +54,7 @@ pub struct Connection {
     writer: UnixStream,
     next_id: u64,
     /// Events read while waiting for the `subscribe` reply.
-    early: Vec<Event>,
+    early: Vec<Value>,
 }
 
 impl Connection {
@@ -72,17 +73,21 @@ impl Connection {
     }
 
     pub fn call<R: Request>(&mut self, params: &R) -> Result<R::Response, ClientError> {
-        let id = self.next_id;
-        self.next_id += 1;
-        let envelope = Envelope {
-            id,
-            method: R::METHOD,
-            params,
-        };
-        write_line(&mut self.writer, &envelope)?;
-        let result = self.response(id)?;
+        let result = self.call_value(R::METHOD, params)?;
         serde_json::from_value(result)
             .map_err(|e| ClientError::Protocol(format!("{} result: {e}", R::METHOD)))
+    }
+
+    /// A call by method name, with its params and result as JSON.
+    pub fn call_value(
+        &mut self,
+        method: &str,
+        params: &impl Serialize,
+    ) -> Result<Value, ClientError> {
+        let id = self.next_id;
+        self.next_id += 1;
+        write_line(&mut self.writer, &Envelope { id, method, params })?;
+        self.response(id)
     }
 
     fn response(&mut self, id: u64) -> Result<Value, ClientError> {
@@ -114,6 +119,24 @@ impl Connection {
     /// closes when the connection ends; the caller then reconnects.
     pub fn subscribe(mut self, params: &Subscribe) -> Result<Receiver<Event>, ClientError> {
         self.call(params)?;
+        let raw = self.events();
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            for value in raw {
+                let Ok(event) = serde_json::from_value(value) else {
+                    return;
+                };
+                if tx.send(event).is_err() {
+                    return;
+                }
+            }
+        });
+        Ok(rx)
+    }
+
+    /// Hands the connection to a reader thread that passes on each event as
+    /// received. Call it after `subscribe`.
+    pub fn events(mut self) -> Receiver<Value> {
         let (tx, rx) = mpsc::channel();
         thread::spawn(move || {
             for event in self.early.drain(..) {
@@ -133,7 +156,7 @@ impl Connection {
                 }
             }
         });
-        Ok(rx)
+        rx
     }
 
     /// A handle that closes this connection from another thread, which
