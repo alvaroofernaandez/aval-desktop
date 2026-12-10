@@ -173,7 +173,8 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 /// A GPUI view drawn with the real Metal renderer, captured off-screen.
 #[cfg(target_os = "macos")]
 mod capture {
-    use aval_desktop::brand::{Assets, Brand, Tone, mark};
+    use aval_desktop::assets::Assets;
+    use aval_desktop::brand::{Brand, Tone, mark};
     use aval_desktop::theme::colors::{Colors, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
     use gpui::{Context, VisualTestAppContext, Window, div, prelude::*, px, rgb, size};

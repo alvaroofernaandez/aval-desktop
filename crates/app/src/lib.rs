@@ -1,5 +1,6 @@
 //! aval desktop: the GPUI app over core.
 
+pub mod assets;
 pub mod bench;
 pub mod brand;
 pub mod features;
