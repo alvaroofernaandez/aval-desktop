@@ -8,3 +8,7 @@ publish.workspace = true
 [dependencies]
 gpui.workspace = true
 gpui_platform.workspace = true
+aval-desktop-core = { path = "../core" }
+
+[dev-dependencies]
+tempfile.workspace = true

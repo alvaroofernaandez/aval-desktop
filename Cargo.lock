@@ -483,8 +483,10 @@ dependencies = [
 name = "aval-desktop"
 version = "0.0.0"
 dependencies = [
+ "aval-desktop-core",
  "gpui-pre",
  "gpui-pre-platform",
+ "tempfile",
 ]
 
 [[package]]
