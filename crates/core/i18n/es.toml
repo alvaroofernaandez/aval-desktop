@@ -404,3 +404,7 @@
 "agents.stop.done" = "{name} se ha detenido. Su terminal conserva la salida."
 "agents.empty" = "Ningún agente en marcha"
 "agents.empty.action" = "Nueva pestaña"
+
+"agents.close" = "Cerrar la barra lateral derecha"
+"agents.sounds.off" = "Sonidos apagados"
+"agents.sounds.on" = "Sonidos activados"

@@ -252,3 +252,13 @@ fn a_second_offline_mark_keeps_the_first_time() {
     roster.set_offline(Some(T0 + 600));
     assert_eq!(roster.groups(T0 + 3600, &name)[0].rows[0].age, "8 min");
 }
+
+#[test]
+fn a_fresh_roster_keeps_the_stop_the_window_was_showing() {
+    let mut shown = fixture();
+    shown.ask_stop("w-old", "core-link");
+    let mut fresh = fixture();
+    assert_eq!(fresh.stop_view(), None);
+    fresh.keep_stop_of(&shown);
+    assert_eq!(fresh.stop_view(), shown.stop_view());
+}

@@ -299,6 +299,12 @@ fn the_gates_disable_what_core_cannot_do_yet() {
     assert!(row(&rows, "agent.stop").enabled);
 }
 
+#[test]
+fn the_agent_list_opens_without_a_running_agent() {
+    let rows = entries(&Keymap::load("", true), &NO_AGENT);
+    assert!(row(&rows, "agent.list").enabled);
+}
+
 fn names(rows: &[Entry], hits: &[usize]) -> Vec<String> {
     hits.iter().map(|&i| rows[i].name.clone()).collect()
 }

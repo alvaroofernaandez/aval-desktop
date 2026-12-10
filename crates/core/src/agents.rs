@@ -240,6 +240,12 @@ impl Roster {
         }
     }
 
+    /// Takes over the stop `old` shows: the link thread builds each roster
+    /// anew, and the question the user is answering is the window's.
+    pub fn keep_stop_of(&mut self, old: &Roster) {
+        self.stop = old.stop.clone();
+    }
+
     pub fn ask_stop(&mut self, terminal: &str, name: &str) {
         self.stop = Some(Stop::Confirm {
             terminal: terminal.into(),
