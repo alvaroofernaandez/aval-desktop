@@ -1,0 +1,24 @@
+{
+  "title": "Notice inbox",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · inbox", "title": "One bell, one row per thing that needs you", "lede": "Agents ask, finish or fail. The inbox lists each cause once, counts the unread ones and never shouts twice."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Notices pile up as copies", "items": [
+      {"title": "Repeats", "text": "An agent that asks twice would list twice.", "tone": "warn"},
+      {"title": "Double listing", "text": "A question can show as a card and as a notice.", "tone": "warn"},
+      {"title": "Stale rows", "text": "A resolved question would stay on the list.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Rules decide what a row is", "items": [
+      {"title": "Key a notice", "text": "Terminal and kind make one row."},
+      {"title": "Count repeats", "text": "Only after it was read or cleared."},
+      {"title": "Clear on resolve", "text": "A blocked row goes when the agent moves on."},
+      {"title": "Skip answered panels", "text": "The decision card has them.", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions", "title": "What we chose and what we rejected", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Cleared rows stay hidden", "The counter survives", "A side map"],
+      ["Panels keyed by id and rev", "ui.ls and ui.shown repeat a rev", "Counting every event"],
+      ["Time passed in", "Model has no clock", "SystemTime"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next", "title": "Write the failing test, then the model", "lede": "Toasts, persistence and wiring come in later PRs; unverified until built."}
+  ]
+}
