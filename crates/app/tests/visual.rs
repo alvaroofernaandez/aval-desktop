@@ -638,6 +638,16 @@ fn dialogs_destructive_dark() -> Outcome {
     macos_only()
 }
 
+/// A shifted capture must make `case` panic; a skip (no reference) is forwarded, not read as a match.
+#[cfg(target_os = "macos")]
+fn shifted_must_fail(what: &str, case: impl FnOnce() -> Outcome) -> Outcome {
+    match catch_unwind(AssertUnwindSafe(case)) {
+        Err(_) => Outcome::Pass,
+        Ok(Outcome::Skip(why)) => Outcome::Skip(why),
+        Ok(Outcome::Pass) => panic!("{what} matched the board"),
+    }
+}
+
 /// The DecisionQueue board's queue panel, 380x246 at (744, 40) of the 1280x820 sheet.
 #[cfg(target_os = "macos")]
 fn queue_case(light: bool, dx: u32) -> Outcome {
@@ -681,11 +691,7 @@ fn queue_light() -> Outcome {
 /// The panel 8 px to the right does not pass: the 4% limit hides no anchoring slip.
 #[cfg(target_os = "macos")]
 fn queue_shift_fails() -> Outcome {
-    assert!(
-        catch_unwind(AssertUnwindSafe(|| queue_case(false, 8))).is_err(),
-        "a queue 8 px off matched the board"
-    );
-    Outcome::Pass
+    shifted_must_fail("a queue 8 px off", || queue_case(false, 8))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -723,11 +729,7 @@ fn card_light() -> Outcome {
 /// The card drawn 8 px to the right does not pass: the limit is not so loose that it hides a layout slip.
 #[cfg(target_os = "macos")]
 fn card_shift_fails() -> Outcome {
-    assert!(
-        catch_unwind(AssertUnwindSafe(|| card_case(false, 8))).is_err(),
-        "a card 8 px off matched the board"
-    );
-    Outcome::Pass
+    shifted_must_fail("a card 8 px off", || card_case(false, 8))
 }
 
 #[cfg(not(target_os = "macos"))]
