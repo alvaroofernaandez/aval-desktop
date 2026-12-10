@@ -1,0 +1,105 @@
+{
+ "title": "El diálogo de Ajustes",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #32 PR 3",
+   "title": "Cambias un ajuste y la app lo aplica y lo guarda al momento",
+   "lede": "El diálogo de Ajustes se dibuja igual que el tablero y escribe desktop.toml sin pedir que reinicies.",
+   "note": "Última parte de #32, en dos PRs encadenados."
+  },
+  {
+   "layout": "statement",
+   "eyebrow": "Primero, una palabra",
+   "title": "Una escena es una foto fija del tablero",
+   "lede": "El tablero Settings tiene cinco: Apariencia, Idioma, Movimiento, Avisos y Agua. Cada una es un PNG con el que se compara la app."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Hoy los ajustes solo se cambian a mano",
+   "items": [
+    {"title": "Editar un archivo", "text": "Para cambiar el tema hay que abrir desktop.toml.", "tone": "warn"},
+    {"title": "Sin ver opciones", "text": "Nadie sabe qué valores admite cada ajuste.", "tone": "warn"},
+    {"title": "Reiniciar", "text": "Un cambio no se ve hasta volver a abrir la app.", "tone": "warn"}
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo funciona",
+   "title": "Del clic al archivo en cuatro pasos",
+   "items": [
+    {"title": "Eliges", "text": "Pulsas Claro en Tema."},
+    {"title": "Se aplica", "text": "La ventana cambia de paleta en ese mismo frame."},
+    {"title": "Se guarda", "text": "desktop.toml se reescribe de forma atómica."},
+    {"title": "Se respeta", "text": "Las claves que la app no conoce siguen en el archivo."}
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Lo que queda garantizado",
+   "title": "Los tests vigilan el aspecto y el comportamiento",
+   "items": [
+    {"title": "Igual al tablero", "text": "Las cinco escenas se comparan con su PNG, recortadas al diálogo."},
+    {"title": "Textos literales", "text": "Cada título y pista sale de es.toml y coincide con el tablero."},
+    {"title": "Búsqueda", "text": "Filtra sin importar mayúsculas ni tildes, con estado vacío."},
+    {"title": "Guardado", "text": "Un clic cambia desktop.toml; un archivo inválido nunca se pisa."}
+   ]
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Dentro",
+   "title": "Cómo se construye",
+   "lede": "Dos PRs: primero se ve, después funciona."
+  },
+  {
+   "layout": "flow",
+   "eyebrow": "Las piezas",
+   "title": "Los datos de las filas separados de cómo se dibujan",
+   "items": [
+    {"title": "Filas", "text": "sections.rs convierte los ajustes en filas: título, pista y control.", "tone": "good"},
+    {"title": "Controles", "text": "controls.rs dibuja segmentos, interruptores y tarjetas con tokens.", "tone": "good"},
+    {"title": "Diálogo", "text": "dialog.rs junta cabecera, menú, contenido y pie.", "tone": "good"},
+    {"title": "Buscador", "text": "search.rs filtra las mismas filas que se dibujan.", "tone": "good"}
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Lo que elegimos y lo que descartamos",
+   "columns": ["Decidimos", "Porque", "En vez de"],
+   "rows": [
+    ["Dos PRs: vista y luego acciones", "Cada uno se revisa solo", "Un PR de unas 1000 líneas"],
+    ["Iconos extraídos del tablero", "El tablero es la fuente", "Una fuente de iconos"],
+    ["Campo de una línea mínimo", "Filtrar y una ruta no piden un editor", "Portar 900 líneas de ejemplo"],
+    ["El diálogo lo coloca #4", "En el tablero vive sobre el Workspace", "Una ventana aparte"]
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Riesgos",
+   "title": "Lo que aún no está comprobado",
+   "items": [
+    {"title": "Bordes del texto", "text": "Sin verificar: que Chrome y GPUI suavicen Inter dentro del 1,5 %. Si no, se mide y se anota."},
+    {"title": "Altura de línea", "text": "Sin verificar: que las líneas caigan en las mismas filas de píxeles."},
+    {"title": "Tildes al teclear", "text": "El campo mínimo no tiene IME; el editor completo llega con #40."}
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "El camino",
+   "title": "Dos PRs, el primero es la puerta",
+   "items": [
+    {"title": "PR A", "text": "Textos, iconos, filas, controles y las cinco escenas comparadas."},
+    {"title": "PR B", "text": "Clics que guardan, búsqueda, Teclado y Conexión."}
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Añadir las pistas que faltan en es.toml",
+   "lede": "Es la tarea 1 del PR A; después, extraer los iconos."
+  }
+ ]
+}
