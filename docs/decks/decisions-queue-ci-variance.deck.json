@@ -1,0 +1,23 @@
+{
+  "title": "Decision queue visual limit",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · decisions queue ci variance", "title": "The queue picture check stops failing at random", "lede": "Main's macOS check failed at 4.59% against a 4% limit. The app did not change; the runner's text edges did."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Same code, different ratio", "items": [
+      {"title": "Local", "text": "2.85% light at #111 and at main.", "tone": "good"},
+      {"title": "CI runner A", "text": "2.85% light, 3.92% dark.", "tone": "warn"},
+      {"title": "CI runner B", "text": "4.59% light, over the limit.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The fix", "title": "Loosen a little, keep the shift check", "items": [
+      {"title": "Measure", "text": "Run CI with the limit near zero to read the ratios."},
+      {"title": "Raise to 6%", "text": "Covers 4.59% with margin."},
+      {"title": "Check the negative", "text": "A queue 8 px off still differs on 15.86%.", "tone": "good"},
+      {"title": "Document", "text": "Numbers go in docs/build.md."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions", "title": "What we chose and what we rejected", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Limit 6%", "Text edges only, seen up to 4.59%", "9%, which hides more"],
+      ["No app change", "Render identical at #111 and now", "Guessing a token bug"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next", "title": "Edit the limit, run the visual tests", "lede": "Unverified: the new limit on the failing runner."}
+  ]
+}
