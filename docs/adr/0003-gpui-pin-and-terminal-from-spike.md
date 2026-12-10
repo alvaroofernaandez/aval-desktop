@@ -108,6 +108,13 @@ Also settled:
   echoed into the scrollback. Production resize waits for core's resize
   method (G2, aval#410).
 
+### 2026-12-10: visual thresholds calibrated
+
+#9 calibrated the visual check on the Led board (`docs/build.md`, Visual
+check): a pixel differs above 24 of 255 (dot edges differed by up to 19), and
+a view fails above 1.5% of differing pixels. 16/255 failed the light LED on
+edge pixels alone (1.52%).
+
 ## Rejected alternatives
 
 - **`gpui-pre =0.3.11` with `gpui-kit` 0.9.0** (gentle-shell-gpui's pin).

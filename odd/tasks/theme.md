@@ -106,4 +106,12 @@ PR 1 (`feat/theme-tokens`): 3f30953, 55f0593, f441825. PR 2
 - `cargo test -p aval-desktop --test theme --test no_literals --test contrast --test motion`:
   4 + 3 + 3 + 4 passed. Every contrast value of the issue reproduces to two
   decimals.
-- PR 3: the owner approved the 16-colour mapping on 2026-12-10.
+- PR 3 (`feat/theme-appearance-led`): the owner approved the 16-colour mapping
+  on 2026-12-10. RED first: `theme` palette 2 failed, `ansi` 4 failed, `led`
+  2 failed (grid, sizes) and 1 failed (loop opacity); then all pass.
+- Visual: `cargo test -p aval-desktop --test visual` gives 14 passed, including
+  `led::{dark,light}-{done,error}`. At 16/255 the light LED failed at 1.52% on
+  dot-edge pixels only (max channel difference 19), so `CHANNEL_TOLERANCE`
+  became 24; drawing `error` over the `done` board still fails at 12.12%.
+- Moved to #4: the live `observe_window_appearance` follow and the OS
+  reduce-motion read; the app opens no window yet.
