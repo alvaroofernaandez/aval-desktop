@@ -3,6 +3,8 @@
 
 mod support {
     pub mod scenes;
+    #[cfg(target_os = "macos")]
+    pub mod titlebar;
     pub mod visual;
 }
 
@@ -20,6 +22,9 @@ use support::visual::{
     assert_matches_board_within, check, compare,
 };
 
+/// Calibrated on the TitleBar board (2026-12-10): Chrome and Metal place text up to 3 px apart
+/// by the end of the bar and the worst scene differs on 5.91%; see docs/build.md, Visual check.
+const TITLEBAR_DIFF_RATIO: f64 = 0.07;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -219,24 +224,53 @@ mod capture {
         cx.capture_screenshot(window.into()).unwrap()
     }
 
-    /// A `width` x `height` view shot in windows `tile_h` high and stitched. The
-    /// macOS CI runner clips a window past ~645 px, so `tile_h` stays under 360;
-    /// `make_view(top)` returns the view offset up by `top` px.
-    pub fn shoot_tiled<V: Render>(
-        width: u32,
-        height: u32,
-        tile_h: u32,
-        make_view: impl Fn(f32) -> V,
-    ) -> RgbaImage {
-        assert!(tile_h <= 360, "tiles over 360 px high risk clipping");
+    /// A `width` x `height` view shot in tiles of at most 960 x 360 and
+    /// stitched: the macOS CI runner clips a window past 1024 x ~645 px.
+    pub fn shoot_tiled<V: Render>(width: u32, height: u32, make_view: impl Fn() -> V) -> RgbaImage {
         let mut image = RgbaImage::new(width, height);
-        for top in (0..height).step_by(tile_h as usize) {
-            let h = tile_h.min(height - top);
-            let tile = shoot_view(width, h, make_view(top as f32));
-            assert_eq!(tile.dimensions(), (width, h), "the screen clipped the tile");
-            image::imageops::replace(&mut image, &tile, 0, i64::from(top));
+        for top in (0..height).step_by(360) {
+            for left in (0..width).step_by(960) {
+                let (w, h) = (960.min(width - left), 360.min(height - top));
+                let view = Shifted {
+                    view: Some(make_view()),
+                    entity: None,
+                    at: (left as f32, top as f32),
+                    size: (width as f32, height as f32),
+                };
+                let tile = shoot_view(w, h, view);
+                assert_eq!(tile.dimensions(), (w, h), "the screen clipped the tile");
+                image::imageops::replace(&mut image, &tile, i64::from(left), i64::from(top));
+            }
         }
         image
+    }
+
+    /// `view` laid out at `size`, drawn from `at`: a tile shows part of it.
+    struct Shifted<V: 'static> {
+        view: Option<V>,
+        entity: Option<Entity<V>>,
+        at: (f32, f32),
+        size: (f32, f32),
+    }
+
+    impl<V: Render> Render for Shifted<V> {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let view = &mut self.view;
+            let entity = self
+                .entity
+                .get_or_insert_with(|| {
+                    let view = view.take().unwrap();
+                    cx.new(|_| view)
+                })
+                .clone();
+            div()
+                .flex_none()
+                .ml(px(-self.at.0))
+                .mt(px(-self.at.1))
+                .w(px(self.size.0))
+                .h(px(self.size.1))
+                .child(entity)
+        }
     }
 
     /// `view` laid out in an off-screen window of `width` x `height` px, fonts loaded.
@@ -259,12 +293,11 @@ mod capture {
         (cx, window)
     }
 
-    /// The dialog, drawn from `top` px down: a shot holds only part of it.
+    /// The Settings dialog over a store holding `settings`.
     pub struct SettingsScene {
         section: Section,
         store: Option<Store>,
         pub dialog: Option<Entity<SettingsDialog>>,
-        pub top: f32,
     }
 
     impl SettingsScene {
@@ -276,7 +309,6 @@ mod capture {
                 section,
                 store: Some(store),
                 dialog: None,
-                top: 0.,
             }
         }
     }
@@ -284,14 +316,12 @@ mod capture {
     impl Render for SettingsScene {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let (section, store) = (self.section, &mut self.store);
-            let dialog = self
-                .dialog
+            self.dialog
                 .get_or_insert_with(|| {
                     let store = store.take().unwrap();
                     cx.new(|cx| SettingsDialog::new(section, store, cx))
                 })
-                .clone();
-            div().mt(px(-self.top)).child(dialog)
+                .clone()
         }
     }
 
@@ -376,10 +406,8 @@ fn settings_dark() -> Outcome {
         .filter_map(|(view, section, settings)| {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("desktop.toml");
-            let dialog = capture::shoot_tiled(960, 720, 360, |top| {
-                let mut scene = capture::SettingsScene::new(section, settings.clone(), &path);
-                scene.top = top;
-                scene
+            let dialog = capture::shoot_tiled(960, 720, || {
+                capture::SettingsScene::new(section, settings.clone(), &path)
             });
             let mut actual = image::RgbaImage::new(1280, 820);
             image::imageops::replace(&mut actual, &dialog, 160, 50);
@@ -514,6 +542,87 @@ fn settings_click_saves_and_esc_dismisses() -> Outcome {
 fn settings_dark() -> Outcome {
     macos_only()
 }
+
+/// The title bar of scene `scene` ("ok", "connecting", ...) in `theme`, 1280x36.
+#[cfg(target_os = "macos")]
+fn titlebar_shot(theme: aval_desktop_core::settings::Theme, scene: &str) -> image::RgbaImage {
+    use aval_desktop::features::workspace::titlebar::TitleBarView;
+    let (_, link) = support::titlebar::links()
+        .into_iter()
+        .find(|(name, _)| *name == scene)
+        .unwrap();
+    let model = support::titlebar::model(&link);
+    capture::shoot_tiled(1280, 36, || TitleBarView {
+        model: model.clone(),
+        theme,
+    })
+}
+
+/// One TitleBar board scene, in the theme its name starts with.
+#[cfg(target_os = "macos")]
+fn titlebar_case(view: &str) -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let (theme, scene) = view.split_once('-').unwrap();
+    // Pinned: System would follow the host, and a CI runner is light.
+    let theme = if theme == "dark" {
+        Theme::Dark
+    } else {
+        Theme::Light
+    };
+    let actual = titlebar_shot(theme, scene);
+    assert_matches_board_within("TitleBar", view, &actual, None, TITLEBAR_DIFF_RATIO)
+}
+
+/// The calibrated limit still fails a bar drawn 8 px to the right.
+#[cfg(target_os = "macos")]
+fn titlebar_shift_fails() -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bar = titlebar_shot(Theme::Dark, "ok");
+    let mut shifted = image::RgbaImage::new(1280, 36);
+    image::imageops::replace(&mut shifted, &bar, 8, 0);
+    let outcome = check(
+        &root.join("design/out"),
+        &root.join("target/visual"),
+        "TitleBar",
+        "dark-ok",
+        &shifted,
+        None,
+        TITLEBAR_DIFF_RATIO,
+    );
+    match outcome {
+        Ok(Outcome::Skip(why)) => Outcome::Skip(why),
+        Ok(Outcome::Pass) => panic!("a bar 8 px to the right passes"),
+        Err(_) => Outcome::Pass,
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn titlebar_shift_fails() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn titlebar_case(_: &str) -> Outcome {
+    macos_only()
+}
+
+macro_rules! titlebar_cases {
+    ($($name:ident => $view:literal),*) => {
+        $(fn $name() -> Outcome { titlebar_case($view) })*
+    };
+}
+
+titlebar_cases!(
+    titlebar_dark_ok => "dark-ok",
+    titlebar_dark_connecting => "dark-connecting",
+    titlebar_dark_reconnecting => "dark-reconnecting",
+    titlebar_dark_mismatch => "dark-mismatch",
+    titlebar_light_ok => "light-ok",
+    titlebar_light_connecting => "light-connecting",
+    titlebar_light_reconnecting => "light-reconnecting",
+    titlebar_light_mismatch => "light-mismatch"
+);
 
 #[cfg(target_os = "macos")]
 fn led_case(view: &str, state: LedState, colors: &'static Colors) -> Outcome {
@@ -662,6 +771,15 @@ const CASES: &[Case] = &[
     ("led::dark-error", led_dark_error),
     ("led::light-done", led_light_done),
     ("led::light-error", led_light_error),
+    ("titlebar::dark-ok", titlebar_dark_ok),
+    ("titlebar::dark-connecting", titlebar_dark_connecting),
+    ("titlebar::dark-reconnecting", titlebar_dark_reconnecting),
+    ("titlebar::dark-mismatch", titlebar_dark_mismatch),
+    ("titlebar::light-ok", titlebar_light_ok),
+    ("titlebar::light-connecting", titlebar_light_connecting),
+    ("titlebar::light-reconnecting", titlebar_light_reconnecting),
+    ("titlebar::light-mismatch", titlebar_light_mismatch),
+    ("titlebar::shift_fails", titlebar_shift_fails),
     ("settings::dark", settings_dark),
     (
         "settings::click_saves_and_esc_dismisses",
