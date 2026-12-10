@@ -55,6 +55,21 @@ header shows that space; the window follows the OS light/dark change when
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo test --workspace`, `scripts/check-docs.sh`.
 
+## Result
+
+- `Tree::first_tab`; `frame::Selection` (`pick_tab`, `pick_space`, `pick_pane`); `sidebar::Pick`
+  events and row `on_click`; `FrameView::set_workspace` replaces `set_model`; appearance observer
+  (only for `Theme::System`); `theme::motion::os_reduce_motion`, `Started.motion`,
+  `App::set_reduce_motion` in `window::open`.
+- RED seen on assertions: `first_tab_of_a_space`, the three `Selection` tests, and the
+  same-tab-keeps-pane assertion.
+- Checks: fmt ok, clippy ok, `cargo test --workspace` all ok (visual 20 passed 0 failed 26 skipped,
+  terminal_view 3 passed), check-docs below.
+- Not verified: live clicks, a live OS appearance change and the macOS setting against a real
+  window/core (GPUI wiring has no unit test); the reduce-motion value is read once at start.
+- A tab switch drops the other tab's terminal views (the view plan keeps only the active tab's);
+  returning replays the terminal.
+
 ## Out of scope
 
 - Collapsing a space, new space/tab, closing tabs.

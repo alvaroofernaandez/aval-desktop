@@ -10,6 +10,7 @@ use gpui::{
 use super::Started;
 use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
+use crate::theme::motion::{os_reduce_motion, should_reduce};
 
 /// The board's window size.
 const WIDTH: f32 = 1280.;
@@ -39,8 +40,10 @@ pub fn open(cx: &mut App, started: Started) {
     let Started {
         updates,
         theme,
+        motion,
         core,
     } = started;
+    cx.set_reduce_motion(should_reduce(motion, os_reduce_motion()));
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {
             cx.quit();

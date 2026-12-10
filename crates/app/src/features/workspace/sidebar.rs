@@ -8,8 +8,8 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Stateful, Window, div,
-    prelude::*, px,
+    Context, Div, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Stateful,
+    Window, div, prelude::*, px,
 };
 
 use super::titlebar::{self, Control, chip, unavailable};
