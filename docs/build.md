@@ -520,12 +520,13 @@ and compares it with the board PNG.
   and window tests cover them.
 - **DecisionQueue board** (the queue panel, 380x246 at (744, 40), dark and
   light, shot alone, hung by `open_anchored` 40 px from the top and 156 px from
-  the right of a 1280 px window). Measured 3.26% dark and 2.85% light, so the
-  limit is 4%. Masked: each row's time cell and chevron (the board counts
+  the right of a 1280 px window). Measured locally 3.26% dark and 2.85% light
+  (the same at #111 and at main); the macOS runner gave 2.85% light with 3.26% or
+  3.92% dark and, on some runners, 4.59% light for the same code, so the limit is 6%. Masked: each row's time cell and chevron (the board counts
   "6 min / sin límite", the PTY MVP shows "hace 6 min"), the pane logo at each
   row's start, and the footer's "Pulsa una para ir a ella". What is left is
   text edges, plus the first line of each row sitting about half a pixel off.
-  Shifted 8 px it fails.
+  Shifted 8 px it fails (15.86%).
 - **Inbox board** (2026-12-10, #10, the bell menu, 380x370 at (892, 40), dark
   only: the board has one view; shot alone, hung 8 px from the right). Measured
   5.83%, all text edges and the unread rows' title baseline, so the limit is 7%.

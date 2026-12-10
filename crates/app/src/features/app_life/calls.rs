@@ -67,7 +67,8 @@ pub fn reopen(socket: &Path, plan: &Reopen) -> Result<(), ClientError> {
         cwd: cwd.clone(),
         workspace: Some(workspace.clone()),
         parent: None,
-        ..Run::default()
+        restart: false,
+        size: None,
     })?;
     Ok(())
 }

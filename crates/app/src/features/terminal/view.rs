@@ -14,6 +14,7 @@ use gpui::{
 };
 
 use super::paint::{self, Row};
+use super::resize::ResizeGate;
 use super::screen::Size;
 use super::wire::{self, Wired};
 use crate::theme::ansi::{Resolver, TermColor};
@@ -27,6 +28,8 @@ pub struct TerminalView {
     font_size: u8,
     focus: FocusHandle,
     size: Option<Size>,
+    /// What core was last told: it does not keep the size.
+    gate: ResizeGate,
     /// The text of each row as of the last paint.
     shown: Vec<String>,
     /// The shaped line of each row, kept while its content does not change.
@@ -50,6 +53,7 @@ impl TerminalView {
             font_size,
             focus: cx.focus_handle(),
             size: None,
+            gate: ResizeGate::default(),
             shown: Vec::new(),
             cache: Vec::new(),
         }
@@ -176,10 +180,13 @@ impl TerminalView {
         // The paint takes the flag: the next change wakes the view again.
         self.wired.take_dirty();
         if self.size != Some(new) {
-            // Core has no resize call yet (gap G1): only the local emulator follows.
             pane.screen.resize(new);
             self.size = Some(new);
             self.cache.clear();
+        }
+        // One paint is one frame: at most one `resize` per frame.
+        if let Some(cells) = self.gate.next(new, pane.take_resend()) {
+            self.wired.resize(cells);
         }
         let mut rows = paint::rows(&pane.screen, &resolver);
         let cursor = paint::cursor(&pane.screen);

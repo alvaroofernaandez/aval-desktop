@@ -206,9 +206,11 @@ mod wired {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    use aval_desktop::features::terminal::pane::Pane;
     use aval_desktop::features::terminal::screen::Size;
-    use aval_desktop::features::terminal::wire::{coalesce, open};
+    use aval_desktop::features::terminal::wire::{Wired, coalesce, open};
     use aval_desktop_protocol::fake::{FakeCore, Script};
+    use aval_desktop_protocol::types::CellSize;
 
     const HELLO: &str = r#"
 {"recv": {"id": "@hello", "method": "hello"}}
@@ -276,6 +278,32 @@ mod wired {
         let mut pane = wired.pane.lock().unwrap();
         assert_eq!(pane.screen.row_text(0), "new");
         assert!(pane.take_resend());
+    }
+
+    #[test]
+    fn a_resize_reaches_core_and_not_running_does_not_stop_typing() {
+        let dir = tempfile::tempdir().unwrap();
+        let requests = r#"
+{"recv": {"id": "@resize", "method": "resize", "params": {"id": "t1", "cols": 100, "rows": 30}}}
+{"send": {"id": "@resize", "error": {"code": "not_running", "message": "t1 has exited"}}}
+{"recv": {"id": "@send", "method": "send", "params": {"id": "t1", "data": "bHMN"}}}
+{"send": {"id": "@send", "result": {}}}
+"#;
+        let core = serve(dir.path(), requests, "");
+        let mut wired = open(core.socket(), "t1", SIZE, || {}).unwrap();
+        wired.resize(CellSize::new(100, 30).unwrap());
+        wired.send(b"ls\r".to_vec());
+        core.finish().unwrap();
+        wired.join();
+    }
+
+    #[test]
+    fn the_latest_size_wins_until_it_is_taken() {
+        let (wired, _input) = Wired::local(Pane::new("t1", SIZE));
+        wired.resize(CellSize::new(100, 30).unwrap());
+        wired.resize(CellSize::new(90, 25).unwrap());
+        assert_eq!(wired.take_size(), CellSize::new(90, 25));
+        assert_eq!(wired.take_size(), None);
     }
 
     #[test]
