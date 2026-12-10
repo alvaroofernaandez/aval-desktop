@@ -1,0 +1,28 @@
+{
+  "title": "Workspace de Rust para aval desktop",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #30", "title": "La app real empieza a tener dónde vivir", "lede": "Workspace, toolchain y CI: la base que usarán todas las issues siguientes.", "note": "Tras el go del spike, montamos la base común."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Sin base común, cada issue reinventa la suya", "items": [
+      {"title": "Versiones sueltas", "text": "Cada crate podría fijar otra versión de GPUI.", "tone": "warn"},
+      {"title": "Sin CI de Rust", "text": "Nadie compila ni pasa tests en cada PR.", "tone": "warn"},
+      {"title": "Linux a ciegas", "text": "No sabemos qué paquetes necesita GPUI en Linux.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo se hace", "title": "Tres pasos, un commit cada uno", "items": [
+      {"title": "Workspace y crates", "text": "core, protocol y app, con un test de humo cada uno, primero en rojo."},
+      {"title": "CI", "text": "Job check en macOS y job linux, con token de solo lectura."},
+      {"title": "Docs", "text": "Fila de serde_json y los paquetes de Linux que de verdad hicieron falta."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Todo sale del ADR 0003", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["gpui-pre 0.3.16", "El spike lo midió: p95 6,7 ms", "0.3.11"],
+      ["Rust 1.100.0, edition 2024", "1.97 no compila GPUI", "La estable del sistema"],
+      ["spike/ excluido", "Se borra en #33", "Meterlo en el workspace"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Garantías", "title": "Lo que queda comprobado al cerrar", "items": [
+      {"title": "build, fmt, clippy y test en macOS", "text": "Con -D warnings.", "tone": "good"},
+      {"title": "Job linux", "text": "Compila y pasa tests, o el fallo queda anotado.", "tone": "warn"},
+      {"title": "CI segura", "text": "Acciones fijadas por SHA, sin secretos.", "tone": "good"}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Tests de humo en rojo", "lede": "Luego el workspace; después #31, el cliente del protocolo."}
+  ]
+}
