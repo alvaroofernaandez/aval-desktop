@@ -44,6 +44,29 @@ mod cases {
         WindowHandle<FrameView>,
         Entity<FrameView>,
     ) {
+        open_sized_with(1280., 820., guard)
+    }
+
+    fn open_sized(
+        width: f32,
+        height: f32,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        open_sized_with(width, height, Guard::default())
+    }
+
+    fn open_sized_with(
+        width: f32,
+        height: f32,
+        guard: Guard,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
         let mut cx = VisualTestAppContext::with_asset_source(
             gpui_platform::current_platform(false),
             Arc::new(NoAssets),
@@ -51,7 +74,7 @@ mod cases {
         cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
         let mut entity = None;
         let window = cx
-            .open_offscreen_window(size(px(1280.), px(820.)), |_, cx| {
+            .open_offscreen_window(size(px(width), px(height)), |_, cx| {
                 let model = FrameModel::new(&Workspace::default(), None, None);
                 let view = cx.new(|_| FrameView::new(model, Theme::Dark).with_guard(guard));
                 entity = Some(view.clone());
@@ -200,6 +223,8 @@ mod cases {
             kind: None,
             msg: None,
             tool: None,
+            why: None,
+            risk: None,
             since,
         }
     }
@@ -237,6 +262,109 @@ mod cases {
             cx.run_until_parked();
             assert_eq!(focused_pane(&cx, &frame), want);
         }
+    }
+
+    /// Cmd+J docks the card of the pane it focuses; the answers are off, a
+    /// press changes nothing, a lost connection reads "Reconectando…" and an
+    /// agent that left `blocked` turns the card stale.
+    pub fn the_docked_card_keeps_its_answers_off_and_follows_the_agent() {
+        use aval_desktop_core::decisions::{Choice, Face};
+        let (mut cx, window, frame) = open();
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                view.set_decisions(vec![decision("main.p1", 10)], 60, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        assert!(frame.read_with(&cx, |v, _| v.docked_card().is_none()));
+        cx.simulate_keystrokes(window.into(), "cmd-j");
+        cx.run_until_parked();
+        let (pane, card) = frame.read_with(&cx, |v, _| v.docked_card()).unwrap();
+        assert_eq!(pane, "main.p1");
+        assert_eq!(card.face, Face::Pending);
+        assert_eq!(card.buttons.len(), 3);
+        assert!(card.buttons.iter().all(|b| !b.enabled));
+        window
+            .update(&mut cx, |view, _, cx| view.answer(Choice::Once, cx))
+            .unwrap();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.face, Face::Pending, "no receipt without a send");
+        window
+            .update(&mut cx, |view, _, cx| view.set_core_connected(false, cx))
+            .unwrap();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.status.as_deref(), Some("Reconectando…"));
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.set_decisions(Vec::new(), 70, cx)
+            })
+            .unwrap();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.face, Face::Stale);
+        assert_eq!(card.line.as_deref(), Some("Ya estaba respondida"));
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.set_decisions(Vec::new(), 73, cx)
+            })
+            .unwrap();
+        assert!(frame.read_with(&cx, |v, _| v.docked_card().is_none()));
+    }
+
+    /// The queue hangs under the title-bar pill, at the board's top and right
+    /// offsets, and draws no scrim over the rest of the window.
+    pub fn the_queue_hangs_under_the_pill_without_a_scrim() {
+        use aval_desktop::features::decisions::queue::{ANCHOR_RIGHT, ANCHOR_TOP, WIDTH};
+        use aval_desktop::theme::colors::DARK;
+        let (mut cx, window, _) = open_sized(960., 645.);
+        let shot = |cx: &mut VisualTestAppContext| cx.capture_screenshot(window.into()).unwrap();
+        let before = shot(&mut cx);
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                let items = vec![decision("main.p2", 20), decision("main.p1", 10)];
+                view.set_decisions(items, 60, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+                view.show_queue(window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let after = shot(&mut cx);
+        let raised = |image: &image::RgbaImage, x: f32, y: f32| {
+            let p = image.get_pixel(x as u32, y as u32);
+            let want =
+                [DARK.raised.r, DARK.raised.g, DARK.raised.b].map(|v| (v * 255.).round() as u8);
+            p.0[..3] == want
+        };
+        let left = 960. - ANCHOR_RIGHT - WIDTH;
+        // The title row's empty middle, then just left of the panel and just above it.
+        assert!(
+            raised(&after, left + WIDTH / 2., ANCHOR_TOP + 14.),
+            "panel under the pill"
+        );
+        assert!(
+            !raised(&after, left - 8., ANCHOR_TOP + 14.),
+            "left of the panel"
+        );
+        assert!(
+            !raised(&after, left + WIDTH / 2., ANCHOR_TOP - 4.),
+            "above the panel"
+        );
+        assert_eq!(
+            after.get_pixel(40, 400),
+            before.get_pixel(40, 400),
+            "no scrim over the sidebar"
+        );
     }
 
     /// The queue opens over the scrim; Esc closes it; Down then Enter picks
@@ -440,7 +568,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 9] = [
+        let cases: [(&str, fn()); 11] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -452,6 +580,14 @@ fn main() {
             (
                 "command_j_focuses_the_next_decisions_pane",
                 cases::command_j_focuses_the_next_decisions_pane,
+            ),
+            (
+                "the_docked_card_keeps_its_answers_off_and_follows_the_agent",
+                cases::the_docked_card_keeps_its_answers_off_and_follows_the_agent,
+            ),
+            (
+                "the_queue_hangs_under_the_pill_without_a_scrim",
+                cases::the_queue_hangs_under_the_pill_without_a_scrim,
             ),
             (
                 "the_queue_lists_oldest_first_and_picks_a_pane",
