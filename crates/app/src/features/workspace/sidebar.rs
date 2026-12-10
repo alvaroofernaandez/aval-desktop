@@ -8,7 +8,7 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Stateful, Window, div,
+    Context, Div, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Stateful, Window, div,
     prelude::*, px,
 };
 
@@ -160,6 +160,13 @@ fn footer(link: &LinkState) -> Footer {
     }
 }
 
+/// What a click on a row picks; the view emits it for the window to act on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pick {
+    Tab(String),
+    Space(String),
+}
+
 /// The sidebar, as the Sidebar board draws it: as big as its parent.
 pub struct SidebarView {
     pub model: SidebarModel,
@@ -167,8 +174,10 @@ pub struct SidebarView {
     pub theme: Theme,
 }
 
+impl EventEmitter<Pick> for SidebarView {}
+
 impl Render for SidebarView {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
         let m = &self.model;
         div()
@@ -191,8 +200,11 @@ impl Render for SidebarView {
             .children(m.spaces.iter().enumerate().flat_map(|(i, s)| {
                 // A group is set apart from the one above it unless that one is folded.
                 let apart = i > 0 && !m.spaces[i - 1].collapsed;
-                let rows = s.tabs.iter().map(|tab| tab_row(tab, c).into_any_element());
-                std::iter::once(space_row(i, apart, s, c).into_any_element()).chain(rows)
+                let rows = s
+                    .tabs
+                    .iter()
+                    .map(|tab| tab_row(tab, c, cx).into_any_element());
+                std::iter::once(space_row(i, apart, s, c, cx).into_any_element()).chain(rows)
             }))
             .child(div().flex_1())
             .child(footer_row(&m.footer, c))
@@ -244,12 +256,19 @@ fn header(new_space: &Control, c: &'static Colors) -> impl IntoElement {
         ))
 }
 
-fn space_row(i: usize, apart: bool, s: &SidebarSpace, c: &Colors) -> impl IntoElement {
+fn space_row(
+    i: usize,
+    apart: bool,
+    s: &SidebarSpace,
+    c: &Colors,
+    cx: &Context<SidebarView>,
+) -> impl IntoElement {
     let chevron = if s.collapsed {
         Icon::ChevronRight
     } else {
         Icon::ChevronDown
     };
+    let id = s.id.clone();
     div()
         .id(("space", i))
         .role(Role::Button)
@@ -266,6 +285,7 @@ fn space_row(i: usize, apart: bool, s: &SidebarSpace, c: &Colors) -> impl IntoEl
         .rounded(px(8.))
         .font_weight(FontWeight::MEDIUM)
         .hover(|d| d.bg(c.hover))
+        .on_click(cx.listener(move |_, _, _, cx| cx.emit(Pick::Space(id.clone()))))
         .child(chevron.view(12.).text_color(c.muted))
         .child(
             div()
@@ -302,8 +322,9 @@ fn space_row(i: usize, apart: bool, s: &SidebarSpace, c: &Colors) -> impl IntoEl
         })
 }
 
-fn tab_row(tab: &SidebarTab, c: &Colors) -> impl IntoElement {
+fn tab_row(tab: &SidebarTab, c: &Colors, cx: &Context<SidebarView>) -> impl IntoElement {
     let text = if tab.active { c.fg } else { c.muted };
+    let id = tab.id.clone();
     div()
         .id(SharedString::from(format!("tab-{}", tab.id)))
         .role(Role::Button)
@@ -320,6 +341,7 @@ fn tab_row(tab: &SidebarTab, c: &Colors) -> impl IntoElement {
         .text_color(text)
         .when(tab.active, |d| d.bg(c.sel))
         .when(!tab.active, |d| d.hover(|s| s.bg(c.hover)))
+        .on_click(cx.listener(move |_, _, _, cx| cx.emit(Pick::Tab(id.clone()))))
         .child(tab.icon.view(14.).text_color(text))
         .child(label(tab.name.clone()))
         .children(tab.detail.clone().map(|detail| {

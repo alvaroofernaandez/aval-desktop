@@ -16,7 +16,7 @@ use gpui::{
 
 use super::link::Workspace;
 use super::panes;
-use super::sidebar::{SidebarModel, SidebarView};
+use super::sidebar::{Pick, SidebarModel, SidebarView};
 use super::titlebar::{self, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::terminal::view::TerminalView;
@@ -266,8 +266,10 @@ pub struct FrameView {
     core: Option<(PathBuf, u8)>,
     /// One view per terminal the boxes show.
     terminals: HashMap<String, Entity<TerminalView>>,
-    /// The pane the user clicked; none leaves the model's own (the first).
-    focused: Option<String>,
+    /// The last state of core the model was built from.
+    ws: Workspace,
+    /// The tab and pane the user picked; none leaves the model's own (the first).
+    selection: Selection,
     /// The next render moves GPUI focus to the focused pane's terminal.
     focus_pending: bool,
 }
@@ -281,7 +283,8 @@ impl FrameView {
             sidebar: None,
             core: None,
             terminals: HashMap::new(),
-            focused: None,
+            ws: Workspace::default(),
+            selection: Selection::default(),
             focus_pending: false,
         }
     }
@@ -295,7 +298,7 @@ impl FrameView {
     /// A click on pane `id` focuses its box and its terminal.
     fn click(&mut self, id: &str, cx: &mut Context<Self>) {
         if panes::focus(&mut self.model, id) {
-            self.focused = Some(id.to_string());
+            self.selection.pick_pane(id);
             self.focus_pending = true;
             cx.notify();
         }
@@ -322,11 +325,36 @@ impl FrameView {
         }
     }
 
-    /// Draws `model` from the next frame on.
-    pub fn set_model(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
-        if let Some(id) = &self.focused {
-            panes::focus(&mut model, id);
+    /// Draws core's state `ws`, on the tab and pane the user picked, from the
+    /// next frame on.
+    pub fn set_workspace(&mut self, ws: Workspace, cx: &mut Context<Self>) {
+        self.ws = ws;
+        self.rebuild(cx);
+    }
+
+    /// A click on a sidebar row shows that tab, or that space's first one, and
+    /// focuses its pane like a click on the pane does.
+    fn pick(&mut self, pick: &Pick, cx: &mut Context<Self>) {
+        let picked = match pick {
+            Pick::Tab(id) => {
+                self.selection.pick_tab(id);
+                true
+            }
+            Pick::Space(id) => self.selection.pick_space(&self.ws.tree, id),
+        };
+        if picked {
+            self.focus_pending = true;
+            self.rebuild(cx);
         }
+    }
+
+    fn rebuild(&mut self, cx: &mut Context<Self>) {
+        let Selection { tab, pane } = &self.selection;
+        let model = FrameModel::new(&self.ws, tab.as_deref(), pane.as_deref());
+        self.show(model, cx);
+    }
+
+    fn show(&mut self, model: FrameModel, cx: &mut Context<Self>) {
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
                 v.model = model.titlebar.clone();
@@ -369,15 +397,19 @@ impl Render for FrameView {
                 })
             })
             .clone();
-        let sidebar = self
-            .sidebar
-            .get_or_insert_with(|| {
-                cx.new(|_| SidebarView {
+        let sidebar = match &self.sidebar {
+            Some(sidebar) => sidebar.clone(),
+            None => {
+                let sidebar = cx.new(|_| SidebarView {
                     model: model.sidebar.clone(),
                     theme,
-                })
-            })
-            .clone();
+                });
+                cx.subscribe(&sidebar, |this, _, pick: &Pick, cx| this.pick(pick, cx))
+                    .detach();
+                self.sidebar = Some(sidebar.clone());
+                sidebar
+            }
+        };
         let columns: Vec<_> = model
             .columns
             .iter()

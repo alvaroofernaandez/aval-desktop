@@ -22,8 +22,10 @@ pub fn follow(view: WeakEntity<FrameView>, mut updates: UnboundedReceiver<Update
         let mut ws = Workspace::default();
         while let Some(update) = updates.next().await {
             ws.on(update);
-            let model = FrameModel::new(&ws, None, None);
-            if view.update(cx, |v, cx| v.set_model(model, cx)).is_err() {
+            if view
+                .update(cx, |v, cx| v.set_workspace(ws.clone(), cx))
+                .is_err()
+            {
                 break;
             }
         }
