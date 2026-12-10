@@ -243,3 +243,55 @@ fn a_size_of_zero_is_not_a_size() {
     assert!(CellSize::new(80, 0).is_none());
     assert!(CellSize::new(65535, 1).is_some());
 }
+
+#[test]
+fn a_blocked_agent_carries_kind_msg_and_tool_and_a_later_state_none() {
+    let blocked: Event = decode(json!({"event": "agent.state", "terminal": "t1",
+        "state": "blocked", "from": "working", "at": "2026-12-10T10:00:00Z",
+        "kind": "permission", "msg": "approve Bash: ls", "tool": "Bash"}));
+    let Event::AgentState {
+        kind, msg, tool, ..
+    } = blocked
+    else {
+        panic!("{blocked:?}")
+    };
+    assert_eq!(kind, Some(BlockKind::Permission));
+    assert_eq!(msg.as_deref(), Some("approve Bash: ls"));
+    assert_eq!(tool.as_deref(), Some("Bash"));
+    let later: Event = decode(json!({"event": "agent.state", "terminal": "t1",
+        "state": "working", "from": "blocked", "at": "2026-12-10T10:01:00Z"}));
+    let Event::AgentState {
+        kind, msg, tool, ..
+    } = later
+    else {
+        panic!("{later:?}")
+    };
+    assert_eq!((kind, msg, tool), (None, None, None));
+}
+
+#[test]
+fn the_agents_result_carries_the_prompt_and_a_new_kind_is_kept_as_unknown() {
+    let got: Vec<AgentInfo> = decode(json!([
+        {"terminal": "t1", "state": "blocked", "since": "2026-12-10T10:00:00Z",
+         "kind": "auth", "msg": "log in"},
+        {"terminal": "t2", "state": "blocked", "since": "2026-12-10T10:00:00Z",
+         "kind": "telepathy"},
+        {"terminal": "t3", "state": "working", "since": "2026-12-10T10:00:00Z"}
+    ]));
+    assert_eq!(got[0].kind, Some(BlockKind::Auth));
+    assert_eq!(got[0].msg.as_deref(), Some("log in"));
+    assert_eq!(got[1].kind, Some(BlockKind::Unknown));
+    assert_eq!((got[2].kind, got[2].msg.as_deref()), (None, None));
+}
+
+#[test]
+fn terminal_exit_carries_the_exit_code_and_zero_is_sent() {
+    let got: Event = decode(json!({"event": "terminal.exit", "terminal": "t3", "exit_code": 0}));
+    assert_eq!(
+        got,
+        Event::TerminalExit {
+            terminal: "t3".into(),
+            exit_code: 0
+        }
+    );
+}

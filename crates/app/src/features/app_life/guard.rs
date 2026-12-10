@@ -13,6 +13,8 @@ pub type Probe = Box<dyn Fn() -> Option<Running>>;
 pub type Stopper = Box<dyn Fn(&[String])>;
 /// Brings a closed pane back; core opens the terminal.
 pub type Runner = Box<dyn Fn(&Reopen)>;
+/// Stops one agent; `Err` carries core's error code.
+pub type Killer = Box<dyn Fn(&str) -> Result<(), String>>;
 /// Whether a folder exists on this machine.
 pub type Exists = Box<dyn Fn(&str) -> bool>;
 
@@ -51,6 +53,7 @@ pub struct Guard {
     pub probe: Option<Probe>,
     pub stopper: Option<Stopper>,
     pub runner: Option<Runner>,
+    pub killer: Option<Killer>,
     pub exists: Option<Exists>,
     pub pending: Option<Pending>,
 }
@@ -60,6 +63,7 @@ impl Guard {
     pub fn over(socket: PathBuf) -> Self {
         let on = socket.clone();
         let reopen = socket.clone();
+        let kill = socket.clone();
         Guard {
             probe: Some(Box::new(move || match calls::running(&on) {
                 Ok(running) => Some(running),
@@ -78,6 +82,7 @@ impl Guard {
                     tracing::warn!("pane not reopened: {err}");
                 }
             })),
+            killer: Some(Box::new(move |id| calls::kill_one(&kill, id))),
             exists: Some(Box::new(|path| std::path::Path::new(path).is_dir())),
             pending: None,
         }

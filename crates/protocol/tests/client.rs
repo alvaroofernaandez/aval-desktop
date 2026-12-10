@@ -239,6 +239,7 @@ fn subscribe_streams_the_six_events_in_order_then_ends() {
         .map(|e| match e {
             Event::TerminalOutput { .. } => "terminal.output",
             Event::AgentState { .. } => "agent.state",
+            Event::TerminalExit { .. } => "terminal.exit",
             Event::TerminalGap { .. } => "terminal.gap",
             Event::TerminalResync { .. } => "terminal.resync",
             Event::ModelChanged { .. } => "model.changed",
