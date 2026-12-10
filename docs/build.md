@@ -350,7 +350,7 @@ and compares it with the board PNG.
   file and skips with a message when it is missing. The `check` job runs
   `shoot.mjs` first, for the boards that have a visual test.
 - **Compare.** The test uses the `image` crate (crates.io 0.25.10, checked
-  2026-12-08). A pixel differs when any channel differs by more than 16 of 255.
+  2026-12-08). A pixel differs when any channel differs by more than 24 of 255.
   The test fails when more than 1.5% of the pixels differ. On a failure it
   writes `target/visual/<Board>/<view>.diff.png` and the app image, and prints
   both paths. Text is drawn by Chrome in the reference and by Metal in the
@@ -373,10 +373,14 @@ and compares it with the board PNG.
   macOS-only dev-dependencies of `app`. Verified 2026-12-10: a 320x200 window
   gives a 320x200 image at scale 1, like `shoot.mjs`
   (`--force-device-scale-factor=1`).
-- unverified: the two thresholds. No Workspace view exists yet, so the first
-  screen issue calibrates them on its board, adds that board's `shoot.mjs` step
-  to the `check` job and records the numbers here and in
-  [ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md).
+- **Calibration** (2026-12-10, #9, Led board, `lg`, `done` and `error`, dark
+  and light). Chrome and Metal round the dot edges differently: the largest
+  channel difference was 19, and 1.52% of the pixels differed by more than 16,
+  none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
+  stays. Drawing `error` where the board has `done` differs on 12.12% and
+  fails. The `check` job runs `node design/tools/shoot.mjs Led` before the
+  tests. unverified: text edges; the first screen with text rechecks both
+  numbers.
 
 ## Dependencies
 

@@ -96,7 +96,7 @@ impl Ansi {
     }
 }
 
-pub const DARK: Colors = Colors {
+pub static DARK: Colors = Colors {
     win: hex(0x000000),
     panel: hex(0x0b0b0b),
     raised: hex(0x141414),
@@ -116,7 +116,7 @@ pub const DARK: Colors = Colors {
     scrim: alpha(0x000000, 0.60),
 };
 
-pub const LIGHT: Colors = Colors {
+pub static LIGHT: Colors = Colors {
     win: hex(0xf0f0f0),
     panel: hex(0xffffff),
     raised: hex(0xffffff),
@@ -136,7 +136,7 @@ pub const LIGHT: Colors = Colors {
     scrim: alpha(0x000000, 0.32),
 };
 
-pub const ANSI_DARK: Ansi = Ansi {
+pub static ANSI_DARK: Ansi = Ansi {
     fg: hex(0xdcd7ba),
     cur: hex(0xc8c093),
     dim: hex(0xa3a3a3),
@@ -149,7 +149,7 @@ pub const ANSI_DARK: Ansi = Ansi {
     pink: hex(0xd27e99),
 };
 
-pub const ANSI_LIGHT: Ansi = Ansi {
+pub static ANSI_LIGHT: Ansi = Ansi {
     fg: hex(0x000000),
     cur: hex(0x000000),
     dim: hex(0x525252),

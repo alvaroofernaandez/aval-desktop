@@ -67,15 +67,23 @@ motion under reduce-motion and no colour literal outside `theme/`.
 
 ### PR 3: OS appearance, reduce-motion, ANSI resolve, LED (branch `feat/theme-appearance-led`, base PR 2)
 
-6. **Appearance.** `appearance.theme = system` follows
-   `observe_window_appearance`; the OS reduce-motion value feeds
-   `set_reduce_motion`, overridden by `motion.reduce`. Test: the theme choice
-   as a pure function of setting and OS appearance.
-7. **ANSI resolve.** RED first: a 16, 256 and true-colour resolver built once
-   per frame from the active palette; a test counts builds.
-8. **LED.** RED first: the 11x9 cell grid from the Led board for six states and
-   three sizes; then `led.rs` view, visual cases `-- led`, threshold
-   calibration and the CI `shoot.mjs Led` step.
+6. **Appearance.** RED first: `theme::palette(Theme, WindowAppearance)` picks
+   dark or light colours and ANSI; `system` follows the appearance. The live
+   observer (`observe_window_appearance`) and the OS reduce-motion read
+   (`NSWorkspace.accessibilityDisplayShouldReduceMotion` into
+   `App::set_reduce_motion`) move to #4: the app opens no window and loads no
+   settings yet (`main.rs` runs `|_cx| {}`).
+7. **ANSI resolve.** RED first: a resolver built once from the active palette
+   maps 16 named, 256 indexed (xterm cube and greys) and true colour; a test
+   counts builds while resolving many cells. Owner-approved 16-colour mapping
+   (2026-12-10): black `win`, bright black `dim`, magenta `violet`, bright
+   magenta `pink`, white `fg`; other bright colours equal the normal ones.
+8. **LED.** RED first: the 11x9 grid parsed from the Led board's dot art
+   (`include_str!`) for six states and three sizes: lit cells, colour, `.1`
+   off opacity, wave and fill delays. Then the `led.rs` view and visual cases
+   `-- led` for `done` and `error`, dark and light, at `lg` (the other four
+   states are animated, so their PNG is a mid-animation frame). Calibrate the
+   thresholds on them and add `node design/tools/shoot.mjs Led` to `check`.
 9. **Result.** fmt, clippy, tests, check-docs; fill the Result below.
 
 ## Acceptance (from the issue)
@@ -98,4 +106,12 @@ PR 1 (`feat/theme-tokens`): 3f30953, 55f0593, f441825. PR 2
 - `cargo test -p aval-desktop --test theme --test no_literals --test contrast --test motion`:
   4 + 3 + 3 + 4 passed. Every contrast value of the issue reproduces to two
   decimals.
-- PR 3 waits on one owner decision: the 16-colour ANSI mapping.
+- PR 3 (`feat/theme-appearance-led`): the owner approved the 16-colour mapping
+  on 2026-12-10. RED first: `theme` palette 2 failed, `ansi` 4 failed, `led`
+  2 failed (grid, sizes) and 1 failed (loop opacity); then all pass.
+- Visual: `cargo test -p aval-desktop --test visual` gives 14 passed, including
+  `led::{dark,light}-{done,error}`. At 16/255 the light LED failed at 1.52% on
+  dot-edge pixels only (max channel difference 19), so `CHANNEL_TOLERANCE`
+  became 24; drawing `error` over the `done` board still fails at 12.12%.
+- Moved to #4: the live `observe_window_appearance` follow and the OS
+  reduce-motion read; the app opens no window yet.
