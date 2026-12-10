@@ -138,6 +138,7 @@ fn a_pending_card_has_three_answers_off_until_core_can_send() {
     let q = open_card();
     let card = q.card_view(160).unwrap();
     assert_eq!(card.face, Face::Pending);
+    assert_eq!(card.agent, "claude · api");
     assert_eq!(card.led, "Te espera");
     assert_eq!(card.age, "hace 1 min");
     assert_eq!(card.headline, "claude · api te espera");

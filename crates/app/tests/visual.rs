@@ -3,6 +3,8 @@
 
 mod support {
     #[cfg(target_os = "macos")]
+    pub mod decisions;
+    #[cfg(target_os = "macos")]
     pub mod dialogs;
     #[cfg(target_os = "macos")]
     pub mod frame;
@@ -41,6 +43,8 @@ const TITLEBAR_DIFF_RATIO: f64 = 0.07;
 /// 0.41-0.52% (corner antialiasing), the banner card on 0.68-2.40% (text); see docs/build.md.
 const FRAME_EDGE_RATIO: f64 = 0.01;
 const BANNER_DIFF_RATIO: f64 = 0.03;
+/// Calibrated on the DecisionQueue board (2026-12-10): the card differs on 8.87% dark and 8.96% light, all text edges; see docs/build.md.
+const CARD_DIFF_RATIO: f64 = 0.09;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -457,6 +461,22 @@ mod capture {
         }
     }
 
+    /// The DecisionQueue board's pending card on the pane's own background.
+    pub struct CardScene(pub bool);
+
+    impl Render for CardScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let c: &'static Colors = if self.0 { &LIGHT } else { &DARK };
+            let view = aval_desktop::features::decisions::card::card(
+                &super::support::decisions::pending_card(),
+                true,
+                c,
+                |_| Box::new(|_, _, _| {}),
+            );
+            div().size_full().bg(c.panel).child(view)
+        }
+    }
+
     /// The Modals board's anatomy dialog, destructive, on its own.
     pub struct DialogScene(pub Option<Entity<DialogView>>);
 
@@ -598,6 +618,58 @@ fn dialogs_destructive_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn dialogs_destructive_dark() -> Outcome {
+    macos_only()
+}
+
+/// The DecisionQueue board's pending card, 464x228 at (289, 475) of the 1280x820 sheet.
+#[cfg(target_os = "macos")]
+fn card_case(light: bool, dx: i64) -> Outcome {
+    let card = capture::shoot_view(464, 228, capture::CardScene(light));
+    let mut actual = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut actual, &card, 289 + dx, 475);
+    let view = if light { "light" } else { "dark" };
+    // The board's header ends in a countdown ring and "4:32"; the PTY MVP has no
+    // time limit and shows the age instead (issue #36), so that slot is masked.
+    const AGE_SLOT: (u32, u32, u32, u32) = (360, 8, 92, 30);
+    let region = Region {
+        crop: Some((289, 475, 464, 228)),
+        masks: &[AGE_SLOT],
+    };
+    assert_matches_board_in("DecisionQueue", view, &actual, region, CARD_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn card_dark() -> Outcome {
+    card_case(false, 0)
+}
+
+#[cfg(target_os = "macos")]
+fn card_light() -> Outcome {
+    card_case(true, 0)
+}
+
+/// The card drawn 8 px to the right does not pass: the limit is not so loose that it hides a layout slip.
+#[cfg(target_os = "macos")]
+fn card_shift_fails() -> Outcome {
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| card_case(false, 8))).is_err(),
+        "a card 8 px off matched the board"
+    );
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn card_shift_fails() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn card_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn card_light() -> Outcome {
     macos_only()
 }
 
@@ -1394,6 +1466,9 @@ const CASES: &[Case] = &[
     ("leader::mistakes_fail", leader_mistakes_fail),
     ("settings::dark", settings_dark),
     ("dialogs::destructive_dark", dialogs_destructive_dark),
+    ("decisions::card-dark", card_dark),
+    ("decisions::card-light", card_light),
+    ("decisions::card_shift_fails", card_shift_fails),
     (
         "settings::click_saves_and_esc_dismisses",
         settings_click_saves_and_esc_dismisses,

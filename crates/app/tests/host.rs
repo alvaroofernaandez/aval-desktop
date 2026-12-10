@@ -225,6 +225,58 @@ mod cases {
         }
     }
 
+    /// Cmd+J docks the card of the pane it focuses; the answers are off, a
+    /// press changes nothing, a lost connection reads "Reconectando…" and an
+    /// agent that left `blocked` turns the card stale.
+    pub fn the_docked_card_keeps_its_answers_off_and_follows_the_agent() {
+        use aval_desktop_core::decisions::{Choice, Face};
+        let (mut cx, window, frame) = open();
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                view.set_decisions(vec![decision("main.p1", 10)], 60, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        assert!(frame.read_with(&cx, |v, _| v.docked_card().is_none()));
+        cx.simulate_keystrokes(window.into(), "cmd-j");
+        cx.run_until_parked();
+        let (pane, card) = frame.read_with(&cx, |v, _| v.docked_card()).unwrap();
+        assert_eq!(pane, "main.p1");
+        assert_eq!(card.face, Face::Pending);
+        assert_eq!(card.buttons.len(), 3);
+        assert!(card.buttons.iter().all(|b| !b.enabled));
+        window
+            .update(&mut cx, |view, _, cx| view.answer(Choice::Once, cx))
+            .unwrap();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.face, Face::Pending, "no receipt without a send");
+        window
+            .update(&mut cx, |view, _, cx| view.set_core_connected(false, cx))
+            .unwrap();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.status.as_deref(), Some("Reconectando…"));
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.set_decisions(Vec::new(), 70, cx)
+            })
+            .unwrap();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.face, Face::Stale);
+        assert_eq!(card.line.as_deref(), Some("Ya estaba respondida"));
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.set_decisions(Vec::new(), 73, cx)
+            })
+            .unwrap();
+        assert!(frame.read_with(&cx, |v, _| v.docked_card().is_none()));
+    }
+
     /// The queue opens over the scrim; Esc closes it; Down then Enter picks
     /// the second row, the newer decision, and focuses its pane.
     pub fn the_queue_lists_oldest_first_and_picks_a_pane() {
@@ -265,7 +317,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 4] = [
+        let cases: [(&str, fn()); 5] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -277,6 +329,10 @@ fn main() {
             (
                 "command_j_focuses_the_next_decisions_pane",
                 cases::command_j_focuses_the_next_decisions_pane,
+            ),
+            (
+                "the_docked_card_keeps_its_answers_off_and_follows_the_agent",
+                cases::the_docked_card_keeps_its_answers_off_and_follows_the_agent,
             ),
             (
                 "the_queue_lists_oldest_first_and_picks_a_pane",

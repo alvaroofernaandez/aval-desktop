@@ -211,6 +211,7 @@ pub struct AnswerButton {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CardView {
     pub face: Face,
+    pub agent: String,
     pub led: String,
     pub age: String,
     pub headline: String,
@@ -269,6 +270,7 @@ impl Queue {
         };
         Some(CardView {
             face,
+            agent: d.agent.clone(),
             led: t("decisions.led"),
             age: d.age(now),
             headline: d.headline(),
