@@ -127,3 +127,17 @@ Deviations:
 - Title bar scenes live in `tests/support/titlebar.rs` (macOS only), because
   `scenes.rs` is shared with `settings_rows` and would warn there.
 - Labels sit 1 px lower (`label()`), as Settings does for its centred text.
+## Result (3b)
+
+- `SidebarModel` (`features/workspace/sidebar.rs`): spaces in tree order, `bg` hidden,
+  "N paneles" only above one pane (the board draws nothing for one), folded spaces
+  show "1 pestaña"/"N pestañas" and no tabs, footer per link state (connected, or the
+  title bar chip). Warn marks, icons and "5 de 9" come from `TabExtra`, empty until #5.
+  New key `sidebar.connected`, because `core.state.connected` carries its glyph.
+- `SidebarView`: tokens only, `Navigation` with `Button` rows, `aria_expanded` on spaces,
+  `aria_selected` on the active tab (GPUI has no `aria-current`).
+- Visual: `sidebar::{dark,light}` (five `active` rows each, tiled 300 px) and
+  `sidebar::mistakes_fail`. `SIDEBAR_DIFF_RATIO` = 2% (dark 1.48-1.80%); see `docs/build.md`.
+- Board quirks followed: 10 px plus/gear icons (browser button padding), a folded
+  space after a folded one has no extra top margin. Not followed: monograms `d`/`f` of the
+  board are hardcoded; the view uses the first letter.

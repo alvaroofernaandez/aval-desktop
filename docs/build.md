@@ -383,7 +383,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -411,6 +411,13 @@ and compares it with the board PNG.
   for the next one differs on 5.35-6.78%, so the chip text is checked by the
   `title_bar_model` tests, not by pixels. The `check` job shoots `TitleBar`
   too.
+- **Sidebar board** (2026-12-10, #4 PR 3b, 10 views: five `active` rows, dark
+  and light, 260x772 shot in 300 px tiles). Light differs on 1.33-1.35%; dark
+  on 1.48-1.80% (light text on near-black edges differs more), so the sidebar
+  gets `SIDEBAR_DIFF_RATIO` = 2%. A wrong active row differs on 7.45% and an 8 px shift on
+  8.59%; both fail. The board's `<button>`s keep the browser's side padding, so
+  its 14 px plus and gear icons draw 10 px; the view draws 10. The board hardcodes the
+  monograms `d` and `f` for `aval-desktop` and `dotfiles`; the view uses the first letter.
 
 ## Dependencies
 

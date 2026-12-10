@@ -12,6 +12,11 @@ pub const MAX_DIFF_RATIO: f64 = 0.015;
 /// and Chrome and Metal antialias them differently on 4.32% of the page; a 1 px shift gives more.
 pub const WORDMARK_DIFF_RATIO: f64 = 0.05;
 
+/// Calibrated on the Sidebar board (2026-12-10): 10 views, 1.33-1.35% light and 1.48-1.80% dark
+/// (white and grey text on near-black edges differs more). Showing the wrong active row or
+/// shifting the sidebar 8 px differs on far more (see `sidebar::mistakes_fail`).
+pub const SIDEBAR_DIFF_RATIO: f64 = 0.02;
+
 /// A rectangle in pixels: x, y, width, height.
 pub type Crop = (u32, u32, u32, u32);
 

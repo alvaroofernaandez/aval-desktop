@@ -3,6 +3,7 @@
 
 mod support {
     pub mod scenes;
+    pub mod sidebar;
     #[cfg(target_os = "macos")]
     pub mod titlebar;
     pub mod visual;
@@ -18,7 +19,7 @@ use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
 use aval_desktop::theme::led::{LedSize, LedState};
 use image::{Rgba, RgbaImage};
 use support::visual::{
-    MAX_DIFF_RATIO, Outcome, WORDMARK_DIFF_RATIO, assert_matches_board,
+    MAX_DIFF_RATIO, Outcome, SIDEBAR_DIFF_RATIO, WORDMARK_DIFF_RATIO, assert_matches_board,
     assert_matches_board_within, check, compare,
 };
 
@@ -184,9 +185,10 @@ mod capture {
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
     use aval_desktop::features::settings::store::Store;
+    use aval_desktop::features::workspace::sidebar::{SidebarModel, SidebarView};
     use aval_desktop::theme::colors::{Colors, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
-    use aval_desktop_core::settings::Settings;
+    use aval_desktop_core::settings::{Settings, Theme};
     use gpui::{
         Context, Entity, VisualTestAppContext, Window, WindowHandle, div, prelude::*, px, rgb, size,
     };
@@ -322,6 +324,20 @@ mod capture {
                     cx.new(|cx| SettingsDialog::new(section, store, cx))
                 })
                 .clone()
+        }
+    }
+
+    /// The sidebar on the white page the board is shot on.
+    pub struct SidebarScene {
+        pub model: SidebarModel,
+        pub theme: Theme,
+    }
+
+    impl Render for SidebarScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (model, theme) = (self.model.clone(), self.theme);
+            let view = cx.new(|_| SidebarView { model, theme });
+            div().size_full().bg(LIGHT.panel).child(view)
         }
     }
 
@@ -623,6 +639,82 @@ titlebar_cases!(
     titlebar_light_reconnecting => "light-reconnecting",
     titlebar_light_mismatch => "light-mismatch"
 );
+/// The sidebar of `model`, 260x772, on the board's white page.
+#[cfg(target_os = "macos")]
+fn shoot_sidebar(
+    model: &aval_desktop::features::workspace::sidebar::SidebarModel,
+    theme: aval_desktop_core::settings::Theme,
+) -> image::RgbaImage {
+    capture::shoot_tiled(260, 772, || capture::SidebarScene {
+        model: model.clone(),
+        theme,
+    })
+}
+
+/// The Sidebar board's `active` values, 260x772, shot in tiles.
+#[cfg(target_os = "macos")]
+fn sidebar_cases(theme: aval_desktop_core::settings::Theme, name: &str) -> Outcome {
+    let failures: Vec<String> = support::sidebar::ACTIVE
+        .into_iter()
+        .filter_map(|(active, tab)| {
+            let actual = shoot_sidebar(&support::sidebar::sample(tab), theme);
+            let view = format!("{name}-{active}");
+            catch_unwind(AssertUnwindSafe(|| {
+                assert_matches_board_within("Sidebar", &view, &actual, None, SIDEBAR_DIFF_RATIO)
+            }))
+            .err()
+            .map(|e| e.downcast_ref::<String>().cloned().unwrap_or(view))
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Outcome::Pass
+}
+
+/// A wrong active row, or the sidebar 8 px down, fails against the dark `main` board.
+#[cfg(target_os = "macos")]
+fn sidebar_mistakes_fail() -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    let wrong_row = shoot_sidebar(&support::sidebar::sample("spike"), Theme::Dark);
+    let mut shifted = image::RgbaImage::new(260, 772);
+    let sidebar = shoot_sidebar(&support::sidebar::sample("main"), Theme::Dark);
+    image::imageops::replace(&mut shifted, &sidebar, 0, 8);
+    for (what, image) in [("wrong active row", wrong_row), ("8 px shift", shifted)] {
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            assert_matches_board_within("Sidebar", "dark-main", &image, None, SIDEBAR_DIFF_RATIO)
+        }));
+        match outcome {
+            Err(_) => {}
+            Ok(Outcome::Skip(why)) => return Outcome::Skip(why),
+            Ok(Outcome::Pass) => panic!("{what} matched the board"),
+        }
+    }
+    Outcome::Pass
+}
+
+#[cfg(target_os = "macos")]
+fn sidebar_dark() -> Outcome {
+    sidebar_cases(aval_desktop_core::settings::Theme::Dark, "dark")
+}
+
+#[cfg(target_os = "macos")]
+fn sidebar_light() -> Outcome {
+    sidebar_cases(aval_desktop_core::settings::Theme::Light, "light")
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sidebar_mistakes_fail() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sidebar_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sidebar_light() -> Outcome {
+    macos_only()
+}
 
 #[cfg(target_os = "macos")]
 fn led_case(view: &str, state: LedState, colors: &'static Colors) -> Outcome {
@@ -780,6 +872,9 @@ const CASES: &[Case] = &[
     ("titlebar::light-reconnecting", titlebar_light_reconnecting),
     ("titlebar::light-mismatch", titlebar_light_mismatch),
     ("titlebar::shift_fails", titlebar_shift_fails),
+    ("sidebar::dark", sidebar_dark),
+    ("sidebar::light", sidebar_light),
+    ("sidebar::mistakes_fail", sidebar_mistakes_fail),
     ("settings::dark", settings_dark),
     (
         "settings::click_saves_and_esc_dismisses",
