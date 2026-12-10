@@ -70,3 +70,29 @@ PR 1 is the tree only.
   (PR 4), and G1/G2/G3 actions (PR 5).
 
 ## Result
+
+Done 2026-12-10 on `feat/workspace-tree` (base `main`), nothing pushed.
+
+Evidence (macOS, M4):
+
+- `cargo fmt --all --check`: exit 0. `cargo clippy --workspace --all-targets
+  -- -D warnings`: exit 0.
+- `cargo test --workspace`: 137 passed, 0 failed, 0 ignored; `visual`: 17
+  passed, 0 failed, 0 skipped.
+- `cargo test -p aval-desktop-core --test workspace`: 5 passed.
+  `tree_from_ls_and_model_changed` was RED on its assertion (empty tree).
+- `scripts/check-docs.sh`: exit 0.
+
+Deviations:
+
+- The stale mark was written in task 2's GREEN, so task 3's tests had no RED
+  of their own. Instead, removing `self.stale = true` fails all three, and
+  accepting an unknown workspace fails the tab test.
+- `Node` has only the pane leaf, and there is no `Dir`. Core cannot split
+  before G1, so PR 5 adds the split node with its first test.
+- There is no guard that keeps an exited terminal exited. The recipe applies
+  the queued changes in order, so an exit always comes after its `alive`. A
+  mutation without the guard passed every fixture, so the guard had no test.
+
+Recorded with aval dev 8f7b3c5 (2026-12-07); CI's conformance job pins
+v0.6.0. Re-record with `python3 crates/core/tests/fixtures/workspace/record.py`.
