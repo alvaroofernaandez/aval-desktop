@@ -1,0 +1,110 @@
+//! Compares a captured view with its board reference PNG (docs/build.md, Visual check).
+
+use std::path::Path;
+
+use image::{GenericImageView, Rgba, RgbaImage};
+
+/// unverified: ADR 0003 values, calibrated by the first screen issue.
+pub const CHANNEL_TOLERANCE: u8 = 16;
+/// unverified: ADR 0003 values, calibrated by the first screen issue.
+pub const MAX_DIFF_RATIO: f64 = 0.015;
+
+/// A rectangle in pixels: x, y, width, height.
+pub type Crop = (u32, u32, u32, u32);
+
+pub struct Diff {
+    pub differing: u64,
+    pub total: u64,
+    pub image: RgbaImage,
+}
+
+impl Diff {
+    pub fn ratio(&self) -> f64 {
+        self.differing as f64 / self.total.max(1) as f64
+    }
+
+    pub fn passes(&self) -> bool {
+        self.ratio() <= MAX_DIFF_RATIO
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    Pass,
+    Skip(String),
+}
+
+const MARK: Rgba<u8> = Rgba([255, 0, 0, 255]);
+
+/// Counts the pixels where any channel differs by more than `CHANNEL_TOLERANCE`; the diff image marks them red over a faded reference.
+pub fn compare(reference: &RgbaImage, actual: &RgbaImage) -> Result<Diff, String> {
+    if reference.dimensions() != actual.dimensions() {
+        let ((rw, rh), (aw, ah)) = (reference.dimensions(), actual.dimensions());
+        return Err(format!("size differs: reference {rw}x{rh}, app {aw}x{ah}"));
+    }
+    let mut image = RgbaImage::new(reference.width(), reference.height());
+    let mut differing = 0;
+    for ((x, y, r), a) in reference.enumerate_pixels().zip(actual.pixels()) {
+        let differs =
+            r.0.iter()
+                .zip(a.0)
+                .any(|(&r, a)| r.abs_diff(a) > CHANNEL_TOLERANCE);
+        let faded = Rgba([r[0] / 4 + 191, r[1] / 4 + 191, r[2] / 4 + 191, 255]);
+        image.put_pixel(x, y, if differs { MARK } else { faded });
+        differing += u64::from(differs);
+    }
+    let total = u64::from(reference.width()) * u64::from(reference.height());
+    Ok(Diff {
+        differing,
+        total,
+        image,
+    })
+}
+
+/// Compares `actual` with `<refs>/<board>/<view>.png`; on a failure writes the diff and the app image under `<out>/<board>/`.
+pub fn check(
+    refs: &Path,
+    out: &Path,
+    board: &str,
+    view: &str,
+    actual: &RgbaImage,
+    crop: Option<Crop>,
+) -> Result<Outcome, String> {
+    let path = refs.join(board).join(format!("{view}.png"));
+    if !path.is_file() {
+        return Ok(Outcome::Skip(format!(
+            "no reference {}: run node design/tools/shoot.mjs {board}",
+            path.display()
+        )));
+    }
+    let reference = image::open(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))?
+        .into_rgba8();
+    let cut = |image: &RgbaImage| match crop {
+        Some((x, y, w, h)) => image.view(x, y, w, h).to_image(),
+        None => image.clone(),
+    };
+    let diff = compare(&cut(&reference), &cut(actual))?;
+    if diff.passes() {
+        return Ok(Outcome::Pass);
+    }
+    let dir = out.join(board);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let (diff_path, app_path) = (
+        dir.join(format!("{view}.diff.png")),
+        dir.join(format!("{view}.app.png")),
+    );
+    diff.image
+        .save(&diff_path)
+        .map_err(|e| format!("{}: {e}", diff_path.display()))?;
+    actual
+        .save(&app_path)
+        .map_err(|e| format!("{}: {e}", app_path.display()))?;
+    Err(format!(
+        "{board}/{view}: {:.2}% of pixels differ (limit {:.1}%); diff {}, app {}",
+        diff.ratio() * 100.0,
+        MAX_DIFF_RATIO * 100.0,
+        diff_path.display(),
+        app_path.display()
+    ))
+}
