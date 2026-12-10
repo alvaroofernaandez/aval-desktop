@@ -14,6 +14,10 @@ pub struct Pane {
     stream: TerminalStream,
     /// `Some(code)` once the terminal exited; the code is `None` when core sent none.
     exit: Option<Option<i32>>,
+    /// The last state seen, from `ls` or a `state` op.
+    state: Option<TerminalState>,
+    /// Set when the terminal went `restoring` to `alive`.
+    resend: bool,
 }
 
 impl Pane {
@@ -23,6 +27,8 @@ impl Pane {
             screen: Screen::new(size),
             stream: TerminalStream::default(),
             exit: None,
+            state: None,
+            resend: false,
         }
     }
 
@@ -54,14 +60,43 @@ impl Pane {
             }
             Event::ModelChanged { change }
                 if change.op == "state"
-                    && change.state == Some(TerminalState::Exited)
                     && change.pane.as_deref() == Some(&format!("{}.pane", self.id)) =>
             {
-                self.exit = Some(change.code);
-                true
+                let Some(state) = change.state else {
+                    return false;
+                };
+                if state == TerminalState::Exited {
+                    self.exit = Some(change.code);
+                    self.state = Some(state);
+                    return true;
+                }
+                self.set_state(state)
             }
             _ => false,
         }
+    }
+
+    /// The state `ls` reports; true when the screen changed.
+    ///
+    /// `restoring` to `alive` is a new stream (contract section 3): the pane
+    /// clears and the next output counts from 0, with no `terminal.resync`.
+    pub fn set_state(&mut self, state: TerminalState) -> bool {
+        let new_stream =
+            self.state == Some(TerminalState::Restoring) && state == TerminalState::Alive;
+        self.state = Some(state);
+        if new_stream {
+            self.screen.reset(0);
+            self.stream.resync();
+            self.exit = None;
+            self.resend = true;
+        }
+        new_stream
+    }
+
+    /// True once after the terminal went `restoring` to `alive`: core does not
+    /// keep the size, so the view sends it again.
+    pub fn take_resend(&mut self) -> bool {
+        std::mem::take(&mut self.resend)
     }
 
     /// The last line of an exited terminal; `None` while it runs.

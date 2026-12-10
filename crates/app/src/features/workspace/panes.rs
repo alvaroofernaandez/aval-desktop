@@ -1,6 +1,8 @@
 //! Which terminal views the window keeps, opens and drops, and which pane
 //! box is focused: pure, so GPUI is not needed to test them.
 
+use aval_desktop_protocol::link::LinkState;
+
 use super::frame::FrameModel;
 
 /// What to do to the open terminal views when the tree changes.
@@ -47,4 +49,9 @@ pub fn plan(have: &[String], want: &[String]) -> Plan {
         .cloned()
         .collect();
     Plan { open, drop }
+}
+
+/// True when the open views must be dropped and opened again.
+pub fn reopen(before: &LinkState, now: &LinkState) -> bool {
+    *before != LinkState::Ready && *now == LinkState::Ready
 }

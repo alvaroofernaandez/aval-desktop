@@ -1088,6 +1088,10 @@ impl FrameView {
     /// Draws core's state `ws`, on the tab and pane the user picked, from the
     /// next frame on.
     pub fn set_workspace(&mut self, ws: Workspace, cx: &mut Context<Self>) {
+        if panes::reopen(&self.ws.link, &ws.link) {
+            // Their streams ended with the old core; `sync_terminals` opens them anew.
+            self.terminals.clear();
+        }
         self.ws = ws;
         self.rebuild(cx);
     }

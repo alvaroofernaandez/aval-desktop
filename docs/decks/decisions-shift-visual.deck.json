@@ -1,0 +1,23 @@
+{
+  "title": "Decisions shift visual cases",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · decisions shift visual", "title": "Local visual tests stop failing for a missing image", "lede": "Two negative-control checks fail on a clean checkout because the reference pictures are not there yet. We make them skip like their siblings."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Two tests fail on a fresh Mac", "items": [
+      {"title": "References are generated", "text": "design/out is git-ignored; a script makes it.", "tone": "warn"},
+      {"title": "CI makes them first", "text": "So CI was green.", "tone": "warn"},
+      {"title": "Local runs have none", "text": "The check skips, and the shift test reads a skip as a match.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The fix", "title": "Forward the skip, keep the limits", "items": [
+      {"title": "See it fail", "text": "Run the visual target without references."},
+      {"title": "Add one helper", "text": "It passes a skip through and still fails a matching shift."},
+      {"title": "Use it twice", "text": "Card and queue cases call it."},
+      {"title": "Run both ways", "text": "Without and with references.", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions", "title": "What we chose and what we rejected", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Shared helper", "Same pattern in two cases", "Copying the match"],
+      ["Keep limits at 9% and 4%", "Limits are not the cause", "Loosening them"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next", "title": "Write the failing run, then the helper", "lede": "Unverified until the run with generated references is done."}
+  ]
+}
