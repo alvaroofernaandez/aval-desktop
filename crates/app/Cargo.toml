@@ -10,6 +10,8 @@ gpui.workspace = true
 gpui_platform.workspace = true
 aval-desktop-core = { path = "../core" }
 aval-desktop-protocol = { path = "../protocol" }
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
 [dev-dependencies]
 tempfile.workspace = true

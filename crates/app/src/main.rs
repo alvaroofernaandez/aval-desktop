@@ -3,5 +3,6 @@ fn main() {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return;
     }
+    aval_desktop::logging::init();
     gpui_platform::application().run(|_cx| {});
 }
