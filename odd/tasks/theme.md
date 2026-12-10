@@ -33,10 +33,11 @@ motion under reduce-motion and no colour literal outside `theme/`.
 
 | We decided | Because | Instead of |
 | --- | --- | --- |
-| Colours as `gpui::Rgba` consts built from `0xRRGGBBAA`; tints keep their alpha (`.12` -> `0x1f`, `.60` -> `0x99`) | One literal form; parity compares after rounding to 8 bits | Strings parsed at startup |
+| Colours as `gpui::Rgba` consts: `hex(0xRRGGBB)`, and `alpha(0xRRGGBB, .12)` for tints and `scrim` with the exact alpha of `tokens.json` | The issue's tint ratios (7.61, 4.39, ...) need the exact alpha; 8-bit alpha gives 7.59 | `0xRRGGBBAA` rounded alpha |
 | Parity test parses `tokens.json` with `serde_json` through `include_str!` | The issue's rule; the test breaks when the design changes | A build script that generates the table |
 | Only the groups the issue names: colours, ANSI, motion, LED | Type, radius, size and space belong to the screen issues that use them | The whole file now |
 | Faint `#5c5c5c` and ANSI comment `#727169` stay out | They are not in `tokens.json`; the design owner adds them there first | Adding board-only colours |
+| Tints count as glyphs (floor 3), not text | Light `warn` and `fail` on their tint are 4.39 and 4.41, under 4.5, and the issue asserts those values | Failing the issue's own numbers |
 | `no_literals` scans `crates/app/src/` only | `examples/bench` is a harness and keeps the spike's colours; tests build images | Scanning every target |
 | CSS `cubic-bezier` and `steps(1,end)` easings as plain functions in `motion.rs` | GPUI's `with_easing` takes any `Fn(f32) -> f32`; ~25 lines, no crate | A new easing dependency |
 | OS reduce-motion read with `NSWorkspace.accessibilityDisplayShouldReduceMotion` (objc2-app-kit, already locked) and passed to `App::set_reduce_motion` | GPUI has the flag but never sets it | Ignoring the OS |
@@ -89,4 +90,12 @@ motion under reduce-motion and no colour literal outside `theme/`.
 
 ## Result
 
-Pending.
+PR 1 (`feat/theme-tokens`): 3f30953, 55f0593, f441825. PR 2
+(`feat/theme-contrast-motion`): 1209e8b, ec81ab9. Nothing pushed.
+
+- RED first each time: `theme` 4 failed (missing keys), `no_literals` 1
+  failed, `contrast` 3 failed, `motion` 3 failed; then all pass.
+- `cargo test -p aval-desktop --test theme --test no_literals --test contrast --test motion`:
+  4 + 3 + 3 + 4 passed. Every contrast value of the issue reproduces to two
+  decimals.
+- PR 3 waits on one owner decision: the 16-colour ANSI mapping.
