@@ -569,6 +569,7 @@ fn settings_click_saves_and_esc_dismisses() -> Outcome {
             seen.borrow_mut().push(match event {
                 SettingsEvent::Changed(s) => format!("changed {:?}", s.appearance.theme),
                 SettingsEvent::Dismissed => "dismissed".to_string(),
+                SettingsEvent::Update(_) => "update".to_string(),
             })
         })
         .detach()

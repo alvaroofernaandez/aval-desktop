@@ -11,8 +11,8 @@ use aval_desktop_protocol::link::LinkState;
 use aval_desktop_core::settings::Theme;
 use gpui::{
     App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement,
-    KeyDownEvent, MouseButton, Render, Role, SharedString, Subscription, Window, div, prelude::*,
-    px,
+    KeyDownEvent, MouseButton, Render, Role, SharedString, Subscription, WeakEntity, Window, div,
+    prelude::*, px,
 };
 
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
@@ -41,6 +41,7 @@ use crate::features::keys::palette::{PaletteEvent, PaletteView};
 use crate::features::keys::state::{Keys, Press};
 use crate::features::settings::dialog::{self as settings_dialog, SettingsDialog, SettingsEvent};
 use crate::features::settings::sections::Section;
+use crate::features::settings::sections::UpdateAction;
 use crate::features::settings::store::{Store, config_path};
 use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
@@ -322,6 +323,8 @@ pub struct FrameView {
     update: Update,
     version: String,
     skipped: Option<String>,
+    /// The open Settings dialog, to keep Ajustes > App current.
+    settings: Option<WeakEntity<SettingsDialog>>,
 }
 
 impl FrameView {
@@ -350,6 +353,7 @@ impl FrameView {
             update: Update::Idle,
             version: env!("CARGO_PKG_VERSION").to_string(),
             skipped: None,
+            settings: None,
         }
     }
 
@@ -478,6 +482,7 @@ impl FrameView {
         };
         self.update = std::mem::replace(&mut self.update, Update::Idle).step(event, &ctx);
         self.rebuild(cx);
+        self.show_update_in_settings(cx);
     }
 
     /// True when the app may restart now; else the dialog asks first. The
@@ -503,6 +508,45 @@ impl FrameView {
                 );
                 false
             }
+        }
+    }
+
+    /// A button of Ajustes > App.
+    pub fn update_action(
+        &mut self,
+        action: UpdateAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match action {
+            UpdateAction::Check => {
+                self.update = Update::Idle;
+                self.check_update(cx);
+            }
+            UpdateAction::Start => self.update_event(UpdateEvent::Start, cx),
+            UpdateAction::Skip => {
+                if let Update::Available(version) = &self.update {
+                    self.skipped = Some(version.clone());
+                    self.update = Update::Idle;
+                    self.rebuild(cx);
+                }
+            }
+            UpdateAction::Restart => {
+                if self.restart(window, cx) {
+                    cx.restart();
+                }
+            }
+        }
+        self.show_update_in_settings(cx);
+    }
+
+    /// Ajustes > App shows the machine as it is now.
+    fn show_update_in_settings(&self, cx: &mut Context<Self>) {
+        let (version, update, skipped) = (&self.version, &self.update, &self.skipped);
+        if let Some(dialog) = self.settings.as_ref().and_then(|d| d.upgrade()) {
+            dialog.update(cx, |d, cx| {
+                d.set_update(version.clone(), update.clone(), skipped.clone(), cx)
+            });
         }
     }
 
@@ -720,7 +764,17 @@ impl FrameView {
                 return;
             }
         };
-        let dialog = cx.new(|cx| SettingsDialog::new(Section::Appearance, store, cx));
+        let dialog = cx.new(|cx| {
+            let mut dialog = SettingsDialog::new(Section::Appearance, store, cx);
+            dialog.set_update(
+                self.version.clone(),
+                self.update.clone(),
+                self.skipped.clone(),
+                cx,
+            );
+            dialog
+        });
+        self.settings = Some(dialog.downgrade());
         let focus = dialog.read(cx).focus_handle(cx);
         cx.subscribe_in(
             &dialog,
@@ -729,6 +783,7 @@ impl FrameView {
                 match ev {
                     SettingsEvent::Changed(settings) => this.theme = settings.appearance.theme,
                     SettingsEvent::Dismissed => this.host.close(window, cx),
+                    SettingsEvent::Update(action) => this.update_action(*action, window, cx),
                 }
                 cx.notify();
             },

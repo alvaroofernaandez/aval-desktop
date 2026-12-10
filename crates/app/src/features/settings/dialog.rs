@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use aval_desktop_core::i18n::t;
+use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Settings;
 use aval_desktop_protocol::link::LinkState;
 use aval_desktop_protocol::path::socket_path;
@@ -15,12 +15,13 @@ use gpui::{
 use super::controls::{self, MONO, Pick};
 use super::field;
 use super::search::search;
-use super::sections::{Control, Row, Section, rows, status};
+use super::sections::{Control, Row, Section, UpdateAction, app_rows, rows, status};
 use super::store::Store;
 use crate::assets::Icon;
 use crate::brand::{Brand, Tone, mark};
 use crate::theme::colors::Colors;
 use crate::theme::palette;
+use aval_desktop_core::update::Update;
 
 pub const WIDTH: f32 = 960.;
 pub const HEIGHT: f32 = 720.;
@@ -30,6 +31,8 @@ pub enum SettingsEvent {
     Changed(Settings),
     /// Esc or the close button.
     Dismissed,
+    /// A button of Ajustes > App.
+    Update(UpdateAction),
 }
 
 pub struct SettingsDialog {
@@ -41,6 +44,14 @@ pub struct SettingsDialog {
     link: LinkState,
     socket: Option<PathBuf>,
     aval_path_focus: FocusHandle,
+    app: App2,
+}
+
+/// The version, update and skipped version Ajustes > App shows.
+struct App2 {
+    version: String,
+    update: Update,
+    skipped: Option<String>,
 }
 
 /// What the Teclado and Conexión rows show beside the settings.
@@ -51,6 +62,8 @@ struct Live<'a> {
     keymap: PathBuf,
     socket: String,
     aval_path_focus: FocusHandle,
+    /// Ajustes > App: its rows now.
+    app_rows: Vec<Row>,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsDialog {}
@@ -87,7 +100,28 @@ impl SettingsDialog {
             link: LinkState::Connecting,
             socket: socket_path(|k| std::env::var(k).ok()),
             aval_path_focus: cx.focus_handle(),
+            app: App2 {
+                version: env!("CARGO_PKG_VERSION").to_string(),
+                update: Update::Idle,
+                skipped: None,
+            },
         }
+    }
+
+    /// The update machine moved; Ajustes > App shows it.
+    pub fn set_update(
+        &mut self,
+        version: String,
+        update: Update,
+        skipped: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.app = App2 {
+            version,
+            update,
+            skipped,
+        };
+        cx.notify();
     }
 
     /// The link to core changed; Conexión shows it.
@@ -114,6 +148,11 @@ impl Render for SettingsDialog {
                 .map(|p| p.display().to_string())
                 .unwrap_or_default(),
             aval_path_focus: self.aval_path_focus.clone(),
+            app_rows: app_rows(
+                &self.app.version,
+                &self.app.update,
+                self.app.skipped.as_deref(),
+            ),
         };
         div()
             .id("settings")
@@ -317,9 +356,12 @@ fn content(
         )
         .child(
             div().flex().flex_col().children(
-                rows(section, settings)
-                    .into_iter()
-                    .map(|r| row(r, settings, c, live, cx)),
+                match section {
+                    Section::App => live.app_rows.clone(),
+                    _ => rows(section, settings),
+                }
+                .into_iter()
+                .map(|r| row(r, settings, c, live, cx)),
             ),
         )
 }
@@ -456,6 +498,27 @@ fn row(
                 .flex_none()
                 .text_size(px(12.))
                 .child(live.status.clone())
+                .into_any_element(),
+            Control::Actions(actions) => div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(8.))
+                .children(actions.into_iter().map(|(action, label)| {
+                    controls::button(label, c).on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(SettingsEvent::Update(action));
+                    }))
+                }))
+                .into_any_element(),
+            Control::Percent(percent) => div()
+                .flex_none()
+                .text_size(px(12.))
+                .font_family(MONO)
+                .text_color(c.muted)
+                .child(t_with(
+                    "settings.app.percent",
+                    &[("percent", &percent.to_string())],
+                ))
                 .into_any_element(),
             Control::Address => mono_path(live.socket.clone(), c).into_any_element(),
             Control::Field { value } => {
