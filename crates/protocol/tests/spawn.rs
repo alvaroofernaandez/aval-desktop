@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -8,10 +7,17 @@ use std::time::{Duration, Instant};
 use aval_desktop_protocol::path::desktop_dir;
 use aval_desktop_protocol::spawn::{find_aval, login_env, start_core};
 
+/// Written by a child shell: a write fd open in this process leaks into a parallel
+/// test's fork, and on Linux exec of the script then fails with ETXTBSY.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    let status = Command::new("/bin/sh")
+        .args(["-c", r#"printf '%s' "$2" > "$1" && chmod 755 "$1""#, "sh"])
+        .arg(&path)
+        .arg(format!("#!/bin/sh\n{body}\n"))
+        .status()
+        .unwrap();
+    assert!(status.success());
     path
 }
 
