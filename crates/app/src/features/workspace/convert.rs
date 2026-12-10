@@ -1,9 +1,9 @@
 //! The protocol's types into the tree's own (`aval-desktop-core` depends on
 //! no workspace crate).
 
-use aval_desktop_core::workspace::{Change, Dir, Listed, NewTerminal, State};
+use aval_desktop_core::workspace::{Change, Dir, Listed, NewTerminal, State, Tree};
 use aval_desktop_protocol::events::ModelEvent;
-use aval_desktop_protocol::types::{TerminalInfo, TerminalState};
+use aval_desktop_protocol::types::{ModelResult, TerminalInfo, TerminalState};
 
 pub fn listed(t: &TerminalInfo) -> Listed {
     Listed {
@@ -16,6 +16,12 @@ pub fn listed(t: &TerminalInfo) -> Listed {
         parent: t.parent.clone(),
         workspace: t.workspace.clone(),
     }
+}
+
+/// The tree of core's `model` snapshot; none when its JSON is not the model's.
+pub fn tree(model: &ModelResult) -> Option<Tree> {
+    let spaces = serde_json::from_value(model.workspaces.clone()).ok()?;
+    Some(Tree::from_model(spaces))
 }
 
 /// An unknown state becomes none: a `state` op without one marks the tree stale.

@@ -13,7 +13,10 @@ use crate::errors::ErrorCode;
 use crate::events::Event;
 use crate::path::desktop_dir;
 use crate::spawn::{find_aval, login_env, start_core};
-use crate::types::{AgentInfo, Agents, Focus, Ls, Subscribe, TaskInfo, TaskLs, TerminalInfo};
+use crate::types::{
+    AgentInfo, Agents, Focus, Ls, ModelResult, ModelSnapshot, Subscribe, TaskInfo, TaskLs,
+    TerminalInfo,
+};
 
 const POLL: Duration = Duration::from_millis(50);
 /// 100 polls of 50 ms: 5 s.
@@ -122,6 +125,8 @@ pub struct Snapshot {
 pub struct Session {
     pub requests: Connection,
     pub snapshot: Snapshot,
+    /// Core's `model` right after `subscribe`; none from a core before G1.
+    pub model: Option<ModelResult>,
     /// Events queued since `subscribe`; apply them after the snapshot, in order.
     pub events: Receiver<Event>,
 }
@@ -135,6 +140,13 @@ pub fn startup(socket: &Path, repos: &[String], focused: bool) -> Result<Session
     })?;
     let mut requests = Connection::open(socket)?;
     let terminals = requests.call(&Ls {})?;
+    // After `subscribe`, so no change falls between the snapshot and the
+    // stream. A core before G1 refuses the method: its `ls` tree stays.
+    let model = match requests.call(&ModelSnapshot {}) {
+        Ok(model) => Some(model),
+        Err(ClientError::Core(_)) => None,
+        Err(err) => return Err(err),
+    };
     let agents = requests.call(&Agents {})?;
     let mut tasks = Vec::new();
     for cwd in repos {
@@ -143,6 +155,7 @@ pub fn startup(socket: &Path, repos: &[String], focused: bool) -> Result<Session
     requests.call(&Focus { focused })?;
     Ok(Session {
         requests,
+        model,
         snapshot: Snapshot {
             terminals,
             agents,
