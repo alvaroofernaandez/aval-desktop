@@ -59,11 +59,14 @@ fn core() -> Option<Core> {
         _dir: dir,
     };
     let until = Instant::now() + Duration::from_secs(10);
-    while !core.socket.exists() {
+    // The socket file can exist before core listens on it: wait for a connection.
+    let mut conn = loop {
+        if let Ok(conn) = Connection::open(&core.socket) {
+            break conn;
+        }
         assert!(Instant::now() < until, "core did not listen in 10 s");
         std::thread::sleep(Duration::from_millis(20));
-    }
-    let mut conn = connect(&core.socket);
+    };
     let probe = Resize {
         id: "none".into(),
         size: CellSize::new(80, 24).unwrap(),
