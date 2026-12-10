@@ -6,6 +6,8 @@ pub mod frame;
 
 pub mod link;
 
+pub mod panes;
+
 pub mod sidebar;
 
 pub mod titlebar;
@@ -14,16 +16,24 @@ pub mod window;
 
 use std::path::PathBuf;
 
-use aval_desktop_core::settings::Theme;
+use aval_desktop_core::settings::{Settings, Theme};
 use aval_desktop_protocol::link::SocketCore;
 use aval_desktop_protocol::path::socket_path;
 use futures::channel::mpsc::{UnboundedReceiver, unbounded};
 
 use crate::features::settings::store::{Store, config_path};
 
+/// What the window needs from the settings and the link.
+pub struct Started {
+    pub updates: UnboundedReceiver<link::Update>,
+    pub theme: Theme,
+    /// Core's socket and the terminal font size; none without a socket path.
+    pub core: Option<(PathBuf, u8)>,
+}
+
 /// Starts the link on its own thread and returns what it tells the window, and
 /// the theme the settings pin. Without a socket path the window stays connecting.
-pub fn start() -> (UnboundedReceiver<link::Update>, Theme) {
+pub fn start() -> Started {
     let (tx, rx) = unbounded();
     let var = |k: &str| std::env::var(k).ok();
     let settings = config_path(var)
@@ -34,14 +44,25 @@ pub fn start() -> (UnboundedReceiver<link::Update>, Theme) {
         .map_or_else(Theme::default, |s| s.appearance.theme);
     let Some(socket) = socket_path(var) else {
         tracing::warn!("no socket path: no XDG_RUNTIME_DIR, XDG_STATE_HOME or HOME");
-        return (rx, theme);
+        return Started {
+            updates: rx,
+            theme,
+            core: None,
+        };
     };
+    let font_size = settings
+        .as_ref()
+        .map_or_else(
+            || Settings::default().terminal.font_size,
+            |s| s.terminal.font_size,
+        )
+        .get();
     let aval_path = settings
         .map(|s| s.core.aval_path)
         .filter(|path| !path.is_empty())
         .map(PathBuf::from);
     let core = SocketCore {
-        socket,
+        socket: socket.clone(),
         aval_path,
         repos: Vec::new(),
         focused: true,
@@ -53,5 +74,9 @@ pub fn start() -> (UnboundedReceiver<link::Update>, Theme) {
             let _ = tx.unbounded_send(update);
         })
     });
-    (rx, theme)
+    Started {
+        updates: rx,
+        theme,
+        core: Some((socket, font_size)),
+    }
 }

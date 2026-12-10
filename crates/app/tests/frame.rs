@@ -119,6 +119,7 @@ fn the_focused_pane_is_the_one_named_or_else_the_first() {
 fn panes_lay_out_as_the_board_does() {
     let pane = |n: usize| PaneBox {
         id: n.to_string(),
+        terminal: String::new(),
         label: String::new(),
         focused: false,
     };
@@ -226,4 +227,31 @@ fn new_tab_and_new_space_are_disabled_with_their_tooltip() {
         assert!(!control.enabled);
         assert_eq!(control.tip.as_deref(), Some("Disponible con aval 0.7"));
     }
+}
+
+#[test]
+fn wanted_lists_the_active_tabs_terminals() {
+    use aval_desktop::features::workspace::panes::wanted;
+    let model = FrameModel::new(&ready(), Some("main"), None);
+    assert_eq!(wanted(&model), ["main.t0", "main.t1", "main.t2"]);
+    let model = FrameModel::new(&ready(), Some("agentes"), None);
+    assert_eq!(wanted(&model), ["agentes.t0"]);
+}
+
+#[test]
+fn focus_moves_the_focused_border() {
+    use aval_desktop::features::workspace::panes::focus;
+    let focused = |m: &FrameModel| -> Vec<String> {
+        m.columns
+            .iter()
+            .flat_map(|c| &c.panes)
+            .filter(|p| p.focused)
+            .map(|p| p.id.clone())
+            .collect()
+    };
+    let mut model = FrameModel::new(&ready(), Some("main"), None);
+    assert!(focus(&mut model, "main.p2"));
+    assert_eq!(focused(&model), ["main.p2"]);
+    assert!(!focus(&mut model, "elsewhere"));
+    assert_eq!(focused(&model), ["main.p2"]);
 }
