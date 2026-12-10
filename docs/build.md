@@ -354,15 +354,29 @@ and compares it with the board PNG.
   The test fails when more than 1.5% of the pixels differ. On a failure it
   writes `target/visual/<Board>/<view>.diff.png` and the app image, and prints
   both paths. Text is drawn by Chrome in the reference and by Metal in the
-  app, so edges differ. The threshold absorbs that. Spike #3 calibrates both
-  numbers on the Workspace board and records them here.
+  app, so edges differ. The threshold absorbs that. The first screen issue
+  calibrates both numbers (see below).
 - **Why this one.** It runs in CI, needs no window server session, and gives
   a number a test can assert. A debug flag plus `screencapture` needs a live
   desktop and a window id, and is not repeatable in CI.
-- `VisualTestAppContext` and `capture_screenshot` exist in `gpui-pre` 0.3.16,
-  gated by `cfg(all(target_os = "macos", any(test, feature = "test-support")))`
-  ([ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md)). unverified: the two thresholds; the spike had no
-  Workspace view, so the first screen issue calibrates them.
+- **Harness.** `crates/app/tests/visual.rs` is a `harness = false` target with
+  its own `main`: `VisualTestAppContext::new(gpui_platform::current_platform(false))`
+  panics with "Mac platform not created on main thread" under libtest. Run it
+  with `cargo test -p aval-desktop --test visual [-- <filter>]`. A screen test
+  captures its window with `capture_screenshot` and calls
+  `assert_matches_board(board, view, image, crop)` from
+  `crates/app/tests/support/visual.rs`. On Linux the capture case prints a skip
+  line; the comparer cases run everywhere.
+- **Features.** `capture_screenshot` returns "render_to_image not implemented
+  for this platform" unless `gpui_platform` has `test-support` too (it turns on
+  `gpui_macos/test-support`). Both `gpui` and `gpui_platform` take it as
+  macOS-only dev-dependencies of `app`. Verified 2026-12-10: a 320x200 window
+  gives a 320x200 image at scale 1, like `shoot.mjs`
+  (`--force-device-scale-factor=1`).
+- unverified: the two thresholds. No Workspace view exists yet, so the first
+  screen issue calibrates them on its board, adds that board's `shoot.mjs` step
+  to the `check` job and records the numbers here and in
+  [ADR 0003](adr/0003-gpui-pin-and-terminal-from-spike.md).
 
 ## Dependencies
 
@@ -381,7 +395,7 @@ All versions checked 2026-12-08 on crates.io, unless a docs source is named.
 | `toml` | 1.2.3+spec-1.1.0 | Settings and keymap files. | Features `std`, `parse`, `serde`, `display` (default features off). `desktop.toml` is parsed into a `toml::Table`, read as `Settings` with `Deserialize`, and written back with `Table`'s `Display` after the typed values are laid over it. |
 | `tracing` | 0.1.44 | Logging macros. | |
 | `tracing-subscriber` | 0.3.23 | `fmt` layer and `EnvFilter`. | `EnvFilter::builder().with_env_var(..).try_from_env()` and `with_default_directive` confirmed on docs.rs (Context7, `/websites/rs_tracing-subscriber`). |
-| `image` | 0.25.10 | Reads and compares PNGs in the visual check. | A dev-dependency of `app`. |
+| `image` | 0.25.10, in `Cargo.lock` (2026-12-10) | Reads and compares PNGs in the visual check. | A dev-dependency of `app`, default features off, `png` only. Already in the lock through GPUI. |
 | `tempfile` | 3.27.0 | Temp directories for the fake server and for atomic writes in tests. | A dev-dependency. |
 
 ### The GPUI pin

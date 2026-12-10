@@ -19,8 +19,19 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 tempfile.workspace = true
 alacritty_terminal.workspace = true
 futures.workspace = true
+image.workspace = true
+
+# Capture needs test-support in both crates: gpui_platform turns on gpui_macos's render_to_image.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }
 
 # The harness keeps the spike's screen tests.
 [[example]]
 name = "bench"
 test = true
+
+# GPUI's Mac platform must be created on the main thread, so no libtest harness.
+[[test]]
+name = "visual"
+harness = false
