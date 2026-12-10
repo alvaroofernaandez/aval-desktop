@@ -135,3 +135,111 @@ pub fn quit_lines(summary: &Summary) -> Vec<String> {
         })
         .collect()
 }
+
+const STACK_MAX: usize = 10;
+
+/// How long the "closed" notice stays, in seconds.
+pub const CLOSED_NOTICE_SECS: u64 = 6;
+
+/// A pane the user closed: enough to run it again where it was.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Closed {
+    pub name: String,
+    pub tab: String,
+    pub workspace: String,
+    pub command: Vec<String>,
+    pub cwd: String,
+}
+
+/// The panes closed this run, the last one on top.
+#[derive(Clone, Debug, Default)]
+pub struct ClosedStack(Vec<Closed>);
+
+impl ClosedStack {
+    /// Keeps the last `STACK_MAX`; the oldest is dropped.
+    pub fn push(&mut self, closed: Closed) {
+        self.0.push(closed);
+        if self.0.len() > STACK_MAX {
+            self.0.remove(0);
+        }
+    }
+
+    /// The last closed pane, removed.
+    pub fn pop(&mut self) -> Option<Closed> {
+        self.0.pop()
+    }
+
+    /// The palette entry "Reabrir el panel cerrado" is disabled when empty.
+    pub fn can_reopen(&self) -> bool {
+        !self.0.is_empty()
+    }
+}
+
+/// How to bring a closed pane back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reopen {
+    /// G1's `pane.split` in the tab it was in.
+    Split {
+        tab: String,
+        command: Vec<String>,
+        cwd: String,
+    },
+    /// Before G1: a new terminal with `run` in the same cwd.
+    Terminal {
+        workspace: String,
+        command: Vec<String>,
+        cwd: String,
+    },
+}
+
+pub fn reopen_plan(closed: &Closed, can_split: bool) -> Reopen {
+    let command = closed.command.clone();
+    let cwd = closed.cwd.clone();
+    if can_split {
+        Reopen::Split {
+            tab: closed.tab.clone(),
+            command,
+            cwd,
+        }
+    } else {
+        Reopen::Terminal {
+            workspace: closed.workspace.clone(),
+            command,
+            cwd,
+        }
+    }
+}
+
+/// What opening a terminal or agent in `cwd` needs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Agent,
+    Terminal,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Folder {
+    /// The folder exists; open there.
+    Here(String),
+    /// An agent tab shows the "No se encuentra la carpeta" card.
+    Card { path: String },
+    /// A terminal opens in the workspace folder and says so.
+    Fallback { cwd: String },
+}
+
+pub fn resolve_folder(
+    cwd: &str,
+    workspace_cwd: &str,
+    kind: Kind,
+    exists: impl Fn(&str) -> bool,
+) -> Folder {
+    if exists(cwd) {
+        return Folder::Here(cwd.into());
+    }
+    if kind == Kind::Terminal && exists(workspace_cwd) {
+        return Folder::Fallback {
+            cwd: workspace_cwd.into(),
+        };
+    }
+    Folder::Card { path: cwd.into() }
+}
