@@ -496,6 +496,7 @@ name = "aval-desktop-protocol"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "libc",
  "serde",
  "serde_json",
  "tempfile",
