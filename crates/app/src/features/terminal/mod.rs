@@ -1,6 +1,7 @@
 //! One core terminal in the app: its screen, its input and its wire (#4 PR 4).
 
 pub mod keys;
+pub mod paint;
 pub mod pane;
 pub mod screen;
 pub mod wire;
