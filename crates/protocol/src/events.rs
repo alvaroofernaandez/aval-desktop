@@ -54,6 +54,8 @@ pub enum Event {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct ModelEvent {
+    /// The change's place in core's journal; 0 from a core without G1.
+    pub seq: u64,
     pub op: String,
     pub workspace: Option<String>,
     pub tab: Option<String>,

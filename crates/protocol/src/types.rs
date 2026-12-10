@@ -1,9 +1,9 @@
 //! Requests, results and the incoming line (docs/core-contract.md sections 4
 //! and 7). Shapes follow aval v0.6.0 `internal/core/api`.
 //!
-//! Core has no model snapshot or pane methods (G1, aval#409); this client has
-//! no call for them. `resize` and `run` with `restart`, `cols` and `rows`
-//! (G2, aval#410 and G3, aval#411) are in.
+//! `model`, the pane, tab and workspace calls (G1, aval#409), `resize` and
+//! `run` with `restart`, `cols` and `rows` (G2, aval#410 and G3, aval#411) are
+//! in; an older core refuses the G1 ones with `bad_request`.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -113,6 +113,120 @@ pub struct Run {
     pub size: Option<CellSize>,
 }
 request!(Run, "run", RunResult);
+
+// G1: the model and its calls (aval#409). An older core answers `bad_request`
+// to each of these methods.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Dir {
+    Row,
+    Column,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct ModelSnapshot {}
+request!(ModelSnapshot, "model", ModelResult);
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct ModelResult {
+    pub seq: u64,
+    pub workspaces: Value,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PaneSplit {
+    pub pane: String,
+    pub dir: Dir,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub restart: bool,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub size: Option<CellSize>,
+}
+request!(PaneSplit, "pane.split", PaneSplitResult);
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PaneSplitResult {
+    pub pane: String,
+    pub terminal: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PaneClose {
+    pub pane: String,
+    #[serde(skip_serializing_if = "is_false")]
+    pub children: bool,
+}
+request!(PaneClose, "pane.close", Empty);
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PaneMove {
+    pub pane: String,
+    pub target: String,
+    pub dir: Dir,
+}
+request!(PaneMove, "pane.move", Empty);
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PaneResize {
+    pub pane: String,
+    pub dir: Dir,
+    pub delta: i32,
+}
+request!(PaneResize, "pane.resize", Empty);
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WorkspaceNew {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub name: String,
+}
+request!(WorkspaceNew, "workspace.new", WorkspaceNewResult);
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct WorkspaceNewResult {
+    pub id: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WorkspaceRename {
+    pub id: String,
+    pub name: String,
+}
+request!(WorkspaceRename, "workspace.rename", Empty);
+
+#[derive(Clone, Debug, Serialize)]
+pub struct TabNew {
+    pub workspace: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub cwd: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub restart: bool,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub size: Option<CellSize>,
+}
+request!(TabNew, "tab.new", TabNewResult);
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct TabNewResult {
+    pub tab: String,
+    pub pane: String,
+    pub terminal: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct TabRename {
+    pub id: String,
+    pub name: String,
+}
+request!(TabRename, "tab.rename", Empty);
 
 /// A terminal size in cells. Core takes 1 to 65535 for each; both or neither
 /// on `run`, so a `CellSize` is always whole.
