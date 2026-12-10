@@ -9,7 +9,7 @@ fn root() -> PathBuf {
 
 /// Each icon's file name, the board that draws it and a path start unique to
 /// it on that board.
-const ICONS: [(&str, &str, &str); 26] = [
+const ICONS: [(&str, &str, &str); 29] = [
     ("gear", "Settings", "M9.671 4.136"),
     ("search", "Settings", "m21 21-4.34-4.34"),
     ("x", "Settings", "M18 6 6 18"),
@@ -36,6 +36,9 @@ const ICONS: [(&str, &str, &str); 26] = [
     ("trash-2", "Modals", "M3 6h18"),
     ("circle-arrow-up", "AppLife", "m16 12-4-4-4 4"),
     ("rotate-ccw", "AppLife", "M3 12a9 9 0 1 0 9-9"),
+    ("chevron-up", "Review", "m18 15-6-6-6 6"),
+    ("message-square", "Review", "M22 17a2 2 0 0 1-2 2H6.828"),
+    ("send", "Review", "M14.536 21.686"),
 ];
 
 /// The children of the board's `<svg>` holding `marker`, whitespace-normalised.

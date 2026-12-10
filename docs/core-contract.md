@@ -298,6 +298,8 @@ except where noted.
 | `review.edit` | `{cwd, machine?, id, text}` | `Comment` | `bad_request`, `not_found`, `internal` | `internal/core/api/review_unix.go:100-114` |
 | `review.rm` | `{cwd, machine?, id}` | `{}` | `bad_request`, `not_found`, `internal` | `internal/core/api/review_unix.go:116-129` |
 | `review.send` | `{cwd, machine?, workspace?, tab?, terminal?}` | `{terminal, sent}` | `bad_request`, `not_found`, `not_running`, `agent_busy`, `ambiguous`, `internal` | `internal/core/api/review_unix.go:134-218`, `internal/core/api/review.go:51-66` |
+| `review.watch` | `{cwd}` | `{}` | `bad_request` (not a repository, or the connection is not subscribed) | `internal/core/api/watch_unix.go` (aval#412, G7). Its reply interleaves with events: read both on one reader. |
+| `review.unwatch` | `{cwd}` | `{}` | `bad_request` | `internal/core/api/watch_unix.go`. A hang-up also ends the watch. |
 
 Notes on the table:
 
@@ -362,6 +364,7 @@ subscriber (`internal/core/api/events_unix.go:51-61`).
 | `terminal.resync` | `terminal`, `seq?` | A lossless subscriber must reset its emulator. The replay starts at `seq`. | `internal/core/api/queue.go:16`, `internal/core/api/replay_unix.go:72-88` |
 | `model.changed` | `change` (a model event) | Core applied a change to the model. | `internal/core/api/queue.go:15`, `internal/core/model/model.go:74-100` |
 | `ui.shown` | `ui: {id, kind, rev, payload}` | A panel was shown or shown again. | `internal/core/api/ui.go:5-19` |
+| `diff.changed` | `root` | The uncommitted changes of the repository at `root` (as Git prints it, `/private/var/...` on macOS) changed; at most one a second per root; only to a connection that called `review.watch`. | `internal/core/api/watch_unix.go` (aval#412, G7) |
 
 `agent.state` values are `working`, `blocked`, `done`, `idle`, `error`. The
 `clear` report removes the agent
@@ -536,7 +539,7 @@ Rules for the desktop:
 | G4 | Closed by aval#412: `kind`, `msg` and `tool` on `agent.state` and `agents`. Was: `agent.state` `blocked` has no prompt text and no tool. Only `state=` is parsed from OSC 7501. | `internal/term/pty/osc.go:90-100`, `internal/core/api/events_unix.go:96-102` | The decision queue and the permission card. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G5 | Closed in aval main: `ui.ls` lists the open panels (this client has `UiLs`). Panels still live in memory and are lost when core restarts. | `internal/core/api/server_unix.go:227-254`, `internal/core/api/ui_unix.go:19-110` | Panels shown before the desktop connected, and after its reconnect. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G6 | Closed by aval#412: the `terminal.exit` event. Was: there is no terminal-exit event. The `state` op in `model.changed` carries `code` and `tail`, so it is enough, as long as the desktop reads it from a live subscription. A client that was offline reads `ls` instead. Close the gap only if a standalone event is wanted. | `internal/core/api/terminals_unix.go:303-317` | The exit state of a terminal. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
-| G7 | No event when the diff changes. | `internal/core/api/queue.go:11-17` (no such event) | A live Review view. It polls `review.diff` until then. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
+| G7 | No event when the diff changes (closed: `review.watch` and `diff.changed`). | `internal/core/api/queue.go:11-17` (no such event) | A live Review view. Watches; polls `review.diff` only against a core without `review.watch`. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G8 | No read methods for the hub: guard, secrets, backups, release, relay. | `internal/core/api/server_unix.go:227-254`, section 11 | The hub boards read text or files. | [aval#415](https://github.com/alvaroofernaandez/aval/issues/415) |
 | G9 | No read methods for decks, memory search, plan runs, and 5-hour usage. `usage` covers 7 days. | `internal/core/api/usage_unix.go:9-19`, section 11 | The decks, memory, runs and usage boards. | [aval#416](https://github.com/alvaroofernaandez/aval/issues/416) |
 | G10 | `hello` returns only the version, not capabilities. | `internal/core/api/protocol.go:66-68` | Feature checks. The desktop gates on the tag. | [aval#413](https://github.com/alvaroofernaandez/aval/issues/413) |

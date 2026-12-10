@@ -7,6 +7,7 @@ pub mod dialogs;
 pub mod i18n;
 pub mod inbox;
 pub mod keys;
+pub mod review;
 pub mod settings;
 pub mod update;
 pub mod workspace;

@@ -1,0 +1,11 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe", "params": {"terminals": ["-"]}}}
+{"send": {"id": "@sub", "result": {}}}
+{"recv": {"id": "@watch", "method": "review.watch", "params": {"cwd": "/w"}}}
+{"send": {"event": "diff.changed", "root": "/private/w"}}
+{"send": {"id": "@watch", "result": {}}}
+{"send": {"event": "diff.changed", "root": "/private/w"}}
+{"send": {"event": "terminal.size", "terminal": "t1"}}
+{"send": {"event": "diff.changed", "root": "/private/w"}}
+{"recv": {"id": "@unwatch", "method": "review.unwatch", "params": {"cwd": "/w"}}}

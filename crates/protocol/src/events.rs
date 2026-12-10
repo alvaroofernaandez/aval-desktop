@@ -54,6 +54,10 @@ pub enum Event {
     ModelChanged { change: Box<ModelEvent> },
     #[serde(rename = "ui.shown")]
     UiShown { ui: UiPanel },
+    /// The uncommitted changes of the repository at `root` (as Git prints
+    /// it) changed; only to a connection that called `review.watch`.
+    #[serde(rename = "diff.changed")]
+    DiffChanged { root: String },
     /// An event a newer core sends that this client does not know.
     #[serde(other)]
     Unknown,

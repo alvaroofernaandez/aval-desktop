@@ -626,3 +626,17 @@ pub struct ReviewSendResult {
     pub terminal: String,
     pub sent: u32,
 }
+
+/// Only on a subscribed connection: core then sends `diff.changed` for the
+/// repository holding `cwd`, at most once a second (G7).
+#[derive(Clone, Debug, Serialize)]
+pub struct ReviewWatch {
+    pub cwd: String,
+}
+request!(ReviewWatch, "review.watch", Empty);
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ReviewUnwatch {
+    pub cwd: String,
+}
+request!(ReviewUnwatch, "review.unwatch", Empty);

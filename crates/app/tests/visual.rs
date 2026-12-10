@@ -11,6 +11,8 @@ mod support {
     pub mod frame;
     #[cfg(target_os = "macos")]
     pub mod inbox;
+    #[cfg(target_os = "macos")]
+    pub mod review;
     pub mod scenes;
     pub mod sidebar;
     #[cfg(target_os = "macos")]
@@ -53,6 +55,11 @@ const CARD_DIFF_RATIO: f64 = 0.09;
 const QUEUE_DIFF_RATIO: f64 = 0.06;
 /// Calibrated on the Inbox board (2026-12-10): the menu differs on 5.83%, all text edges; see docs/build.md.
 const INBOX_DIFF_RATIO: f64 = 0.07;
+/// Calibrated on the Review board (2026-12-10): the panels differ on 4.15% dark and 4.50% light (text edges, the unmasked send area); see docs/build.md.
+const REVIEW_DIFF_RATIO: f64 = 0.06;
+/// Gaps the aside has not closed: the board's three file groups (core has no staged split).
+#[cfg(target_os = "macos")]
+const REVIEW_MASKS: [(u32, u32, u32, u32); 2] = [(682, 36, 320, 570), (96, 528, 566, 32)];
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -230,6 +237,7 @@ fn assert_matches_board_skips_without_reference() -> Outcome {
 #[cfg(target_os = "macos")]
 mod capture {
     use super::support::dialogs::{anatomy, anatomy_request};
+    use super::support::review::BoardCore;
     use aval_desktop::assets::Assets;
     use aval_desktop::brand::{Brand, Tone, mark};
     use aval_desktop::features::agents::panel::PanelView;
@@ -239,6 +247,7 @@ mod capture {
     use aval_desktop::features::keys::island::island_of;
     use aval_desktop::features::keys::palette::PaletteView;
     use aval_desktop::features::keys::state::Keys;
+    use aval_desktop::features::review::view::ReviewView;
     use aval_desktop::features::settings::dialog::SettingsDialog;
     use aval_desktop::features::settings::sections::Section;
     use aval_desktop::features::settings::store::Store;
@@ -524,6 +533,21 @@ mod capture {
         }
     }
 
+    /// The Review board's diff panel and aside.
+    pub struct ReviewScene(pub bool, pub Option<Entity<ReviewView<BoardCore>>>);
+
+    impl Render for ReviewScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let theme = if self.0 { Theme::Light } else { Theme::Dark };
+            self.1
+                .get_or_insert_with(|| {
+                    let session = super::support::review::board_session();
+                    cx.new(|cx| ReviewView::new(session, theme, cx))
+                })
+                .clone()
+        }
+    }
+
     /// The DecisionQueue board's pending card on the pane's own background.
     pub struct CardScene(pub bool);
 
@@ -777,6 +801,51 @@ fn inbox_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn inbox_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The Review board's diff panel and aside, 1002x772 at (272, 42) of the 1280x820 sheet.
+#[cfg(target_os = "macos")]
+fn review_case(light: bool, dx: i64) -> Outcome {
+    let panels = capture::shoot_tiled(1002, 772, || capture::ReviewScene(light, None));
+    let mut actual = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut actual, &panels, 272 + dx, 42);
+    let view = if light { "light" } else { "dark" };
+    let region = Region {
+        crop: Some((272, 42, 1002, 772)),
+        masks: &REVIEW_MASKS,
+    };
+    assert_matches_board_in("Review", view, &actual, region, REVIEW_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn review_dark() -> Outcome {
+    review_case(false, 0)
+}
+
+#[cfg(target_os = "macos")]
+fn review_light() -> Outcome {
+    review_case(true, 0)
+}
+
+/// The sheet 8 px to the right does not pass: the limit hides no layout slip.
+#[cfg(target_os = "macos")]
+fn review_shift_fails() -> Outcome {
+    shifted_must_fail("a review 8 px off", || review_case(false, 8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn review_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn review_light() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn review_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -1702,6 +1771,9 @@ const CASES: &[Case] = &[
     ("decisions::queue-light", queue_light),
     ("inbox::dark", inbox_dark),
     ("inbox::shift_fails", inbox_shift_fails),
+    ("review::dark", review_dark),
+    ("review::light", review_light),
+    ("review::shift_fails", review_shift_fails),
     ("decisions::card_shift_fails", card_shift_fails),
     ("decisions::queue_shift_fails", queue_shift_fails),
     (

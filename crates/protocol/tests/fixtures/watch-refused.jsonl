@@ -1,0 +1,6 @@
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe"}}
+{"send": {"id": "@sub", "result": {}}}
+{"recv": {"id": "@watch", "method": "review.watch", "params": {"cwd": "/tmp"}}}
+{"send": {"id": "@watch", "error": {"code": "bad_request", "message": "not a git repository"}}}

@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -542,6 +542,15 @@ and compares it with the board PNG.
   5.83%, all text edges and the unread rows' title baseline, so the limit is 7%.
   Masked: the close button the board draws on its first row. Shifted 8 px it
   differs on 14.89% and fails.
+- **Review board** (2026-12-10, #6, the diff panel and the aside, 1002x772 at
+  (272, 42), dark and light, shot in tiles; the board's sidebar is not drawn).
+  Measured 4.15% dark and 4.50% light, so the limit is 6%. Masked: the aside from
+  its file list to the comments (the board groups files as Preparados / Sin
+  preparar / Sin seguimiento, core has no staged split, so the lists below sit 22
+  px higher) and the editor's footer text (the board's box is a new comment:
+  "añadir"; the fixture edits a saved one: "guardar"). The send button is dimmed
+  while the agent works; the board draws it enabled. What is left is text edges.
+  Shifted 8 px it differs on 10.83% and fails.
 - **Palette and Leader boards** (2026-12-10, #8, shot at 1280x820 in tiles, on black:
   the workspace behind is not drawn). Compared on the dialog or the island only, no
   annotation badges to mask. Aligned to the pixel (best offset 0,0 at 1 px steps);
