@@ -1,0 +1,46 @@
+{
+  "title": "Revisar el diff y comentar línea a línea",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #6 revisión", "title": "Comentas el diff de un agente y se lo envías de una vez", "lede": "Una vista muestra los cambios del repositorio, deja un comentario por línea y manda todos juntos al agente.", "note": "Plan de #6, en cuatro PRs encadenados."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un bloque es un trozo contiguo del diff", "lede": "Core marca cada trozo con una cabecera @@. La vista los numera: Bloque 2 de 3."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy revisar es copiar y pegar", "items": [
+      {"title": "Sin contexto", "text": "El comentario no dice qué línea ni qué código.", "tone": "warn"},
+      {"title": "Uno a uno", "text": "Cada observación es un mensaje al agente.", "tone": "warn"},
+      {"title": "Se pierde", "text": "Cerrar la vista borra lo escrito.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Ver, comentar, enviar", "items": [
+      {"title": "Se abre la vista", "text": "review.diff trae los archivos; el diff de uno se pide al elegirlo."},
+      {"title": "Se comenta", "text": "c o Intro abre el editor en la línea; core guarda el comentario."},
+      {"title": "Se refresca", "text": "diff.changed avisa de cambios; antes de eso se consulta cada 2 s."},
+      {"title": "Se envía", "text": "⌘↵ llama a review.send; si el agente trabaja, los comentarios se quedan.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se mantiene", "title": "Los comentarios no se pierden", "items": [
+      {"title": "Viven en core", "text": "Por máquina, repositorio y rama: cerrar la vista no los borra."},
+      {"title": "Un rechazo los conserva", "text": "agent_busy, not_running o ambiguous muestran el motivo y no borran nada."},
+      {"title": "Sin core, sin acciones", "text": "La vista se queda y los botones de comentar se desactivan."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Un modelo puro, un cliente de vigilancia, una sesión y la vista."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Cada capa se prueba sin la siguiente", "items": [
+      {"title": "Modelo", "text": "crates/core/src/review.rs: grupos, bloques, claves, borradores, selector de agente.", "tone": "good"},
+      {"title": "Vigilante", "text": "crates/protocol: review.watch y diff.changed en una sola conexión con un solo lector."},
+      {"title": "Sesión", "text": "features/review/session.rs: sondeo o vigilancia, comentarios, envío."},
+      {"title": "Vista", "text": "Diff virtualizado, lateral, editor, selector; solo tokens y t(clave)."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Usar review.send", "Core arma el mensaje y borra los comentarios a la vez", "Un send con texto nuestro"],
+      ["Conexión propia para vigilar", "Las peticiones siguen en orden en otra", "Mezclarla con las peticiones"],
+      ["Un lector para respuestas y eventos", "Ningún evento se pierde durante una llamada", "Reusar events(), que ignora respuestas"],
+      ["Aceptar y rechazar solo locales", "Core no tiene método para ello", "Inventarlo"],
+      ["Un punto de montaje pequeño", "Otros agentes cambian frame.rs", "Reescribir el marco"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Cinco PRs encadenados", "items": [
+      {"title": "01 Diff", "text": "Primero blocks_from_rows falla.", "tone": "good"},
+      {"title": "02 Borradores", "text": "Editor, marcas y selector de agente."},
+      {"title": "03 Vigilancia", "text": "Protocolo y fixtures del fake core."},
+      {"title": "04 Sesión", "text": "Ciclo de comentarios y conteo de peticiones."},
+      {"title": "05 Vista", "text": "Casos visuales con límite ≤ 9 % y bench diff-2000."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, blocks_from_rows", "lede": "Falla porque no existe la detección de bloques. Sin verificar: 200 ms al abrir 2.000 líneas y los límites visuales, hasta medirlos."}
+  ]
+}
