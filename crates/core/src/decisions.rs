@@ -1,0 +1,186 @@
+//! Agent decisions: the queue behind the title-bar chip and the docked card.
+//!
+//! Time is a number of seconds passed in; the model has no clock. `kind`,
+//! `msg` and `tool` stay empty until aval#412 (G4) gives them.
+
+use crate::i18n::{t, t_with};
+
+/// How long a receipt or a stale line stays on screen, in seconds.
+const SHOWN_FOR: u64 = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Permission,
+    /// Hypothesis: a plan to review arrives as a question (aval#412).
+    Question,
+    Auth,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Decision {
+    pub pane: String,
+    pub agent: String,
+    pub kind: Option<Kind>,
+    pub msg: Option<String>,
+    pub tool: Option<String>,
+    /// Seconds since the agent blocked, on the caller's clock.
+    pub since: u64,
+}
+
+impl Decision {
+    pub fn title(&self) -> String {
+        t_with("decisions.waiting", &[("agent", &self.agent)])
+    }
+
+    /// The agent's own text; none until G4.
+    pub fn detail(&self) -> Option<String> {
+        self.msg.clone()
+    }
+
+    pub fn kind_label(&self) -> Option<String> {
+        let key = match self.kind? {
+            Kind::Permission => "decisions.kind.permission",
+            Kind::Question => "decisions.kind.question",
+            Kind::Auth => "decisions.kind.auth",
+        };
+        Some(t(key))
+    }
+
+    pub fn age(&self, now: u64) -> String {
+        let minutes = now.saturating_sub(self.since) / 60;
+        t_with("decisions.age", &[("n", &minutes.to_string())])
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    Once,
+    Always,
+    Deny,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnswerError {
+    NoCard,
+    Disconnected,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum State {
+    Pending,
+    Receipt(Choice, u64),
+    /// The agent left `blocked` before the answer.
+    Stale(u64),
+}
+
+/// The card that is open for one pane.
+#[derive(Clone, Debug)]
+pub struct Card {
+    pub pane: String,
+    state: State,
+}
+
+impl Card {
+    /// The receipt or stale line; none while the question is pending.
+    pub fn receipt(&self) -> Option<String> {
+        let key = match self.state {
+            State::Pending => return None,
+            State::Receipt(Choice::Once, _) => "decisions.receipt.once",
+            State::Receipt(Choice::Always, _) => "decisions.receipt.always",
+            State::Receipt(Choice::Deny, _) => "decisions.receipt.deny",
+            State::Stale(_) => "decisions.stale.already",
+        };
+        Some(t(key))
+    }
+
+    fn until(&self) -> Option<u64> {
+        match self.state {
+            State::Pending => None,
+            State::Receipt(_, until) | State::Stale(until) => Some(until),
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Queue {
+    items: Vec<Decision>,
+    card: Option<Card>,
+    offline: bool,
+}
+
+impl Queue {
+    /// Replaces the blocked agents, oldest first. A pending card whose agent
+    /// is gone turns stale.
+    pub fn sync(&mut self, mut items: Vec<Decision>, now: u64) {
+        items.sort_by_key(|d| d.since);
+        if let Some(card) = self.card.as_mut() {
+            let gone = !items.iter().any(|d| d.pane == card.pane);
+            if gone && card.state == State::Pending {
+                card.state = State::Stale(now + SHOWN_FOR);
+            }
+        }
+        self.items = items;
+    }
+
+    pub fn items(&self) -> &[Decision] {
+        &self.items
+    }
+
+    /// The title-bar chip.
+    pub fn chip(&self) -> String {
+        t_with("decisions.chip", &[("n", &self.items.len().to_string())])
+    }
+
+    /// The decision after `current` (⌘J), the oldest when none is current.
+    pub fn next(&self, current: Option<&str>) -> Option<&Decision> {
+        let at = current.and_then(|c| self.items.iter().position(|d| d.pane == c));
+        let next = at.map_or(0, |i| (i + 1) % self.items.len());
+        self.items.get(next)
+    }
+
+    pub fn open(&mut self, pane: &str) {
+        self.card = self.items.iter().any(|d| d.pane == pane).then(|| Card {
+            pane: pane.into(),
+            state: State::Pending,
+        });
+    }
+
+    pub fn card(&self) -> Option<&Card> {
+        self.card.as_ref()
+    }
+
+    /// Records the choice and shows its receipt. The caller sends the key.
+    pub fn answer(&mut self, choice: Choice, now: u64) -> Result<(), AnswerError> {
+        if self.offline {
+            return Err(AnswerError::Disconnected);
+        }
+        match self.card.as_mut() {
+            Some(card) if card.state == State::Pending => {
+                card.state = State::Receipt(choice, now + SHOWN_FOR);
+                Ok(())
+            }
+            _ => Err(AnswerError::NoCard),
+        }
+    }
+
+    /// Closes a receipt or stale line that has been shown long enough.
+    pub fn tick(&mut self, now: u64) {
+        if self
+            .card
+            .as_ref()
+            .and_then(Card::until)
+            .is_some_and(|u| u <= now)
+        {
+            self.card = None;
+        }
+    }
+
+    pub fn set_connected(&mut self, connected: bool) {
+        self.offline = !connected;
+    }
+
+    /// The answer buttons are off while core is away.
+    pub fn disabled(&self) -> bool {
+        self.offline
+    }
+}
