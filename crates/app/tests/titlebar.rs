@@ -70,3 +70,46 @@ fn the_model_takes_its_chip_from_the_link_and_leaves_later_data_empty() {
     assert_eq!((model.tabs.len(), model.active), (2, 1));
     assert_eq!(model.space.name, "aval");
 }
+
+#[test]
+fn the_update_button_has_three_looks_and_none_when_idle() {
+    use aval_desktop::features::workspace::titlebar::{UpdateLook, UpdatePill, update_pill};
+    use aval_desktop_core::update::{Failure, Update};
+    let pill = |label: &str, tip: &str, look| {
+        Some(UpdatePill {
+            label: label.to_string(),
+            tip: tip.to_string(),
+            look,
+        })
+    };
+    assert_eq!(update_pill(&Update::Idle), None);
+    assert_eq!(update_pill(&Update::Failed(Failure::Offline)), None);
+    assert_eq!(
+        update_pill(&Update::Available("0.6.0".into())),
+        pill(
+            "Actualizar",
+            "Versión 0.6.0 disponible",
+            UpdateLook::Available
+        )
+    );
+    let downloading = Update::Downloading {
+        version: "0.6.0".into(),
+        percent: 62,
+    };
+    assert_eq!(
+        update_pill(&downloading),
+        pill(
+            "Actualizando… 62 %",
+            "Instalando la versión 0.6.0",
+            UpdateLook::Progress(62)
+        )
+    );
+    assert_eq!(
+        update_pill(&Update::Ready("0.6.0".into())),
+        pill(
+            "Reiniciar para actualizar",
+            "Versión 0.6.0 instalada",
+            UpdateLook::Restart
+        )
+    );
+}

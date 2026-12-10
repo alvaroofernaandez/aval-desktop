@@ -40,6 +40,11 @@ fn install_menu(cx: &mut App) {
     cx.set_menus([Menu::new("aval").items([MenuItem::action(t("app_life.menu.quit"), Quit)])]);
 }
 
+/// Looks for an update once the window exists.
+fn check_for_update(view: &gpui::Entity<FrameView>, cx: &mut App) {
+    view.update(cx, |view, cx| view.check_update(cx));
+}
+
 /// The board's window size.
 const WIDTH: f32 = 1280.;
 const HEIGHT: f32 = 820.;
@@ -101,6 +106,7 @@ pub fn open(cx: &mut App, started: Started) {
                 None => view,
             }
         });
+        check_for_update(&view, cx);
         // The close button asks like Cmd+Q: a working agent keeps the window open.
         let guarded = view.clone();
         window.on_window_should_close(cx, move |window, cx| {

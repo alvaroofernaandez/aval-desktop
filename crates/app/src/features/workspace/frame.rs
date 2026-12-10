@@ -23,6 +23,7 @@ use super::sidebar::{Pick, SidebarModel, SidebarView};
 use super::titlebar::{self, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::app_life::dialogs as guard_dialogs;
+use crate::features::app_life::feed;
 use crate::features::app_life::guard::{Done, Guard, Pending};
 use aval_desktop_core::app_life::{
     self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
@@ -30,6 +31,7 @@ use aval_desktop_core::app_life::{
 };
 use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
 use aval_desktop_core::dialogs::Request;
+use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
 
 use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
@@ -317,6 +319,10 @@ pub struct FrameView {
     /// The agent named by the notice on screen, and which notice it is.
     notice: Option<String>,
     notice_id: u64,
+    /// The update machine, the version that runs and the one the user skipped.
+    update: Update,
+    version: String,
+    skipped: Option<String>,
 }
 
 impl FrameView {
@@ -342,6 +348,9 @@ impl FrameView {
             closed: ClosedStack::default(),
             notice: None,
             notice_id: 0,
+            update: Update::Idle,
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            skipped: None,
         }
     }
 
@@ -416,6 +425,7 @@ impl FrameView {
     ) -> Done {
         let done = match (self.guard.pending.take(), id) {
             (Some(Pending::Quit), "quit") => Done::Quit,
+            (Some(Pending::Restart), "quit") => Done::Restart,
             (Some(Pending::ClosePane { terminals }), "stop") => {
                 if let Some(stop) = &self.guard.stopper {
                     stop(&terminals);
@@ -447,6 +457,67 @@ impl FrameView {
             cx.notify();
         }
         done
+    }
+
+    /// Tells the window which version runs.
+    pub fn with_version(mut self, version: &str) -> Self {
+        self.version = version.to_string();
+        self
+    }
+
+    /// Looks for a newer version (the stub feed: none yet).
+    pub fn check_update(&mut self, cx: &mut Context<Self>) {
+        let latest = feed::check(&self.version);
+        self.update_event(UpdateEvent::Checked(latest), cx);
+    }
+
+    /// Feeds the update machine one event and redraws the button.
+    pub fn update_event(&mut self, event: UpdateEvent, cx: &mut Context<Self>) {
+        let ctx = UpdateContext {
+            current: &self.version,
+            skipped: self.skipped.as_deref(),
+        };
+        self.update = std::mem::replace(&mut self.update, Update::Idle).step(event, &ctx);
+        self.rebuild(cx);
+    }
+
+    /// True when the app may restart now; else the dialog asks first. The
+    /// primary of the dialog restarts (`Done::Restart`).
+    pub fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(running) = self.guard.running() else {
+            return true;
+        };
+        let summary = Summary::of(&running.ls, &running.agents);
+        match app_life::quit(&summary, true, OPENER) {
+            Quit::Now => true,
+            Quit::Ask(request) => {
+                let version = match &self.update {
+                    Update::Ready(v) => v.clone(),
+                    _ => self.version.clone(),
+                };
+                self.guard.pending = Some(Pending::Restart);
+                self.show_dialog(
+                    request,
+                    guard_dialogs::restart(&summary, &version),
+                    window,
+                    cx,
+                );
+                false
+            }
+        }
+    }
+
+    /// The update button: a finished update restarts; the others open Settings,
+    /// where the progress and the failures show.
+    fn update_clicked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.update {
+            Update::Ready(_) => {
+                if self.restart(window, cx) {
+                    cx.restart();
+                }
+            }
+            _ => self.open_settings(window, cx),
+        }
     }
 
     /// A pane closed this run can come back.
@@ -643,6 +714,7 @@ impl FrameView {
                 DialogEvent::Activate(id) => match this.dialog_activate(id, window, cx) {
                     Done::Quit => cx.quit(),
                     Done::Stopped => tracing::info!("stopped; the pane close waits for aval 0.7"),
+                    Done::Restart => cx.restart(),
                     Done::Reopened => {}
                     Done::Nothing => tracing::info!("dialog button {id} has no handler yet"),
                 },
@@ -879,6 +951,7 @@ impl FrameView {
 
     fn show(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
         model.titlebar.decisions = self.decisions.items().len() as u32;
+        model.titlebar.update = titlebar::update_pill(&self.update);
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
                 v.model = model.titlebar.clone();
@@ -927,7 +1000,10 @@ impl Render for FrameView {
                 cx.subscribe_in(
                     &titlebar,
                     window,
-                    |this, _, _: &TitleBarEvent, window, cx| this.show_queue(window, cx),
+                    |this, _, ev: &TitleBarEvent, window, cx| match ev {
+                        TitleBarEvent::Decisions => this.show_queue(window, cx),
+                        TitleBarEvent::Update => this.update_clicked(window, cx),
+                    },
                 )
                 .detach();
                 self.titlebar = Some(titlebar.clone());

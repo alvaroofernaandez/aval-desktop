@@ -17,6 +17,7 @@ mod cases {
     use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
     use aval_desktop_core::decisions::Decision;
     use aval_desktop_core::settings::Theme;
+    use aval_desktop_core::update::Event as UpdateEvent;
     use aval_desktop_core::workspace::{Listed, Node, Space, State, Tab, Terminal, Tree};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
@@ -77,7 +78,11 @@ mod cases {
         let window = cx
             .open_offscreen_window(size(px(width), px(height)), |_, cx| {
                 let model = FrameModel::new(&Workspace::default(), None, None);
-                let view = cx.new(|_| FrameView::new(model, Theme::Dark).with_guard(guard));
+                let view = cx.new(|_| {
+                    FrameView::new(model, Theme::Dark)
+                        .with_guard(guard)
+                        .with_version("0.5.2")
+                });
                 entity = Some(view.clone());
                 view
             })
@@ -593,6 +598,89 @@ mod cases {
         assert!(matches!(&ran.borrow()[..], [Reopen::Terminal { cwd, .. }] if cwd == "/"));
     }
 
+    fn pill_label(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> Option<String> {
+        frame.read_with(cx, |v, _| v.model.titlebar.update.clone().map(|p| p.label))
+    }
+
+    /// The button follows the machine: nothing, then Actualizar, the progress
+    /// and Reiniciar. A version that is not newer shows nothing.
+    pub fn the_update_button_follows_the_machine() {
+        let (mut cx, window, frame) = open();
+        let feed = |cx: &mut VisualTestAppContext, event: UpdateEvent| {
+            window
+                .update(cx, |view, _, cx| view.update_event(event, cx))
+                .unwrap();
+        };
+        feed(&mut cx, UpdateEvent::Checked(Ok("0.5.2".into())));
+        assert_eq!(pill_label(&cx, &frame), None, "up to date");
+        feed(&mut cx, UpdateEvent::Checked(Ok("0.6.0".into())));
+        assert_eq!(pill_label(&cx, &frame).as_deref(), Some("Actualizar"));
+        feed(&mut cx, UpdateEvent::Start);
+        feed(&mut cx, UpdateEvent::Progress(62));
+        assert_eq!(
+            pill_label(&cx, &frame).as_deref(),
+            Some("Actualizando… 62 %")
+        );
+        feed(&mut cx, UpdateEvent::Progress(100));
+        let sums = "abc  app.tar.gz".to_string();
+        feed(
+            &mut cx,
+            UpdateEvent::Downloaded {
+                asset: "app.tar.gz".into(),
+                sha256: "abc".into(),
+                sums,
+            },
+        );
+        feed(&mut cx, UpdateEvent::Installed);
+        assert_eq!(
+            pill_label(&cx, &frame).as_deref(),
+            Some("Reiniciar para actualizar")
+        );
+    }
+
+    /// The stub feed names the running version: no button after a check.
+    pub fn the_stub_feed_finds_nothing_newer() {
+        let (mut cx, window, frame) = open();
+        window
+            .update(&mut cx, |view, _, cx| view.check_update(cx))
+            .unwrap();
+        assert_eq!(pill_label(&cx, &frame), None);
+    }
+
+    /// Restarting asks like quitting does when work runs; the primary restarts.
+    pub fn restarting_with_work_running_asks_first() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("t1", None)],
+            vec![("t1", AgentState::Working)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        let may = window
+            .update(&mut cx, |view, window, cx| view.restart(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!may, "asks first");
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
+        let done = window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("quit", window, cx)
+            })
+            .unwrap();
+        assert_eq!(done, Done::Restart);
+        assert!(stopped.borrow().is_empty(), "restarting kills nothing");
+    }
+
+    /// With nothing running a restart needs no dialog.
+    pub fn restarting_with_nothing_running_needs_no_dialog() {
+        let (mut cx, window, frame) = open_with(guard(Vec::new(), Vec::new(), &Rc::default()));
+        let may = window
+            .update(&mut cx, |view, window, cx| view.restart(window, cx))
+            .unwrap();
+        assert!(may);
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+    }
+
     /// Nothing running: the app may quit with no dialog.
     pub fn quit_with_nothing_running_needs_no_dialog() {
         let stopped = Rc::default();
@@ -715,7 +803,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 15] = [
+        let cases: [(&str, fn()); 19] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -755,6 +843,22 @@ fn main() {
             (
                 "the_card_opens_a_new_one_in_the_workspace_folder",
                 cases::the_card_opens_a_new_one_in_the_workspace_folder,
+            ),
+            (
+                "the_update_button_follows_the_machine",
+                cases::the_update_button_follows_the_machine,
+            ),
+            (
+                "the_stub_feed_finds_nothing_newer",
+                cases::the_stub_feed_finds_nothing_newer,
+            ),
+            (
+                "restarting_with_work_running_asks_first",
+                cases::restarting_with_work_running_asks_first,
+            ),
+            (
+                "restarting_with_nothing_running_needs_no_dialog",
+                cases::restarting_with_nothing_running_needs_no_dialog,
             ),
             (
                 "quit_with_nothing_running_needs_no_dialog",

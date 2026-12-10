@@ -2,4 +2,5 @@
 
 pub mod calls;
 pub mod dialogs;
+pub mod feed;
 pub mod guard;
