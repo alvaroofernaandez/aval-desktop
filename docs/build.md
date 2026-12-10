@@ -237,6 +237,11 @@ conformance scripts. Each line is one of:
 A string `"@name"` in a `recv` binds the value the client sent (its request
 id), and a later `send` repeats it.
 
+The fake plays one connection at a time, in accept order, so a script that
+waits for a request blocks the next connection's `hello`. A client that opens
+two connections (the terminal wire opens the subscribed one first) is tested
+with the scripts in that order, the subscribed one ending by closing.
+
 TDD: a failing test first, one that fails on its assertion, then the minimum
 code, then refactor. A test of timing uses GPUI's test clock or a time passed
 in, never a sleep.

@@ -3,3 +3,4 @@
 pub mod keys;
 pub mod pane;
 pub mod screen;
+pub mod wire;
