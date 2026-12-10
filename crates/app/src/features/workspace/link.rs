@@ -40,7 +40,27 @@ pub enum Update {
     Tree(Tree),
 }
 
-/// The UI's copy of core: the link state and the last tree.
+/// The `desktop.log` lines for an update: each link state, and each tree as counts.
+pub fn log(update: &Update) {
+    match update {
+        Update::Link(state) => tracing::info!("core link {state:?}"),
+        Update::Tree(tree) => {
+            let terminals: usize = tree
+                .workspaces
+                .iter()
+                .flat_map(|w| &w.tabs)
+                .map(|t| t.panes.len())
+                .sum();
+            tracing::info!(
+                "core tree spaces={} terminals={terminals} stale={}",
+                tree.workspaces.len(),
+                tree.stale
+            );
+        }
+    }
+}
+
+/// The UI's copy of core:the link state and the last tree.
 #[derive(Clone, Debug)]
 pub struct Workspace {
     pub link: LinkState,
