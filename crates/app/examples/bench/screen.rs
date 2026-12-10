@@ -2,7 +2,6 @@
 
 use alacritty_terminal::event::VoidListener;
 use alacritty_terminal::grid::Dimensions;
-use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::term::{Config, Term};
 use alacritty_terminal::vte::ansi::Processor;
 
@@ -70,7 +69,9 @@ impl Screen {
     }
 
     /// The visible text of one screen row, trailing blanks trimmed.
+    #[cfg(test)]
     pub fn row_text(&self, row: usize) -> String {
+        use alacritty_terminal::index::{Column, Line};
         let grid = self.term.grid();
         let line = &grid[Line(row as i32)];
         let text: String = (0..grid.columns()).map(|c| line[Column(c)].c).collect();

@@ -17,3 +17,10 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+alacritty_terminal.workspace = true
+futures.workspace = true
+
+# The harness keeps the spike's screen tests.
+[[example]]
+name = "bench"
+test = true
