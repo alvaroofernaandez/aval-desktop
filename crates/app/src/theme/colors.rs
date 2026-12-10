@@ -5,13 +5,18 @@ use gpui::Rgba;
 /// A token's name in design/tokens.json and its value.
 pub type Entry = (&'static str, Rgba);
 
-/// `0xRRGGBBAA` as a colour; `const` so the table needs no startup work.
+/// `0xRRGGBB` as an opaque colour; `const` so the table needs no startup work.
 const fn hex(v: u32) -> Rgba {
+    alpha(v, 1.0)
+}
+
+/// `0xRRGGBB` with the exact alpha of tokens.json (`rgba(.., .12)`), not rounded to 8 bits.
+const fn alpha(v: u32, a: f32) -> Rgba {
     Rgba {
-        r: ((v >> 24) & 0xff) as f32 / 255.0,
-        g: ((v >> 16) & 0xff) as f32 / 255.0,
-        b: ((v >> 8) & 0xff) as f32 / 255.0,
-        a: (v & 0xff) as f32 / 255.0,
+        r: ((v >> 16) & 0xff) as f32 / 255.0,
+        g: ((v >> 8) & 0xff) as f32 / 255.0,
+        b: (v & 0xff) as f32 / 255.0,
+        a,
     }
 }
 
@@ -92,67 +97,95 @@ impl Ansi {
 }
 
 pub const DARK: Colors = Colors {
-    win: hex(0x000000ff),
-    panel: hex(0x0b0b0bff),
-    raised: hex(0x141414ff),
-    hover: hex(0x1c1c1cff),
-    sel: hex(0x262626ff),
-    border: hex(0x2e2e2eff),
-    strong: hex(0x808080ff),
-    fg: hex(0xffffffff),
-    muted: hex(0xa3a3a3ff),
-    ok: hex(0x98bb6cff),
-    warn: hex(0xe6c384ff),
-    fail: hex(0xe46876ff),
-    ok_bg: hex(0x98bb6c1f),
-    warn_bg: hex(0xe6c3841f),
-    fail_bg: hex(0xe468761f),
-    on_fail: hex(0x000000ff),
-    scrim: hex(0x00000099),
+    win: hex(0x000000),
+    panel: hex(0x0b0b0b),
+    raised: hex(0x141414),
+    hover: hex(0x1c1c1c),
+    sel: hex(0x262626),
+    border: hex(0x2e2e2e),
+    strong: hex(0x808080),
+    fg: hex(0xffffff),
+    muted: hex(0xa3a3a3),
+    ok: hex(0x98bb6c),
+    warn: hex(0xe6c384),
+    fail: hex(0xe46876),
+    ok_bg: alpha(0x98bb6c, 0.12),
+    warn_bg: alpha(0xe6c384, 0.12),
+    fail_bg: alpha(0xe46876, 0.12),
+    on_fail: hex(0x000000),
+    scrim: alpha(0x000000, 0.60),
 };
 
 pub const LIGHT: Colors = Colors {
-    win: hex(0xf0f0f0ff),
-    panel: hex(0xffffffff),
-    raised: hex(0xffffffff),
-    hover: hex(0xf2f2f2ff),
-    sel: hex(0xe6e6e6ff),
-    border: hex(0xd4d4d4ff),
-    strong: hex(0x6b6b6bff),
-    fg: hex(0x000000ff),
-    muted: hex(0x525252ff),
-    ok: hex(0x5a7339ff),
-    warn: hex(0x77713fff),
-    fail: hex(0xc34043ff),
-    ok_bg: hex(0x5a73391a),
-    warn_bg: hex(0x77713f1a),
-    fail_bg: hex(0xc340431a),
-    on_fail: hex(0xffffffff),
-    scrim: hex(0x00000052),
+    win: hex(0xf0f0f0),
+    panel: hex(0xffffff),
+    raised: hex(0xffffff),
+    hover: hex(0xf2f2f2),
+    sel: hex(0xe6e6e6),
+    border: hex(0xd4d4d4),
+    strong: hex(0x6b6b6b),
+    fg: hex(0x000000),
+    muted: hex(0x525252),
+    ok: hex(0x5a7339),
+    warn: hex(0x77713f),
+    fail: hex(0xc34043),
+    ok_bg: alpha(0x5a7339, 0.10),
+    warn_bg: alpha(0x77713f, 0.10),
+    fail_bg: alpha(0xc34043, 0.10),
+    on_fail: hex(0xffffff),
+    scrim: alpha(0x000000, 0.32),
 };
 
 pub const ANSI_DARK: Ansi = Ansi {
-    fg: hex(0xdcd7baff),
-    cur: hex(0xc8c093ff),
-    dim: hex(0xa3a3a3ff),
-    blue: hex(0x7e9cd8ff),
-    cyan: hex(0x7fb4caff),
-    green: hex(0x98bb6cff),
-    yellow: hex(0xe6c384ff),
-    red: hex(0xe46876ff),
-    violet: hex(0x957fb8ff),
-    pink: hex(0xd27e99ff),
+    fg: hex(0xdcd7ba),
+    cur: hex(0xc8c093),
+    dim: hex(0xa3a3a3),
+    blue: hex(0x7e9cd8),
+    cyan: hex(0x7fb4ca),
+    green: hex(0x98bb6c),
+    yellow: hex(0xe6c384),
+    red: hex(0xe46876),
+    violet: hex(0x957fb8),
+    pink: hex(0xd27e99),
 };
 
 pub const ANSI_LIGHT: Ansi = Ansi {
-    fg: hex(0x000000ff),
-    cur: hex(0x000000ff),
-    dim: hex(0x525252ff),
-    blue: hex(0x000000ff),
-    cyan: hex(0x525252ff),
-    green: hex(0x5a7339ff),
-    yellow: hex(0x77713fff),
-    red: hex(0xc34043ff),
-    violet: hex(0x000000ff),
-    pink: hex(0x000000ff),
+    fg: hex(0x000000),
+    cur: hex(0x000000),
+    dim: hex(0x525252),
+    blue: hex(0x000000),
+    cyan: hex(0x525252),
+    green: hex(0x5a7339),
+    yellow: hex(0x77713f),
+    red: hex(0xc34043),
+    violet: hex(0x000000),
+    pink: hex(0x000000),
 };
+
+/// WCAG 2 contrast ratio of two opaque colours, 1.0 to 21.0.
+pub fn contrast(a: Rgba, b: Rgba) -> f32 {
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+fn luminance(c: Rgba) -> f32 {
+    let lin = |v: f32| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+}
+
+/// `fg` composited over an opaque `bg`.
+pub fn over(fg: Rgba, bg: Rgba) -> Rgba {
+    let mix = |f: f32, b: f32| f * fg.a + b * (1.0 - fg.a);
+    Rgba {
+        r: mix(fg.r, bg.r),
+        g: mix(fg.g, bg.g),
+        b: mix(fg.b, bg.b),
+        a: 1.0,
+    }
+}
