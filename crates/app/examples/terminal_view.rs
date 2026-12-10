@@ -53,7 +53,7 @@ fn main() {
             for row in rows.iter().filter(|r| !r.trim().is_empty()) {
                 println!("{}", row.trim_end());
             }
-            let _ = cx.update(|cx| cx.quit());
+            cx.update(|cx| cx.quit());
         })
         .detach();
     });
