@@ -1,9 +1,12 @@
 //! The Settings dialog, 960×720, as the Settings board draws it.
 
-use aval_desktop_core::i18n::t;
+use std::path::PathBuf;
 use std::rc::Rc;
 
+use aval_desktop_core::i18n::t;
 use aval_desktop_core::settings::Settings;
+use aval_desktop_protocol::link::LinkState;
+use aval_desktop_protocol::path::socket_path;
 use gpui::{
     App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
     Render, Role, SharedString, Window, div, prelude::*, px,
@@ -12,7 +15,7 @@ use gpui::{
 use super::controls::{self, MONO, Pick};
 use super::field;
 use super::search::search;
-use super::sections::{Control, Row, Section, rows};
+use super::sections::{Control, Row, Section, rows, status};
 use super::store::Store;
 use crate::assets::Icon;
 use crate::brand::{Brand, Tone, mark};
@@ -35,6 +38,19 @@ pub struct SettingsDialog {
     focus: FocusHandle,
     query: String,
     search_focus: FocusHandle,
+    link: LinkState,
+    socket: Option<PathBuf>,
+    aval_path_focus: FocusHandle,
+}
+
+/// What the Teclado and Conexión rows show beside the settings.
+struct Live<'a> {
+    window: &'a Window,
+    light: bool,
+    status: String,
+    keymap: PathBuf,
+    socket: String,
+    aval_path_focus: FocusHandle,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsDialog {}
@@ -68,7 +84,16 @@ impl SettingsDialog {
             focus: cx.focus_handle(),
             query: String::new(),
             search_focus: cx.focus_handle(),
+            link: LinkState::Connecting,
+            socket: socket_path(|k| std::env::var(k).ok()),
+            aval_path_focus: cx.focus_handle(),
         }
+    }
+
+    /// The link to core changed; Conexión shows it.
+    pub fn set_link(&mut self, link: LinkState, cx: &mut Context<Self>) {
+        self.link = link;
+        cx.notify();
     }
 }
 
@@ -77,6 +102,19 @@ impl Render for SettingsDialog {
         let settings = self.store.settings().clone();
         let palette = palette(settings.appearance.theme, window.appearance());
         let c = palette.colors;
+        let live = Live {
+            window,
+            light: palette.is_light(),
+            status: status(&self.link),
+            // docs/build.md: the keymap sits beside desktop.toml.
+            keymap: self.store.path().with_file_name("desktop-keys.toml"),
+            socket: self
+                .socket
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+            aval_path_focus: self.aval_path_focus.clone(),
+        };
         div()
             .id("settings")
             .track_focus(&self.focus)
@@ -106,9 +144,9 @@ impl Render for SettingsDialog {
                     .flex()
                     .child(nav(self.section, c, cx))
                     .child(if self.query.trim().is_empty() {
-                        content(self.section, &settings, c, palette.is_light(), cx)
+                        content(self.section, &settings, c, &live, cx)
                     } else {
-                        results(&self.query, &settings, c, palette.is_light(), cx)
+                        results(&self.query, &settings, c, &live, cx)
                     }),
             )
             .child(footer(c))
@@ -246,7 +284,7 @@ fn content(
     section: Section,
     settings: &Settings,
     c: &Colors,
-    light: bool,
+    live: &Live,
     cx: &mut Context<SettingsDialog>,
 ) -> Div {
     div()
@@ -281,7 +319,7 @@ fn content(
             div().flex().flex_col().children(
                 rows(section, settings)
                     .into_iter()
-                    .map(|r| row(r, c, light, cx)),
+                    .map(|r| row(r, settings, c, live, cx)),
             ),
         )
 }
@@ -291,7 +329,7 @@ fn results(
     query: &str,
     settings: &Settings,
     c: &Colors,
-    light: bool,
+    live: &Live,
     cx: &mut Context<SettingsDialog>,
 ) -> Div {
     let found = search(query, settings);
@@ -323,11 +361,17 @@ fn results(
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(section.title()),
             )
-            .children(rows.into_iter().map(|r| row(r, c, light, cx)))
+            .children(rows.into_iter().map(|r| row(r, settings, c, live, cx)))
     }))
 }
 
-fn row(row: Row, c: &Colors, light: bool, cx: &mut Context<SettingsDialog>) -> Div {
+fn row(
+    row: Row,
+    settings: &Settings,
+    c: &Colors,
+    live: &Live,
+    cx: &mut Context<SettingsDialog>,
+) -> Div {
     let dialog = cx.entity().downgrade();
     let picks = row.picks;
     let pick: Pick = Rc::new(move |i, _, cx| {
@@ -357,19 +401,21 @@ fn row(row: Row, c: &Colors, light: bool, cx: &mut Context<SettingsDialog>) -> D
                         .font_weight(FontWeight::MEDIUM)
                         .child(row.title),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(c.muted)
-                        .when(font_size, |d| {
-                            d.child(mark(Brand::JetBrains, Tone::Brand, light, 12.))
-                        })
-                        .child(div().flex_1().min_w_0().child(row.hint)),
-                ),
+                .when(!row.hint.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .text_size(px(12.))
+                            .line_height(px(18.))
+                            .text_color(c.muted)
+                            .when(font_size, |d| {
+                                d.child(mark(Brand::JetBrains, Tone::Brand, live.light, 12.))
+                            })
+                            .child(div().flex_1().min_w_0().child(row.hint)),
+                    )
+                }),
         )
         .child(match row.control {
             Control::Segmented { options, selected } => {
@@ -392,7 +438,81 @@ fn row(row: Row, c: &Colors, light: bool, cx: &mut Context<SettingsDialog>) -> D
             )
             .into_any_element(),
             Control::Button { label } => controls::button(label, c).into_any_element(),
+            Control::OpenFile { label } => {
+                let keymap = live.keymap.clone();
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(mono_path(live.keymap.display().to_string(), c))
+                    .child(
+                        controls::button(label, c)
+                            .on_click(move |_, _, cx| cx.open_with_system(&keymap)),
+                    )
+                    .into_any_element()
+            }
+            Control::Status => div()
+                .flex_none()
+                .text_size(px(12.))
+                .child(live.status.clone())
+                .into_any_element(),
+            Control::Address => mono_path(live.socket.clone(), c).into_any_element(),
+            Control::Field { value } => {
+                let current = settings.clone();
+                div()
+                    .id("aval-path")
+                    .role(Role::TextInput)
+                    .aria_label(id)
+                    .w(px(240.))
+                    .h(px(28.))
+                    .flex_none()
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(c.border)
+                    .bg(c.panel)
+                    .text_size(px(12.))
+                    .font_family(MONO)
+                    .on_click(cx.listener(|dialog, _, window, cx| {
+                        window.focus(&dialog.aval_path_focus, cx)
+                    }))
+                    .child(
+                        field::line(
+                            "aval-path-field",
+                            &value,
+                            "",
+                            &live.aval_path_focus,
+                            live.window,
+                            c,
+                        )
+                        .on_key_down(cx.listener(
+                            move |dialog, event: &KeyDownEvent, _, cx| {
+                                let mut next = current.clone();
+                                if field::edit(&mut next.core.aval_path, &event.keystroke) {
+                                    dialog.pick(next, cx);
+                                }
+                            },
+                        )),
+                    )
+                    .into_any_element()
+            }
         })
+}
+
+/// A path in JetBrains Mono, muted, cut at the row's width.
+fn mono_path(path: String, c: &Colors) -> Div {
+    div()
+        .max_w(px(320.))
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .font_family(MONO)
+        .text_size(px(12.))
+        .text_color(c.muted)
+        .child(path)
 }
 
 fn footer(c: &Colors) -> Div {

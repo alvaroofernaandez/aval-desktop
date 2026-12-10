@@ -37,6 +37,9 @@
 
 "settings.keyboard.title" = "Teclado"
 "settings.keyboard.open" = "Abrir archivo"
+# Undrawn (issue #32, D12): new copy, not on a board.
+"settings.keyboard.file.title" = "Atajos de teclado"
+"settings.keyboard.file.hint" = "Edita este archivo para cambiar los atajos."
 
 "settings.language.title" = "Idioma"
 "settings.language.hint" = "Menús, mensajes y avisos. Lo que escriben los agentes y el texto de las terminales no cambian."
@@ -86,6 +89,12 @@
 "settings.water.preview.button" = "Verlo ahora"
 
 "settings.connection.title" = "Conexión"
+# Undrawn (issue #32, D12): new copy, not on a board.
+"settings.connection.status.title" = "Estado"
+"settings.connection.address.title" = "Dirección de aval"
+"settings.connection.address.hint" = "Dónde escucha aval en tu equipo."
+"settings.connection.aval_path.title" = "Programa aval"
+"settings.connection.aval_path.hint" = "Vacío: se busca aval como en tu terminal."
 
 # Connection states (design/canvas/CoreStates.dc.html)
 "core.state.connected" = "√ Conectado a aval"

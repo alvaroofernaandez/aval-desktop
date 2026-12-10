@@ -37,6 +37,10 @@ impl Store {
         })
     }
 
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub fn settings(&self) -> &Settings {
         &self.loaded.settings
     }

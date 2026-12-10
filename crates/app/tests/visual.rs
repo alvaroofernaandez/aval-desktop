@@ -455,6 +455,37 @@ fn settings_typing_searches() -> Outcome {
     Outcome::Pass
 }
 
+/// Typing in Programa aval saves `core.aval_path` at each key.
+#[cfg(target_os = "macos")]
+fn settings_aval_path_field_saves() -> Outcome {
+    use aval_desktop::features::settings::sections::Section;
+    use aval_desktop::features::settings::store::Store;
+    use aval_desktop_core::settings::Settings;
+    use gpui::{point, px};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("desktop.toml");
+    let scene = capture::SettingsScene::new(Section::Connection, Settings::default(), &path);
+    let (mut cx, window) = capture::open(960, 720, scene);
+    // The field of the third Conexión row.
+    cx.simulate_click(window.into(), point(px(815.), px(271.)), Default::default());
+    cx.simulate_input(window.into(), "/bin/avall");
+    cx.simulate_keystrokes(window.into(), "backspace");
+    let saved = Store::open(&path)
+        .unwrap()
+        .settings()
+        .core
+        .aval_path
+        .clone();
+    assert_eq!(saved, "/bin/aval");
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn settings_aval_path_field_saves() -> Outcome {
+    macos_only()
+}
+
 #[cfg(not(target_os = "macos"))]
 fn settings_typing_searches() -> Outcome {
     macos_only()
@@ -623,6 +654,10 @@ const CASES: &[Case] = &[
         settings_click_saves_and_esc_dismisses,
     ),
     ("settings::typing_searches", settings_typing_searches),
+    (
+        "settings::aval_path_field_saves",
+        settings_aval_path_field_saves,
+    ),
 ];
 
 fn main() {
