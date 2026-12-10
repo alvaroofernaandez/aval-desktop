@@ -8,12 +8,13 @@ mod cases {
 
     use std::cell::RefCell;
     use std::rc::Rc;
+    use std::time::Duration;
 
     use aval_desktop::features::app_life::calls::Running;
     use aval_desktop::features::app_life::guard::{Done, Guard};
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
-    use aval_desktop_core::app_life::{Agent, AgentState};
+    use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
     use aval_desktop_core::decisions::Decision;
     use aval_desktop_core::settings::Theme;
     use aval_desktop_core::workspace::{Listed, Node, Space, State, Tab, Terminal, Tree};
@@ -314,8 +315,154 @@ mod cases {
             stopper: Some(Box::new(move |ids| {
                 seen.borrow_mut().extend_from_slice(ids)
             })),
-            pending: None,
+            ..Guard::default()
         }
+    }
+
+    /// `guard` plus a core that records what it is asked to reopen; `there`
+    /// says which folders exist.
+    fn reopening(
+        mut guard: Guard,
+        ran: &Rc<RefCell<Vec<Reopen>>>,
+        there: &Rc<RefCell<Vec<String>>>,
+    ) -> Guard {
+        let seen = ran.clone();
+        let folders = there.clone();
+        guard.runner = Some(Box::new(move |plan| seen.borrow_mut().push(plan.clone())));
+        guard.exists = Some(Box::new(move |path| {
+            folders.borrow().iter().any(|f| f == path)
+        }));
+        guard
+    }
+
+    /// A tree whose pane `main.p1` runs in `/gone`; the others are in `/`.
+    fn gone_tree() -> Tree {
+        let mut tree = tree();
+        let panes = &mut tree.workspaces[0].tabs[0].panes;
+        panes.get_mut("main.p1").unwrap().cwd = "/gone".into();
+        tree
+    }
+
+    /// Stops the working agent of `main.p1`: it lands on the closed stack.
+    fn close_the_working_pane(
+        cx: &mut VisualTestAppContext,
+        window: WindowHandle<FrameView>,
+        tree: Tree,
+    ) {
+        let ws = Workspace {
+            tree,
+            ..Workspace::default()
+        };
+        window
+            .update(cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+                view.guard_close("main.p1", window, cx);
+                view.dialog_activate("stop", window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn working() -> Guard {
+        guard(
+            vec![listed("main.t1", None)],
+            vec![("main.t1", AgentState::Working)],
+            &Rc::default(),
+        )
+    }
+
+    fn folders(list: &[&str]) -> Rc<RefCell<Vec<String>>> {
+        Rc::new(RefCell::new(list.iter().map(|s| s.to_string()).collect()))
+    }
+
+    /// A stopped agent pane can come back: a notice offers it, Cmd+Alt+T runs
+    /// it in a new terminal of its workspace, and nothing is left to reopen.
+    pub fn a_closed_pane_reopens_with_the_shortcut() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        assert!(!frame.read_with(&cx, |v, _| v.can_reopen()), "none yet");
+        close_the_working_pane(&mut cx, window, tree());
+        assert!(frame.read_with(&cx, |v, _| v.can_reopen()));
+        assert_eq!(
+            frame.read_with(&cx, |v, _| v.notice()).as_deref(),
+            Some("Se cerró zsh")
+        );
+        cx.simulate_keystrokes(window.into(), "cmd-alt-t");
+        cx.run_until_parked();
+        assert_eq!(
+            *ran.borrow(),
+            [Reopen::Terminal {
+                workspace: "aval".into(),
+                command: vec!["zsh".into()],
+                cwd: "/".into(),
+            }]
+        );
+        assert!(!frame.read_with(&cx, |v, _| v.can_reopen()));
+        assert_eq!(frame.read_with(&cx, |v, _| v.notice()), None);
+    }
+
+    /// The notice goes after six seconds; the pane stays reopenable.
+    pub fn the_notice_goes_after_six_seconds() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        close_the_working_pane(&mut cx, window, tree());
+        cx.advance_clock(Duration::from_secs(5));
+        assert!(frame.read_with(&cx, |v, _| v.notice()).is_some(), "at 5 s");
+        cx.advance_clock(Duration::from_secs(2));
+        assert_eq!(frame.read_with(&cx, |v, _| v.notice()), None, "at 7 s");
+        assert!(frame.read_with(&cx, |v, _| v.can_reopen()));
+    }
+
+    /// A pane whose folder is gone asks instead of opening: Retry opens it
+    /// once the folder is back.
+    pub fn a_missing_folder_asks_before_reopening() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        close_the_working_pane(&mut cx, window, gone_tree());
+        cx.simulate_keystrokes(window.into(), "cmd-alt-t");
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "the card");
+        assert!(
+            ran.borrow().is_empty(),
+            "nothing opened in a missing folder"
+        );
+        // Still missing: retry asks again.
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("retry", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()), "asks again");
+        there.borrow_mut().push("/gone".into());
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("retry", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(matches!(&ran.borrow()[..], [Reopen::Terminal { cwd, .. }] if cwd == "/gone"));
+    }
+
+    /// "Nueva conversación en el espacio de trabajo" opens in a folder the
+    /// workspace still has.
+    pub fn the_card_opens_a_new_one_in_the_workspace_folder() {
+        let (ran, there) = (Rc::default(), folders(&["/"]));
+        let (mut cx, window, frame) = open_with(reopening(working(), &ran, &there));
+        close_the_working_pane(&mut cx, window, gone_tree());
+        cx.simulate_keystrokes(window.into(), "cmd-alt-t");
+        cx.run_until_parked();
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.dialog_activate("new", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(matches!(&ran.borrow()[..], [Reopen::Terminal { cwd, .. }] if cwd == "/"));
     }
 
     /// Nothing running: the app may quit with no dialog.
@@ -440,7 +587,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 9] = [
+        let cases: [(&str, fn()); 13] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -456,6 +603,22 @@ fn main() {
             (
                 "the_queue_lists_oldest_first_and_picks_a_pane",
                 cases::the_queue_lists_oldest_first_and_picks_a_pane,
+            ),
+            (
+                "a_closed_pane_reopens_with_the_shortcut",
+                cases::a_closed_pane_reopens_with_the_shortcut,
+            ),
+            (
+                "the_notice_goes_after_six_seconds",
+                cases::the_notice_goes_after_six_seconds,
+            ),
+            (
+                "a_missing_folder_asks_before_reopening",
+                cases::a_missing_folder_asks_before_reopening,
+            ),
+            (
+                "the_card_opens_a_new_one_in_the_workspace_folder",
+                cases::the_card_opens_a_new_one_in_the_workspace_folder,
             ),
             (
                 "quit_with_nothing_running_needs_no_dialog",

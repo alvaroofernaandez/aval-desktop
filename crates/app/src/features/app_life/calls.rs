@@ -2,10 +2,10 @@
 
 use std::path::Path;
 
-use aval_desktop_core::app_life::{Agent, AgentState};
+use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
 use aval_desktop_core::workspace::Listed;
 use aval_desktop_protocol::client::{ClientError, Connection};
-use aval_desktop_protocol::types::{AgentInfo, Agents, Kill, Ls};
+use aval_desktop_protocol::types::{AgentInfo, Agents, Kill, Ls, Run};
 
 use crate::features::workspace::convert;
 
@@ -47,5 +47,26 @@ pub fn stop(socket: &Path, ids: &[String]) -> Result<(), ClientError> {
             children: true,
         })?;
     }
+    Ok(())
+}
+
+/// `run` for a closed pane's plan. Before G1 only a new terminal in the
+/// workspace exists; a split plan is not sent.
+pub fn reopen(socket: &Path, plan: &Reopen) -> Result<(), ClientError> {
+    let Reopen::Terminal {
+        workspace,
+        command,
+        cwd,
+    } = plan
+    else {
+        return Ok(());
+    };
+    let mut conn = Connection::open(socket)?;
+    conn.call(&Run {
+        command: command.clone(),
+        cwd: cwd.clone(),
+        workspace: Some(workspace.clone()),
+        parent: None,
+    })?;
     Ok(())
 }
