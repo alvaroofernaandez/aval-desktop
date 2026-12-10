@@ -119,3 +119,51 @@ PR B `feat/settings-dialog-actions` (base PR A)
   keys may not arrive until a real editor lands (#40).
 
 ## Result
+
+Done 2026-12-10. Three chained branches, nothing pushed:
+
+- `feat/settings-dialog-view` (base `main`): tasks 1-5, up to 3e9efeb.
+- `feat/settings-dialog-actions` (base view): tasks 6-8 (search, clicks,
+  line field, search wiring), up to 3f54f07.
+- `feat/settings-dialog-sections` (base actions): Teclado and Conexión,
+  c56c128, and this Result.
+
+Evidence (macOS, M4):
+
+- `cargo fmt --all --check`: exit 0. `cargo clippy --workspace --all-targets
+  -- -D warnings`: exit 0.
+- `cargo test --workspace`: 147 passed, 0 failed, 0 ignored; `visual`: 21
+  passed, 0 failed, 0 skipped (5 Settings scenes, click saves, Esc dismisses,
+  typing searches, the aval path field saves).
+- `scripts/check-docs.sh`: exit 0.
+
+Deviations from the plan:
+
+- No `apply(Settings, Change)`: each `Row` carries `picks`, the settings each
+  choice makes, so a click saves one of them. A `Change` enum would repeat
+  `Settings` field by field.
+- Visual calibration: the limits stay (1.5%, channel 24). GPUI rounds a
+  centred half pixel toward zero and Chrome rounds it down the page; one
+  extra top pixel in the header and the rows matches Chrome (docs/build.md,
+  Settings board).
+- The Settings visual cases shoot the dialog in two 960×360 halves and place
+  them at (160, 50) on a board-sized canvas: the macOS runner's screen clips a
+  window past about 645 px, and `settings::dark` failed on PR #72's CI. The
+  scenes pin the dark theme, as the runner's System appearance is light.
+- The footer key `settings.footer.close` became `settings.footer.esc` and
+  `settings.footer.to_close`, as the board draws a kbd and a text.
+- No `features::settings::open`: the host (#4) creates the dialog with
+  `cx.new(|cx| SettingsDialog::new(section, store, cx))`.
+- PR B is split in two (actions, then the undrawn sections) to stay closer to
+  the review budget; each is still over 400 lines with its tests.
+
+Open:
+
+- New copy, undrawn (D12), to check against `design/copy.md`: "Atajos de
+  teclado", "Edita este archivo para cambiar los atajos.", "Estado",
+  "Dirección de aval", "Dónde escucha aval en tu equipo.", "Programa aval",
+  "Vacío: se busca aval como en tu terminal.".
+- "Abrir archivo" opens `desktop-keys.toml` with the system; a missing file
+  opens nothing until #8's loader creates it.
+- The socket path is cut at its end with an ellipsis.
+- Search keeps the nav highlight on the current section.
