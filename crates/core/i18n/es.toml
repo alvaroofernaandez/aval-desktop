@@ -174,3 +174,7 @@
 "decisions.receipt.always" = "Permitido siempre"
 "decisions.receipt.deny" = "No permitido"
 "decisions.stale.already" = "Ya estaba respondida"
+
+# Dialog chrome (design/canvas/Modals.dc.html, #36)
+"dialogs.hint.key" = "esc"
+"dialogs.hint.cancel" = "Cancelar"
