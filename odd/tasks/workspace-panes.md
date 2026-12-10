@@ -66,3 +66,20 @@ it (local focus and the frame's focused border).
 
 - Resize to core (G1), split and close of panes (G2), restart (G3), scrollback.
 - Switching the active tab from the sidebar; reopening a terminal that failed to open.
+
+## Result
+
+- `panes::{plan, wanted, focus}` (pure, `features/workspace/panes.rs`); `PaneBox.terminal`;
+  `TerminalView::spawn` (fallible entity); `FrameView::with_core`, a view per terminal,
+  click focus, render moves GPUI focus; `workspace::start()` returns `Started`.
+- RED seen on assertions: `plan_keeps_opens_and_drops` (empty plan), `wanted_lists_...`
+  and `focus_moves_the_focused_border` (stubs).
+- Checks: fmt ok, clippy ok, `cargo test --workspace` 220 passed 0 failed (incl. harness=false
+  binaries), visual 20 passed 0 failed 26 skipped, check-docs ok.
+- Manual (isolated core, own HOME/XDG): the window showed the shell prompt in the pane;
+  typing `echo hi` + Enter through osascript reached the shell (echoed, `hi` printed;
+  seen in the pane on the next launch, which replays that terminal). The first screenshot
+  right after Enter showed the echo and a new prompt without `hi`: not reproduced, unverified why.
+- Not done: sidebar tab selection (no click handlers), reopen after a failed open (retried each
+  tree update, warns), resize/split/close/restart/scroll. Dead terminals stay in the tree.
+- Click-to-focus is wiring only, checked by build, not by a test or the manual run.
