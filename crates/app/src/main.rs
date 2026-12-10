@@ -11,7 +11,7 @@ fn main() {
             if let Err(err) = aval_desktop::fonts::load(cx) {
                 tracing::warn!("bundled fonts not loaded: {err}");
             }
-            let (updates, theme) = aval_desktop::features::workspace::start();
-            aval_desktop::features::workspace::window::open(cx, updates, theme);
+            let started = aval_desktop::features::workspace::start();
+            aval_desktop::features::workspace::window::open(cx, started);
         });
 }

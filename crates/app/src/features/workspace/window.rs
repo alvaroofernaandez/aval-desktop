@@ -1,6 +1,5 @@
 //! The workspace window: opened by `main`, fed by the link thread's updates.
 
-use aval_desktop_core::settings::Theme;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
@@ -8,6 +7,7 @@ use gpui::{
     size,
 };
 
+use super::Started;
 use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
 
@@ -33,7 +33,12 @@ pub fn follow(view: WeakEntity<FrameView>, mut updates: UnboundedReceiver<Update
 
 /// Opens the window, drawn in `theme` and fed by `updates`. Closing the last
 /// window quits the app; core keeps running.
-pub fn open(cx: &mut App, updates: UnboundedReceiver<Update>, theme: Theme) {
+pub fn open(cx: &mut App, started: Started) {
+    let Started {
+        updates,
+        theme,
+        core,
+    } = started;
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {
             cx.quit();
@@ -55,7 +60,13 @@ pub fn open(cx: &mut App, updates: UnboundedReceiver<Update>, theme: Theme) {
     };
     let opened = cx.open_window(options, move |_, cx| {
         let first = FrameModel::new(&Workspace::default(), None, None);
-        cx.new(|_| FrameView::new(first, theme))
+        cx.new(|_| {
+            let view = FrameView::new(first, theme);
+            match core {
+                Some((socket, font_size)) => view.with_core(socket, font_size),
+                None => view,
+            }
+        })
     });
     cx.spawn(async move |cx| match opened.await {
         Ok(window) => {

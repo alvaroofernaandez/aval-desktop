@@ -8,9 +8,9 @@ use aval_desktop_core::settings::Theme;
 use aval_desktop_protocol::client::ClientError;
 use futures::StreamExt;
 use gpui::{
-    App, Bounds, Context, FocusHandle, Font, FontWeight, KeyDownEvent, MouseDownEvent, Pixels,
-    Rgba, ShapedLine, TextAlign, TextRun, Window, canvas, div, fill, font, point, prelude::*, px,
-    size,
+    App, Bounds, Context, Entity, FocusHandle, Font, FontWeight, KeyDownEvent, MouseDownEvent,
+    Pixels, Rgba, ShapedLine, TextAlign, TextRun, Window, canvas, div, fill, font, point,
+    prelude::*, px, size,
 };
 
 use super::paint::{self, Row};
@@ -64,10 +64,41 @@ impl TerminalView {
         font_size: u8,
         cx: &mut Context<Self>,
     ) -> Result<Self, ClientError> {
-        let (wake, mut woken) = futures::channel::mpsc::unbounded::<()>();
+        let (wired, woken) = Self::connect(socket, id)?;
+        Ok(Self::attach(wired, woken, theme, font_size, cx))
+    }
+
+    /// Like `open`, but makes the entity itself: an open that fails is an
+    /// `Err`, which `cx.new` cannot return.
+    pub fn spawn(
+        socket: &Path,
+        id: &str,
+        theme: Theme,
+        font_size: u8,
+        cx: &mut App,
+    ) -> Result<Entity<Self>, ClientError> {
+        let (wired, woken) = Self::connect(socket, id)?;
+        Ok(cx.new(|cx| Self::attach(wired, woken, theme, font_size, cx)))
+    }
+
+    fn connect(
+        socket: &Path,
+        id: &str,
+    ) -> Result<(Wired, futures::channel::mpsc::UnboundedReceiver<()>), ClientError> {
+        let (wake, woken) = futures::channel::mpsc::unbounded::<()>();
         let wired = wire::open(socket, id, Size { cols: 80, rows: 24 }, move || {
             let _ = wake.unbounded_send(());
         })?;
+        Ok((wired, woken))
+    }
+
+    fn attach(
+        wired: Wired,
+        mut woken: futures::channel::mpsc::UnboundedReceiver<()>,
+        theme: Theme,
+        font_size: u8,
+        cx: &mut Context<Self>,
+    ) -> Self {
         cx.spawn(async move |this, cx| {
             while woken.next().await.is_some() {
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
@@ -76,7 +107,7 @@ impl TerminalView {
             }
         })
         .detach();
-        Ok(Self::new(wired, theme, font_size, cx))
+        Self::new(wired, theme, font_size, cx)
     }
 
     pub fn focus_handle(&self) -> FocusHandle {

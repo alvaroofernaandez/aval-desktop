@@ -2,6 +2,7 @@
 //! the core-state banner (`FrameModel`).
 
 use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
 
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::workspace::Terminal;
@@ -9,14 +10,16 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Entity, FontWeight, Hsla, IntoElement, Render, Role, SharedString, Window, div,
-    prelude::*, px,
+    Context, Div, Entity, FontWeight, Hsla, IntoElement, MouseButton, Render, Role, SharedString,
+    Window, div, prelude::*, px,
 };
 
 use super::link::Workspace;
+use super::panes;
 use super::sidebar::{SidebarModel, SidebarView};
 use super::titlebar::{self, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
+use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
 
@@ -226,6 +229,14 @@ pub struct FrameView {
     pub theme: Theme,
     titlebar: Option<Entity<TitleBarView>>,
     sidebar: Option<Entity<SidebarView>>,
+    /// Core's socket and the terminal font size; none opens no terminals.
+    core: Option<(PathBuf, u8)>,
+    /// One view per terminal the boxes show.
+    terminals: HashMap<String, Entity<TerminalView>>,
+    /// The pane the user clicked; none leaves the model's own (the first).
+    focused: Option<String>,
+    /// The next render moves GPUI focus to the focused pane's terminal.
+    focus_pending: bool,
 }
 
 impl FrameView {
@@ -235,11 +246,54 @@ impl FrameView {
             theme,
             titlebar: None,
             sidebar: None,
+            core: None,
+            terminals: HashMap::new(),
+            focused: None,
+            focus_pending: false,
+        }
+    }
+
+    /// Makes the boxes host terminals opened over the socket at `socket`.
+    pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
+        self.core = Some((socket, font_size));
+        self
+    }
+
+    /// A click on pane `id` focuses its box and its terminal.
+    fn click(&mut self, id: &str, cx: &mut Context<Self>) {
+        if panes::focus(&mut self.model, id) {
+            self.focused = Some(id.to_string());
+            self.focus_pending = true;
+            cx.notify();
+        }
+    }
+
+    /// Opens the views the boxes need and drops the ones they do not.
+    fn sync_terminals(&mut self, cx: &mut Context<Self>) {
+        let Some((socket, font_size)) = self.core.clone() else {
+            return;
+        };
+        let have: Vec<String> = self.terminals.keys().cloned().collect();
+        let plan = panes::plan(&have, &panes::wanted(&self.model));
+        for id in &plan.drop {
+            self.terminals.remove(id);
+        }
+        for id in &plan.open {
+            match TerminalView::spawn(&socket, id, self.theme, font_size, cx) {
+                Ok(view) => {
+                    self.terminals.insert(id.clone(), view);
+                    self.focus_pending = true;
+                }
+                Err(err) => tracing::warn!("terminal {id} did not open: {err}"),
+            }
         }
     }
 
     /// Draws `model` from the next frame on.
-    pub fn set_model(&mut self, model: FrameModel, cx: &mut Context<Self>) {
+    pub fn set_model(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
+        if let Some(id) = &self.focused {
+            panes::focus(&mut model, id);
+        }
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
                 v.model = model.titlebar.clone();
@@ -253,6 +307,7 @@ impl FrameView {
             });
         }
         self.model = model;
+        self.sync_terminals(cx);
         cx.notify();
     }
 }
@@ -260,6 +315,17 @@ impl FrameView {
 impl Render for FrameView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
+        if std::mem::take(&mut self.focus_pending) {
+            let focused = self
+                .model
+                .columns
+                .iter()
+                .flat_map(|c| &c.panes)
+                .find(|p| p.focused);
+            if let Some(view) = focused.and_then(|p| self.terminals.get(&p.terminal)) {
+                window.focus(&view.read(cx).focus_handle(), cx);
+            }
+        }
         let (model, theme) = (&self.model, self.theme);
         let titlebar = self
             .titlebar
@@ -279,6 +345,12 @@ impl Render for FrameView {
                 })
             })
             .clone();
+        let columns: Vec<_> = model
+            .columns
+            .iter()
+            .enumerate()
+            .map(|(i, col)| column(i, col, &self.terminals, c, cx))
+            .collect();
         let mut scrim = Hsla::from(c.scrim);
         scrim.a = SCRIM_ALPHA;
         div()
@@ -304,13 +376,7 @@ impl Render for FrameView {
                             .h_full()
                             .flex()
                             .gap(px(6.))
-                            .children(
-                                model
-                                    .columns
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, col)| column(i, col, c)),
-                            )
+                            .children(columns)
                             .children(model.banner.as_ref().map(|b| {
                                 div()
                                     .absolute()
@@ -324,7 +390,13 @@ impl Render for FrameView {
     }
 }
 
-fn column(i: usize, col: &Column, c: &'static Colors) -> impl IntoElement {
+fn column(
+    i: usize,
+    col: &Column,
+    terminals: &HashMap<String, Entity<TerminalView>>,
+    c: &'static Colors,
+    cx: &mut Context<FrameView>,
+) -> Div {
     let weight = col.weight as f32;
     div()
         .w(px(weight))
@@ -335,7 +407,8 @@ fn column(i: usize, col: &Column, c: &'static Colors) -> impl IntoElement {
         .flex()
         .flex_col()
         .gap(px(6.))
-        .children(col.panes.iter().enumerate().map(move |(j, pane)| {
+        .children(col.panes.iter().enumerate().map(|(j, pane)| {
+            let id = pane.id.clone();
             div()
                 .id(("pane", i * 100 + j))
                 .role(Role::Group)
@@ -346,6 +419,11 @@ fn column(i: usize, col: &Column, c: &'static Colors) -> impl IntoElement {
                 .border_color(if pane.focused { c.strong } else { c.border })
                 .bg(c.panel)
                 .overflow_hidden()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| this.click(&id, cx)),
+                )
+                .children(terminals.get(&pane.terminal).cloned())
         }))
 }
 
