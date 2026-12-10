@@ -101,6 +101,12 @@ pub struct NewTerminal {
 const BG: &str = "bg";
 
 impl Tree {
+    /// The first tab of space `space`; none when the space is empty or unknown.
+    pub fn first_tab(&self, space: &str) -> Option<&str> {
+        let space = self.workspaces.iter().find(|w| w.id == space)?;
+        space.tabs.first().map(|t| t.id.as_str())
+    }
+
     /// The tree before G1: core's `run` gives every terminal `tN` its own tab
     /// `tN.tab`, named by its command, with the pane `tN.pane`.
     pub fn from_ls(ls: &[Listed]) -> Tree {

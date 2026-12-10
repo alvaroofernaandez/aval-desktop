@@ -255,3 +255,44 @@ fn focus_moves_the_focused_border() {
     assert!(!focus(&mut model, "elsewhere"));
     assert_eq!(focused(&model), ["main.p2"]);
 }
+
+#[test]
+fn a_tab_pick_shows_that_tab_on_its_first_pane() {
+    use aval_desktop::features::workspace::frame::Selection;
+    let ws = ready();
+    let mut sel = Selection::default();
+    sel.pick_pane("main.p2");
+    sel.pick_tab("agentes");
+    assert_eq!(sel.tab.as_deref(), Some("agentes"));
+    assert_eq!(sel.pane, None);
+    let model = FrameModel::new(&ws, sel.tab.as_deref(), sel.pane.as_deref());
+    assert_eq!(ids(&model), [["agentes.p0"]]);
+    assert!(model.columns[0].panes[0].focused);
+}
+
+#[test]
+fn a_space_pick_shows_its_first_tab() {
+    use aval_desktop::features::workspace::frame::Selection;
+    let ws = ready();
+    let mut sel = Selection::default();
+    sel.pick_tab("agentes");
+    assert!(sel.pick_space(&ws.tree, "site"));
+    assert_eq!(sel.tab.as_deref(), Some("dev"));
+    assert_eq!(sel.pane, None);
+    let before = sel.clone();
+    assert!(!sel.pick_space(&ws.tree, "nope"));
+    assert_eq!(sel, before);
+}
+
+#[test]
+fn a_pane_pick_keeps_the_tab() {
+    use aval_desktop::features::workspace::frame::Selection;
+    let mut sel = Selection::default();
+    sel.pick_tab("main");
+    sel.pick_pane("main.p1");
+    assert_eq!(sel.tab.as_deref(), Some("main"));
+    assert_eq!(sel.pane.as_deref(), Some("main.p1"));
+    // The tab already shown keeps its focused pane.
+    sel.pick_tab("main");
+    assert_eq!(sel.pane.as_deref(), Some("main.p1"));
+}
