@@ -5,7 +5,7 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, FontWeight, Hsla, IntoElement, Render, Rgba, Role, SharedString, Window, div,
+    Context, Div, FontWeight, Hsla, IntoElement, Render, Role, SharedString, Window, div,
     prelude::*, px,
 };
 
@@ -91,14 +91,6 @@ pub struct TitleBarView {
     pub model: TitleBarModel,
     /// Pinned by the caller: the window's `appearance.theme` setting.
     pub theme: Theme,
-}
-
-fn tone_color(tone: Tone, c: &Colors) -> Rgba {
-    match tone {
-        Tone::Muted => c.muted,
-        Tone::Warn => c.warn,
-        Tone::Fail => c.fail,
-    }
 }
 
 impl Render for TitleBarView {
@@ -269,7 +261,11 @@ fn core_chip((glyph, tone, text): &Chip, c: &Colors) -> impl IntoElement {
         .bg(c.panel)
         .child(
             div()
-                .text_color(tone_color(*tone, c))
+                .text_color(match tone {
+                    Tone::Muted => c.muted,
+                    Tone::Warn => c.warn,
+                    Tone::Fail => c.fail,
+                })
                 .font_family("JetBrains Mono")
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(*glyph),
