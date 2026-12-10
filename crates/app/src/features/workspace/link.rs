@@ -2,7 +2,7 @@
 
 use aval_desktop_core::workspace::Tree;
 use aval_desktop_protocol::events::Event;
-use aval_desktop_protocol::link::{LinkState, Session};
+use aval_desktop_protocol::link::{LinkState, Session, SocketCore, establish};
 
 use super::convert;
 
@@ -22,6 +22,14 @@ pub fn follow(session: Session, mut send: impl FnMut(Tree)) {
             tree.apply(&convert::change(&change));
             send(tree.clone());
         }
+    }
+}
+
+/// The link thread: connect (starting core when absent), follow, and again
+/// after a loss. Returns when core refuses for good (mismatch, foreign socket).
+pub fn run(mut core: SocketCore, send: impl Fn(Update)) {
+    while let Ok(session) = establish(&mut core, |state| send(Update::Link(state.clone()))) {
+        follow(session, |tree| send(Update::Tree(tree)));
     }
 }
 

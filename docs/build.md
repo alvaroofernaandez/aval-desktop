@@ -159,6 +159,11 @@ invalid file means defaults. The app never shows an error for it.
   an older one.
 - Level: environment variable `AVAL_DESKTOP_LOG`, in `EnvFilter` syntax,
   default `info`. An invalid value falls back to `info` and logs a warning.
+- At start the app links to core on its own thread (`features/workspace`),
+  starting core when its socket does not answer, and logs `core link` at each
+  state and `core tree` at each tree. To try it without touching the running
+  core, point `XDG_RUNTIME_DIR`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME` at a
+  temp dir: `cargo run -p aval-desktop` then starts its own core there.
 - Never log PTY bytes, form answers, secret names or values, or file
   contents. A core error logs its `code` and `message`.
 
