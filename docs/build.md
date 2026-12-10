@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals Palette Leader` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -508,6 +508,18 @@ and compares it with the board PNG.
   on 10.2-10.4% of the top edges, a window drawn 8 px down on 10-31%, and a
   window without the banner on 10.3% of the edges and 13.7% of the card; all fail.
   The scrim is the `scrim` token at the board's 45% alpha, in both themes.
+- **Palette and Leader boards** (2026-12-10, #8, shot at 1280x820 in tiles, on black:
+  the workspace behind is not drawn). Compared on the dialog or the island only, no
+  annotation badges to mask. Aligned to the pixel (best offset 0,0 at 1 px steps);
+  what is left is text edges: Palette parts 2.61% (search row, chips, first group)
+  and 3.50% (last group, footer), `PALETTE_DIFF_RATIO` = 4%; Leader root 4.19%,
+  agents 3.05%, `LEADER_DIFF_RATIO` = 5% (small 12 px text and key caps over a small
+  area). Negatives: the palette 24 px right differs on 5.40% and 6.46%, the root
+  island 8 px right on 8.65%, the agents level against the root board on 11.09%; all
+  fail. The Palette board lists its seven rows in a hand-made order that the fuzzy
+  ranking does not give, so the middle rows are not compared; the scene keeps the
+  board's seven actions, all enabled, and the Leader scene draws every cell enabled
+  (`island_of`): the real gates grey the actions that wait for aval 0.7 or other issues.
 
 ## Dependencies
 
