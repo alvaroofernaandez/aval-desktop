@@ -72,3 +72,32 @@ fn dark_ansi_equals_tokens_json() {
 fn light_ansi_equals_tokens_json() {
     assert_parity("ansi", "light", &ANSI_LIGHT.entries());
 }
+
+mod palette {
+    use aval_desktop::theme::colors::{DARK, LIGHT};
+    use aval_desktop::theme::palette;
+    use aval_desktop_core::settings::Theme;
+    use gpui::WindowAppearance;
+
+    fn is_dark(theme: Theme, appearance: WindowAppearance) -> bool {
+        std::ptr::eq(palette(theme, appearance).colors, &DARK)
+    }
+
+    #[test]
+    fn the_setting_wins_over_the_os() {
+        assert!(is_dark(Theme::Dark, WindowAppearance::Light));
+        assert!(!is_dark(Theme::Light, WindowAppearance::Dark));
+        assert!(std::ptr::eq(
+            palette(Theme::Light, WindowAppearance::Dark).colors,
+            &LIGHT
+        ));
+    }
+
+    #[test]
+    fn system_follows_the_os_appearance() {
+        assert!(is_dark(Theme::System, WindowAppearance::Dark));
+        assert!(is_dark(Theme::System, WindowAppearance::VibrantDark));
+        assert!(!is_dark(Theme::System, WindowAppearance::Light));
+        assert!(!is_dark(Theme::System, WindowAppearance::VibrantLight));
+    }
+}
