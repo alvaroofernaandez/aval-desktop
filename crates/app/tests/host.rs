@@ -6,11 +6,17 @@
 mod cases {
     use std::sync::Arc;
 
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use aval_desktop::features::app_life::calls::Running;
+    use aval_desktop::features::app_life::guard::{Done, Guard};
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
+    use aval_desktop_core::app_life::{Agent, AgentState};
     use aval_desktop_core::decisions::Decision;
     use aval_desktop_core::settings::Theme;
-    use aval_desktop_core::workspace::{Node, Space, State, Tab, Terminal, Tree};
+    use aval_desktop_core::workspace::{Listed, Node, Space, State, Tab, Terminal, Tree};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     struct NoAssets;
@@ -28,12 +34,34 @@ mod cases {
         WindowHandle<FrameView>,
         Entity<FrameView>,
     ) {
-        open_sized(1280., 820.)
+        open_with(Guard::default())
+    }
+
+    fn open_with(
+        guard: Guard,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        open_sized_with(1280., 820., guard)
     }
 
     fn open_sized(
         width: f32,
         height: f32,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        open_sized_with(width, height, Guard::default())
+    }
+
+    fn open_sized_with(
+        width: f32,
+        height: f32,
+        guard: Guard,
     ) -> (
         VisualTestAppContext,
         WindowHandle<FrameView>,
@@ -48,7 +76,7 @@ mod cases {
         let window = cx
             .open_offscreen_window(size(px(width), px(height)), |_, cx| {
                 let model = FrameModel::new(&Workspace::default(), None, None);
-                let view = cx.new(|_| FrameView::new(model, Theme::Dark));
+                let view = cx.new(|_| FrameView::new(model, Theme::Dark).with_guard(guard));
                 entity = Some(view.clone());
                 view
             })
@@ -374,12 +402,173 @@ mod cases {
         );
         assert_eq!(focused_pane(&cx, &frame), "main.p2");
     }
+
+    fn listed(id: &str, parent: Option<&str>) -> Listed {
+        Listed {
+            id: id.into(),
+            command: vec!["zsh".into()],
+            cwd: "/".into(),
+            state: State::Alive,
+            exit_code: 0,
+            parent: parent.map(String::from),
+            workspace: None,
+        }
+    }
+
+    /// A guard whose core runs `ls` and `agents`; `stopped` collects what it kills.
+    fn guard(
+        ls: Vec<Listed>,
+        agents: Vec<(&str, AgentState)>,
+        stopped: &Rc<RefCell<Vec<String>>>,
+    ) -> Guard {
+        let agents: Vec<(String, AgentState)> = agents
+            .into_iter()
+            .map(|(t, s)| (t.to_string(), s))
+            .collect();
+        let seen = stopped.clone();
+        Guard {
+            probe: Some(Box::new(move || {
+                Some(Running {
+                    ls: ls.clone(),
+                    agents: agents
+                        .iter()
+                        .map(|(terminal, state)| Agent {
+                            terminal: terminal.clone(),
+                            state: *state,
+                        })
+                        .collect(),
+                })
+            })),
+            stopper: Some(Box::new(move |ids| {
+                seen.borrow_mut().extend_from_slice(ids)
+            })),
+            pending: None,
+        }
+    }
+
+    /// Nothing running: the app may quit with no dialog.
+    pub fn quit_with_nothing_running_needs_no_dialog() {
+        let stopped = Rc::default();
+        let (mut cx, window, frame) = open_with(guard(Vec::new(), Vec::new(), &stopped));
+        let may = window
+            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .unwrap();
+        assert!(may, "nothing to protect");
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+    }
+
+    /// A working agent: the dialog opens, Enter runs nothing, Esc keeps the app.
+    pub fn quit_with_a_working_agent_asks_and_enter_does_not_quit() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("t1", None)],
+            vec![("t1", AgentState::Working)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        window
+            .update(&mut cx, |view, window, cx| {
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        let may = window
+            .update(&mut cx, |view, window, cx| view.guard_quit(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!may, "the dialog asks first");
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        assert!(
+            frame.read_with(&cx, |v, _| v.dialog_open()),
+            "Enter is safe"
+        );
+        cx.simulate_keystrokes(window.into(), "escape");
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(stopped.borrow().is_empty(), "quitting kills nothing");
+    }
+
+    /// Confirming the quit dialog quits and kills nothing: core keeps running.
+    pub fn confirming_quit_quits_without_killing() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("t1", None)],
+            vec![("t1", AgentState::Blocked)],
+            &stopped,
+        );
+        let (mut cx, window, _) = open_with(running);
+        let done = window
+            .update(&mut cx, |view, window, cx| {
+                view.guard_quit(window, cx);
+                view.dialog_activate("quit", window, cx)
+            })
+            .unwrap();
+        assert_eq!(done, Done::Quit);
+        assert!(stopped.borrow().is_empty());
+    }
+
+    /// A working agent's pane asks, and "Detener y cerrar" kills its terminal.
+    pub fn closing_a_working_pane_asks_and_stop_kills_its_terminal() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("main.t1", None)],
+            vec![("main.t1", AgentState::Working)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        let (may, done) = window
+            .update(&mut cx, |view, window, cx| {
+                let may = view.guard_close("main.p1", window, cx);
+                (may, view.dialog_activate("stop", window, cx))
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!may, "asks first");
+        assert_eq!(done, Done::Stopped);
+        assert_eq!(*stopped.borrow(), ["main.t1"]);
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()), "closed");
+    }
+
+    /// An idle agent closes with no dialog and no kill.
+    pub fn closing_an_idle_agent_pane_needs_no_dialog() {
+        let stopped = Rc::default();
+        let running = guard(
+            vec![listed("main.t1", None)],
+            vec![("main.t1", AgentState::Idle)],
+            &stopped,
+        );
+        let (mut cx, window, frame) = open_with(running);
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        let may = window
+            .update(&mut cx, |view, window, cx| {
+                view.guard_close("main.p1", window, cx)
+            })
+            .unwrap();
+        assert!(may);
+        assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+        assert!(stopped.borrow().is_empty());
+    }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 6] = [
+        let cases: [(&str, fn()); 11] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -403,6 +592,26 @@ fn main() {
             (
                 "the_queue_lists_oldest_first_and_picks_a_pane",
                 cases::the_queue_lists_oldest_first_and_picks_a_pane,
+            ),
+            (
+                "quit_with_nothing_running_needs_no_dialog",
+                cases::quit_with_nothing_running_needs_no_dialog,
+            ),
+            (
+                "quit_with_a_working_agent_asks_and_enter_does_not_quit",
+                cases::quit_with_a_working_agent_asks_and_enter_does_not_quit,
+            ),
+            (
+                "confirming_quit_quits_without_killing",
+                cases::confirming_quit_quits_without_killing,
+            ),
+            (
+                "closing_a_working_pane_asks_and_stop_kills_its_terminal",
+                cases::closing_a_working_pane_asks_and_stop_kills_its_terminal,
+            ),
+            (
+                "closing_an_idle_agent_pane_needs_no_dialog",
+                cases::closing_an_idle_agent_pane_needs_no_dialog,
             ),
         ];
         let mut failed = 0;
