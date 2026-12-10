@@ -1,0 +1,92 @@
+use aval_desktop_core::workspace::{Change, Listed, Tree};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Line {
+    Ls(Vec<Listed>),
+    Change(Change),
+    Model(Snapshot),
+}
+
+#[derive(Deserialize)]
+struct Snapshot {
+    model: Tree,
+}
+
+/// `Tree::from_ls` plus every change since `subscribe`, the startup recipe's
+/// order, against the `snapshot.json` core wrote.
+fn rebuild(name: &str) -> (Tree, Tree) {
+    let path = format!(
+        "{}/tests/fixtures/workspace/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(path).unwrap();
+    let (mut ls, mut changes, mut model) = (None, Vec::new(), None);
+    for line in text.lines() {
+        match serde_json::from_str(line).unwrap() {
+            Line::Ls(l) => ls = Some(l),
+            Line::Change(c) => changes.push(c),
+            Line::Model(s) => model = Some(s.model),
+        }
+    }
+    let mut tree = Tree::from_ls(&ls.unwrap());
+    for change in &changes {
+        tree.apply(change);
+    }
+    (tree, model.unwrap())
+}
+
+#[test]
+fn tree_from_ls_and_model_changed() {
+    for name in ["bg.jsonl", "named.jsonl", "empty.jsonl"] {
+        let (tree, model) = rebuild(name);
+        assert!(
+            !model.workspaces.is_empty(),
+            "{name}: the snapshot holds a model"
+        );
+        assert_eq!(tree, model, "{name}");
+    }
+}
+
+fn change(json: &str) -> Change {
+    serde_json::from_str(json).unwrap()
+}
+
+#[test]
+fn a_change_core_cannot_send_before_g1_marks_the_tree_stale() {
+    let (before, _) = rebuild("named.jsonl");
+    let mut tree = before.clone();
+    tree.apply(&change(
+        r#"{"op":"split","target":"t1.pane","pane":"t9.pane","dir":"row"}"#,
+    ));
+    assert!(tree.stale);
+    assert_eq!(tree.workspaces, before.workspaces);
+}
+
+#[test]
+fn a_state_for_an_unknown_pane_marks_the_tree_stale() {
+    let (mut tree, _) = rebuild("bg.jsonl");
+    tree.apply(&change(
+        r#"{"op":"state","pane":"t9.pane","state":"alive"}"#,
+    ));
+    assert!(tree.stale);
+}
+
+#[test]
+fn a_new_ls_clears_the_mark() {
+    let mut tree = Tree::default();
+    tree.apply(&change(r#"{"op":"close","pane":"t1.pane"}"#));
+    assert!(tree.stale);
+    assert!(!Tree::from_ls(&[]).stale);
+}
+
+#[test]
+fn a_tab_in_an_unknown_workspace_marks_the_tree_stale() {
+    let mut tree = Tree::from_ls(&[]);
+    tree.apply(&change(
+        r#"{"op":"tab","workspace":"w9","tab":"t1.tab","pane":"t1.pane","terminal":{"id":"t1"}}"#,
+    ));
+    assert!(tree.stale);
+    assert!(tree.workspaces.is_empty());
+}

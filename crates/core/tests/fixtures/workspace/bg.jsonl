@@ -1,0 +1,9 @@
+{"change": {"name": "background", "op": "workspace", "workspace": "bg"}}
+{"change": {"name": "/bin/sh -c exit 3", "op": "tab", "pane": "t1.pane", "tab": "t1.tab", "terminal": {"command": ["/bin/sh", "-c", "exit 3"], "cwd": "/", "id": "t1", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "bg"}}
+{"change": {"op": "state", "pane": "t1.pane", "state": "alive"}}
+{"change": {"name": "/bin/sleep 30", "op": "tab", "pane": "t2.pane", "tab": "t2.tab", "terminal": {"command": ["/bin/sleep", "30"], "cwd": "/", "id": "t2", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "bg"}}
+{"change": {"op": "state", "pane": "t2.pane", "state": "alive"}}
+{"change": {"code": 3, "op": "state", "pane": "t1.pane", "state": "exited"}}
+{"ls": [{"command": ["/bin/sh", "-c", "exit 3"], "cwd": "/", "exit_code": 3, "id": "t1", "state": "exited", "workspace": "bg"}, {"command": ["/bin/sleep", "30"], "cwd": "/", "exit_code": 0, "id": "t2", "state": "alive", "workspace": "bg"}]}
+{"change": {"code": 137, "op": "state", "pane": "t2.pane", "state": "exited"}}
+{"model": {"model": {"workspaces": [{"id": "bg", "name": "background", "tabs": [{"id": "t1.tab", "layout": {"pane": "t1.pane"}, "name": "/bin/sh -c exit 3", "panes": {"t1.pane": {"command": ["/bin/sh", "-c", "exit 3"], "cwd": "/", "exit_code": 3, "id": "t1", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": "exited"}}}, {"id": "t2.tab", "layout": {"pane": "t2.pane"}, "name": "/bin/sleep 30", "panes": {"t2.pane": {"command": ["/bin/sleep", "30"], "cwd": "/", "exit_code": 137, "id": "t2", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": "exited"}}}]}]}, "seq": 7, "version": 1}}

@@ -1,0 +1,32 @@
+{
+  "title": "Workspace tree",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #4 PR 1", "title": "La app sabe qué espacios, pestañas y paneles tiene aval", "lede": "Antes de dibujar la ventana, la app reconstruye el árbol de trabajo de aval igual que aval lo guarda.", "note": "Es la primera de cinco PR de #4: solo lógica, sin ventana."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "El árbol es espacio → pestaña → panel → terminal", "lede": "Cada espacio agrupa pestañas; cada pestaña reparte su área entre paneles; cada panel muestra una terminal."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "aval todavía no puede enviar su árbol", "items": [
+      {"title": "Sin foto del modelo", "text": "Falta el método de instantánea (G1): la app solo ve la lista de terminales y los cambios.", "tone": "warn"},
+      {"title": "Cambios repetidos", "text": "Al conectar, algunos cambios ya están en la lista y llegan otra vez.", "tone": "warn"},
+      {"title": "Cambios que aún no existen", "text": "Dividir, mover o redimensionar llegará con G1; hoy significan que el árbol ya no es fiable.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Lista primero, cambios después", "items": [
+      {"title": "Lee ls", "text": "Cada terminal da su espacio, su pestaña tN.tab y su panel tN.pane."},
+      {"title": "Aplica los cambios", "text": "Espacio, pestaña y estado; lo ya conocido no cambia nada.", "tone": "good"},
+      {"title": "Marca lo raro", "text": "Una operación desconocida deja el árbol como estaba y lo marca desfasado.", "tone": "warn"},
+      {"title": "Una lista nueva lo arregla", "text": "Al reconectar, ls vuelve a construirlo y quita la marca."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Qué se garantiza", "title": "Igual a lo que aval guarda en disco", "items": [
+      {"title": "Tres sesiones grabadas", "text": "De un aval real y aislado: nunca el tuyo."},
+      {"title": "Comparadas con snapshot.json", "text": "El árbol que aval escribe al pararse es la respuesta esperada."},
+      {"title": "Sin I/O ni reloj", "text": "Lógica pura en aval-desktop-core."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro", "lede": "Decisiones y lo que queda fuera."},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["El árbol se lee del JSON del modelo de aval", "Es la forma de snapshot.json y de la futura instantánea de G1", "Un lector solo para pruebas"],
+      ["Fixtures grabados de un aval real", "Si los escribimos a mano, solo prueban cómo entendemos aval", "Eventos escritos a mano"],
+      ["Solo espacio, pestaña y estado", "aval v0.6 no envía otros; el resto es la PR 5", "Portar dividir y mover ya"],
+      ["Repetir un cambio conocido no hace nada", "La receta de arranque repite lo que ya está en ls", "Fallar con un id conocido"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Grabar las tres sesiones", "lede": "Con un aval aislado en una carpeta temporal; luego la prueba en rojo."}
+  ]
+}

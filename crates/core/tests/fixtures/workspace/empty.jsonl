@@ -1,0 +1,9 @@
+{"ls": []}
+{"change": {"name": "background", "op": "workspace", "workspace": "bg"}}
+{"change": {"name": "/nonexistent/aval-fixture", "op": "tab", "pane": "t1.pane", "tab": "t1.tab", "terminal": {"command": ["/nonexistent/aval-fixture"], "cwd": "/", "id": "t1", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "bg"}}
+{"change": {"op": "state", "pane": "t1.pane", "state": "alive"}}
+{"change": {"code": 127, "op": "state", "pane": "t1.pane", "state": "exited"}}
+{"change": {"name": "/usr/bin/true", "op": "tab", "pane": "t2.pane", "tab": "t2.tab", "terminal": {"command": ["/usr/bin/true"], "cwd": "/", "id": "t2", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": ""}, "workspace": "bg"}}
+{"change": {"op": "state", "pane": "t2.pane", "state": "alive"}}
+{"change": {"op": "state", "pane": "t2.pane", "state": "exited"}}
+{"model": {"model": {"workspaces": [{"id": "bg", "name": "background", "tabs": [{"id": "t1.tab", "layout": {"pane": "t1.pane"}, "name": "/nonexistent/aval-fixture", "panes": {"t1.pane": {"command": ["/nonexistent/aval-fixture"], "cwd": "/", "exit_code": 127, "id": "t1", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": "exited"}}}, {"id": "t2.tab", "layout": {"pane": "t2.pane"}, "name": "/usr/bin/true", "panes": {"t2.pane": {"command": ["/usr/bin/true"], "cwd": "/", "id": "t2", "no_restart": true, "size": {"cols": 0, "rows": 0}, "state": "exited"}}}]}]}, "seq": 7, "version": 1}}
