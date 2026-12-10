@@ -421,17 +421,20 @@ Use `subscribe` with `replay:true`. That makes the stream lossless.
   it can begin in the middle of an escape sequence or a multi-byte
   character. The emulator must start from a clean state at the first
   `terminal.output` after `subscribe` and after each `terminal.resync`, and
-  must ignore the broken lead-in. unverified: core does not align the start
-  of the replay to a sequence boundary. The code at
-  `internal/core/api/replay_unix.go:53-66` cuts by byte count, and no test
-  was run.
+  must ignore the broken lead-in. observed (spike #3, 2026-12-10): core
+  replays the last 256 KiB cut by byte count
+  (`internal/core/api/replay_unix.go:53-66`); a terminal that printed 810 000
+  bytes replayed from seq 547856, between `\r` and `\n`. The spike drops bytes
+  up to the first newline or escape when the first output has `seq > 0`.
 - **Late terminals.** A terminal that exits keeps its stream and replay for
   as long as core runs. After a restart it replays the saved tail only.
 - **Size.** Core never sets the pty size. observed: `stty size` in a new
   terminal printed `0 0` on macOS. The desktop cannot change it (gap G2).
   `creack/pty` `Start` sets no size, and `Session.Resize` exists but no
   method calls it (`internal/term/pty/pty_unix.go:20, 39-41`,
-  `internal/term/pty/session.go:81`). unverified: the default on Linux.
+  `internal/term/pty/session.go:81`). observed (spike #3): sending
+  `stty cols C rows R` through `send` to a shell at its prompt resizes it, and
+  echoes the line. unverified: the default on Linux.
 
 ## 10. Startup and reconnect recipe
 
