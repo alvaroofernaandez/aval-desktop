@@ -18,7 +18,7 @@ scenario to the table below for every recorded run.
 | `key-to-paint` | 1 000 keys into `cat`, one per 20 ms: the key-down handler to the end of the paint of the first frame that shows the echo. GPU present not included. | p95 under 16 ms (ADR 0003) |
 | `flood` | `yes` for 10 s: the gap between frames. A gap over two 60 Hz frames (33.3 ms) is a dropped frame. | no dropped frames |
 | `launch` | 10 launches: spawning the process to the first frame laid out with a `cat` terminal attached. Core is already running. | usable window under 1 s (#4) |
-| `palette-500` | waits for #8; exits 2 | palette under 16 ms per key (#8) |
+| `palette-500` | The real palette over 500 actions (the registry repeated, numbered), the query `revisar` typed and erased 30 times: each of 420 keys from `dispatch_keystroke` to the end of the paint of the next frame. GPU present not included. No core needed. | p95 under 16 ms per key (#8) |
 | `diff-2000` | waits for #6; exits 2 | none yet |
 
 ## How to run
