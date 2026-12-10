@@ -135,9 +135,15 @@ Per-connection state ends with the connection:
   (`internal/core/api/server_unix.go:161-191`). Each one is recorded
   `exited`. observed: a terminal killed by the stop came back as `exited`
   with code 137.
-- Not the terminals as running. Every terminal made by `run` has
-  `no_restart`, so `Restore()` marks it `exited`. Nothing in core re-runs a
-  `restoring` terminal (gap G3).
+- Not the terminals as running, unless `run` had `restart: true` (G3,
+  aval#411, aval `docs/core-protocol.md`). Such a terminal comes back
+  `restoring` and then `alive` as a new process, in id order; if its command
+  does not start it is `exited` with code 127. Without `restart`, and after
+  `kill`, it comes back `exited`.
+- `restoring` to `alive` is a new stream: `seq` restarts at 0 and the replay
+  buffer is empty. The desktop clears that pane and reads `terminal.output`
+  from seq 0; core sends no `terminal.resync`. The saved 16 KiB tail is
+  replayed only to a client that attaches while the state is `restoring`.
 - Not the panels, and not any `focus` hold. Panels are in memory
   (`internal/core/api/ui_unix.go:19-48`).
 - Not the terminal ids as live handles. The ids stay in `ls` as `exited`.
@@ -270,8 +276,9 @@ except where noted.
 | --- | --- | --- | --- | --- |
 | `hello` | `{version}` | `{version}` | `version` | `internal/core/api/server_unix.go:319-325` |
 | `ls` | none | `TerminalInfo[]` | none | `internal/core/api/terminals_unix.go:88-103` |
-| `run` | `{command[], cwd, parent?, workspace?}` | `{id}` | `bad_request`, `not_found`, `not_running`, `spawn`, `internal` | `internal/core/api/terminals_unix.go:105-152`, `internal/core/api/terminal.go:34-47` |
+| `run` | `{command[], cwd, parent?, workspace?, restart?, cols?, rows?}` | `{id}` | `bad_request`, `not_found`, `not_running`, `spawn`, `internal` | `internal/core/api/terminals_unix.go:105-152`, `internal/core/api/terminal.go:34-47` |
 | `send` | `{id, data}` (base64) | `{}` | `bad_request`, `not_found`, `not_running` | `internal/core/api/terminals_unix.go:201-214` |
+| `resize` | `{id, cols, rows}` (1 to 65535 cells) | `{}` | `bad_request`, `not_found`, `not_running` | aval `docs/core-protocol.md` (G2, aval#410) |
 | `wait` | `{id, timeout_ms?}` | `TerminalInfo` plus `tail` (base64) | `not_found`, `timeout`, `internal` | `internal/core/api/terminals_unix.go:269-300`, `internal/core/api/terminal.go:55-66` |
 | `kill` | `{id, children?}` | `{}` | `not_found`, `has_children`, `internal` | `internal/core/api/terminals_unix.go:217-244` |
 | `subscribe` | `{terminals?[], replay?}` | `{}` | `bad_request` | `internal/core/api/events_unix.go:16-46`, `internal/core/api/queue.go:36-39` |
@@ -293,6 +300,10 @@ except where noted.
 
 Notes on the table:
 
+- `run` takes `restart` (default false) and `cols` with `rows`, both or neither;
+  the pty starts at that size. The desktop sends `restart: true` and the size
+  for every shell and agent it starts. `resize` ignores `not_running`: the
+  terminal exited.
 - `run`. An empty `command` gives `bad_request` "run needs a command". The
   workspace is `bg`, named "background", unless given. A workspace id that
   another kind owns gives `bad_request`. A `parent` that does not exist gives
@@ -428,13 +439,14 @@ Use `subscribe` with `replay:true`. That makes the stream lossless.
   up to the first newline or escape when the first output has `seq > 0`.
 - **Late terminals.** A terminal that exits keeps its stream and replay for
   as long as core runs. After a restart it replays the saved tail only.
-- **Size.** Core never sets the pty size. observed: `stty size` in a new
-  terminal printed `0 0` on macOS. The desktop cannot change it (gap G2).
-  `creack/pty` `Start` sets no size, and `Session.Resize` exists but no
-  method calls it (`internal/term/pty/pty_unix.go:20, 39-41`,
-  `internal/term/pty/session.go:81`). observed (spike #3): sending
-  `stty cols C rows R` through `send` to a shell at its prompt resizes it, and
-  echoes the line. unverified: the default on Linux.
+- **Size.** Core sets the pty size from `run` (`cols`, `rows`) and `resize`
+  (G2, aval#410); without them it keeps the system size (observed before G2:
+  `stty size` printed `0 0` on macOS). Core does not store the size, so the
+  desktop sends `resize` for each pane on every size change (at most once per
+  frame), after it reconnects, and after a terminal goes `restoring` to
+  `alive`. Checked against aval main: `run` at 100 by 30 then `stty size`
+  prints `30 100`; `resize` to 90 by 25 prints `25 90`
+  (`crates/protocol/tests/core.rs`, which skips on a core without `resize`).
 
 ## 10. Startup and reconnect recipe
 
@@ -506,8 +518,8 @@ Rules for the desktop:
 | Id | Gap | Evidence | Desktop work it blocks | aval issue |
 | --- | --- | --- | --- | --- |
 | G1 | No method to split, move, resize or close a pane or tab, and no model snapshot. The layout can only be rebuilt from events. | `internal/core/api/server_unix.go:227-254` (no such method), `internal/core/model/model.go:74-82` | Workspace layout, split and close, a correct view after reconnect. | [aval#409](https://github.com/alvaroofernaandez/aval/issues/409) |
-| G2 | The pty size cannot be set. Core never sets it, and `Session.Resize` has no caller. observed: `stty size` printed `0 0`. | `internal/term/pty/pty_unix.go:20, 39-41`, `internal/term/pty/session.go:81`, `internal/core/model/model.go:38-48` | The terminal view: any full-screen program draws wrong. | [aval#410](https://github.com/alvaroofernaandez/aval/issues/410) |
-| G3 | Terminals do not restart after a core restart. Every `run` terminal has `no_restart`, so it is restored as `exited`. | `internal/core/model/store.go:194-211`, `internal/core/api/terminals_unix.go:167-185` | Recovery after a crash or an update of core. | [aval#411](https://github.com/alvaroofernaandez/aval/issues/411) |
+| G2 | Closed by aval#410 (`resize`, `run` size). Was: the pty size cannot be set. Core never sets it, and `Session.Resize` has no caller. observed: `stty size` printed `0 0`. | `internal/term/pty/pty_unix.go:20, 39-41`, `internal/term/pty/session.go:81`, `internal/core/model/model.go:38-48` | The terminal view: any full-screen program draws wrong. | [aval#410](https://github.com/alvaroofernaandez/aval/issues/410) |
+| G3 | Closed by aval#411 (`run` `restart`). Was: terminals do not restart after a core restart. Every `run` terminal has `no_restart`, so it is restored as `exited`. | `internal/core/model/store.go:194-211`, `internal/core/api/terminals_unix.go:167-185` | Recovery after a crash or an update of core. | [aval#411](https://github.com/alvaroofernaandez/aval/issues/411) |
 | G4 | `agent.state` `blocked` has no prompt text and no tool. Only `state=` is parsed from OSC 7501. | `internal/term/pty/osc.go:90-100`, `internal/core/api/events_unix.go:96-102` | The decision queue and the permission card. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G5 | No `ui.ls`. Panels live in memory and there is no way to list them. | `internal/core/api/server_unix.go:227-254`, `internal/core/api/ui_unix.go:19-110` | Panels shown before the desktop connected, and after its reconnect. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
 | G6 | There is no terminal-exit event. The `state` op in `model.changed` carries `code` and `tail`, so it is enough, as long as the desktop reads it from a live subscription. A client that was offline reads `ls` instead. Close the gap only if a standalone event is wanted. | `internal/core/api/terminals_unix.go:303-317` | The exit state of a terminal. | [aval#412](https://github.com/alvaroofernaandez/aval/issues/412) |
@@ -553,7 +565,9 @@ is a small adapter that plays a scripted case and prints what it saw
 - **Output.** `ok   <case>` or `FAIL <case>: <reason>` per case. The exit
   status is 1 when any case fails.
 - **Scope.** Protocol 1 checks `hello`, `ls`, `subscribe` and the errors
-  (`docs/core-protocol.md:283-286`). The other methods have no case.
+  (`docs/core-protocol.md:283-286`). The other methods have no case, `resize` and the `run`
+  params included; `crates/protocol/tests/core.rs` checks them against a real
+  `aval ctl serve` and skips on a core older than aval#410 (CI pins v0.6.0).
 
 CI runs this as the `conformance` job of `.github/workflows/rust.yml`, with
 `aval` v0.6.0 and the adapter in `crates/protocol/examples/conformance.rs`:

@@ -1,0 +1,42 @@
+{
+ "title": "Workspace gaps G2 y G3",
+ "lang": "es",
+ "slides": [
+  {"layout": "cover", "eyebrow": "plan · #4 PR 5", "title": "Terminales del tamaño justo que sobreviven a un reinicio", "lede": "La app dice a aval cuántas columnas y filas tiene cada panel, y recupera sus terminales cuando aval se reinicia.", "note": "Quinta parte de #4: los dos huecos de aval que ya están en main."},
+  {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Una celda es un carácter de la terminal", "lede": "El tamaño de un panel son sus columnas por sus filas de celdas, no píxeles."},
+  {"layout": "cards", "eyebrow": "El problema", "title": "Hoy las terminales se ven mal y mueren", "items": [
+   {"title": "Tamaño equivocado", "text": "aval abre cada terminal con su tamaño por defecto y los programas de pantalla completa dibujan mal.", "tone": "warn"},
+   {"title": "Reinicio de aval", "text": "Al reiniciar aval, las terminales terminan y se pierde el trabajo en curso.", "tone": "warn"},
+   {"title": "Pantalla vieja", "text": "Una terminal nueva no puede mezclarse con la salida del proceso anterior.", "tone": "warn"}
+  ]},
+  {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Medir, avisar, reabrir", "items": [
+   {"title": "El panel mide", "text": "Calcula columnas y filas una vez por cuadro."},
+   {"title": "Avisa a aval", "text": "Envía resize solo si el tamaño cambió.", "tone": "good"},
+   {"title": "aval se reinicia", "text": "La terminal pasa a restoring y luego a alive."},
+   {"title": "El panel empieza de cero", "text": "Borra la pantalla, lee desde 0 y vuelve a enviar su tamaño.", "tone": "good"}
+  ]},
+  {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Un reinicio de aval", "items": [
+   {"tag": "10:00", "title": "Ana ajusta el panel", "text": "stty size imprime 30 100."},
+   {"tag": "10:05", "title": "aval ctl restart", "text": "La terminal queda restoring con su cola.", "tone": "warn"},
+   {"tag": "10:05", "title": "Pasa a alive", "text": "El panel se limpia y manda 100 por 30 otra vez.", "tone": "good"}
+  ]},
+  {"layout": "checklist", "eyebrow": "Qué se garantiza", "title": "Lo que queda cubierto", "items": [
+   {"title": "Un resize por cuadro", "text": "Si hay varios cambios, gana el último."},
+   {"title": "Tras reconectar", "text": "Los paneles se reabren y envían su tamaño."},
+   {"title": "not_running se ignora", "text": "Una terminal terminada no da error."},
+   {"title": "Sin cambios de aval", "text": "Solo se usan métodos ya en main."}
+  ]},
+  {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Tres PR encadenados, cada uno con sus pruebas."},
+  {"layout": "flow", "eyebrow": "Las piezas", "title": "Protocolo, panel, tamaño", "items": [
+   {"title": "Protocolo", "text": "run con restart, cols y rows; petición resize."},
+   {"title": "Panel", "text": "Sigue el estado y detecta restoring a alive.", "tone": "good"},
+   {"title": "Compuerta de tamaño", "text": "Decide qué enviar y cuándo repetirlo."}
+  ]},
+  {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En lugar de"], "rows": [
+   ["resize en el escritor, último tamaño gana", "Un envío por cuadro sin temporizador", "Un temporizador"],
+   ["Reabrir paneles al volver el enlace", "Reutiliza la apertura: repetición desde 0", "Reconectar dentro de cada panel"],
+   ["Prueba contra aval real que se omite", "CI fija aval v0.6.0, sin estos métodos", "Fallar o no probar"]
+  ]},
+  {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero el protocolo", "lede": "Es la base de los otros dos PR."}
+ ]
+}

@@ -2,10 +2,12 @@
 {"send": {"id": "@hello", "result": {"version": 1}}}
 {"recv": {"id": "@ls", "method": "ls", "params": {}}}
 {"send": {"id": "@ls", "result": [{"id": "t1", "command": ["zsh"], "cwd": "/w", "state": "alive", "exit_code": 0}]}}
-{"recv": {"id": "@run", "method": "run", "params": {"command": ["claude"], "cwd": "/w", "workspace": "w1"}}}
+{"recv": {"id": "@run", "method": "run", "params": {"command": ["claude"], "cwd": "/w", "workspace": "w1", "restart": true, "cols": 100, "rows": 30}}}
 {"send": {"id": "@run", "result": {"id": "t2"}}}
 {"recv": {"id": "@send", "method": "send", "params": {"id": "t2", "data": "aGkN"}}}
 {"send": {"id": "@send", "result": {}}}
+{"recv": {"id": "@resize", "method": "resize", "params": {"id": "t2", "cols": 90, "rows": 25}}}
+{"send": {"id": "@resize", "result": {}}}
 {"recv": {"id": "@kill", "method": "kill", "params": {"id": "t2", "children": true}}}
 {"send": {"id": "@kill", "result": {}}}
 {"recv": {"id": "@agents", "method": "agents", "params": {}}}

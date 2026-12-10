@@ -1,9 +1,9 @@
 //! Requests, results and the incoming line (docs/core-contract.md sections 4
 //! and 7). Shapes follow aval v0.6.0 `internal/core/api`.
 //!
-//! Core has no method to resize a pty (gap G2, aval#410), no model snapshot
-//! or pane methods (G1, aval#409), and restores terminals as `exited` after a
-//! restart (G3, aval#411); this client has no call for them.
+//! Core has no model snapshot or pane methods (G1, aval#409); this client has
+//! no call for them. `resize` and `run` with `restart`, `cols` and `rows`
+//! (G2, aval#410 and G3, aval#411) are in.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -105,8 +105,47 @@ pub struct Run {
     pub parent: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workspace: Option<String>,
+    /// Run the command again, same id, when core stops and starts (G3).
+    #[serde(skip_serializing_if = "is_false")]
+    pub restart: bool,
+    /// The pty starts at this size (G2); without it, at core's default.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub size: Option<CellSize>,
 }
 request!(Run, "run", RunResult);
+
+/// A terminal size in cells. Core takes 1 to 65535 for each; both or neither
+/// on `run`, so a `CellSize` is always whole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct CellSize {
+    cols: u16,
+    rows: u16,
+}
+
+impl CellSize {
+    pub fn cols(&self) -> u16 {
+        self.cols
+    }
+
+    pub fn rows(&self) -> u16 {
+        self.rows
+    }
+
+    /// `None` when `cols` or `rows` is 0, which core refuses as `bad_request`.
+    pub fn new(cols: u16, rows: u16) -> Option<Self> {
+        (cols > 0 && rows > 0).then_some(CellSize { cols, rows })
+    }
+}
+
+/// Sets the size of a running terminal. A terminal that exited answers
+/// `not_running`.
+#[derive(Clone, Debug, Serialize)]
+pub struct Resize {
+    pub id: String,
+    #[serde(flatten)]
+    pub size: CellSize,
+}
+request!(Resize, "resize", Empty);
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct RunResult {
