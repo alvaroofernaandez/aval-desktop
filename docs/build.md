@@ -388,7 +388,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -423,6 +423,20 @@ and compares it with the board PNG.
   8.59%; both fail. The board's `<button>`s keep the browser's side padding, so
   its 14 px plus and gear icons draw 10 px; the view draws 10. The board hardcodes the
   monograms `d` and `f` for `aval-desktop` and `dotfiles`; the view uses the first letter.
+- **Workspace and CoreStates boards** (2026-12-10, #4 PR 3c: eight Workspace
+  scenes, dark and light x four `core` values, and three dark CoreStates
+  scenes; 1280x820 shot in 960x360 tiles, as the macOS runner clips a window
+  past 1024 px wide and about 645 high). Panes are empty boxes until PR 4, so
+  a scene is compared on parts, each with its own limit: the title bar
+  (`TITLEBAR_DIFF_RATIO`), the sidebar (`SIDEBAR_DIFF_RATIO`), the top edge of
+  the three panes and, off CoreStates, their bottom edge
+  (`FRAME_EDGE_RATIO` = 1%; measured 0.41-0.52%, corner antialiasing), and in
+  CoreStates the banner card (`BANNER_DIFF_RATIO` = 3%; measured 0.68% connecting, 1.21%
+  reconnecting, 2.40% mismatch, text edges). The Workspace board draws no
+  banner, so its scenes clear it. Two negatives: the wrong focused pane differs
+  on 10.2-10.4% of the top edges, a window drawn 8 px down on 10-31%, and a
+  window without the banner on 10.3% of the edges and 13.7% of the card; all fail.
+  The scrim is the `scrim` token at the board's 45% alpha, in both themes.
 
 ## Dependencies
 
