@@ -850,6 +850,47 @@ fn frame_mistakes_fail() -> Outcome {
     Outcome::Pass
 }
 
+/// The link thread's updates reach the window: Ready clears the banner and the tree fills
+/// the title bar, a lost link brings the banner back.
+#[cfg(target_os = "macos")]
+fn window_follows_the_link() -> Outcome {
+    use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
+    use aval_desktop::features::workspace::link::{Update, Workspace};
+    use aval_desktop::features::workspace::window::follow;
+    use aval_desktop_core::settings::Theme;
+    use aval_desktop_protocol::link::LinkState;
+    let first = FrameModel::new(&Workspace::default(), None, None);
+    assert!(first.banner.is_some(), "a window starts connecting");
+    let (mut cx, window) = capture::open(1280, 820, FrameView::new(first, Theme::Dark));
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let weak = window
+        .update(&mut cx, |_, _, cx| cx.entity().downgrade())
+        .unwrap();
+    cx.update(|app| follow(weak, rx, app));
+    let model = |cx: &mut gpui::VisualTestAppContext| {
+        cx.run_until_parked();
+        window.update(cx, |view, _, _| view.model.clone()).unwrap()
+    };
+    tx.unbounded_send(Update::Link(LinkState::Ready)).unwrap();
+    tx.unbounded_send(Update::Tree(support::sidebar::tree()))
+        .unwrap();
+    let ready = model(&mut cx);
+    assert_eq!(ready.banner, None);
+    assert_eq!(ready.titlebar.space.name, "aval");
+    assert_eq!(ready.titlebar.chip, None);
+    tx.unbounded_send(Update::Link(LinkState::Mismatch))
+        .unwrap();
+    let lost = model(&mut cx);
+    assert!(lost.banner.is_some());
+    assert_eq!(lost.titlebar.space.name, "aval", "the last tree stays");
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn window_follows_the_link() -> Outcome {
+    macos_only()
+}
+
 #[cfg(not(target_os = "macos"))]
 fn frame_mistakes_fail() -> Outcome {
     macos_only()
@@ -1048,6 +1089,7 @@ const CASES: &[Case] = &[
     ("frame::light-reconnecting", frame_light_reconnecting),
     ("frame::light-mismatch", frame_light_mismatch),
     ("frame::mistakes_fail", frame_mistakes_fail),
+    ("window::follows_the_link", window_follows_the_link),
     ("core_states::reconnecting", core_states_reconnecting),
     ("core_states::connecting", core_states_connecting),
     ("core_states::mismatch", core_states_mismatch),
