@@ -43,6 +43,7 @@ fn workspace(link: LinkState) -> Workspace {
             stale: false,
             model: false,
         },
+        ..Workspace::default()
     }
 }
 
@@ -335,6 +336,7 @@ fn a_model_tab_draws_core_s_splits() {
     let ws = Workspace {
         link: LinkState::Ready,
         tree,
+        ..Workspace::default()
     };
     let m = FrameModel::new(&ws, None, Some("m.p1"));
     let Some(Layout::Split { dir, ratio, a, b }) = &m.layout else {

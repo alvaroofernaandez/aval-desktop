@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -488,6 +488,16 @@ and compares it with the board PNG.
   8.59%; both fail. The board's `<button>`s keep the browser's side padding, so
   its 14 px plus and gear icons draw 10 px; the view draws 10. The board hardcodes the
   monograms `d` and `f` for `aval-desktop` and `dotfiles`; the view uses the first letter.
+- **Agents board** (2026-12-10, #5 PR 4, 2 views: dark and light, the panel's top
+  182 px of the 260x772 aside placed in a 1280x820 window). Only the top is
+  compared: the rows below it carry the model, the effort and the line of what a
+  working agent does, and core reports none of them (`agents` has state, age and
+  spend), so those rows are shorter than the board's and the confirm box sits
+  16 px higher. The tab strip (five tabs are not built) and the first row's meta
+  line are masked. Dark differs on 6.44% and light on 6.24%, mostly text that
+  Chrome and Metal place differently, so `AGENTS_DIFF_RATIO` = 7.5%. The panel 8 px
+  down differs on 21% and fails (`agents::shift_fails`). The confirm and result
+  boxes are not compared by pixels.
 - **Modals board** (2026-12-10, #36, the anatomy dialog, 520x330 shot alone).
   The board draws ten numbered badges over it, so the comparer takes `masks`
   (rectangles ignored and left out of the total) and the case masks them:

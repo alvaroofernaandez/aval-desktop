@@ -34,6 +34,9 @@ use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
 use futures::future::Either;
 
+use crate::features::agents::focus::FocusReporter;
+use crate::features::agents::panel::{PanelEvent, PanelView};
+use crate::features::agents::sounds;
 use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
 use crate::features::dialogs::host::Host;
@@ -377,6 +380,15 @@ pub struct FrameView {
     skipped: Option<String>,
     /// The open Settings dialog, to keep Ajustes > App current.
     settings: Option<WeakEntity<SettingsDialog>>,
+    /// The agents panel (#5): shown on the right when toggled.
+    agents_open: bool,
+    panel: Option<Entity<PanelView>>,
+    /// Tells core when the window gains or loses the focus.
+    reporter: Option<FocusReporter>,
+    /// The sound switch of notify.toml, read when the panel opened.
+    sounds: Option<bool>,
+    activation: Option<Subscription>,
+    active: bool,
 }
 
 impl FrameView {
@@ -406,6 +418,12 @@ impl FrameView {
             version: env!("CARGO_PKG_VERSION").to_string(),
             skipped: None,
             settings: None,
+            agents_open: false,
+            panel: None,
+            reporter: None,
+            sounds: None,
+            activation: None,
+            active: false,
         }
     }
 
@@ -990,6 +1008,11 @@ impl FrameView {
         if self.palette.is_some() || self.host.is_open() {
             return;
         }
+        if ev.keystroke.key == "escape" && self.ws.agents.stop_view().is_some() {
+            cx.stop_propagation();
+            self.on_panel(&PanelEvent::Cancel, window, cx);
+            return;
+        }
         match self.keys.on_key(&ev.keystroke, &self.keys_context()) {
             Press::Pass => {}
             Press::Handled => {
@@ -1017,6 +1040,13 @@ impl FrameView {
                 }
             }
             "pane.reopen" => self.reopen(window, cx),
+            "agent.list" => {
+                self.agents_open = !self.agents_open;
+                // notify.toml is read when core starts: look again each time the panel opens.
+                self.sounds = self.agents_open.then(sounds::on_disk);
+            }
+            "agent.stop" => self.ask_stop(),
+            "tab.new" => tracing::info!("tab.new has no handler yet"),
             "pane.close" => {
                 let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
                 let focused = panes.find(|p| p.focused).map(|p| p.id.clone());
@@ -1084,9 +1114,17 @@ impl FrameView {
         self.palette = Some(palette);
     }
 
+    /// Tells core the window's focus; sent only when it changed.
+    fn report_focus(&mut self) {
+        if let Some(reporter) = &mut self.reporter {
+            reporter.report(self.active);
+        }
+    }
+
     /// Makes the boxes host terminals opened over the socket at `socket`.
     pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
         self.guard = Guard::over(socket.clone());
+        self.reporter = Some(FocusReporter::new(socket.clone()));
         self.core = Some((socket, font_size));
         self
     }
@@ -1127,12 +1165,18 @@ impl FrameView {
 
     /// Draws core's state `ws`, on the tab and pane the user picked, from the
     /// next frame on.
-    pub fn set_workspace(&mut self, ws: Workspace, cx: &mut Context<Self>) {
+    pub fn set_workspace(&mut self, mut ws: Workspace, cx: &mut Context<Self>) {
+        ws.agents.keep_stop_of(&self.ws.agents);
         if panes::reopen(&self.ws.link, &ws.link) {
             // Their streams ended with the old core; `sync_terminals` opens them anew.
             self.terminals.clear();
+            if let Some(reporter) = &mut self.reporter {
+                reporter.lost();
+            }
         }
         self.ws = ws;
+        // Core forgets the focus with a link; a retry after a failed send lands here too.
+        self.report_focus();
         self.rebuild(cx);
     }
 
@@ -1150,6 +1194,110 @@ impl FrameView {
             self.focus_pending = true;
             self.rebuild(cx);
         }
+    }
+
+    /// The tab that holds terminal `id`, as the agents list names it, and the
+    /// pane that shows it.
+    fn tab_of(&self, id: &str) -> Option<(&str, &str, &str)> {
+        let mut tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.find_map(|tab| {
+            let (pane, _) = tab.panes.iter().find(|(_, t)| t.id == id)?;
+            Some((tab.id.as_str(), tab.name.as_str(), pane.as_str()))
+        })
+    }
+
+    /// `agent.stop`: asks before stopping the agent of the focused pane.
+    fn ask_stop(&mut self) {
+        let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
+        let Some(terminal) = panes.find(|p| p.focused).map(|p| p.terminal.clone()) else {
+            return;
+        };
+        let name = self.tab_of(&terminal).map(|(_, name, _)| name.to_string());
+        if let Some(name) = name {
+            self.agents_open = true;
+            self.ws.agents.ask_stop(&terminal, &name);
+        }
+    }
+
+    /// The agents panel, made on first use and fed the roster every frame.
+    fn agents_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<PanelView> {
+        let names: HashMap<String, String> = self
+            .ws
+            .tree
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .flat_map(|tab| tab.panes.values().map(|t| (t.id.clone(), tab.name.clone())))
+            .collect();
+        let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
+        let current = panes.find(|p| p.focused).map(|p| p.terminal.clone());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let (roster, theme, sounds) = (self.ws.agents.clone(), self.theme, self.sounds);
+        let feed = move |v: &mut PanelView| {
+            v.roster = roster;
+            v.theme = theme;
+            v.now = now;
+            v.sounds = sounds;
+            v.current = current;
+            v.names = Box::new(move |id| names.get(id).cloned().unwrap_or_else(|| id.to_string()));
+        };
+        if let Some(panel) = &self.panel {
+            panel.update(cx, |v, cx| {
+                feed(v);
+                cx.notify();
+            });
+            return panel.clone();
+        }
+        let mut view = PanelView {
+            roster: Default::default(),
+            theme,
+            now,
+            names: Box::new(|id| id.to_string()),
+            sounds: None,
+            current: None,
+        };
+        feed(&mut view);
+        let panel = cx.new(|_| view);
+        cx.subscribe_in(&panel, window, |this, _, ev: &PanelEvent, window, cx| {
+            this.on_panel(ev, window, cx)
+        })
+        .detach();
+        self.panel = Some(panel.clone());
+        panel
+    }
+
+    fn on_panel(&mut self, ev: &PanelEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match ev {
+            PanelEvent::Show(id) => {
+                let found = self
+                    .tab_of(id)
+                    .map(|(tab, _, pane)| (tab.to_string(), pane.to_string()));
+                if let Some((tab, pane)) = found {
+                    self.selection.pick_tab(&tab);
+                    self.selection.pick_pane(&pane);
+                    self.focus_pending = true;
+                    self.rebuild(cx);
+                }
+            }
+            PanelEvent::Cancel => self.ws.agents.cancel_stop(),
+            PanelEvent::Dismiss => self.ws.agents.dismiss_result(),
+            PanelEvent::Confirm => {
+                if let Some(id) = self.ws.agents.confirm_stop() {
+                    let answer = match &self.guard.killer {
+                        Some(kill) => kill(&id),
+                        None => Err("peer".to_string()),
+                    };
+                    self.ws
+                        .agents
+                        .stopped(answer.as_ref().map(|_| ()).map_err(String::as_str));
+                }
+            }
+            PanelEvent::NewTab => self.run("tab.new", window, cx),
+            PanelEvent::Close => self.agents_open = false,
+        }
+        cx.notify();
     }
 
     fn rebuild(&mut self, cx: &mut Context<Self>) {
@@ -1187,6 +1335,14 @@ impl Render for FrameView {
             // Every view reads the palette in `render`; a refresh redraws them all.
             self.appearance = Some(window.observe_window_appearance(|window, _| window.refresh()));
         }
+        if self.activation.is_none() && self.reporter.is_some() {
+            self.active = window.is_window_active();
+            self.report_focus();
+            self.activation = Some(cx.observe_window_activation(window, |this, window, _| {
+                this.active = window.is_window_active();
+                this.report_focus();
+            }));
+        }
         if std::mem::take(&mut self.focus_pending) {
             let focused = self
                 .model
@@ -1198,6 +1354,7 @@ impl Render for FrameView {
                 window.focus(&view.read(cx).focus_handle(), cx);
             }
         }
+        let agents = self.agents_open.then(|| self.agents_panel(window, cx));
         let (model, theme) = (&self.model, self.theme);
         let titlebar = match &self.titlebar {
             Some(titlebar) => titlebar.clone(),
@@ -1212,6 +1369,7 @@ impl Render for FrameView {
                     |this, _, ev: &TitleBarEvent, window, cx| match ev {
                         TitleBarEvent::Decisions => this.show_queue(window, cx),
                         TitleBarEvent::Update => this.update_clicked(window, cx),
+                        TitleBarEvent::RightPanel => this.run("agent.list", window, cx),
                     },
                 )
                 .detach();
@@ -1306,7 +1464,8 @@ impl Render for FrameView {
                                     .bg(scrim)
                                     .child(banner_card(b, c))
                             })),
-                    ),
+                    )
+                    .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p))),
             )
             .children(island)
             .children(self.host.overlay(scrim))

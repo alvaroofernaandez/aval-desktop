@@ -348,6 +348,24 @@ pub struct AgentInfo {
     pub since: String,
     #[serde(default)]
     pub spend_usd: Option<f64>,
+    /// Only while `blocked` (G4); a later state carries none of the three.
+    #[serde(default)]
+    pub kind: Option<BlockKind>,
+    #[serde(default)]
+    pub msg: Option<String>,
+    #[serde(default)]
+    pub tool: Option<String>,
+}
+
+/// What a blocked agent asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BlockKind {
+    Permission,
+    Question,
+    Auth,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
