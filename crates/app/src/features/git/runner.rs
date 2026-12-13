@@ -4,7 +4,8 @@
 use std::process::{Command, Stdio};
 
 use aval_desktop_core::git::{
-    Sections, Status, Totals, parse_numstat, parse_status, preview_totals, sections,
+    Branch, Entry, Sections, Status, Totals, parse_branches, parse_log, parse_numstat,
+    parse_status, preview_totals, sections,
 };
 
 /// What one look at the repository found.
@@ -72,4 +73,22 @@ pub fn commit(cwd: &str, message: &str) -> Result<String, String> {
         return Err(both.join("\n"));
     }
     run(cwd, &["rev-parse", "--short", "HEAD"]).map(|hash| hash.trim().to_string())
+}
+
+pub fn branches(cwd: &str) -> Result<Vec<Branch>, String> {
+    run(cwd, &["branch", "--list"]).map(|out| parse_branches(&out))
+}
+
+/// The last 50 commits. A repository with none has no HEAD yet: that is an
+/// empty history, not an error.
+pub fn history(cwd: &str) -> Result<Vec<Entry>, String> {
+    if run(cwd, &["rev-parse", "--verify", "-q", "HEAD"]).is_err() {
+        return Ok(Vec::new());
+    }
+    run(cwd, &["log", "-n", "50", "--format=%H%x1f%an%x1f%at%x1f%s"]).map(|out| parse_log(&out))
+}
+
+/// `git switch <name>`; git refuses on its own when files would be lost.
+pub fn switch(cwd: &str, name: &str) -> Result<(), String> {
+    run(cwd, &["switch", name]).map(drop)
 }

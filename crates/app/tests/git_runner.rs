@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use aval_desktop::features::git::runner::read;
+use aval_desktop::features::git::runner::{branches, history, read, switch};
 use aval_desktop_core::git::Letter;
 
 fn git(dir: &Path, args: &[&str]) {
@@ -176,4 +176,39 @@ fn a_failed_commit_returns_the_hooks_output_and_keeps_the_lists() {
     let err = commit(cwd, "second").unwrap_err();
     assert!(err.contains("hook says no"), "{err}");
     assert_eq!(read(cwd).unwrap(), before);
+}
+
+#[test]
+fn lists_branches_and_history_and_switches() {
+    let dir = repo();
+    let cwd = dir.path().to_str().unwrap();
+    git(dir.path(), &["branch", "other"]);
+    let list = branches(cwd).unwrap();
+    assert_eq!(
+        list.iter()
+            .map(|b| (b.name.as_str(), b.current))
+            .collect::<Vec<_>>(),
+        [("main", true), ("other", false)]
+    );
+    let log = history(cwd).unwrap();
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].subject, "first");
+    switch(cwd, "other").unwrap();
+    assert_eq!(read(cwd).unwrap().status.branch.as_deref(), Some("other"));
+}
+
+#[test]
+fn a_failed_switch_says_why_and_changes_nothing() {
+    let dir = repo();
+    let cwd = dir.path().to_str().unwrap();
+    let err = switch(cwd, "nope").unwrap_err();
+    assert!(err.contains("nope"), "{err}");
+    assert_eq!(read(cwd).unwrap().status.branch.as_deref(), Some("main"));
+}
+
+#[test]
+fn history_before_the_first_commit_is_empty() {
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    assert!(history(dir.path().to_str().unwrap()).unwrap().is_empty());
 }
