@@ -111,7 +111,7 @@ fn the_board_rows_show_their_name_and_binding() {
     );
     assert_eq!(
         shown("review.open"),
-        pair("Revisar los cambios de este panel", "⌃Espacio r")
+        pair("Revisar los cambios de este panel", "⌘⇧R")
     );
 }
 
@@ -541,4 +541,18 @@ fn the_model_turns_on_what_core_can_do() {
     }
     let old = entries(&Keymap::load("", true), &NO_AGENT);
     assert!(!row(&old, "pane.split_right").enabled, "a core before G1");
+}
+
+/// `review.open` is a real action: bound, enabled with no agent in the pane, and
+/// still on the leader's `r`.
+#[test]
+fn review_open_is_a_real_action() {
+    let action = aval_desktop_core::keys::action("review.open");
+    assert_eq!(action.and_then(|a| a.leader), Some("r"));
+    let keymap = Keymap::load("", true);
+    assert_eq!(
+        keymap.action_for(&chord("cmd-shift-r")),
+        Some("review.open")
+    );
+    assert!(row(&entries(&keymap, &NO_AGENT), "review.open").enabled);
 }
