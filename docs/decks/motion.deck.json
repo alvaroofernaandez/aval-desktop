@@ -1,0 +1,167 @@
+{
+ "title": "Subtle motion that honours reduce motion",
+ "lang": "en",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · motion",
+   "title": "Things move a little, and only when you want them to",
+   "lede": "The app gets one calm clock for its small animations. People who asked their Mac to reduce motion see none of it, and a quiet window costs no extra power."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "The problem",
+   "title": "Motion exists, but nobody is in charge of it",
+   "items": [
+    {
+     "title": "The switch is read once",
+     "text": "Changing Reduce motion in Settings does nothing until the next start.",
+     "tone": "warn"
+    },
+    {
+     "title": "Every dot asks for frames",
+     "text": "The status light starts ninety-nine separate animations.",
+     "tone": "warn"
+    },
+    {
+     "title": "Nothing stops a stray number",
+     "text": "A new animation could hide its own duration in the code.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "The solution",
+   "title": "Five small steps, each with its own test",
+   "items": [
+    {
+     "title": "One rule for reduce motion",
+     "text": "System, always or never, decided in one place."
+    },
+    {
+     "title": "One shared clock",
+     "text": "It ticks only while something moving is on screen.",
+     "tone": "good"
+    },
+    {
+     "title": "Status light and dot field",
+     "text": "One function says what each dot looks like now."
+    },
+    {
+     "title": "Settings act at once",
+     "text": "Fades, logo and reduce motion apply live."
+    },
+    {
+     "title": "Measure the quiet",
+     "text": "A bench that proves idle power did not grow.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "What is guaranteed",
+   "title": "With reduce motion on, nothing moves",
+   "items": [
+    {
+     "title": "No pulse, shimmer or spinner",
+     "text": "State is told by colour and symbol only."
+    },
+    {
+     "title": "No fades or rises",
+     "text": "Toasts and panels appear whole."
+    },
+    {
+     "title": "No dot sweep",
+     "text": "The dots stay still and never sit behind text."
+    },
+    {
+     "title": "Timers that are not motion stay",
+     "text": "A toast still lasts as long as it did."
+    }
+   ]
+  },
+  {
+   "layout": "compare",
+   "eyebrow": "Better than today",
+   "title": "From a hundred timers to one",
+   "items": [
+    {
+     "tag": "today",
+     "title": "Each dot animates alone",
+     "text": "Frames are asked for per dot, even when nobody looks.",
+     "tone": "muted"
+    },
+    {
+     "tag": "with this plan",
+     "title": "One tick, about every 33 ms",
+     "text": "It starts when a moving thing appears and stops two ticks after the last one leaves.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "flow",
+   "eyebrow": "The pieces",
+   "title": "Settings feed the flag, the flag feeds the clock",
+   "items": [
+    {
+     "title": "Settings",
+     "text": "Reduce, fades, cursor, logo."
+    },
+    {
+     "title": "Motion prefs",
+     "text": "The one place everything asks.",
+     "tone": "good"
+    },
+    {
+     "title": "Shared clock",
+     "text": "Ticks only while needed."
+    },
+    {
+     "title": "Status light and dots",
+     "text": "Draw one frame per tick."
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisions taken",
+   "title": "Why it is built this way",
+   "columns": [
+    "We decided",
+    "Because",
+    "Instead of"
+   ],
+   "rows": [
+    [
+     "The frame is a pure function of time",
+     "Each state can be tested without a window",
+     "Ninety-nine animators per light"
+    ],
+    [
+     "A view keeps the clock alive by being drawn",
+     "There is no event for being visible",
+     "Counting open and close by hand"
+    ],
+    [
+     "Toasts use a named fade of 120 ms",
+     "The Toasts board wins over the generic token",
+     "A number inside the toast"
+    ],
+    [
+     "The terminal cursor does not blink yet",
+     "Terminal content is out of scope here",
+     "Extra repaints on the terminal"
+    ]
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Next step",
+   "title": "Start with the one rule",
+   "lede": "The reduce-motion resolver is the first failing test; the bench number closes the work."
+  }
+ ]
+}
