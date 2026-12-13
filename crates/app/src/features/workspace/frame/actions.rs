@@ -156,9 +156,7 @@ impl FrameView {
             .flat_map(|c| &c.panes)
             .map(|p| p.id.clone())
             .collect();
-        for pane in panes {
-            self.close_pane(&pane, false, window, cx);
-        }
+        self.close_panes(panes, window, cx);
     }
 
     fn new_space(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -188,6 +186,9 @@ impl FrameView {
             pane: pane.to_string(),
             children,
         };
+        if let Some(closed) = self.closed_pane(pane) {
+            self.guard.closing.insert(pane.to_string(), closed);
+        }
         self.command(cmd, window, cx);
     }
 
@@ -220,6 +221,14 @@ impl FrameView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Cmd::Close { pane, .. } = cmd {
+            // Only a close core accepted can be undone.
+            let closed = self.guard.closing.remove(pane);
+            if let (Some(closed), Reply::Done) = (closed, &reply) {
+                self.show_notice(closed.name.clone(), cx);
+                self.closed.push(closed);
+            }
+        }
         match (cmd, reply) {
             (
                 Cmd::Close {

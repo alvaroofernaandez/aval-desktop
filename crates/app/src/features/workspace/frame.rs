@@ -18,6 +18,7 @@ use gpui::{
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 mod actions;
+mod closing;
 mod empty;
 mod inbox;
 pub mod onboarding;
@@ -680,12 +681,15 @@ impl FrameView {
                 }
                 Done::Stopped
             }
-            (Some(Pending::ClosePaneTree { pane, terminal }), "stop") => {
-                if let Some(closed) = self.closed_of(&terminal) {
-                    self.show_notice(closed.name.clone(), cx);
-                    self.closed.push(closed);
-                }
+            (Some(Pending::ClosePaneTree { pane, .. }), "stop") => {
+                // The close is remembered when core answers `Done`.
                 self.close_pane(&pane, true, window, cx);
+                Done::Stopped
+            }
+            (Some(Pending::CloseTab { panes }), "stop") => {
+                for pane in panes {
+                    self.close_pane(&pane, true, window, cx);
+                }
                 Done::Stopped
             }
             (Some(Pending::Folder { closed }), "retry") => {

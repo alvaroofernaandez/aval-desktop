@@ -64,7 +64,7 @@ fn nav_tree() -> Tree {
     }
 }
 
-fn on_nav(
+pub(super) fn on_nav(
     guard: Guard,
 ) -> (
     VisualTestAppContext,
@@ -82,7 +82,7 @@ fn on_nav(
     (cx, window, frame)
 }
 
-fn shown(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> (String, String) {
+pub(super) fn shown(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> (String, String) {
     frame.read_with(cx, |v, _| {
         (
             v.model.space.clone().unwrap_or_default(),
@@ -144,7 +144,7 @@ pub fn pane_go_moves_the_focus() {
     assert_eq!(focused_pane(&cx, &frame), "t1.top");
 }
 
-fn bar_event(
+pub(super) fn bar_event(
     cx: &mut VisualTestAppContext,
     frame: &Entity<FrameView>,
     event: aval_desktop::features::workspace::titlebar::TitleBarEvent,
