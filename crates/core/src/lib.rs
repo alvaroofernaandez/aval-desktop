@@ -9,6 +9,7 @@ pub mod inbox;
 pub mod keys;
 pub mod nav;
 pub mod onboarding;
+pub mod plan;
 pub mod review;
 pub mod settings;
 pub mod shell;

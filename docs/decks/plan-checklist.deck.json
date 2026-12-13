@@ -1,0 +1,31 @@
+{
+  "title": "Plan checklist: issue 11",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · plan checklist", "title": "See the plan tick itself off", "lede": "The plan file of a task shows as a live list. Agents can also ask you to tick steps."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A plan is a markdown file of tasks", "lede": "Each line is a task with an id such as T5. A task is done when its box is ticked."},
+    {"layout": "cards", "eyebrow": "What is missing", "title": "Three things you cannot do today", "items": [
+      {"title": "See progress", "text": "No view shows 4 of 7 tasks done.", "tone": "warn"},
+      {"title": "See the running task", "text": "Runs are files nobody reads yet.", "tone": "warn"},
+      {"title": "Tick an agent list", "text": "Checklist panels from agents are ignored.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Five small pull requests", "items": [
+      {"title": "Plan logic", "text": "Parse items, count, pick the file.", "tone": "good"},
+      {"title": "Run reader", "text": "Read run files and watch the plan."},
+      {"title": "Plan view", "text": "Read-only list with commits."},
+      {"title": "Checklist panel", "text": "Tick and send with the revision."},
+      {"title": "Tareas chip", "text": "Opens the Plan view."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Guarantees", "title": "What is kept", "items": [
+      {"title": "Never writes the plan", "text": "The view has no write path."},
+      {"title": "Ticks only in the panel", "text": "The Plan view has no tick control."},
+      {"title": "No crash on bad files", "text": "Unreadable plan shows a message."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Pure parser in core", "Tested without the window", "Logic in the view"],
+      ["App reads run files itself", "No core method until aval#416", "Waiting for core"],
+      ["Commit matched by task id", "The plan has no hashes", "Guessing by order"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the plan parser", "lede": "A failing test first: parses_items_with_bold_ids_and_detail_lines."}
+  ]
+}
