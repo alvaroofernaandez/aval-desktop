@@ -256,7 +256,7 @@ token, no secrets, actions pinned by commit SHA, as in `docs.yml`.
 | --- | --- | --- |
 | `check` | `macos-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`. |
 | `linux` | `ubuntu-latest` | Installs the system packages below, then `cargo build --workspace`, `cargo test --workspace`, then `cargo build --release -p aval-desktop`, uploaded as the artefact `aval-desktop-linux-x86_64` (not released). |
-| `bundle` | `macos-latest` | `scripts/tests/bundle_macos.sh`, then `scripts/bundle-macos.sh`. Always unsigned (ad-hoc): `rust.yml` has no secrets, so fork PRs pass. Uploads the bundle as an artefact. |
+| `bundle` | `macos-latest` | `scripts/tests/bundle_macos.sh`, `scripts/bundle-macos.sh`, then `scripts/smoke-bundle.sh`. Always unsigned (ad-hoc): `rust.yml` has no secrets, so fork PRs pass. Uploads the bundle as an artefact. |
 | `conformance` | `ubuntu-latest` | Installs Go and aval v0.6.0, builds the adapter, runs the suite. |
 
 System packages for `linux`, verified by #30 on `ubuntu-latest` on 2026-12-10.
@@ -332,6 +332,11 @@ from `default.svg`, 128 px from `tier-128.svg`, 64 px and below from
 the layout, `plutil -lint`, the plist keys, the version, that every size of the
 icon comes out of the `.icns`, the ad-hoc signature, and that no secret reaches
 the log. The `bundle` job runs it.
+
+`scripts/smoke-bundle.sh [bundle]` launches the built bundle with its own
+config, state and runtime folders, checks the process is alive after 3 s, asks
+it to quit (Apple Events, then `SIGTERM` after 15 s) and exits 0 when it is
+gone. The `bundle` job runs it after the build.
 
 Environment of the script, all optional. The script never prints a value.
 
