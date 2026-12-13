@@ -36,6 +36,7 @@ mod cases {
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     pub mod close;
+    pub mod plan;
     pub mod tabs;
 
     struct NoAssets;
@@ -1990,7 +1991,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 73] = [
+        let cases: [(&str, fn()); 74] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2195,6 +2196,10 @@ fn main() {
             (
                 "a_review_opens_off_the_ui_thread",
                 cases::a_review_opens_off_the_ui_thread,
+            ),
+            (
+                "the_plan_opens_on_the_pane_folder_and_follows_the_file",
+                cases::plan::the_plan_opens_on_the_pane_folder_and_follows_the_file,
             ),
             (
                 "tab_keys_switch_the_tab_shown",

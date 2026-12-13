@@ -23,6 +23,7 @@ mod empty;
 mod folder;
 mod inbox;
 pub mod onboarding;
+mod plan;
 mod review;
 mod shell;
 mod tabs;
@@ -437,6 +438,7 @@ pub struct FrameView {
     review_gen: u64,
     /// The review being opened: its calls are on the background executor.
     review_opening: Option<u64>,
+    plan: plan::Slot,
     /// The bell's notices, what feeds them, and the toasts on screen (#10).
     inbox: Inbox,
     watch: Watch,
@@ -488,6 +490,7 @@ impl FrameView {
             review: None,
             review_gen: 0,
             review_opening: None,
+            plan: Default::default(),
             inbox: Inbox::default(),
             watch: Watch::default(),
             toasts: Toasts::default(),
@@ -1246,6 +1249,7 @@ impl FrameView {
             "app.palette" => self.open_palette(window, cx),
             "decisions.next" => self.next_decision(cx),
             "review.open" => self.toggle_review(window, cx),
+            "plan.open" => self.toggle_plan(window, cx),
             "inbox.open" => self.show_inbox(window, cx),
             "app.settings" => self.open_settings(window, cx),
             "onboarding.open" => self.reopen_welcome(window, cx),
@@ -1754,6 +1758,7 @@ impl Render for FrameView {
                             .h_full()
                             .flex()
                             .gap(px(6.))
+                            .children(self.plan.panel())
                             .children(match (review, empty) {
                                 (Some(view), _) => vec![div().flex_1().h_full().child(view)],
                                 (None, Some(empty)) => vec![empty],
