@@ -386,3 +386,20 @@ impl MovePlan {
         )
     }
 }
+
+/// The agent command a started task runs. hypothesis: the agent command and
+/// the UI-mode key come from #17; until it lands this is the one default,
+/// and `start` takes the command as an argument.
+pub const AGENT_COMMAND: &[&str] = &["claude"];
+
+/// The task name of the agent that works on issue `number`.
+pub fn task_name(number: u32) -> String {
+    format!("issue-{number}")
+}
+
+impl MovePlan {
+    /// Dragging a queued card to "En curso" also starts its agent.
+    pub fn starts_agent(&self) -> bool {
+        self.from == Column::Todo && self.to == Column::Doing
+    }
+}

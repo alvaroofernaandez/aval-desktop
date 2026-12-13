@@ -262,3 +262,21 @@ fn a_step_skips_nothing_and_stops_before_done() {
     );
     assert_eq!(neighbor(Column::Done, -1), None);
 }
+
+#[test]
+fn dragging_a_queued_card_to_working_starts_its_agent() {
+    let queued = issue(13, &[], false);
+    let to_doing = plan_move(&queued, Column::Doing, None).unwrap();
+    assert!(to_doing.starts_agent());
+    let to_review = plan_move(&doing_issue(), Column::Review, None).unwrap();
+    assert!(
+        !to_review.starts_agent(),
+        "only Por hacer to En curso starts one"
+    );
+    let back = plan_move(&doing_issue(), Column::Todo, None).unwrap();
+    assert!(!back.starts_agent());
+    let review_to_doing =
+        plan_move(&issue(2, &["status:review"], false), Column::Doing, None).unwrap();
+    assert!(!review_to_doing.starts_agent());
+    assert_eq!(task_name(13), "issue-13");
+}

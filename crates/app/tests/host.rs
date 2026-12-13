@@ -1991,7 +1991,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 77] = [
+        let cases: [(&str, fn()); 78] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2292,6 +2292,10 @@ fn main() {
             (
                 "a_drop_on_a_column_asks_the_same_question",
                 cases::kanban::a_drop_on_a_column_asks_the_same_question,
+            ),
+            (
+                "confirming_a_queued_card_in_working_starts_its_agent_through_core",
+                cases::kanban::confirming_a_queued_card_in_working_starts_its_agent_through_core,
             ),
             (
                 "a_failed_write_puts_the_card_back_and_says_why",

@@ -9,9 +9,10 @@ use gpui::{AppContext, Context, Entity, Focusable, Subscription, Window};
 use super::{FrameView, wall_now};
 use crate::features::kanban::gh::{self, Cli, Gh};
 use crate::features::kanban::session::{Loaded, Session};
-use crate::features::kanban::tasks;
 use crate::features::kanban::view::{KanbanEvent, KanbanView};
-use aval_desktop_core::kanban::{Column, MovePlan, Tab};
+use crate::features::kanban::{start, tasks};
+use aval_desktop_core::i18n::t;
+use aval_desktop_core::kanban::{AGENT_COMMAND, Column, MovePlan, Tab};
 use aval_desktop_protocol::path::runs_dir;
 
 /// What the window keeps of the board: the `gh` it runs, and the open view.
@@ -84,13 +85,33 @@ impl FrameView {
             return;
         };
         let (view, cwd, gh) = (open.view.clone(), open.cwd.clone(), self.kanban.gh.clone());
+        let socket = self.review_socket.clone();
+        let starts = plan.starts_agent().then_some((socket, plan.number));
+        let repo = cwd.clone();
         let task = cx.background_spawn(async move { gh::write(&*gh, &cwd, &plan) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
+            let written = result.is_ok();
             view.update(cx, |v, cx| {
                 v.session.written(result);
                 cx.notify();
             });
+            if let (true, Some((socket, number))) = (written, starts) {
+                let started = cx
+                    .background_spawn(async move {
+                        let socket = socket.ok_or_else(|| t("kanban.start.no_core"))?;
+                        let command = AGENT_COMMAND
+                            .iter()
+                            .map(|s| s.to_string())
+                            .collect::<Vec<_>>();
+                        start::start(&socket, &repo, number, &command).map_err(|e| e.to_string())
+                    })
+                    .await;
+                view.update(cx, |v, cx| {
+                    v.session.agent_started(started);
+                    cx.notify();
+                });
+            }
             this.update(cx, |frame, cx| frame.sync_kanban(cx)).ok();
         })
         .detach();

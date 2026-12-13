@@ -131,10 +131,8 @@ pub fn a_keyboard_move_asks_first_and_writes_only_after_the_confirm() {
     assert_eq!(column(&frame, &cx), Some(Column::Doing));
     assert_eq!(
         frame.read_with(&cx, |v, cx| v.kanban_notice(cx)),
-        Some((
-            true,
-            "#21 pasó a En curso. GitHub, actualizado.".to_string()
-        ))
+        // GitHub was written; this window has no core, so the agent did not start.
+        Some((false, "No se pudo iniciar el agente".to_string()))
     );
 }
 
@@ -163,4 +161,50 @@ pub fn a_failed_write_puts_the_card_back_and_says_why() {
         frame.read_with(&cx, |v, cx| v.kanban_notice(cx)),
         Some((false, "No se pudo actualizar GitHub".to_string()))
     );
+}
+
+const HELLO: &str = r#"
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+"#;
+const TASK_LS: &str = r#"
+{"recv": {"id": "@ls", "method": "task.ls"}}
+{"send": {"id": "@ls", "result": []}}
+"#;
+const START: &str = r#"
+{"recv": {"id": "@new", "method": "task.new", "params": {"name": "issue-21"}}}
+{"send": {"id": "@new", "result": {"name": "issue-21", "path": "/wt/issue-21", "branch": "issue-21", "port": 3100, "workspace": "w1"}}}
+{"recv": {"id": "@run", "method": "run", "params": {"command": ["claude"], "cwd": "/wt/issue-21", "workspace": "w1"}}}
+{"send": {"id": "@run", "result": {"id": "t9"}}}
+"#;
+
+/// Dragging a queued card to "En curso" and confirming writes the label and
+/// then starts the agent through core: `task.new`, then `run`.
+pub fn confirming_a_queued_card_in_working_starts_its_agent_through_core() {
+    use aval_desktop_protocol::fake::{FakeCore, Script};
+    let script = |name: &str, body: &str| Script::parse(name, &format!("{HELLO}{body}")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(
+        dir.path(),
+        vec![
+            script("open", TASK_LS),
+            script("start", START),
+            script("again", TASK_LS),
+        ],
+    )
+    .unwrap();
+    let (gh, calls) = fake(false);
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_kanban_gh(gh);
+        v.set_review_socket(core.socket().to_path_buf());
+    });
+    act(&mut cx, window, "kanban.open");
+    cx.run_until_parked();
+    keys(&mut cx, window, "down right enter enter");
+    cx.run_until_parked();
+    assert_eq!(edits(&calls), 1);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    assert_eq!(core.finish(), Ok(()), "core saw task.new and run, in order");
 }

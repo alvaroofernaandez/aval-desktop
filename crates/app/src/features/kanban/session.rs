@@ -185,6 +185,18 @@ impl Session {
         });
     }
 
+    /// The agent of a moved card answered. Only a failure says anything: a
+    /// started agent shows as a working card when the board reads again.
+    pub fn agent_started(&mut self, result: Result<String, String>) {
+        if let Err(line) = result {
+            self.notice = Some(Notice {
+                ok: false,
+                text: t("kanban.start.failed"),
+                detail: Some(line),
+            });
+        }
+    }
+
     pub fn notice(&self) -> Option<&Notice> {
         self.notice.as_ref()
     }

@@ -581,3 +581,5 @@
 "kanban.move.confirm" = "Mover y actualizar"
 "kanban.move.done" = "#{n} pasó a {column}. GitHub, actualizado."
 "kanban.move.failed" = "No se pudo actualizar GitHub"
+"kanban.start.failed" = "No se pudo iniciar el agente"
+"kanban.start.no_core" = "Core no está conectado"

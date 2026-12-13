@@ -299,3 +299,25 @@ mod moves {
         );
     }
 }
+
+mod started {
+    use super::*;
+
+    /// A card whose agent could not start says why, and is not ok.
+    #[test]
+    fn a_failed_start_shows_its_error() {
+        let mut s = Session::new();
+        s.agent_started(Err("not a repository".into()));
+        let n = s.notice().unwrap();
+        assert!(!n.ok);
+        assert_eq!(n.text, "No se pudo iniciar el agente");
+        assert_eq!(n.detail.as_deref(), Some("not a repository"));
+    }
+
+    #[test]
+    fn a_started_agent_leaves_the_notice_alone() {
+        let mut s = Session::new();
+        s.agent_started(Ok("t9".into()));
+        assert!(s.notice().is_none());
+    }
+}
