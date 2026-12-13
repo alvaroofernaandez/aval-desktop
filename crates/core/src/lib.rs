@@ -14,6 +14,7 @@ pub mod settings;
 pub mod shell;
 pub mod terminal;
 pub mod update;
+pub mod usage;
 pub mod workspace;
 
 pub const NAME: &str = env!("CARGO_PKG_NAME");

@@ -1,0 +1,34 @@
+{
+  "title": "Usage view with spend and limits: #23",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · usage", "title": "See what your agents use, and how close you are to the limit", "lede": "One overlay shows the last 7 days per provider: text processed or money spent, and the weekly limit with where it comes from."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A limit source says who told us the number", "lede": "Claude Code, the Codex files, or nobody. When nobody knows, we show Not available, never a guess."},
+    {"layout": "cards", "eyebrow": "Two ways to pay", "title": "The view changes with your plan", "items": [
+      {"title": "Subscription", "text": "Text processed and limits. Never an amount.", "tone": "good"},
+      {"title": "Pay per use", "text": "Amounts as estimates, plus spend per day.", "tone": "good"},
+      {"title": "Plan is read only", "text": "The app reads it from the aval config and never writes it.", "tone": "muted"}
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Three small pull requests", "items": [
+      {"title": "Core logic", "text": "Rows, wording, formats and the 30 s refresh rule.", "tone": "good"},
+      {"title": "Readers", "text": "Parse the two aval usage outputs and the billing key."},
+      {"title": "Overlay", "text": "The screen, its states, and the keys to open it."}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is kept", "title": "Rules the tests enforce", "items": [
+      {"title": "No estimate for limits", "text": "A null share shows Not available."},
+      {"title": "Failed read keeps data", "text": "The last good numbers stay, with an error line."},
+      {"title": "One refresh per 30 s", "text": "Tested with a fake clock."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Pure view model with injected clock", "Tested without window or time", "Timers in the view"],
+      ["Open with leader a u and the palette", "No shell key is stolen", "A new ctrl chord"],
+      ["Per-day rows from the 7 day window", "Matches the overlay", "The all-time window"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Not verified", "title": "What we cannot prove here", "items": [
+      {"title": "Pay-per-use sample", "text": "Hand-built: this machine is on a subscription."},
+      {"title": "Visual match", "text": "Design PNGs are not in the repo."},
+      {"title": "Real core", "text": "Only the fake core is used in tests."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the failing limit-wording test", "lede": "A null share must read Not available before any code exists."}
+  ]
+}
