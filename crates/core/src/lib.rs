@@ -7,6 +7,7 @@ pub mod dialogs;
 pub mod git;
 pub mod i18n;
 pub mod inbox;
+pub mod kanban;
 pub mod keys;
 pub mod nav;
 pub mod onboarding;

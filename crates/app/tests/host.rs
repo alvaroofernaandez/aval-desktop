@@ -37,6 +37,7 @@ mod cases {
 
     pub mod close;
     pub mod git;
+    pub mod kanban;
     pub mod tabs;
     pub mod water;
 
@@ -1992,7 +1993,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 91] = [
+        let cases: [(&str, fn()); 96] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2314,6 +2315,26 @@ fn main() {
             (
                 "a_terminal_tab_in_a_missing_folder_shows_no_card",
                 cases::close::a_terminal_tab_in_a_missing_folder_shows_no_card,
+            ),
+            (
+                "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
+                cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
+            ),
+            (
+                "a_keyboard_move_asks_first_and_writes_only_after_the_confirm",
+                cases::kanban::a_keyboard_move_asks_first_and_writes_only_after_the_confirm,
+            ),
+            (
+                "a_drop_on_a_column_asks_the_same_question",
+                cases::kanban::a_drop_on_a_column_asks_the_same_question,
+            ),
+            (
+                "confirming_a_queued_card_in_working_starts_its_agent_through_core",
+                cases::kanban::confirming_a_queued_card_in_working_starts_its_agent_through_core,
+            ),
+            (
+                "a_failed_write_puts_the_card_back_and_says_why",
+                cases::kanban::a_failed_write_puts_the_card_back_and_says_why,
             ),
             (
                 "the_reminder_shows_the_card_then_the_toast_at_the_interval",

@@ -48,3 +48,12 @@ fn relative_state_home_falls_back_to_home() {
 fn no_home_and_no_xdg_has_no_path() {
     assert_eq!(socket_path(vars(&[])), None);
 }
+
+#[test]
+fn run_files_live_under_the_state_dir() {
+    use aval_desktop_protocol::path::runs_dir;
+    let got = runs_dir(vars(&[("XDG_STATE_HOME", "/s"), ("HOME", "/h")]));
+    assert_eq!(got, Some(PathBuf::from("/s/aval/runs")));
+    let got = runs_dir(vars(&[("HOME", "/h")]));
+    assert_eq!(got, Some(PathBuf::from("/h/.local/state/aval/runs")));
+}

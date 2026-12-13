@@ -5,6 +5,7 @@ pub mod dialogs;
 pub mod git;
 pub mod help;
 pub mod inbox;
+pub mod kanban;
 pub mod keys;
 pub mod onboarding;
 pub mod panels;

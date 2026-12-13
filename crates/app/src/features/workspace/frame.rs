@@ -23,6 +23,7 @@ mod empty;
 mod folder;
 mod git;
 mod inbox;
+mod kanban;
 mod links;
 pub mod onboarding;
 mod review;
@@ -447,6 +448,8 @@ pub struct FrameView {
     review_gen: u64,
     /// The review being opened: its calls are on the background executor.
     review_opening: Option<u64>,
+    /// The kanban of agents (#13).
+    kanban: kanban::Wiring,
     /// The bell's notices, what feeds them, and the toasts on screen (#10).
     inbox: Inbox,
     watch: Watch,
@@ -503,6 +506,7 @@ impl FrameView {
             review: None,
             review_gen: 0,
             review_opening: None,
+            kanban: kanban::Wiring::default(),
             inbox: Inbox::default(),
             watch: Watch::default(),
             toasts: Toasts::default(),
@@ -1272,6 +1276,7 @@ impl FrameView {
             "app.palette" => self.open_palette(window, cx),
             "decisions.next" => self.next_decision(cx),
             "review.open" => self.toggle_review(window, cx),
+            "kanban.open" => self.toggle_kanban(window, cx),
             "inbox.open" => self.show_inbox(window, cx),
             "git.open" => self.toggle_git(window, cx),
             "app.settings" => self.open_settings(window, cx),
@@ -1713,6 +1718,7 @@ impl Render for FrameView {
         let docked = self.docked_card();
         let reduce = cx.reduce_motion();
         let review = self.review.as_ref().map(|m| m.view.clone());
+        let board = self.kanban_view(cx);
         let empty = self.empty_view(c, cx);
         let pins_bar = self.pins_bar(c, cx);
         let columns: Vec<_> = match &model.layout {
@@ -1790,10 +1796,11 @@ impl Render for FrameView {
                             .h_full()
                             .flex()
                             .gap(px(6.))
-                            .children(match (review, empty) {
-                                (Some(view), _) => vec![div().flex_1().h_full().child(view)],
-                                (None, Some(empty)) => vec![empty],
-                                (None, None) => columns,
+                            .children(match (review, board, empty) {
+                                (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
+                                (None, Some(view), _) => vec![div().flex_1().h_full().child(view)],
+                                (None, None, Some(empty)) => vec![empty],
+                                (None, None, None) => columns,
                             })
                             .children(model.banner.as_ref().map(|b| {
                                 div()
