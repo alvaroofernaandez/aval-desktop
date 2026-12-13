@@ -36,6 +36,25 @@ fn cell_keys(leader: &Leader, ctx: &Context) -> String {
         .join(" ")
 }
 
+/// Two actions on one chord or leader key: only one of them could ever run.
+#[test]
+fn no_two_actions_share_a_chord_or_a_leader_key() {
+    for (i, action) in ACTIONS.iter().enumerate() {
+        for other in &ACTIONS[..i] {
+            if action.chord.is_some() {
+                assert_ne!(action.chord, other.chord, "{} and {}", action.id, other.id);
+            }
+            if action.leader.is_some() {
+                assert_ne!(
+                    action.leader, other.leader,
+                    "{} and {}",
+                    action.id, other.id
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn registry_ids_are_unique_and_in_palette() {
     assert!(ACTIONS.len() > 40, "the registry is the Herdr action set");

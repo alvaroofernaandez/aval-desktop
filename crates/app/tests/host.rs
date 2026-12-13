@@ -38,6 +38,7 @@ mod cases {
     pub mod close;
     pub mod git;
     pub mod kanban;
+    pub mod plan;
     pub mod tabs;
     pub mod water;
 
@@ -1993,7 +1994,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 96] = [
+        let cases: [(&str, fn()); 97] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2231,6 +2232,10 @@ fn main() {
             (
                 "a_review_opens_off_the_ui_thread",
                 cases::a_review_opens_off_the_ui_thread,
+            ),
+            (
+                "the_plan_opens_on_the_pane_folder_and_follows_the_file",
+                cases::plan::the_plan_opens_on_the_pane_folder_and_follows_the_file,
             ),
             (
                 "tab_keys_switch_the_tab_shown",

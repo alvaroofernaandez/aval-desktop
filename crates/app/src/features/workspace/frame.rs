@@ -26,6 +26,7 @@ mod inbox;
 mod kanban;
 mod links;
 pub mod onboarding;
+mod plan;
 mod review;
 mod shell;
 mod tabs;
@@ -448,6 +449,7 @@ pub struct FrameView {
     review_gen: u64,
     /// The review being opened: its calls are on the background executor.
     review_opening: Option<u64>,
+    plan: plan::Slot,
     /// The kanban of agents (#13).
     kanban: kanban::Wiring,
     /// The bell's notices, what feeds them, and the toasts on screen (#10).
@@ -506,6 +508,7 @@ impl FrameView {
             review: None,
             review_gen: 0,
             review_opening: None,
+            plan: Default::default(),
             kanban: kanban::Wiring::default(),
             inbox: Inbox::default(),
             watch: Watch::default(),
@@ -1276,6 +1279,7 @@ impl FrameView {
             "app.palette" => self.open_palette(window, cx),
             "decisions.next" => self.next_decision(cx),
             "review.open" => self.toggle_review(window, cx),
+            "plan.open" => self.toggle_plan(window, cx),
             "kanban.open" => self.toggle_kanban(window, cx),
             "inbox.open" => self.show_inbox(window, cx),
             "git.open" => self.toggle_git(window, cx),
@@ -1796,6 +1800,7 @@ impl Render for FrameView {
                             .h_full()
                             .flex()
                             .gap(px(6.))
+                            .children(self.plan.panel())
                             .children(match (review, board, empty) {
                                 (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
                                 (None, Some(view), _) => vec![div().flex_1().h_full().child(view)],
