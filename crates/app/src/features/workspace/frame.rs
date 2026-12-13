@@ -18,6 +18,7 @@ use gpui::{
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 mod actions;
+mod inbox;
 mod review;
 
 use super::link::Workspace;
@@ -34,6 +35,7 @@ use aval_desktop_core::app_life::{
 };
 use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue, SHOWN_FOR};
 use aval_desktop_core::dialogs::Request;
+use aval_desktop_core::inbox::{Inbox, Toasts, Watch};
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
 use futures::future::Either;
 
@@ -44,6 +46,7 @@ use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
 use crate::features::dialogs::host::Host;
 use crate::features::dialogs::view::{self as dialog, Content, DialogEvent, DialogView};
+use crate::features::inbox::toast::stack;
 use crate::features::keys::island::island;
 use crate::features::keys::palette::{PaletteEvent, PaletteView};
 use crate::features::keys::state::{Keys, Press};
@@ -416,6 +419,11 @@ pub struct FrameView {
     review_gen: u64,
     /// The review being opened: its calls are on the background executor.
     review_opening: Option<u64>,
+    /// The bell's notices, what feeds them, and the toasts on screen (#10).
+    inbox: Inbox,
+    watch: Watch,
+    toasts: Toasts,
+    notices: inbox::Wiring,
 }
 
 impl FrameView {
@@ -455,6 +463,10 @@ impl FrameView {
             review: None,
             review_gen: 0,
             review_opening: None,
+            inbox: Inbox::default(),
+            watch: Watch::default(),
+            toasts: Toasts::default(),
+            notices: inbox::Wiring::default(),
         }
     }
 
@@ -1075,7 +1087,11 @@ impl FrameView {
             window,
             |this, _, ev: &SettingsEvent, window, cx| {
                 match ev {
-                    SettingsEvent::Changed(settings) => this.theme = settings.appearance.theme,
+                    SettingsEvent::Changed(settings) => {
+                        this.theme = settings.appearance.theme;
+                        this.notices.settings = settings.notifications.clone();
+                        this.rebuild(cx);
+                    }
                     SettingsEvent::Dismissed => this.host.close(window, cx),
                     SettingsEvent::Update(action) => this.update_action(*action, window, cx),
                 }
@@ -1140,6 +1156,7 @@ impl FrameView {
             "app.palette" => self.open_palette(window, cx),
             "decisions.next" => self.next_decision(cx),
             "review.open" => self.toggle_review(window, cx),
+            "inbox.open" => self.show_inbox(window, cx),
             "app.settings" => self.open_settings(window, cx),
             "app.quit" => {
                 if self.guard_quit(window, cx) {
@@ -1289,6 +1306,7 @@ impl FrameView {
         // Core forgets the focus with a link; a retry after a failed send lands here too.
         self.report_focus();
         self.feed_decisions();
+        self.feed_inbox(cx);
         self.rebuild(cx);
     }
 
@@ -1443,6 +1461,7 @@ impl FrameView {
 
     fn show(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
         model.titlebar.decisions = self.decisions.items().len() as u32;
+        model.titlebar.bell = self.bell();
         model.titlebar.update = titlebar::update_pill(&self.update);
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
@@ -1505,6 +1524,7 @@ impl Render for FrameView {
                     window,
                     |this, _, ev: &TitleBarEvent, window, cx| match ev {
                         TitleBarEvent::Decisions => this.show_queue(window, cx),
+                        TitleBarEvent::Bell => this.act("inbox.open", window, cx),
                         TitleBarEvent::Update => this.update_clicked(window, cx),
                         TitleBarEvent::NewTab => this.run("tab.new", window, cx),
                         TitleBarEvent::RightPanel => this.run("agent.list", window, cx),
@@ -1562,12 +1582,20 @@ impl Render for FrameView {
                 .unwrap_or_default();
             island(&self.keys.leader, &self.keys_context(), &lead, c)
         });
+        let reduce_toasts = cx.reduce_motion();
         let toast = self.notice().map(|title| {
             let chord = self.keys.keymap.chord_of("pane.reopen");
             let keys = chord.map(|k| k.glyphs(self.keys.keymap.mac));
             let reopen = cx.listener(|this, _, window, cx| this.reopen(window, cx));
             toast(title, keys.unwrap_or_default(), c, reopen)
         });
+        let toasts = stack(
+            self.toasts.items(),
+            c,
+            reduce_toasts,
+            &self.toast_handlers(),
+            cx,
+        );
         div()
             .relative()
             .size_full()
@@ -1615,6 +1643,7 @@ impl Render for FrameView {
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
             .children(toast)
+            .children(toasts)
     }
 }
 

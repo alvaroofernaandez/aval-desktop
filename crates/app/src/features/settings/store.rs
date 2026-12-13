@@ -5,6 +5,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use aval_desktop_core::inbox::Inbox;
 use aval_desktop_core::settings::{Loaded, Settings, State};
 use aval_desktop_protocol::path::desktop_dir;
 
@@ -92,4 +93,12 @@ pub fn load_state(path: &Path) -> State {
 /// On quit, and when `Debounce::due` says so.
 pub fn save_state(path: &Path, state: &State) -> io::Result<()> {
     write_atomic(path, &state.to_json())
+}
+
+/// Replaces the inbox in the file and keeps the rest of the state. Meant for
+/// the background executor: it reads, then writes atomically.
+pub fn save_inbox(path: &Path, inbox: &Inbox) -> io::Result<()> {
+    let mut state = load_state(path);
+    state.inbox = inbox.clone();
+    save_state(path, &state)
 }

@@ -75,6 +75,8 @@ pub fn open(cx: &mut App, started: Started) {
         theme,
         motion,
         core,
+        state,
+        notifications,
     } = started;
     cx.set_reduce_motion(should_reduce(motion, os_reduce_motion()));
     install_menu(cx);
@@ -101,6 +103,11 @@ pub fn open(cx: &mut App, started: Started) {
         let first = FrameModel::new(&Workspace::default(), None, None);
         let view = cx.new(|_| {
             let view = FrameView::new(first, theme).with_keys(Keys::load());
+            let view = view.with_notifications(notifications);
+            let view = match state {
+                Some(path) => view.with_state(path),
+                None => view,
+            };
             match core {
                 Some((socket, font_size)) => view.with_core(socket, font_size),
                 None => view,

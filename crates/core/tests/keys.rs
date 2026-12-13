@@ -556,3 +556,13 @@ fn review_open_is_a_real_action() {
     );
     assert!(row(&entries(&keymap, &NO_AGENT), "review.open").enabled);
 }
+
+/// `inbox.open` is a real action: enabled with no agent in the pane, listed in
+/// the palette, still on the leader's `i`, and bound to no chord.
+#[test]
+fn inbox_open_is_a_real_action() {
+    let action = aval_desktop_core::keys::action("inbox.open");
+    assert_eq!(action.and_then(|a| a.leader), Some("i"));
+    let keymap = Keymap::load("", true);
+    assert!(row(&entries(&keymap, &NO_AGENT), "inbox.open").enabled);
+}

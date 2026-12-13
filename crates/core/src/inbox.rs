@@ -1,8 +1,11 @@
 //! The notice inbox behind the title-bar bell. Time is a number of seconds
 //! passed in; the model has no clock.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde::{Deserialize, Serialize};
 
+use crate::agents::State;
 use crate::i18n::{t, t_with};
 
 /// The list keeps this many notices; the oldest go first.
@@ -197,6 +200,19 @@ impl Inbox {
             .retain(|n| n.terminal != terminal || (!n.read && !n.cleared));
     }
 
+    /// A notice of this key that is neither cleared nor gone: the agent still
+    /// stands in the state that raised it.
+    pub fn is_open(&self, terminal: &str, kind: Kind) -> bool {
+        self.notices
+            .iter()
+            .any(|n| n.terminal == terminal && n.kind == kind && !n.cleared)
+    }
+
+    /// Any notice, in any state, of this terminal.
+    pub fn holds(&self, terminal: &str) -> bool {
+        self.notices.iter().any(|n| n.terminal == terminal)
+    }
+
     pub fn unread(&self) -> u32 {
         self.notices
             .iter()
@@ -248,6 +264,200 @@ impl Inbox {
     pub fn from_json(text: Option<&str>) -> Inbox {
         text.and_then(|t| serde_json::from_str(t).ok())
             .unwrap_or_default()
+    }
+}
+
+/// A toast ends after this many milliseconds.
+pub const TOAST_MS: u64 = 6_000;
+/// At most this many show at once.
+pub const TOAST_MAX: usize = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToastIcon {
+    Info,
+    Done,
+    Error,
+}
+
+/// The one action a toast offers: its label and the terminal it shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToastAction {
+    pub label: String,
+    pub terminal: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Toast {
+    pub id: u64,
+    pub icon: ToastIcon,
+    pub title: String,
+    pub sub: Option<String>,
+    pub action: Option<ToastAction>,
+    pub sticky: bool,
+    /// When it ends, in ms; none while paused or sticky.
+    due: Option<u64>,
+    left: u64,
+}
+
+impl Toast {
+    pub fn new(icon: ToastIcon, title: impl Into<String>) -> Self {
+        Toast {
+            id: 0,
+            icon,
+            title: title.into(),
+            sub: None,
+            action: None,
+            sticky: false,
+            due: None,
+            left: TOAST_MS,
+        }
+    }
+
+    pub fn sticky(mut self) -> Self {
+        self.sticky = true;
+        self
+    }
+}
+
+/// The toasts on screen, oldest first. Time is milliseconds passed in.
+#[derive(Clone, Debug, Default)]
+pub struct Toasts {
+    items: Vec<Toast>,
+    next: u64,
+}
+
+impl Toasts {
+    pub fn items(&self) -> &[Toast] {
+        &self.items
+    }
+
+    pub fn push(&mut self, mut toast: Toast, now: u64) -> u64 {
+        toast.id = self.next;
+        self.next += 1;
+        toast.due = (!toast.sticky).then(|| now + toast.left);
+        let id = toast.id;
+        self.items.push(toast);
+        if self.items.len() > TOAST_MAX {
+            let extra = self.items.len() - TOAST_MAX;
+            self.items.drain(..extra);
+        }
+        id
+    }
+
+    /// Drops the toasts whose time is up.
+    pub fn tick(&mut self, now: u64) {
+        self.items.retain(|t| t.due.is_none_or(|due| due > now));
+    }
+
+    /// The pointer entered (`on`) or left toast `id`: the timer stops with
+    /// what is left, and runs again from it.
+    pub fn hover(&mut self, id: u64, on: bool, now: u64) {
+        let Some(t) = self.items.iter_mut().find(|t| t.id == id && !t.sticky) else {
+            return;
+        };
+        match (on, t.due) {
+            (true, Some(due)) => {
+                t.left = due.saturating_sub(now);
+                t.due = None;
+            }
+            (false, None) => t.due = Some(now + t.left),
+            _ => {}
+        }
+    }
+
+    pub fn dismiss(&mut self, id: u64) {
+        self.items.retain(|t| t.id != id);
+    }
+
+    /// When the next toast ends, for the caller to wake at.
+    pub fn next_due(&self) -> Option<u64> {
+        self.items.iter().filter_map(|t| t.due).min()
+    }
+}
+
+/// One agent of the roster, as the watch reads it. `place` names the tab.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    pub terminal: String,
+    pub state: State,
+    pub since: u64,
+    pub place: String,
+    pub detail: Option<String>,
+}
+
+/// Turns roster changes into notices. A roster is resent on every event, so
+/// it cannot be raised from as it stands: `blocked` follows the agent's state,
+/// `done` and `error` need a terminal seen before in another state.
+#[derive(Debug, Default)]
+pub struct Watch {
+    last: BTreeMap<String, (State, u64)>,
+    gone: BTreeSet<String>,
+}
+
+/// A notice `Watch::observe` raised, for the caller to toast.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Raised {
+    pub terminal: String,
+    pub kind: Kind,
+    pub place: String,
+}
+
+impl Watch {
+    pub fn observe(&mut self, inbox: &mut Inbox, seen: &[Seen], now: u64) -> Vec<Raised> {
+        let mut raised = Vec::new();
+        let mut raise = |inbox: &mut Inbox, s: &Seen, kind: Kind| {
+            let before = inbox.unread();
+            inbox.raise(&s.terminal, kind, &s.place, s.detail.clone(), now);
+            if inbox.unread() > before {
+                raised.push(Raised {
+                    terminal: s.terminal.clone(),
+                    kind,
+                    place: s.place.clone(),
+                });
+            }
+        };
+        for s in seen {
+            self.gone.remove(&s.terminal);
+            let before = self.last.get(&s.terminal).copied();
+            match s.state {
+                State::Blocked => {
+                    if !inbox.is_open(&s.terminal, Kind::Blocked) {
+                        raise(inbox, s, Kind::Blocked);
+                    }
+                }
+                State::Done | State::Error => {
+                    inbox.resolve_blocked(&s.terminal);
+                    let kind = if s.state == State::Done {
+                        Kind::Done
+                    } else {
+                        Kind::Error
+                    };
+                    if before.is_some_and(|b| b != (s.state, s.since)) {
+                        raise(inbox, s, kind);
+                    }
+                }
+                State::Working | State::Idle => inbox.resolve_blocked(&s.terminal),
+            }
+        }
+        let present: BTreeSet<&str> = seen.iter().map(|s| s.terminal.as_str()).collect();
+        let left: Vec<String> = self
+            .last
+            .keys()
+            .filter(|t| !present.contains(t.as_str()))
+            .cloned()
+            .collect();
+        self.gone.extend(left);
+        for terminal in &self.gone {
+            inbox.resolve_blocked(terminal);
+            inbox.terminal_gone(terminal);
+        }
+        // What nothing is left to drop for is forgotten.
+        self.gone.retain(|terminal| inbox.holds(terminal));
+        self.last = seen
+            .iter()
+            .map(|s| (s.terminal.clone(), (s.state, s.since)))
+            .collect();
+        raised
     }
 }
 

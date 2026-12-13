@@ -163,6 +163,8 @@ const PILL_BORDER_ALPHA: f32 = 0.4;
 pub enum TitleBarEvent {
     /// The decisions pill was clicked.
     Decisions,
+    /// The bell was clicked.
+    Bell,
     /// The update button was clicked.
     Update,
     /// The new tab button was clicked.
@@ -224,7 +226,9 @@ impl Render for TitleBarView {
                 Icon::Columns2,
                 c,
             ))
-            .child(bell(m.bell, c))
+            .child(
+                bell(m.bell, c).on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::Bell))),
+            )
             .child(palette_button(c))
             .child(
                 icon_button(
@@ -534,7 +538,7 @@ fn icon_button_sized(
         .child(icon.view(size).text_color(c.muted))
 }
 
-fn bell(count: u32, c: &Colors) -> impl IntoElement {
+fn bell(count: u32, c: &Colors) -> Stateful<Div> {
     div()
         .id("bell")
         .role(Role::Button)

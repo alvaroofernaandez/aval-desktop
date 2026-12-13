@@ -402,6 +402,11 @@
 "inbox.error" = "Fallaron los tests en {place}"
 "inbox.connected" = "Conectado a aval"
 "inbox.connected.detail" = "Se recuperaron {spaces} espacios y {panes} paneles"
+"inbox.toast.done" = "{place} ha terminado"
+"inbox.toast.review" = "Revisar"
+"inbox.toast.gone" = "Ya no está ese panel"
+"inbox.toast.close" = "Cerrar"
+"inbox.toast.region" = "Avisos"
 
 # Agents list (design/canvas/Agents.dc.html, issue #5)
 "agents.title" = "Agentes"

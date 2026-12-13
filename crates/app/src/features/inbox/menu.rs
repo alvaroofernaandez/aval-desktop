@@ -54,6 +54,14 @@ impl MenuPanel {
         }
     }
 
+    /// The list changed under an open menu (marked read, a new notice).
+    pub fn set_view(&mut self, view: MenuView, cx: &mut Context<Self>) {
+        let last = view.fresh.len() + view.older.len();
+        self.selected = self.selected.min(last.saturating_sub(1));
+        self.view = view;
+        cx.notify();
+    }
+
     fn rows(&self) -> impl Iterator<Item = &Row> {
         self.view.fresh.iter().chain(&self.view.older)
     }

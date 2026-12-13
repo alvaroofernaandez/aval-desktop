@@ -1,0 +1,39 @@
+{
+  "title": "Conectar los avisos a la ventana",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · avisos (#10)", "title": "La campana por fin avisa de verdad", "lede": "El modelo de avisos y el menú ya existen y están probados, pero nadie los alimenta ni los muestra. Este cambio los conecta a la ventana.", "note": "Una frase: qué cambia para la persona, no cómo se construye."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy los avisos existen pero no se ven", "items": [
+      {"title": "Nadie los crea", "text": "Un agente que se bloquea, termina o falla no deja ningún aviso.", "tone": "warn"},
+      {"title": "La campana no abre nada", "text": "El icono está en la barra, pero un clic no hace nada.", "tone": "warn"},
+      {"title": "Se pierden al cerrar", "text": "Reiniciar la aplicación vacía la lista.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "La solución", "title": "Cuatro pasos, de agente a campana", "items": [
+      {"title": "El agente cambia de estado", "text": "Se bloquea, termina o falla."},
+      {"title": "Sale un aviso, uno solo", "text": "Dos bloqueos del mismo agente son un aviso."},
+      {"title": "La campana lo cuenta", "text": "Insignia propia, aparte de las decisiones."},
+      {"title": "Abrirlo te lleva al panel", "text": "Y lo marca como leído.", "tone": "good"}
+    ]},
+    {"layout": "compare", "eyebrow": "Una decisión", "title": "Los avisos salen de comparar la lista de agentes", "items": [
+      {"tag": "descartado", "title": "Un canal nuevo de eventos", "text": "Otra ruta en el hilo del enlace, otra cosa que probar y que puede divergir.", "tone": "muted"},
+      {"tag": "elegido", "title": "Comparar la lista que ya existe", "text": "Un solo sitio, sin ventana, probado con datos. Terminado y error solo cuentan al cambiar.", "tone": "good"}
+    ]},
+    {"layout": "compare", "eyebrow": "Otra decisión", "title": "Abrir un aviso no llama a core", "items": [
+      {"tag": "descartado", "title": "Una llamada focus por terminal", "text": "El protocolo no la tiene: focus solo dice si la ventana tiene el foco.", "tone": "muted"},
+      {"tag": "elegido", "title": "Elegir pestaña y panel en local", "text": "Igual que el panel de agentes. No hay llamada a core que pueda colgar la ventana.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Los avisos nunca molestan", "items": [
+      {"title": "Tres avisos como máximo", "text": "El cuarto echa al más antiguo."},
+      {"title": "Seis segundos", "text": "Pasar el puntero pausa el tiempo."},
+      {"title": "Nunca roban el foco", "text": "Escribes en el terminal sin interrupción."},
+      {"title": "Movimiento reducido", "text": "Sin fundido ni subida, mismos tiempos."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones tomadas", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Guardar en state.json con escritura atómica", "Un archivo y nunca a medias", "Un segundo archivo"],
+      ["Escribir fuera del hilo de la interfaz", "La ventana no se congela", "Guardar en el clic"],
+      ["Cola de avisos como modelo puro", "Se prueba sin reloj ni esperas", "Temporizadores dentro de la vista"],
+      ["Sin ui.ls ni aviso de reconexión", "Ningún panel alimenta aún la campana", "Anticipar el trabajo de otra tarea"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero el modelo, después la ventana", "lede": "Seis commits, cada uno con su prueba. Antes de subir: fmt, clippy, tests, visual y docs en verde."}
+  ]
+}

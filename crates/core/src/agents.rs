@@ -176,6 +176,10 @@ impl Roster {
         self.entries.len()
     }
 
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
     /// An `agent.state` event. Spend that core leaves out keeps the last one;
     /// no prompt clears it.
     pub fn apply_state(
