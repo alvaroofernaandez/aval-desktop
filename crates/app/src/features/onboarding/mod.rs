@@ -3,3 +3,4 @@
 pub mod checks;
 pub mod persist;
 pub mod scan;
+pub mod view;
