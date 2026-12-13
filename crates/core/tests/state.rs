@@ -92,3 +92,12 @@ fn the_inbox_round_trips_in_state_and_an_old_file_has_none() {
     assert_eq!(back, state);
     assert_eq!(back.inbox.unread(), 2);
 }
+
+#[test]
+fn the_latest_version_seen_is_kept() {
+    assert_eq!(State::from_json(None).latest_version, None);
+    let state = State::from_json(Some(r#"{"latest_version": "0.6.0"}"#));
+    assert_eq!(state.latest_version.as_deref(), Some("0.6.0"));
+    let back = State::from_json(Some(&state.to_json()));
+    assert_eq!(back.latest_version.as_deref(), Some("0.6.0"));
+}
