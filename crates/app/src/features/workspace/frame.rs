@@ -21,6 +21,7 @@ mod actions;
 mod closing;
 mod empty;
 mod folder;
+mod git;
 mod inbox;
 pub mod onboarding;
 mod review;
@@ -425,6 +426,9 @@ pub struct FrameView {
     /// The agents panel (#5): shown on the right when toggled.
     agents_open: bool,
     panel: Option<Entity<PanelView>>,
+    /// The git panel (#19): takes the right column while open.
+    git: Option<git::Mount>,
+    git_gen: u64,
     /// Tells core when the window gains or loses the focus.
     reporter: Option<FocusReporter>,
     /// The sound switch of notify.toml, read when the panel opened.
@@ -480,6 +484,8 @@ impl FrameView {
             settings: None,
             agents_open: false,
             panel: None,
+            git: None,
+            git_gen: 0,
             reporter: None,
             sounds: None,
             activation: None,
@@ -1211,6 +1217,10 @@ impl FrameView {
         if self.palette.is_some() || self.host.is_open() || self.help_open() {
             return;
         }
+        if self.git_card_key(&ev.keystroke.key, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if self.rename_key(ev, window, cx) {
             cx.stop_propagation();
             return;
@@ -1247,6 +1257,7 @@ impl FrameView {
             "decisions.next" => self.next_decision(cx),
             "review.open" => self.toggle_review(window, cx),
             "inbox.open" => self.show_inbox(window, cx),
+            "git.open" => self.toggle_git(window, cx),
             "app.settings" => self.open_settings(window, cx),
             "onboarding.open" => self.reopen_welcome(window, cx),
             "app.quit" => {
@@ -1605,9 +1616,12 @@ impl Render for FrameView {
         if self.activation.is_none() && self.reporter.is_some() {
             self.active = window.is_window_active();
             self.report_focus();
-            self.activation = Some(cx.observe_window_activation(window, |this, window, _| {
+            self.activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 this.active = window.is_window_active();
                 this.report_focus();
+                if this.active {
+                    this.refresh_git(cx);
+                }
             }));
         }
         if std::mem::take(&mut self.focus_pending) {
@@ -1625,7 +1639,8 @@ impl Render for FrameView {
         }
         self.mount_welcome(window, cx);
         self.check_folder_card(window, cx);
-        let agents = self.agents_open.then(|| self.agents_panel(window, cx));
+        let agents =
+            (self.agents_open && self.git.is_none()).then(|| self.agents_panel(window, cx));
         if let Some(panel) = agents
             .as_ref()
             .filter(|_| std::mem::take(&mut self.panel_focus))
@@ -1768,9 +1783,15 @@ impl Render for FrameView {
                                     .child(banner_card(b, c))
                             })),
                     )
-                    .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p))),
+                    .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p)))
+                    .children(
+                        self.git
+                            .as_ref()
+                            .map(|g| div().w(px(260.)).h_full().flex_none().child(g.view.clone())),
+                    ),
             )
             .children(island)
+            .children(self.git_card_overlay(scrim, cx))
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
             .children(self.help_view())
