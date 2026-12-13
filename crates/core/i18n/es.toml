@@ -134,6 +134,7 @@
 # Title bar (design/canvas/TitleBar.dc.html)
 "titlebar.tabs" = "Pestañas"
 "titlebar.new_tab" = "Nueva pestaña"
+"titlebar.close_tab" = "Cerrar pestaña {name}"
 "titlebar.layout" = "Distribución"
 "titlebar.bell" = "Avisos, {n} sin leer"
 "titlebar.palette" = "Paleta de comandos"

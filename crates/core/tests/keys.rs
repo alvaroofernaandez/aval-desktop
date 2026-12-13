@@ -553,9 +553,7 @@ fn the_model_turns_on_what_core_can_do() {
     ] {
         assert!(row(&rows, id).enabled, "{id}");
     }
-    for id in ["pane.zoom", "tab.rename", "space.rename"] {
-        assert!(!row(&rows, id).enabled, "{id}");
-    }
+    assert!(!row(&rows, "pane.zoom").enabled, "pane.zoom");
     let old = entries(&Keymap::load("", true), &NO_AGENT);
     assert!(!row(&old, "pane.split_right").enabled, "a core before G1");
 }
@@ -621,4 +619,38 @@ fn the_terminal_io_actions_are_real() {
         assert!(row(&rows, id).enabled, "{id}");
     }
     assert!(!row(&rows, "terminal.select_all").enabled);
+}
+
+/// The tab, space and pane-focus actions are real. Switching is local, so it
+/// needs no model; renaming and moving the focus read core's model.
+#[test]
+fn tab_space_and_pane_focus_actions_are_real() {
+    let keymap = Keymap::load("", true);
+    let old = entries(&keymap, &NO_AGENT);
+    let ctx = Context {
+        agent_in_pane: false,
+        can_reopen: false,
+        model: true,
+    };
+    let model = entries(&keymap, &ctx);
+    let mut local = vec!["tab.next", "tab.prev", "space.next", "space.prev"];
+    let numbered: Vec<String> = (1..=9)
+        .flat_map(|n| [format!("tab.select_{n}"), format!("space.select_{n}")])
+        .collect();
+    local.extend(numbered.iter().map(String::as_str));
+    for id in local {
+        assert!(row(&old, id).enabled, "{id} with no model");
+        assert!(row(&model, id).enabled, "{id}");
+    }
+    for id in [
+        "tab.rename",
+        "space.rename",
+        "pane.go_left",
+        "pane.go_right",
+        "pane.go_up",
+        "pane.go_down",
+    ] {
+        assert!(!row(&old, id).enabled, "{id} needs core's model");
+        assert!(row(&model, id).enabled, "{id}");
+    }
 }

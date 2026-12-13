@@ -122,7 +122,7 @@ impl FrameView {
     }
 
     /// The layout of the tab shown, as core sent it.
-    fn layout_of_tab(&self) -> Option<aval_desktop_core::workspace::Node> {
+    pub(super) fn layout_of_tab(&self) -> Option<aval_desktop_core::workspace::Node> {
         let tab = self.model.tab.as_deref()?;
         let mut tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
         tabs.find(|t| t.id == tab).map(|t| t.layout.clone())
