@@ -472,7 +472,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -591,6 +591,16 @@ and compares it with the board PNG.
   ranking does not give, so the middle rows are not compared; the scene keeps the
   board's seven actions, all enabled, and the Leader scene draws every cell enabled
   (`island_of`): the real gates grey the actions that wait for aval 0.7 or other issues.
+- **AppLife board** (2026-12-13, #37, the title-bar update button in its three
+  states, dark and light; crops of 108x30, 150x30 and 190x30 on the 1440x2532
+  sheet). The board draws the button inside a 326 px bar with other icons, so
+  the button alone is shot on the bar's background and slid over the board to
+  find its offset (best at 1 px steps: x 490, 796, 1110; y 235). Measured
+  10.3-13.2%, all of it text and ring edges on a small area, so
+  `PILL_DIFF_RATIO` = 15%. The "Actualizar" button against the restart crop
+  differs on 24.02% and fails. The dialogs of the board (quit 560 px, close and
+  restart 440 px) are not compared: `DialogView` is 520 px wide as the Modals
+  board draws it, so no crop matches.
 
 ## Dependencies
 

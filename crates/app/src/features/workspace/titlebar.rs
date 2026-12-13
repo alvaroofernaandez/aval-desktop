@@ -447,7 +447,7 @@ fn pill(n: u32, c: &Colors) -> Stateful<Div> {
 }
 
 /// The update button, 22 px high: outlined, filling with the download, or green.
-fn update_button(u: &UpdatePill, c: &'static Colors) -> Stateful<Div> {
+pub fn update_button(u: &UpdatePill, c: &'static Colors) -> Stateful<Div> {
     let tip = SharedString::from(u.tip.clone());
     let (icon, edge, bg, text) = match u.look {
         UpdateLook::Available => (Some(Icon::CircleArrowUp), c.strong, c.panel, c.fg),

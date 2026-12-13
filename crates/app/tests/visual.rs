@@ -603,6 +603,29 @@ mod capture {
         }
     }
 
+    /// The AppLife board's title-bar button on the bar's own background: the
+    /// button sits `PILL_PAD` px from the left and top of the shot.
+    pub struct PillScene(pub aval_desktop_core::update::Update, pub bool);
+
+    pub const PILL_PAD: (f32, f32) = (5., 4.);
+
+    impl Render for PillScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::workspace::titlebar::{update_button, update_pill};
+            let c: &'static Colors = if self.1 { &LIGHT } else { &DARK };
+            let pill = update_pill(&self.0).unwrap();
+            div()
+                .size_full()
+                .bg(c.win)
+                .text_color(c.fg)
+                .font_family("Inter")
+                .text_size(px(12.))
+                .pl(px(PILL_PAD.0))
+                .pt(px(PILL_PAD.1))
+                .child(update_button(&pill, c))
+        }
+    }
+
     pub struct BrandView(pub Brand, pub bool);
 
     impl Render for BrandView {
@@ -1756,7 +1779,124 @@ fn fonts_load_registers_both_families() -> Outcome {
     macos_only()
 }
 
+/// Calibrated on the AppLife board (2026-12-13): the three title-bar button
+/// states differ on 10.3-13.2% of their small crops, all of it the text and
+/// the 1 px ring edges; see docs/build.md, Visual check.
+const PILL_DIFF_RATIO: f64 = 0.15;
+
+/// The AppLife board's three title-bar button states: view name, machine
+/// state and the crop (x, y, width, height) on the 1440x2532 sheet. The crop
+/// is the `PillScene` shot, found by sliding it over the board (best offset).
+#[cfg(target_os = "macos")]
+type PillCase = (
+    &'static str,
+    aval_desktop_core::update::Update,
+    (u32, u32, u32, u32),
+);
+
+#[cfg(target_os = "macos")]
+fn pill_states() -> [PillCase; 3] {
+    use aval_desktop_core::update::Update;
+    [
+        (
+            "available",
+            Update::Available("0.6.0".into()),
+            (490, 235, 108, 30),
+        ),
+        (
+            "updating",
+            Update::Downloading {
+                version: "0.6.0".into(),
+                percent: 62,
+            },
+            (796, 235, 150, 30),
+        ),
+        (
+            "restart",
+            Update::Ready("0.6.0".into()),
+            (1110, 235, 190, 30),
+        ),
+    ]
+}
+
+/// `update` drawn by the real button, placed on a sheet-sized image at `crop`.
+#[cfg(target_os = "macos")]
+fn pill_sheet(
+    update: aval_desktop_core::update::Update,
+    light: bool,
+    crop: (u32, u32, u32, u32),
+) -> image::RgbaImage {
+    let shot = capture::shoot_view(crop.2, crop.3, capture::PillScene(update, light));
+    let mut actual = image::RgbaImage::new(1440, 2532);
+    image::imageops::replace(&mut actual, &shot, crop.0 as i64, crop.1 as i64);
+    actual
+}
+
+/// The title-bar button in each state, dark and light, against the AppLife board.
+#[cfg(target_os = "macos")]
+fn applife_pills(light: bool) -> Outcome {
+    let view = if light { "light" } else { "dark" };
+    let failures: Vec<String> = pill_states()
+        .into_iter()
+        .filter_map(|(name, update, crop)| {
+            let actual = pill_sheet(update, light, crop);
+            catch_unwind(AssertUnwindSafe(|| {
+                assert_matches_board_within("AppLife", view, &actual, Some(crop), PILL_DIFF_RATIO)
+            }))
+            .err()
+            .map(|e| {
+                e.downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| name.to_string())
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Outcome::Pass
+}
+
+#[cfg(target_os = "macos")]
+fn applife_pills_dark() -> Outcome {
+    applife_pills(false)
+}
+
+#[cfg(target_os = "macos")]
+fn applife_pills_light() -> Outcome {
+    applife_pills(true)
+}
+
+/// A button drawn in the wrong state does not pass for the board's: the
+/// "Actualizar" button against the restart crop's board region fails.
+#[cfg(target_os = "macos")]
+fn applife_wrong_state_fails() -> Outcome {
+    let states = pill_states();
+    let (_, available, _) = states[0].clone();
+    let (_, _, restart) = states[2];
+    let actual = pill_sheet(available, false, restart);
+    shifted_must_fail("a wrong-state button", || {
+        assert_matches_board_within("AppLife", "dark", &actual, Some(restart), PILL_DIFF_RATIO)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn applife_pills_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn applife_pills_light() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn applife_wrong_state_fails() -> Outcome {
+    macos_only()
+}
+
 const CASES: &[Case] = &[
+    ("applife::pills_dark", applife_pills_dark),
+    ("applife::pills_light", applife_pills_light),
+    ("applife::wrong_state_fails", applife_wrong_state_fails),
     ("compare::equal_images_pass", equal_images_pass),
     ("compare::block_shifted_8px_fails", block_shifted_8px_fails),
     (
