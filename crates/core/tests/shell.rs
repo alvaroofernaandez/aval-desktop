@@ -79,7 +79,7 @@ fn help_lists_real_shortcuts_by_category_and_skips_pending_ones() {
         find("agent.usage").is_none(),
         "pending actions are left out"
     );
-    assert!(find("git.open").is_none());
+    assert!(find("git.open").is_some(), "git.open is built");
     assert!(
         rows.iter()
             .all(|r| !r.binding.is_empty() && !r.name.is_empty())

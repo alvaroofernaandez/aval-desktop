@@ -36,6 +36,7 @@ mod cases {
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     pub mod close;
+    pub mod git;
     pub mod tabs;
 
     struct NoAssets;
@@ -1990,7 +1991,15 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 73] = [
+        let cases: [(&str, fn()); 75] = [
+            (
+                "git_open_shows_the_repository_and_the_same_key_closes_it",
+                cases::git::git_open_shows_the_repository_and_the_same_key_closes_it,
+            ),
+            (
+                "git_open_outside_a_repository_shows_gits_message",
+                cases::git::git_open_outside_a_repository_shows_gits_message,
+            ),
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
