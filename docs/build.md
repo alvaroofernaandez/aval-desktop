@@ -106,6 +106,7 @@ with `name = value`. Boards are in `design/canvas/`.
 | `onboarding.seen` | bool | `false` | Onboarding | onboarding |
 | `keys.style` | `standard`, `vim` | `standard` | Onboarding | onboarding. unverified: both presets bind the same keys until #8 settles the Vim preset. |
 | `core.aval_path` | string | `""` | none | protocol. Empty means find `aval` on the `PATH` of the resolved login-shell environment ([ADR 0002](adr/0002-core-over-its-unix-socket.md)). |
+| `editor.command` | string, a template with `{path}`, `{line}`, `{col}` | `""` | none | terminal. Split into arguments without a shell and run in the resolved login environment. Empty means `open {path}` (no line); on Linux the app uses `xdg-open {path}`. |
 
 Notes:
 
@@ -119,8 +120,9 @@ Notes:
   `terminal.font_size` by 1 px inside its 9 to 24 range, apply it to every open
   terminal and write it to `desktop.toml` (the rest of the file is kept; an
   invalid file is left alone). They add no key.
-- The editor command (#16) and the agent mode (#17) have no board and no fixed
-  names yet. Their issue adds a row to this table in the same pull request.
+- The editor command (#16) has no Settings row (no board). The agent mode (#17)
+  has no board and no fixed name yet; its issue adds a row to this table in the
+  same pull request.
 - The Settings board shows a `Conexión` section and a `Teclado` section. They
   show state and the keymap file. They add no key.
 

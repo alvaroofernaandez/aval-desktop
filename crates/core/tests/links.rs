@@ -82,7 +82,7 @@ fn roots() -> Roots<'static> {
     Roots {
         cwd: "/w/repo/crates",
         root: "/w/repo",
-        home: Some("/home/me"),
+        home: Some("/u/me"),
     }
 }
 
@@ -109,7 +109,7 @@ fn absolute_and_home_paths_resolve_as_they_are() {
     );
     assert_eq!(
         resolve("~/x/y.rs", &roots(), any),
-        Found::At("/home/me/x/y.rs".into())
+        Found::At("/u/me/x/y.rs".into())
     );
 }
 

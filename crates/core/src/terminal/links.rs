@@ -88,11 +88,11 @@ pub fn scan(cells: &[char]) -> Vec<Link> {
             continue;
         };
         let mut col = None;
-        if cells.get(end) == Some(&':') {
-            if let Some((c, after)) = number(cells, end + 1) {
-                col = Some(c);
-                end = after;
-            }
+        if cells.get(end) == Some(&':')
+            && let Some((c, after)) = number(cells, end + 1)
+        {
+            col = Some(c);
+            end = after;
         }
         links.push(Link {
             start,
