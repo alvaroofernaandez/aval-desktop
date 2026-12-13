@@ -2,6 +2,7 @@
 //! scenario per run, its report written to `target/bench/<scenario>.json`.
 //! The view keeps the spike's colour literals: it is a harness, not product UI.
 
+mod agent_event;
 mod diff;
 mod idle;
 mod keys;
@@ -53,6 +54,8 @@ fn main() {
         Scenario::Diff2000 => diff::run(),
         // Nothing animates: no core, no terminal.
         Scenario::Idle => idle::run(),
+        // The roster is in memory: no core, no terminal.
+        Scenario::AgentEvent => agent_event::run(),
         Scenario::Launch => {
             connect();
             write(launch());
