@@ -329,6 +329,96 @@ mod cases {
         assert_eq!(card.line.as_deref(), Some("Ya estaba respondida"));
     }
 
+    /// "Permitir" sends the key of the choice through `send`, and only then
+    /// does the receipt show; a refused send leaves the card as it was.
+    pub fn allow_sends_the_key_and_shows_the_receipt() {
+        use aval_desktop::features::decisions::send;
+        use aval_desktop_core::decisions::{Choice, Face};
+        use aval_desktop_protocol::fake::{FakeCore, Script};
+        use aval_desktop_protocol::link::LinkState;
+        let dir = tempfile::tempdir().unwrap();
+        // One `hello` and one `send` of "1": any other call fails `finish`.
+        let script = r#"
+{"recv": {"id": "@hello", "method": "hello"}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@s", "method": "send", "params": {"id": "main.t1", "data": "MQ=="}}}
+{"send": {"id": "@s", "result": {}}}
+"#;
+        let core =
+            FakeCore::serve(dir.path(), vec![Script::parse("allow", script).unwrap()]).unwrap();
+        let guard = Guard {
+            answerer: Some(send::over(core.socket().to_path_buf())),
+            ..Guard::default()
+        };
+        let (mut cx, window, frame) = open_with(guard);
+        let ws = Workspace {
+            link: LinkState::Ready,
+            tree: tree(),
+            agents: Roster::from_snapshot(vec![agent("main.t1", Live::Blocked, None)]),
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        cx.simulate_keystrokes(window.into(), "cmd-j");
+        cx.run_until_parked();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert!(
+            card.buttons.iter().all(|b| b.enabled),
+            "a ready link turns them on"
+        );
+        window
+            .update(&mut cx, |view, _, cx| view.answer(Choice::Once, cx))
+            .unwrap();
+        cx.run_until_parked();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.face, Face::Receipt { ok: true });
+        assert_eq!(card.line.as_deref(), Some("Permitido una vez"));
+        cx.advance_clock(Duration::from_secs(4));
+        cx.run_until_parked();
+        assert!(
+            frame.read_with(&cx, |v, _| v.docked_card().is_none()),
+            "closes after 3 s"
+        );
+        core.finish().unwrap();
+    }
+
+    /// A core that refuses the key: no receipt, the card keeps asking.
+    pub fn a_refused_answer_leaves_the_card_pending() {
+        use aval_desktop_core::decisions::{Choice, Face};
+        use aval_desktop_protocol::link::LinkState;
+        let guard = Guard {
+            answerer: Some(Box::new(|executor, _, _| {
+                executor.spawn(async { Err("not_running".to_string()) })
+            })),
+            ..Guard::default()
+        };
+        let (mut cx, window, frame) = open_with(guard);
+        let ws = Workspace {
+            link: LinkState::Ready,
+            tree: tree(),
+            agents: Roster::from_snapshot(vec![agent("main.t1", Live::Blocked, None)]),
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(ws, cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        cx.simulate_keystrokes(window.into(), "cmd-j");
+        cx.run_until_parked();
+        window
+            .update(&mut cx, |view, _, cx| view.answer(Choice::Deny, cx))
+            .unwrap();
+        cx.run_until_parked();
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.face, Face::Pending);
+    }
+
     /// Cmd+J docks the card of the pane it focuses; the answers are off, a
     /// press changes nothing, a lost connection reads "Reconectando…" and an
     /// agent that left `blocked` turns the card stale.
@@ -1194,7 +1284,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 29] = [
+        let cases: [(&str, fn()); 31] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -1210,6 +1300,14 @@ fn main() {
             (
                 "a_blocked_agent_in_the_roster_feeds_the_queue",
                 cases::a_blocked_agent_in_the_roster_feeds_the_queue,
+            ),
+            (
+                "allow_sends_the_key_and_shows_the_receipt",
+                cases::allow_sends_the_key_and_shows_the_receipt,
+            ),
+            (
+                "a_refused_answer_leaves_the_card_pending",
+                cases::a_refused_answer_leaves_the_card_pending,
             ),
             (
                 "the_docked_card_keeps_its_answers_off_and_follows_the_agent",

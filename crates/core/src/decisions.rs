@@ -6,7 +6,7 @@
 use crate::i18n::{t, t_with};
 
 /// How long a receipt or a stale line stays on screen, in seconds.
-const SHOWN_FOR: u64 = 3;
+pub const SHOWN_FOR: u64 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

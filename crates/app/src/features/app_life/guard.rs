@@ -6,9 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aval_desktop_core::app_life::{Closed, PROBE_SECS, Reopen};
+use aval_desktop_core::decisions::Choice;
 use gpui::{BackgroundExecutor, Task};
 
 use super::calls::{self, Running};
+use crate::features::decisions::send;
 use crate::features::workspace::commands::{self, Caller};
 
 /// Starts asking core what runs; none in the answer when core cannot be
@@ -34,6 +36,9 @@ pub fn blocking(ask: impl Fn() -> Option<Running> + Send + Sync + 'static) -> Pr
         executor.spawn(async move { ask() })
     })
 }
+/// Sends the answer `choice` to the agent in a terminal, off the UI thread;
+/// `Err` is core's error code, or `peer` when core could not be reached.
+pub type Answerer = Box<dyn Fn(&BackgroundExecutor, &str, Choice) -> Task<Result<(), String>>>;
 /// Stops these terminals and the helpers they started.
 pub type Stopper = Box<dyn Fn(&[String])>;
 /// Brings a closed pane back; core opens the terminal.
@@ -84,6 +89,8 @@ pub struct Guard {
     pub stopper: Option<Stopper>,
     pub runner: Option<Runner>,
     pub killer: Option<Killer>,
+    /// Answers a permission through `send`.
+    pub answerer: Option<Answerer>,
     pub exists: Option<Exists>,
     /// The calls that change core's model (G1).
     pub caller: Option<Caller>,
@@ -101,6 +108,7 @@ impl Default for Guard {
             stopper: None,
             runner: None,
             killer: None,
+            answerer: None,
             exists: None,
             caller: None,
             pending: None,
@@ -117,6 +125,7 @@ impl Guard {
         let reopen = socket.clone();
         let model = socket.clone();
         let kill = socket.clone();
+        let answer = socket.clone();
         Guard {
             probe: Some(blocking(move || match calls::running(&on) {
                 Ok(running) => Some(running),
@@ -143,6 +152,7 @@ impl Guard {
                 });
             })),
             killer: Some(Box::new(move |id| calls::kill_one(&kill, id))),
+            answerer: Some(send::over(answer)),
             exists: Some(Box::new(|path| std::path::Path::new(path).is_dir())),
             caller: Some(commands::blocking(move |cmd| commands::send(&model, &cmd))),
             ..Guard::default()
