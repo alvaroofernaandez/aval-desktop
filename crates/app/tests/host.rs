@@ -1991,7 +1991,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 74] = [
+        let cases: [(&str, fn()); 77] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2284,6 +2284,18 @@ fn main() {
             (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
+            ),
+            (
+                "a_keyboard_move_asks_first_and_writes_only_after_the_confirm",
+                cases::kanban::a_keyboard_move_asks_first_and_writes_only_after_the_confirm,
+            ),
+            (
+                "a_drop_on_a_column_asks_the_same_question",
+                cases::kanban::a_drop_on_a_column_asks_the_same_question,
+            ),
+            (
+                "a_failed_write_puts_the_card_back_and_says_why",
+                cases::kanban::a_failed_write_puts_the_card_back_and_says_why,
             ),
         ];
         let mut failed = 0;

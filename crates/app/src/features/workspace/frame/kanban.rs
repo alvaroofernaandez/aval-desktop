@@ -11,7 +11,7 @@ use crate::features::kanban::gh::{self, Cli, Gh};
 use crate::features::kanban::session::{Loaded, Session};
 use crate::features::kanban::tasks;
 use crate::features::kanban::view::{KanbanEvent, KanbanView};
-use aval_desktop_core::kanban::Tab;
+use aval_desktop_core::kanban::{Column, MovePlan, Tab};
 use aval_desktop_protocol::path::runs_dir;
 
 /// What the window keeps of the board: the `gh` it runs, and the open view.
@@ -66,6 +66,7 @@ impl FrameView {
                 cx.notify();
             }
             KanbanEvent::Sync => this.sync_kanban(cx),
+            KanbanEvent::Write(plan) => this.write_kanban(plan.clone(), cx),
         });
         self.kanban.open = Some(Open {
             view,
@@ -74,6 +75,25 @@ impl FrameView {
         });
         self.sync_kanban(cx);
         cx.notify();
+    }
+
+    /// Writes a confirmed move on the background executor, then tells the
+    /// view and reads GitHub again.
+    fn write_kanban(&mut self, plan: MovePlan, cx: &mut Context<Self>) {
+        let Some(open) = &self.kanban.open else {
+            return;
+        };
+        let (view, cwd, gh) = (open.view.clone(), open.cwd.clone(), self.kanban.gh.clone());
+        let task = cx.background_spawn(async move { gh::write(&*gh, &cwd, &plan) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            view.update(cx, |v, cx| {
+                v.session.written(result);
+                cx.notify();
+            });
+            this.update(cx, |frame, cx| frame.sync_kanban(cx)).ok();
+        })
+        .detach();
     }
 
     /// Reads GitHub and core again on the background executor.
@@ -118,6 +138,43 @@ impl FrameView {
 }
 
 impl FrameView {
+    /// A card dropped on a column, as the drag gesture ends. Hook for tests:
+    /// the gesture itself needs a pointer.
+    pub fn kanban_drop(&mut self, number: u32, to: Column, cx: &mut Context<Self>) {
+        if let Some(open) = &self.kanban.open {
+            open.view.update(cx, |v, cx| v.dropped(number, to, cx));
+        }
+    }
+
+    /// The result line of the last move: whether it worked, and its text.
+    pub fn kanban_notice(&self, cx: &gpui::App) -> Option<(bool, String)> {
+        let view = self.kanban.open.as_ref()?.view.read(cx);
+        let n = view.session.notice()?;
+        Some((n.ok, n.text.clone()))
+    }
+
+    /// The title of the move the board asks to confirm.
+    pub fn kanban_pending(&self, cx: &gpui::App) -> Option<String> {
+        let view = self.kanban.open.as_ref()?.view.read(cx);
+        view.session.pending().map(|p| p.title())
+    }
+
+    /// The column of issue `number` on the open board.
+    pub fn kanban_column(
+        &self,
+        number: u32,
+        cx: &gpui::App,
+    ) -> Option<aval_desktop_core::kanban::Column> {
+        let view = self.kanban.open.as_ref()?.view.read(cx);
+        let issue = view
+            .session
+            .board
+            .issues
+            .iter()
+            .find(|i| i.number == number)?;
+        Some(aval_desktop_core::kanban::issue_column(issue))
+    }
+
     /// What the open board shows: whether it loads, and its issue cards.
     pub fn kanban_state(&self, cx: &gpui::App) -> Option<(bool, usize)> {
         let view = self.kanban.open.as_ref()?.view.read(cx);
