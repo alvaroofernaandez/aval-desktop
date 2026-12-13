@@ -1,0 +1,34 @@
+{
+  "title": "Pestañas y espacios que se pueden manejar",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · pestañas y espacios", "title": "Moverte entre pestañas y espacios sin ratón", "lede": "Hoy las pestañas no tienen botón de cerrar y muchos atajos no hacen nada. Este cambio los pone a funcionar.", "note": "Una frase: qué cambia para la persona."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy gran parte está apagada", "items": [
+      {"title": "Sin botón de cerrar", "text": "Una pestaña solo se cierra con un atajo que casi nadie conoce.", "tone": "warn"},
+      {"title": "Atajos que no hacen nada", "text": "Siguiente, anterior, ir a la número 3, renombrar: todos apagados.", "tone": "warn"},
+      {"title": "Nombres fijos", "text": "Una pestaña o un espacio se queda con el nombre que le dieron.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "La solución", "title": "Cuatro cosas que ya se pueden hacer", "items": [
+      {"title": "Cerrar con una x", "text": "Aparece al pasar el puntero por la pestaña."},
+      {"title": "Cambiar con el teclado", "text": "Siguiente, anterior y número, en pestañas y espacios."},
+      {"title": "Renombrar en el sitio", "text": "F2 o doble clic; Enter guarda, Esc cancela."},
+      {"title": "Moverte entre paneles", "text": "Arriba, abajo, izquierda y derecha.", "tone": "good"}
+    ]},
+    {"layout": "compare", "eyebrow": "Una decisión", "title": "Cerrar un espacio se queda fuera", "items": [
+      {"tag": "no se hace", "title": "Botón de cerrar espacio", "text": "El núcleo no tiene ninguna llamada para cerrar un espacio.", "tone": "muted"},
+      {"tag": "sí se hace", "title": "Cerrar una pestaña", "text": "Se cierran sus paneles; el núcleo quita la pestaña con el último.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Renombrar nunca estropea nada", "items": [
+      {"title": "Un nombre vacío no se envía", "text": "La caja sigue abierta y se marca en rojo."},
+      {"title": "Esc deja el nombre como estaba", "text": "No se llama al núcleo."},
+      {"title": "Los espacios se saltan si están vacíos", "text": "Cambiar de espacio nunca deja la ventana en blanco."},
+      {"title": "El diseño no cambia", "text": "La x solo se ve al pasar el puntero y no ensancha la pestaña."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones tomadas", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En lugar de"], "rows": [
+      ["La lógica pura en el crate core", "Se prueba sin ventana", "Meterla en las vistas"],
+      ["Cerrar pestaña = cerrar sus paneles", "Es lo que ya hace el atajo", "Inventar una llamada"],
+      ["Escribir el nombre desde on_key", "No hay un campo de texto todavía", "Construir un widget nuevo"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero la lógica, luego la ventana", "lede": "Cinco pasos pequeños, cada uno con su prueba y su commit."}
+  ]
+}
