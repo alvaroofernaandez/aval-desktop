@@ -246,6 +246,7 @@ pub const ACTIONS: &[Action] = &[
         None,
         Pending,
     ),
+    a("panels.pin", Settings, Some("cmd-shift-p"), None, Open),
     a("terminal.copy", Settings, Some("cmd-c"), None, Open),
     a("terminal.paste", Settings, Some("cmd-v"), None, Open),
     a("terminal.word_left", Settings, Some("alt-left"), None, Open),

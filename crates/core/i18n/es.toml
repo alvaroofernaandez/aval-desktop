@@ -290,6 +290,7 @@
 "keys.action.app.zoom_reset" = "Tamaño normal"
 "keys.action.terminal.search" = "Buscar en la terminal"
 "keys.action.terminal.select_all" = "Seleccionar todo"
+"keys.action.panels.pin" = "Fijar el enlace o la línea seleccionada"
 "keys.action.terminal.copy" = "Copiar"
 "keys.action.terminal.paste" = "Pegar"
 "keys.action.terminal.word_left" = "Saltar una palabra a la izquierda"
@@ -554,6 +555,16 @@
 "onboarding.intro.headline" = "Los agentes trabajan. Tú das el visto bueno."
 "onboarding.intro.skip" = "Saltar intro"
 "onboarding.intro.take_control" = "Tomar el control"
+
+# File:line links (#16)
+"links.open_hint" = "Abrir en el editor {mod} clic"
+"links.missing" = "no existe"
+"links.open_failed" = "No se pudo abrir el editor"
+"links.pin_hint" = "Fijar {key}"
+"pins.title" = "Fijados"
+"pins.pin_line" = "Fijar línea"
+"pins.remove" = "Quitar {name}"
+"pins.open" = "Abrir {name}"
 "onboarding.intro.replay" = "Repetir"
 
 # Git panel (#19)
