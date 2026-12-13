@@ -36,6 +36,8 @@ pub struct Started {
     /// Where the inbox is kept, and the notification settings.
     pub state: Option<PathBuf>,
     pub notifications: Notifications,
+    /// The first-run welcome, when `onboarding.seen` is false (#24).
+    pub welcome: Option<frame::onboarding::Config>,
 }
 
 /// Starts the link on its own thread and returns what it tells the window, and
@@ -57,6 +59,21 @@ pub fn start() -> Started {
         || Settings::default().notifications,
         |s| s.notifications.clone(),
     );
+    let welcome_for = |socket: &std::path::Path| {
+        let settings = settings.as_ref()?;
+        let home = var("HOME").map(PathBuf::from)?;
+        let file = config_path(var)?;
+        aval_desktop_core::onboarding::first_run(settings).then(|| frame::onboarding::Config {
+            settings: file,
+            socket: socket.to_path_buf(),
+            home,
+            aval_path: Some(settings.core.aval_path.clone())
+                .filter(|p| !p.is_empty())
+                .map(PathBuf::from),
+            keys: settings.keys.style,
+            env: None,
+        })
+    };
     let Some(socket) = socket_path(var) else {
         tracing::warn!("no socket path: no XDG_RUNTIME_DIR, XDG_STATE_HOME or HOME");
         return Started {
@@ -66,8 +83,10 @@ pub fn start() -> Started {
             core: None,
             state,
             notifications,
+            welcome: None,
         };
     };
+    let welcome = welcome_for(&socket);
     let font_size = settings
         .as_ref()
         .map_or_else(
@@ -99,5 +118,6 @@ pub fn start() -> Started {
         core: Some((socket, font_size)),
         state,
         notifications,
+        welcome,
     }
 }

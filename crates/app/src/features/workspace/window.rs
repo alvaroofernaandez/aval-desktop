@@ -78,6 +78,7 @@ pub fn open(cx: &mut App, started: Started) {
         core,
         state,
         notifications,
+        welcome,
     } = started;
     Prefs::apply(&motion, cx);
     install_menu(cx);
@@ -110,6 +111,10 @@ pub fn open(cx: &mut App, started: Started) {
                 .with_notifications(notifications);
             let view = match state {
                 Some(path) => view.with_state(path),
+                None => view,
+            };
+            let view = match welcome {
+                Some(config) => view.with_onboarding(config),
                 None => view,
             };
             match core {

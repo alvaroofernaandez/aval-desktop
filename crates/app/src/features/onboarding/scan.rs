@@ -28,7 +28,8 @@ pub fn scan(roots: &[PathBuf], today: &str) -> Vec<Project> {
     onboarding::rank(found)
 }
 
-fn project(path: &Path, today: &str) -> Project {
+/// One folder as a project, with its commit days.
+pub fn project(path: &Path, today: &str) -> Project {
     let dates = commit_dates(path);
     let dates: Vec<&str> = dates.lines().collect();
     Project {
