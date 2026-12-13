@@ -97,9 +97,13 @@ fn app_row(row: &Row) -> String {
     format!("{} | {} | {control}", row.title, row.hint)
 }
 
-/// #21 extends the Colores row beyond the board, which is not edited: the sub-copy names "las
-/// demás paletas" and the cards list every palette. The board's own two cards stay first.
+/// #21 and #22 extend two rows beyond the board, which is not edited. Colores: the sub-copy
+/// names "las demás paletas" and the cards list every palette. Fechas y números: es-ES and
+/// en-US join the board's two options. The board's own options stay first.
 fn extended(row: String) -> String {
+    if row.starts_with("Fechas y números | ") {
+        return row.replace("Sistema]", "Sistema es-ES en-US]");
+    }
     if !row.starts_with("Colores | ") {
         return row;
     }

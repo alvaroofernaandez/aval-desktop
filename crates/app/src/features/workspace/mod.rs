@@ -50,6 +50,7 @@ pub fn start() -> Started {
         .map(|store| store.settings().clone());
     if let Some(s) = &settings {
         crate::theme::palettes::set_active(s.appearance.colors);
+        crate::i18n::apply(s, crate::i18n::os_locale().as_deref());
     }
     let theme = settings
         .as_ref()

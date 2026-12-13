@@ -3,7 +3,10 @@
 
 mod format;
 
-pub use format::{Locale, format_cost, format_date, format_number, format_relative, locale_for};
+pub use format::{
+    Locale, active_locale, format_cost, format_date, format_number, format_relative, locale_for,
+    set_active_locale,
+};
 
 use crate::settings::AppLanguage;
 use std::collections::HashMap;

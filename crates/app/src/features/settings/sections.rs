@@ -400,8 +400,10 @@ pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
                     [
                         t("settings.language.formats.app"),
                         t("settings.language.formats.system"),
+                        t("settings.language.formats.es_es"),
+                        t("settings.language.formats.en_us"),
                     ],
-                    [Formats::App, Formats::System],
+                    [Formats::App, Formats::System, Formats::EsEs, Formats::EnUs],
                     s.language.formats,
                     |n, v| n.language.formats = v,
                 ),

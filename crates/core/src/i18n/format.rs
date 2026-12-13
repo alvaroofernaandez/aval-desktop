@@ -1,6 +1,8 @@
 //! Numbers, costs, dates and relative times, written for a locale. The locale is an argument and
 //! no clock is read: the caller passes `now` (#22).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use crate::settings::{AppLanguage, Formats};
 
 /// How numbers and dates are written. Only two exist.
@@ -119,4 +121,20 @@ fn civil_month_day(days: i64) -> (usize, i64) {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     (month as usize, day)
+}
+
+static ENGLISH_FORMATS: AtomicBool = AtomicBool::new(false);
+
+/// Sets the locale the app writes numbers and dates in.
+pub fn set_active_locale(locale: Locale) {
+    ENGLISH_FORMATS.store(locale == Locale::EnUs, Ordering::Relaxed);
+}
+
+/// The locale the app writes numbers and dates in.
+pub fn active_locale() -> Locale {
+    if ENGLISH_FORMATS.load(Ordering::Relaxed) {
+        Locale::EnUs
+    } else {
+        Locale::EsEs
+    }
 }

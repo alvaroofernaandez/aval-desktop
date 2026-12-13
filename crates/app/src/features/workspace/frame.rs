@@ -1153,6 +1153,7 @@ impl FrameView {
                     SettingsEvent::Changed(settings) => {
                         this.theme = settings.appearance.theme;
                         palettes::set_active(settings.appearance.colors);
+                        crate::i18n::apply(settings, crate::i18n::os_locale().as_deref());
                         cx.refresh_windows();
                         this.apply_font_size(settings.terminal.font_size.get(), cx);
                         Prefs::apply(&settings.motion, cx);

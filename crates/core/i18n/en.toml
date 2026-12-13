@@ -60,6 +60,8 @@
 "settings.language.formats.title" = "Dates and numbers"
 "settings.language.formats.hint" = "How costs, times and dates are written."
 "settings.language.formats.app" = "App language"
+"settings.language.formats.es_es" = "es-ES"
+"settings.language.formats.en_us" = "en-US"
 "settings.language.formats.system" = "System"
 
 "settings.motion.title" = "Motion"
