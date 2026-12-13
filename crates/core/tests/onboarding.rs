@@ -63,6 +63,31 @@ fn version_check_accepts_0_6_0_and_rejects_0_5_9() {
     assert_eq!(version_check("aval 1.0.0"), Version::Current);
 }
 
+/// aval prints a release as `aval 0.6.1 (darwin/arm64)` and a pre-release as `aval 0.7.0-rc.1 (...)`
+/// (cmd/aval/version.go, no `v`). A pre-release of the minimum comes before the minimum.
+#[test]
+fn version_check_rejects_a_prerelease_of_the_minimum() {
+    let old = Semver {
+        major: 0,
+        minor: 6,
+        patch: 0,
+    };
+    assert_eq!(
+        version_check("aval 0.6.0-rc.1 (darwin/arm64)\n  channel: prerelease\n"),
+        Version::Old(old)
+    );
+    assert_eq!(version_check("aval 0.6.0-beta.2"), Version::Old(old));
+    assert_eq!(
+        version_check("aval 0.7.0-rc.1 (darwin/arm64)"),
+        Version::Current,
+        "a pre-release of a later version is later than the minimum"
+    );
+    assert_eq!(
+        version_check("aval 0.6.1 (darwin/arm64)\n  channel: stable\n"),
+        Version::Current
+    );
+}
+
 #[test]
 fn a_dev_build_without_semver_counts_as_current() {
     let dev = "aval dev (darwin/arm64)\n  commit:  8f7b3c5\n  built:   2026-12-07T20:59:57Z\n  channel: dev\n";
