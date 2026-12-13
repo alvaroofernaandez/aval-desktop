@@ -393,6 +393,8 @@ pub struct FrameView {
     selection: Selection,
     /// The next render moves GPUI focus to the focused pane's terminal.
     focus_pending: bool,
+    /// The agents panel takes the keys on its next frame (opened by key).
+    panel_focus: bool,
     /// The keymap, the leader island and what ran last (#8).
     keys: Keys,
     palette: Option<Entity<PaletteView>>,
@@ -458,6 +460,7 @@ impl FrameView {
             ws: Workspace::default(),
             selection: Selection::default(),
             focus_pending: false,
+            panel_focus: false,
             keys: Keys::default(),
             palette: None,
             focus: None,
@@ -1362,6 +1365,8 @@ impl FrameView {
     /// next frame on.
     pub fn set_workspace(&mut self, mut ws: Workspace, cx: &mut Context<Self>) {
         ws.agents.keep_stop_of(&self.ws.agents);
+        let up = matches!(ws.link, LinkState::Ready);
+        ws.agents.follow_link(&self.ws.agents, up, wall_now());
         if panes::reopen(&self.ws.link, &ws.link) {
             // Their streams ended with the old core; `sync_terminals` opens them anew.
             self.terminals.clear();
@@ -1488,6 +1493,8 @@ impl FrameView {
             names: Box::new(|id| id.to_string()),
             sounds: None,
             current: None,
+            cursor: None,
+            focus: cx.focus_handle(),
         };
         feed(&mut view);
         let panel = cx.new(|_| view);
@@ -1527,6 +1534,10 @@ impl FrameView {
             }
             PanelEvent::NewTab => self.run("tab.new", window, cx),
             PanelEvent::Close => self.agents_open = false,
+            PanelEvent::Leave => {
+                self.focus_pending = true;
+                cx.notify();
+            }
         }
         cx.notify();
     }
@@ -1591,6 +1602,12 @@ impl Render for FrameView {
         }
         self.mount_welcome(window, cx);
         let agents = self.agents_open.then(|| self.agents_panel(window, cx));
+        if let Some(panel) = agents
+            .as_ref()
+            .filter(|_| std::mem::take(&mut self.panel_focus))
+        {
+            window.focus(&panel.read(cx).focus_handle(cx), cx);
+        }
         let (model, theme) = (&self.model, self.theme);
         let titlebar = match &self.titlebar {
             Some(titlebar) => titlebar.clone(),

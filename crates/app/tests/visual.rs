@@ -492,20 +492,25 @@ mod capture {
     pub struct AgentsScene {
         pub roster: aval_desktop_core::agents::Roster,
         pub theme: Theme,
+        pub view: Option<Entity<PanelView>>,
     }
 
     impl Render for AgentsScene {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let (roster, theme) = (self.roster.clone(), self.theme);
-            let view = cx.new(|_| PanelView {
-                roster,
-                theme,
-                now: super::support::agents::NOW,
-                names: Box::new(|id| id.to_string()),
-                sounds: Some(false),
-                current: None,
+            let view = self.view.get_or_insert_with(|| {
+                cx.new(|cx| PanelView {
+                    roster,
+                    theme,
+                    now: super::support::agents::NOW,
+                    names: Box::new(|id| id.to_string()),
+                    sounds: Some(false),
+                    current: None,
+                    cursor: None,
+                    focus: cx.focus_handle(),
+                })
             });
-            div().size_full().child(view)
+            div().size_full().child(view.clone())
         }
     }
 
@@ -1089,6 +1094,56 @@ fn settings_typing_searches() -> Outcome {
     Outcome::Pass
 }
 
+/// Down walks the rows from the first and enter shows that agent's terminal; esc gives the keys back.
+#[cfg(target_os = "macos")]
+fn agents_keys_show_the_row() -> Outcome {
+    use aval_desktop::features::agents::panel::PanelEvent;
+    use gpui::Focusable;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    let scene = capture::AgentsScene {
+        roster: support::agents::roster(),
+        theme: aval_desktop_core::settings::Theme::Dark,
+        view: None,
+    };
+    let (mut cx, window) = capture::open(260, 772, scene);
+    let view = window
+        .read_with(&cx, |scene, _| scene.view.clone().unwrap())
+        .unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let log = seen.clone();
+    cx.update(|cx| {
+        cx.subscribe(&view, move |_, ev: &PanelEvent, _| {
+            log.borrow_mut().push(ev.clone())
+        })
+        .detach()
+    });
+    cx.update_window(window.into(), |_, window, cx| {
+        window.focus(&view.focus_handle(cx), cx)
+    })
+    .unwrap();
+    cx.simulate_keystrokes(window.into(), "enter");
+    assert!(seen.borrow().is_empty(), "no row is under the keys yet");
+    cx.simulate_keystrokes(window.into(), "down down enter");
+    cx.simulate_keystrokes(window.into(), "up enter");
+    cx.simulate_keystrokes(window.into(), "escape");
+    assert_eq!(
+        *seen.borrow(),
+        [
+            PanelEvent::Show("core-link".into()),
+            PanelEvent::Show("light-theme".into()),
+            PanelEvent::Leave
+        ]
+    );
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn agents_keys_show_the_row() -> Outcome {
+    macos_only()
+}
+
 /// Typing in Programa aval saves `core.aval_path` at each key.
 #[cfg(target_os = "macos")]
 fn settings_aval_path_field_saves() -> Outcome {
@@ -1298,6 +1353,7 @@ fn agents_window(theme: aval_desktop_core::settings::Theme, down: i64) -> image:
     let panel = capture::shoot_tiled(260, 772, || capture::AgentsScene {
         roster: support::agents::roster(),
         theme,
+        view: None,
     });
     let mut window = image::RgbaImage::new(1280, 820);
     image::imageops::replace(&mut window, &panel, 1014, 42 + down);
@@ -1992,6 +2048,7 @@ const CASES: &[Case] = &[
         settings_click_saves_and_esc_dismisses,
     ),
     ("settings::typing_searches", settings_typing_searches),
+    ("agents::keys_show_the_row", agents_keys_show_the_row),
     (
         "settings::aval_path_field_saves",
         settings_aval_path_field_saves,

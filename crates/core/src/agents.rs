@@ -237,6 +237,43 @@ impl Roster {
         self.offline_at = now.and(self.offline_at.or(now));
     }
 
+    /// A roster that replaces `old` while the link is `up` or not: the time
+    /// core went away carries over, so the age stays frozen across updates.
+    pub fn follow_link(&mut self, old: &Roster, up: bool, now: u64) {
+        self.offline_at = (!up).then(|| old.offline_at.unwrap_or(now));
+    }
+
+    /// When core went away, while it is away.
+    pub fn offline_since(&self) -> Option<u64> {
+        self.offline_at
+    }
+
+    /// The terminal one key press from `current` in list order (`delta` 1 is
+    /// down, -1 up), clamped at the ends; none when the list is empty.
+    pub fn step(
+        &self,
+        now: u64,
+        name: &dyn Fn(&str) -> String,
+        current: Option<&str>,
+        delta: i32,
+    ) -> Option<String> {
+        let rows: Vec<String> = self
+            .groups(now, name)
+            .into_iter()
+            .flat_map(|g| g.rows)
+            .map(|r| r.terminal)
+            .collect();
+        let last = rows.len().checked_sub(1)?;
+        let at = current.and_then(|c| rows.iter().position(|r| r == c));
+        let next = match (at, delta >= 0) {
+            (None, true) => 0,
+            (None, false) => last,
+            (Some(i), true) => (i + 1).min(last),
+            (Some(i), false) => i.saturating_sub(1),
+        };
+        Some(rows[next].clone())
+    }
+
     /// The non-empty groups with their rows; the longest-waiting row first.
     pub fn groups(&self, now: u64, name: &dyn Fn(&str) -> String) -> Vec<GroupView> {
         let now = self.offline_at.map_or(now, |off| off.min(now));
