@@ -178,3 +178,36 @@ pub fn dots(t_ms: u64) -> [Dot; 24] {
 pub fn final_frame() -> [Dot; 24] {
     dots(READY_MS + 10_000)
 }
+
+/// Where the scene sits in a window, in px.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layout {
+    /// The top-left corner of the 64 x 41 grid.
+    pub origin: (f32, f32),
+    /// Left edge and width of the column with the tagline and the buttons.
+    pub column: (f32, f32),
+}
+
+/// Where the column starts on the grid, in cells.
+const COLUMN_LEFT: f32 = 24.0;
+const COLUMN_MAX: f32 = 720.0;
+const MARGIN: f32 = 40.0;
+/// How far a small window may crop the grid on a side, so the mark stays on screen.
+const CROP: (f32, f32) = (80.0, 240.0);
+
+/// The scene for a `w` x `h` window: the grid centred (cropped evenly, within `CROP`), and the
+/// column to the right of the settled mark.
+pub fn layout(w: f32, h: f32) -> Layout {
+    let (gw, gh) = (f32::from(GRID.0) * CELL, f32::from(GRID.1) * CELL);
+    let origin = (((w - gw) / 2.0).max(-CROP.0), ((h - gh) / 2.0).max(-CROP.1));
+    let left = origin.0 + COLUMN_LEFT * CELL;
+    Layout {
+        origin,
+        column: (left, COLUMN_MAX.min(w - left - MARGIN)),
+    }
+}
+
+/// The left edge of the mark, in cells: the typed name starts under it.
+pub fn mark_left(cells: &[Dot; 24]) -> f32 {
+    cells.iter().map(|d| d.x).fold(f32::MAX, f32::min)
+}

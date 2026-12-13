@@ -12,6 +12,8 @@ mod support {
     #[cfg(target_os = "macos")]
     pub mod inbox;
     #[cfg(target_os = "macos")]
+    pub mod onboarding;
+    #[cfg(target_os = "macos")]
     pub mod review;
     pub mod scenes;
     pub mod sidebar;
@@ -300,6 +302,16 @@ mod capture {
     /// A `width` x `height` view shot in tiles of at most 960 x 360 and
     /// stitched: the macOS CI runner clips a window past 1024 x ~645 px.
     pub fn shoot_tiled<V: Render>(width: u32, height: u32, make_view: impl Fn() -> V) -> RgbaImage {
+        shoot_tiled_with(width, height, make_view, |_| {})
+    }
+
+    /// [`shoot_tiled`] after `prepare` has set up each tile's app.
+    pub fn shoot_tiled_with<V: Render>(
+        width: u32,
+        height: u32,
+        make_view: impl Fn() -> V,
+        prepare: impl Fn(&mut VisualTestAppContext),
+    ) -> RgbaImage {
         let mut image = RgbaImage::new(width, height);
         for top in (0..height).step_by(360) {
             for left in (0..width).step_by(960) {
@@ -310,7 +322,8 @@ mod capture {
                     at: (left as f32, top as f32),
                     size: (width as f32, height as f32),
                 };
-                let tile = shoot_view(w, h, view);
+                let (mut cx, window) = open_with(w, h, view, &prepare);
+                let tile = cx.capture_screenshot(window.into()).unwrap();
                 assert_eq!(tile.dimensions(), (w, h), "the screen clipped the tile");
                 image::imageops::replace(&mut image, &tile, i64::from(left), i64::from(top));
             }
@@ -352,11 +365,21 @@ mod capture {
         height: u32,
         view: V,
     ) -> (VisualTestAppContext, WindowHandle<V>) {
+        open_with(width, height, view, |_| {})
+    }
+
+    fn open_with<V: Render>(
+        width: u32,
+        height: u32,
+        view: V,
+        prepare: impl Fn(&mut VisualTestAppContext),
+    ) -> (VisualTestAppContext, WindowHandle<V>) {
         let mut cx = VisualTestAppContext::with_asset_source(
             gpui_platform::current_platform(false),
             std::sync::Arc::new(Assets),
         );
         cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
+        prepare(&mut cx);
         let window = cx
             .open_offscreen_window(size(px(width as f32), px(height as f32)), |_, cx| {
                 cx.new(|_| view)
@@ -364,6 +387,19 @@ mod capture {
             .unwrap();
         cx.run_until_parked();
         (cx, window)
+    }
+
+    /// `make_view` shot in tiles with motion pinned to reduced: an intro draws its last frame.
+    pub fn shoot_still<V: Render>(width: u32, height: u32, make_view: impl Fn() -> V) -> RgbaImage {
+        use aval_desktop::theme::motion::Prefs;
+        use aval_desktop_core::settings::{Motion, ReduceMotion};
+        let still = Motion {
+            reduce: ReduceMotion::Always,
+            ..Motion::default()
+        };
+        shoot_tiled_with(width, height, make_view, |cx| {
+            cx.update(|cx| Prefs::apply(&still, cx));
+        })
     }
 
     /// The Settings dialog over a store holding `settings`.
@@ -2158,7 +2194,191 @@ const CASES: &[Case] = &[
         "settings::aval_path_field_saves",
         settings_aval_path_field_saves,
     ),
+    (
+        "onboarding::intro_rests_clean",
+        onboarding_intro_rests_clean,
+    ),
+    (
+        "onboarding::theme_cards_preview",
+        onboarding_theme_cards_preview,
+    ),
+    ("onboarding::space_scrolls", onboarding_space_scrolls),
 ];
+
+/// The welcome view at `width` x `height` on a `theme` page, at rest.
+#[cfg(target_os = "macos")]
+fn onboarding_shot(
+    width: u32,
+    height: u32,
+    setup: aval_desktop_core::onboarding::Setup,
+) -> image::RgbaImage {
+    use aval_desktop::features::onboarding::view::OnboardingView;
+    let img = capture::shoot_still(width, height, || {
+        OnboardingView::new(setup.clone()).with_viewport(width as f32, height as f32)
+    });
+    if let Some(dir) = std::env::var_os("ONBOARDING_SHOTS") {
+        let name = format!("{:?}-{width}x{height}.png", setup.flow.step);
+        img.save(std::path::Path::new(&dir).join(name)).unwrap();
+    }
+    img
+}
+
+#[cfg(target_os = "macos")]
+fn onboarding_setup(
+    theme: aval_desktop_core::settings::Theme,
+    step: aval_desktop_core::onboarding::Step,
+) -> aval_desktop_core::onboarding::Setup {
+    use aval_desktop_core::settings::KeyStyle;
+    let mut setup = aval_desktop_core::onboarding::Setup::new(theme, KeyStyle::Standard);
+    setup.flow.step = step;
+    setup
+}
+
+/// The intro at rest: the mark and the name sit on the centred grid, and the tagline and the
+/// buttons stay in their column, clear of both.
+#[cfg(target_os = "macos")]
+fn onboarding_intro_rests_clean() -> Outcome {
+    use aval_desktop_core::settings::Theme;
+    use support::onboarding::{bbox, count};
+    for (w, h) in [(1000_u32, 700_u32), (1290, 800)] {
+        let setup = onboarding_setup(Theme::Dark, aval_desktop_core::onboarding::Step::Connect)
+            .with_intro(true);
+        let img = onboarding_shot(w, h, setup);
+        // The grid is 1280 x 820 and centred; a smaller window crops at most 80 px a side.
+        let ox = ((w as f32 - 1280.) / 2.).max(-80.) as i64;
+        let oy = ((h as f32 - 820.) / 2.) as i64;
+        let white = |p: [u8; 3]| p.iter().all(|&c| c >= 200);
+        // A lit cell of the settled mark: (8, 0) of the crop, at cell (14, 16).
+        let (cx, cy) = (ox + 14 * 20 + 10, oy + 16 * 20 + 10);
+        assert!(
+            count(&img, (cx - 2, cy - 2, cx + 3, cy + 3), [255, 255, 255], 8) >= 20,
+            "{w}x{h}: the mark is not on the centred grid at ({cx}, {cy})"
+        );
+        // The whole name is typed: its last letters are on screen.
+        let name = (ox + 120 + 110, oy + 520, ox + 120 + 150, oy + 552);
+        assert!(
+            bbox(&img, name, white).is_some(),
+            "{w}x{h}: the name is cut short"
+        );
+        // Nothing but the lockup is left of the column: no tagline or button reaches into the gutter.
+        let gutter = (ox + 360, 0, ox + 470, i64::from(h));
+        assert!(
+            bbox(&img, gutter, white).is_none(),
+            "{w}x{h}: text over the gutter"
+        );
+        // The tagline and the buttons are drawn, right of the gutter.
+        let column = (ox + 480, 0, i64::from(w), i64::from(h));
+        assert!(bbox(&img, column, white).is_some(), "{w}x{h}: no column");
+    }
+    Outcome::Pass
+}
+
+/// Each theme card shows a window in its own colours, and the chosen one a check.
+#[cfg(target_os = "macos")]
+fn onboarding_theme_cards_preview() -> Outcome {
+    use aval_desktop_core::onboarding::Step;
+    use aval_desktop_core::settings::Theme;
+    use support::onboarding::{count, extent_y};
+    let img = onboarding_shot(1000, 700, onboarding_setup(Theme::Dark, Step::Theme));
+    let (x0, y0) = (140_i64, 120_i64);
+    // Three cards share the 670 px body, 12 px apart.
+    let card = |k: i64| {
+        let w = (670 - 24) as f64 / 3.;
+        let left = x0 + 25 + (k as f64 * (w + 12.)) as i64;
+        (left, left + w as i64)
+    };
+    let body = (y0 + 57, y0 + 515);
+    let dark_win = [0, 0, 0];
+    let light_win = [0xf0, 0xf0, 0xf0];
+    let area = |k: i64| (card(k).0, body.0, card(k).1, body.1);
+    assert!(
+        count(&img, area(0), dark_win, 2) > 1000,
+        "Oscuro shows no dark preview"
+    );
+    // Antialiased white text lands on f0f0f0 now and then; a light preview is thousands.
+    assert!(
+        count(&img, area(0), light_win, 2) < 100,
+        "Oscuro shows light colours"
+    );
+    assert!(
+        count(&img, area(1), light_win, 2) > 1000,
+        "Claro shows no light preview"
+    );
+    assert!(
+        count(&img, area(2), dark_win, 2) > 300 && count(&img, area(2), light_win, 2) > 300,
+        "Sistema is not split"
+    );
+    // The chosen card (Oscuro) ends its label row with a white check.
+    let mid = (card(0).0 + card(0).1) / 2;
+    let (_, preview_end) = extent_y(&img, mid, body, dark_win).expect("no dark preview to measure");
+    let check = (
+        card(0).1 - 26,
+        preview_end + 4,
+        card(0).1 - 8,
+        preview_end + 40,
+    );
+    assert!(
+        count(&img, check, [255, 255, 255], 8) >= 6,
+        "no check on the chosen card"
+    );
+    Outcome::Pass
+}
+
+/// 12 projects with long paths: the list scrolls inside the card, so the footer stays clear, and
+/// the radio keeps its 14 px.
+#[cfg(target_os = "macos")]
+fn onboarding_space_scrolls() -> Outcome {
+    use aval_desktop_core::onboarding::Step;
+    use aval_desktop_core::settings::Theme;
+    use support::onboarding::{bbox, is, projects};
+    let mut setup = onboarding_setup(Theme::Dark, Step::Space);
+    setup.set_projects(projects(12));
+    let img = onboarding_shot(1000, 700, setup);
+    let (x0, y0) = (140_i64, 120_i64);
+    // The footer is the card's last 64 px; between its text and its buttons nothing is drawn.
+    let raised = [0x14, 0x14, 0x14];
+    for y in (y0 + 520)..(y0 + 575) {
+        for x in (x0 + 260)..(x0 + 450) {
+            assert!(
+                is(&img, x, y, raised, 2),
+                "something covers the footer at ({x}, {y})"
+            );
+        }
+    }
+    // The selected row's band is `sel`; only its radio sits left of its text.
+    let sel = [0x26, 0x26, 0x26];
+    let rows: Vec<i64> = ((y0 + 57)..(y0 + 515))
+        .filter(|&y| is(&img, x0 + 29, y, sel, 2))
+        .collect();
+    let (top, bottom) = (
+        *rows.first().expect("no selected row"),
+        *rows.last().unwrap(),
+    );
+    let radio = bbox(&img, (x0 + 33, top, x0 + 60, bottom + 1), |p| {
+        p.iter().all(|&c| c >= 190)
+    })
+    .expect("no radio");
+    assert!(
+        radio.2 - radio.0 + 1 >= 13,
+        "the radio is squashed to {radio:?}"
+    );
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn onboarding_intro_rests_clean() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn onboarding_theme_cards_preview() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn onboarding_space_scrolls() -> Outcome {
+    macos_only()
+}
 
 fn main() {
     let filter = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));

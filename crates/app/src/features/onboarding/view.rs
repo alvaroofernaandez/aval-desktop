@@ -9,12 +9,12 @@ use aval_desktop_core::onboarding::{
 use aval_desktop_core::settings::{KeyStyle, Theme};
 use gpui::{
     AnyElement, Context, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Window,
-    div, prelude::*, px,
+    WindowAppearance, div, prelude::*, px, relative,
 };
 
 use super::intro;
+use crate::assets::Icon;
 use crate::theme::colors::Colors;
-use crate::theme::dots::dots;
 use crate::theme::motion::Clock;
 use crate::theme::palette;
 
@@ -45,6 +45,8 @@ pub struct OnboardingView {
     intro_from: Option<u64>,
     /// The intro reached its last frame and stops asking for frames.
     intro_rest: bool,
+    /// Stands in for the window's size: a capture drawn in tiles sees only a tile's.
+    viewport: Option<(f32, f32)>,
 }
 
 impl EventEmitter<OnboardingEvent> for OnboardingView {}
@@ -55,7 +57,14 @@ impl OnboardingView {
             setup,
             intro_from: None,
             intro_rest: false,
+            viewport: None,
         }
+    }
+
+    /// Lays the intro out for a `w` x `h` window whatever the real one measures.
+    pub fn with_viewport(mut self, w: f32, h: f32) -> Self {
+        self.viewport = Some((w, h));
+        self
     }
 
     pub fn skip(&mut self, cx: &mut Context<Self>) {
@@ -241,12 +250,12 @@ impl Render for OnboardingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.setup.theme, window.appearance()).colors;
         if self.setup.intro {
-            return self.intro(c, cx).into_any_element();
+            return self.intro(c, window, cx).into_any_element();
         }
         let step = self.setup.flow.step;
         let body = match step {
             Step::Connect => self.connect(c, cx),
-            Step::Theme => self.theme_step(c, cx),
+            Step::Theme => self.theme_step(c, window.appearance(), cx),
             Step::Space => self.space_step(c, cx),
         };
         let can = self.setup.can_continue();
@@ -299,7 +308,7 @@ impl Render for OnboardingView {
                     .border_color(c.border)
                     .bg(c.raised)
                     .child(self.header(c, cx))
-                    .child(div().flex_1().p(px(24.)).child(body))
+                    .child(div().flex_1().min_h_0().p(px(24.)).child(body))
                     .child(
                         div()
                             .h(px(64.))
@@ -323,8 +332,18 @@ impl Render for OnboardingView {
 impl OnboardingView {
     /// The first scene: the dot field sweeping behind the promise. It plays
     /// only when motion allows it; the window decides that when it mounts.
-    fn intro(&mut self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+    fn intro(
+        &mut self,
+        c: &'static Colors,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (cells, letters) = self.intro_frame(cx);
+        let size = window.viewport_size();
+        let (w, h) = self
+            .viewport
+            .unwrap_or((f32::from(size.width), f32::from(size.height)));
+        let place = intro::layout(w, h);
         let mark = cells.iter().map(|d| {
             let mut fill = c.fg;
             fill.a = if d.lit { 1.0 } else { 0.0 };
@@ -336,34 +355,32 @@ impl OnboardingView {
                 .rounded_full()
                 .bg(fill)
         });
+        // The tagline waits for the whole name.
+        let tagline = letters == intro::WORD.len();
         div()
             .id("onboarding-intro")
             .role(Role::Dialog)
             .aria_label(SharedString::from(t("onboarding.title")))
             .absolute()
             .inset_0()
+            .overflow_hidden()
             .bg(c.win)
             .text_color(c.fg)
             .font_family("Inter")
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(24.))
-            .child(dots(c))
             .child(
                 div()
                     .absolute()
-                    .top(px(0.))
-                    .left(px(0.))
+                    .left(px(place.origin.0))
+                    .top(px(place.origin.1))
                     .w(px(f32::from(intro::GRID.0) * intro::CELL))
                     .h(px(f32::from(intro::GRID.1) * intro::CELL))
                     .children(mark)
                     .child(
                         div()
                             .absolute()
-                            .left(px(6. * intro::CELL))
+                            .left(px(intro::mark_left(&cells) * intro::CELL))
                             .top(px(26. * intro::CELL))
+                            .whitespace_nowrap()
                             .font_family(MONO)
                             .text_size(px(20.))
                             .child(intro::WORD[..letters].to_string()),
@@ -371,44 +388,64 @@ impl OnboardingView {
             )
             .child(
                 div()
-                    .font_family(MONO)
-                    .text_size(px(11.))
-                    .text_color(c.muted)
-                    .child(t("onboarding.intro.badge")),
-            )
-            .child(
-                div()
-                    .text_size(px(28.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(t("onboarding.intro.headline")),
-            )
-            .child(
-                div()
+                    .absolute()
+                    .top_0()
+                    .h_full()
+                    .left(px(place.column.0))
+                    .w(px(place.column.1))
                     .flex()
-                    .gap(px(8.))
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(24.))
                     .child(
-                        button(
-                            "ob-replay-intro",
-                            t("onboarding.intro.replay"),
-                            false,
-                            true,
-                            c,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.replay(cx))),
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(12.))
+                            .opacity(if tagline { 1. } else { 0. })
+                            .child(
+                                div()
+                                    .font_family(MONO)
+                                    .text_size(px(11.))
+                                    .text_color(c.muted)
+                                    .child(t("onboarding.intro.badge")),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(28.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(t("onboarding.intro.headline")),
+                            ),
                     )
                     .child(
-                        button("ob-skip-intro", t("onboarding.intro.skip"), false, true, c)
-                            .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
-                    )
-                    .child(
-                        button(
-                            "ob-take-control",
-                            t("onboarding.intro.take_control"),
-                            true,
-                            true,
-                            c,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(
+                                button(
+                                    "ob-replay-intro",
+                                    t("onboarding.intro.replay"),
+                                    false,
+                                    true,
+                                    c,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.replay(cx))),
+                            )
+                            .child(
+                                button("ob-skip-intro", t("onboarding.intro.skip"), false, true, c)
+                                    .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
+                            )
+                            .child(
+                                button(
+                                    "ob-take-control",
+                                    t("onboarding.intro.take_control"),
+                                    true,
+                                    true,
+                                    c,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
+                            ),
                     ),
             )
     }
@@ -516,7 +553,12 @@ impl OnboardingView {
             .into_any_element()
     }
 
-    fn theme_step(&self, c: &'static Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn theme_step(
+        &self,
+        c: &'static Colors,
+        appearance: WindowAppearance,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let themes = [
             (Theme::Dark, "onboarding.theme.dark"),
             (Theme::Light, "onboarding.theme.light"),
@@ -547,13 +589,24 @@ impl OnboardingView {
                             .flex_1()
                             .h(px(116.))
                             .flex()
-                            .items_end()
-                            .p(px(12.))
-                            .rounded(px(8.))
+                            .flex_col()
+                            .gap(px(8.))
+                            .p(px(8.))
+                            .rounded(px(12.))
                             .border_1()
                             .border_color(if on { c.fg } else { c.border })
                             .bg(if on { c.sel } else { c.panel })
-                            .child(t(key))
+                            .child(theme_preview(value, appearance))
+                            .child(
+                                div()
+                                    .h(px(20.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(t(key))
+                                    .when(on, |d| d.child(Icon::Check.view(14.).text_color(c.fg))),
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| this.pick_theme(value, cx)))
                     })),
             )
@@ -604,6 +657,7 @@ impl OnboardingView {
                 .id(("ob-folder", i))
                 .role(Role::RadioButton)
                 .h(px(52.))
+                .flex_none()
                 .px(px(12.))
                 .flex()
                 .items_center()
@@ -613,6 +667,7 @@ impl OnboardingView {
                 .child(
                     div()
                         .size(px(14.))
+                        .flex_none()
                         .rounded_full()
                         .border_1()
                         .border_color(if on { c.fg } else { c.strong }),
@@ -620,38 +675,64 @@ impl OnboardingView {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
                         .flex()
                         .flex_col()
                         .child(div().font_weight(FontWeight::MEDIUM).child(p.name.clone()))
                         .child(
                             div()
+                                .truncate()
                                 .text_color(c.muted)
                                 .font_family(MONO)
                                 .text_size(px(11.))
                                 .child(p.path.clone()),
                         ),
                 )
-                .child(div().flex().gap(px(3.)).children(p.dots.map(|d| {
+                .child(
                     div()
-                        .size(px(6.))
-                        .rounded(px(2.))
-                        .bg(if d { c.fg } else { c.strong })
-                })))
-                .child(div().text_color(c.muted).child(t_with(
-                    "onboarding.space.days",
-                    &[("n", &p.days.to_string())],
-                )))
+                        .flex()
+                        .flex_none()
+                        .gap(px(3.))
+                        .children(p.dots.map(|d| {
+                            div()
+                                .size(px(6.))
+                                .rounded(px(2.))
+                                .bg(if d { c.fg } else { c.strong })
+                        })),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .text_color(c.muted)
+                        .child(t_with(
+                            "onboarding.space.days",
+                            &[("n", &p.days.to_string())],
+                        )),
+                )
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_folder(i, cx)))
         });
         div()
+            .size_full()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(heading(t("onboarding.space.title")))
             .child(div().text_color(c.muted).child(t("onboarding.space.hint")))
             .when(!self.setup.projects.is_empty(), |d| {
-                d.child(label(t("onboarding.space.projects"), c))
-                    .child(div().flex().flex_col().gap(px(4.)).children(rows))
+                d.child(label(t("onboarding.space.projects"), c)).child(
+                    // Bounded by the card, so the footer is never covered.
+                    div()
+                        .id("ob-projects")
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .overflow_y_scroll()
+                        .children(rows),
+                )
             })
             .child(
                 link("ob-choose-folder", t("onboarding.space.other"), c)
@@ -659,6 +740,79 @@ impl OnboardingView {
             )
             .into_any_element()
     }
+}
+
+/// A small window in the colours of `theme` (Onboarding board, `th.*`): three panes over the
+/// theme's window colour. `System` is dark on the left half and light on the right.
+fn theme_preview(theme: Theme, appearance: WindowAppearance) -> impl IntoElement {
+    let scene = |t: Theme| {
+        let c = palette(t, appearance).colors;
+        // (x, y, w, h) of the board's 200 x 80 drawing.
+        let pane = |x: f32, y: f32, w: f32, h: f32, edge| {
+            div()
+                .absolute()
+                .left(relative(x / 200.))
+                .top(relative(y / 80.))
+                .w(relative(w / 200.))
+                .h(relative(h / 80.))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(edge)
+                .bg(c.panel)
+        };
+        let line = |y: f32, w: f32| {
+            div()
+                .absolute()
+                .left(relative(62. / 200.))
+                .top(relative(y / 80.))
+                .w(relative(w / 200.))
+                .h(px(2.))
+                .bg(c.muted)
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .bg(c.win)
+            .child(pane(6., 10., 42., 63., c.border))
+            .child(pane(54., 10., 80., 63., c.strong))
+            .child(pane(140., 10., 53., 29., c.border))
+            .child(pane(140., 44., 53., 29., c.border))
+            .child(line(22., 40.))
+            .child(line(30., 56.))
+            .child(line(38., 28.))
+    };
+    let base = if theme == Theme::System {
+        Theme::Dark
+    } else {
+        theme
+    };
+    div()
+        .relative()
+        .h(px(72.))
+        .flex_none()
+        .rounded(px(6.))
+        .overflow_hidden()
+        .child(scene(base))
+        .when(theme == Theme::System, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .h_full()
+                    .w(relative(0.5))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .right_0()
+                            .h_full()
+                            .w(relative(2.))
+                            .child(scene(Theme::Light)),
+                    ),
+            )
+        })
 }
 
 fn heading(text: String) -> impl IntoElement {
