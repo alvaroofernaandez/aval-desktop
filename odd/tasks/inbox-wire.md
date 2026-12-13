@@ -102,4 +102,26 @@ warnings`, `cargo test --workspace`, `cargo test -p aval-desktop --test visual`,
 
 ## Result
 
-Not done yet.
+Done, 2026-12-13.
+
+- The roster feeds the inbox through `inbox::Watch` (no new link update): two
+  blocked rosters give one notice, leaving `blocked` clears it, a finish raises
+  one notice and one toast.
+- The bell is mounted apart from the decisions pill; `inbox.open` is a real
+  action with a palette entry; opening a notice picks its tab and pane locally
+  and marks it read; "Marcar todo como leído" leaves "0 sin leer" and no badge.
+- Toasts: at most 3, 6 s, hover pauses, never focusable (a host test asserts the
+  focused element is unchanged), reduced motion shows them whole.
+- The inbox is kept in `state.json`, written atomically 2 s after a change and on
+  quit, off the UI thread.
+- Visual cases `Inbox` and `Toasts` (7.05%, limit 8.5%, shifted 9.91% fails).
+
+Deviations and gaps:
+- The protocol `focus` is the window's, not a terminal's, so opening a notice
+  does no core call: the pane is picked locally like the agents panel does.
+- `terminal_gone` keeps unread done/error notices (the issue's rule); only
+  blocked ones and read ones go when a terminal exits.
+- Not wired: `ui.ls` / `Inbox::panel`, the reconnect `Inbox::connected` notice,
+  a sticky toast producer (the model supports and tests it), the "window is
+  active" check for done toasts.
+- The Toasts board's third toast (water) is out of scope (#26).
