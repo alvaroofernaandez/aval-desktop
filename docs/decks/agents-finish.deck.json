@@ -1,0 +1,30 @@
+{
+  "title": "Agents list: finishing #5",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · agents finish", "title": "The agents list works end to end", "lede": "The panel is already on screen. We close the gaps a user would notice: dimmed rows when core is gone, keys, the sound setting and a measured speed."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A roster is the list of agents core runs", "lede": "One row per terminal with its state, age and spend, kept up to date by core events."},
+    {"layout": "cards", "eyebrow": "What is missing", "title": "Four gaps found in the audit", "items": [
+      {"title": "Core goes away", "text": "Rows should dim and freeze their age. Nothing triggers it today.", "tone": "warn"},
+      {"title": "Keys do nothing", "text": "Only a click shows an agent. Enter must too.", "tone": "warn"},
+      {"title": "Sound switch lies", "text": "Settings always shows off, whatever notify.toml says.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Two small pull requests", "items": [
+      {"title": "Offline dim", "text": "Mark the roster when the link is down.", "tone": "good"},
+      {"title": "Keyboard", "text": "Up, down and enter in the panel."},
+      {"title": "Sound switch", "text": "Show the file's value, disabled."},
+      {"title": "Bench", "text": "Measure event to view cost, record it."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Left out on purpose", "title": "Blocked by core, not built", "items": [
+      {"title": "Model and effort", "text": "Core does not send them yet (aval#412)."},
+      {"title": "Branch and diff footer", "text": "Belongs to the git panel (#19)."},
+      {"title": "notify.set", "text": "Does not exist before G11 (aval#417)."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Keyboard step is pure, in core", "Tested without the window", "Logic in the view"],
+      ["Offline mark kept across rosters", "The link thread sends fresh ones", "Moving it into the thread"],
+      ["Bench measures CPU, not GPU paint", "No headless paint timing here", "Claiming a repaint figure"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the offline dim", "lede": "A failing test first, then the wiring in the window."}
+  ]
+}

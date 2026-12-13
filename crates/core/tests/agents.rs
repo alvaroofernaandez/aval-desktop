@@ -335,3 +335,60 @@ fn blocked_agents_become_decisions() {
         ]
     );
 }
+
+#[test]
+fn the_offline_time_is_readable_to_carry_it_to_a_fresh_roster() {
+    let mut roster = fixture();
+    assert_eq!(roster.offline_since(), None);
+    roster.set_offline(Some(T0));
+    roster.set_offline(Some(T0 + 50));
+    assert_eq!(roster.offline_since(), Some(T0));
+    roster.set_offline(None);
+    assert_eq!(roster.offline_since(), None);
+}
+
+#[test]
+fn the_keys_walk_the_rows_in_list_order_and_stop_at_the_ends() {
+    let roster = fixture();
+    let order = ["blocked", "err", "w-old", "w-new", "done", "idle"];
+    assert_eq!(roster.step(T0, &name, None, 1).as_deref(), Some("blocked"));
+    assert_eq!(roster.step(T0, &name, None, -1).as_deref(), Some("idle"));
+    for pair in order.windows(2) {
+        assert_eq!(
+            roster.step(T0, &name, Some(pair[0]), 1).as_deref(),
+            Some(pair[1])
+        );
+        assert_eq!(
+            roster.step(T0, &name, Some(pair[1]), -1).as_deref(),
+            Some(pair[0])
+        );
+    }
+    assert_eq!(
+        roster.step(T0, &name, Some("idle"), 1).as_deref(),
+        Some("idle")
+    );
+    assert_eq!(
+        roster.step(T0, &name, Some("blocked"), -1).as_deref(),
+        Some("blocked")
+    );
+    // A row that left (its terminal exited) starts over from the first one.
+    assert_eq!(
+        roster.step(T0, &name, Some("gone"), 1).as_deref(),
+        Some("blocked")
+    );
+    assert_eq!(Roster::default().step(T0, &name, None, 1), None);
+}
+
+#[test]
+fn a_fresh_roster_follows_the_link_and_keeps_the_first_offline_time() {
+    let old = fixture();
+    let mut down = fixture();
+    down.follow_link(&old, false, T0 + 10);
+    assert_eq!(down.offline_since(), Some(T0 + 10));
+    let mut still = fixture();
+    still.follow_link(&down, false, T0 + 99);
+    assert_eq!(still.offline_since(), Some(T0 + 10));
+    let mut up = fixture();
+    up.follow_link(&still, true, T0 + 120);
+    assert_eq!(up.offline_since(), None);
+}

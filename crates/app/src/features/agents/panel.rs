@@ -6,8 +6,8 @@ use aval_desktop_core::agents::{Group, Roster, RowView, StopView};
 use aval_desktop_core::i18n::t;
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    ClickEvent, Context, Div, EventEmitter, FontWeight, IntoElement, Render, Rgba, Role,
-    SharedString, Stateful, Window, div, prelude::*, px,
+    ClickEvent, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
+    KeyDownEvent, Render, Rgba, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
 
 use crate::assets::Icon;
@@ -29,6 +29,8 @@ pub enum PanelEvent {
     Dismiss,
     NewTab,
     Close,
+    /// Esc: the keys go back to the terminal.
+    Leave,
 }
 
 impl EventEmitter<PanelEvent> for PanelView {}
@@ -44,6 +46,44 @@ pub struct PanelView {
     pub sounds: Option<bool>,
     /// The terminal the window shows; its row is the selected one.
     pub current: Option<String>,
+    /// The row the keys are on; enter shows its terminal.
+    pub cursor: Option<String>,
+    pub focus: FocusHandle,
+}
+
+impl Focusable for PanelView {
+    fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl PanelView {
+    /// Up and down walk the rows, enter shows the agent of the row.
+    fn on_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+        let delta = match ev.keystroke.key.as_str() {
+            "down" => 1,
+            "up" => -1,
+            "escape" => {
+                cx.stop_propagation();
+                cx.emit(PanelEvent::Leave);
+                return;
+            }
+            "enter" => {
+                if let Some(id) = self.cursor.clone() {
+                    cx.stop_propagation();
+                    cx.emit(PanelEvent::Show(id));
+                }
+                return;
+            }
+            _ => return,
+        };
+        cx.stop_propagation();
+        let now = self.now;
+        self.cursor = self
+            .roster
+            .step(now, &*self.names, self.cursor.as_deref(), delta);
+        cx.notify();
+    }
 }
 
 impl Render for PanelView {
@@ -72,11 +112,12 @@ impl Render for PanelView {
                     _ => None,
                 };
                 let selected = self.current.as_deref() == Some(row.terminal.as_str());
+                let cursor = self.cursor.as_deref() == Some(row.terminal.as_str());
                 let terminal = row.terminal.clone();
                 let click = cx.listener(move |_, _: &ClickEvent, _, cx| {
                     cx.emit(PanelEvent::Show(terminal.clone()))
                 });
-                body = body.child(agent_row(&row, selected, light, c).on_click(click));
+                body = body.child(agent_row(&row, selected, cursor, light, c).on_click(click));
                 if let Some(title) = asked {
                     body = body.child(confirm(&title, c, cx));
                 }
@@ -90,6 +131,8 @@ impl Render for PanelView {
         }
         div()
             .id("agents")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| this.on_key(ev, cx)))
             .role(Role::Complementary)
             .aria_label(SharedString::from(t("agents.title")))
             .size_full()
@@ -222,14 +265,20 @@ fn mono(size: f32) -> Div {
         .line_height(px(if size > 12. { 18. } else { 16. }))
 }
 
-fn agent_row(row: &RowView, selected: bool, light: bool, c: &'static Colors) -> Stateful<Div> {
+fn agent_row(
+    row: &RowView,
+    selected: bool,
+    cursor: bool,
+    light: bool,
+    c: &'static Colors,
+) -> Stateful<Div> {
     let clear: Rgba = gpui::transparent_black().into();
     let (bg, border) = if row.waiting {
         (c.hover, c.strong)
     } else if selected {
-        (c.sel, clear)
+        (c.sel, if cursor { c.strong } else { clear })
     } else {
-        (clear, clear)
+        (clear, if cursor { c.strong } else { clear })
     };
     let name = SharedString::from(row.name.clone());
     div()
