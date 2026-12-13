@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+
+use crate::inbox::Inbox;
 use toml::Table;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -286,6 +288,8 @@ pub struct State {
     pub skipped_version: Option<String>,
     /// Unix seconds of the last update check.
     pub last_check: Option<u64>,
+    /// The bell's notices, so the list survives a restart (#10).
+    pub inbox: Inbox,
 }
 
 /// Wider or taller than any display: a corrupt value.

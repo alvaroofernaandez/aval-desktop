@@ -75,3 +75,20 @@ fn a_change_saves_once_2_s_later_and_later_changes_do_not_push_it_back() {
     d.changed(t0 + s(5));
     assert_eq!(d.deadline(), Some(t0 + s(7)));
 }
+
+#[test]
+fn the_inbox_round_trips_in_state_and_an_old_file_has_none() {
+    use aval_desktop_core::inbox::{Inbox, Kind};
+    assert!(State::from_json(Some(STATE)).inbox.is_empty());
+    let mut inbox = Inbox::default();
+    inbox.raise("t1", Kind::Blocked, "aval", None, 10);
+    inbox.raise("t2", Kind::Done, "aval", Some("listo".into()), 20);
+    let state = State {
+        last_space: Some("space-2".into()),
+        inbox,
+        ..State::default()
+    };
+    let back = State::from_json(Some(&state.to_json()));
+    assert_eq!(back, state);
+    assert_eq!(back.inbox.unread(), 2);
+}

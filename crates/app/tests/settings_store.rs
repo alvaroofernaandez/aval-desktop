@@ -98,3 +98,29 @@ fn state_json_reads_defaults_when_missing_and_round_trips_atomically() {
         .collect();
     assert_eq!(names, ["state.json"]);
 }
+
+#[test]
+fn the_inbox_is_written_atomically_and_keeps_the_rest_of_state() {
+    use aval_desktop::features::settings::store::{load_state, save_inbox, save_state};
+    use aval_desktop_core::inbox::{Inbox, Kind};
+    use aval_desktop_core::settings::State;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("desktop/state.json");
+    let state = State {
+        last_space: Some("space-1".into()),
+        ..State::default()
+    };
+    save_state(&path, &state).unwrap();
+    let mut inbox = Inbox::default();
+    inbox.raise("t1", Kind::Done, "aval", None, 5);
+    save_inbox(&path, &inbox).unwrap();
+    let back = load_state(&path);
+    assert_eq!(back.last_space.as_deref(), Some("space-1"));
+    assert_eq!(back.inbox.unread(), 1);
+    let names: Vec<_> = fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["state.json"]);
+}
