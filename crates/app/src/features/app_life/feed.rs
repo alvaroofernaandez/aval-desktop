@@ -7,6 +7,7 @@ use aval_desktop_core::update::{
 };
 
 /// Where releases are published and how long a check may take.
+#[derive(Clone)]
 pub struct Feed {
     pub api: String,
     pub repo: String,
@@ -45,11 +46,6 @@ pub fn fetch(feed: &Feed) -> Result<Latest, Failure> {
         Ok(other) => Err(failure_of_status(other)),
         Err(_) => Err(Failure::Check("bad reply".into())),
     }
-}
-
-/// The stub the frame calls until the live check is wired.
-pub fn check(current: &str) -> Result<String, Failure> {
-    Ok(current.to_string())
 }
 
 /// What a curl exit code says about the network.

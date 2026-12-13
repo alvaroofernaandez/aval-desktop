@@ -342,6 +342,25 @@ Environment of the script, all optional. The script never prints a value.
 | `APPLE_SIGNING_IDENTITY` | Developer ID Application identity in the keychain. Absent or `-`: ad-hoc signature and no notarisation. |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | `notarytool` credentials. With a real identity and all three set, the script notarises, staples and runs `stapler validate`. Otherwise it says `notarisation skipped`. A rejection exits 1 and prints the `notarytool log`. |
 
+### Updates
+
+Added for #37. The app checks the GitHub releases of the repository named in
+`[workspace.package] repository` (`Cargo.toml`), through `curl`: no crate of the
+workspace does HTTP, and a TLS client is a heavy dependency for two requests.
+
+| Step | Does |
+| --- | --- |
+| Check | `GET /repos/<slug>/releases/latest`, 15 s limit, on its own thread. A failure is logged and keeps the pill hidden; Ajustes > App shows its card. |
+| Cache | A result is kept 6 h in `state.json` (`last_check`, `latest_version`). "Buscar actualizaciones" ignores it. |
+| Skip | "Omitir esta versión" writes `skipped_version` to `state.json`, keeping its other keys. |
+| Download | `releases/download/v<version>/aval-desktop-<version>-macos-arm64.tar.gz` and `SHA256SUMS`, hashed while streaming. A mismatch shows "La descarga no coincide" and installs nothing. |
+| Install | Extract beside the running `.app`, `codesign --verify --deep --strict`, move the old bundle aside, move the new one in, delete the old; the old comes back if the move fails. Outside a `.app` or under `AppTranslocation` it fails with the board's cards. |
+
+The updater is off by default (`Updater::off()`); only the window turns the live
+feed on, so tests never reach the network. Tests use a local fake server
+(`crates/app/tests/support/http.rs`). unverified: an update against a real
+release and a signed bundle (needs a published release).
+
 ### Release
 
 File: `.github/workflows/release.yml`, on a `v*` tag. The tag must equal
