@@ -622,6 +622,18 @@ and compares it with the board PNG.
   mid-animation when the board is shot; they are covered by `led_frame_*` and
   `dots` tests instead.
 
+- **Onboarding board** (2026-12-13, #24): not compared. A probe shot the app's panel
+  (720x580 at (480, 120) of the 1280x820 sheet) for `core`, `theme` and `space`, dark and
+  light: 6.3% to 7.7% of pixels differ on `core` and `space`, 15% to 17% on `theme`. The
+  board draws what the view does not yet: step dots joined by dotted links, a lead
+  paragraph under each title, boxed check rows with icons, theme preview cards, the leader
+  island and folder icons. A limit loose enough to pass would prove nothing, so there is no
+  case; `onboarding_flow`, `onboarding_checks` and `onboarding_copy` cover behaviour and text.
+  Copy checked against the boards: the version row, the status line, "aval necesita
+  actualizarse" and "No se puede conectar con aval." (CoreStates and `design/copy.md`).
+  Not drawn on any board, so unverified against one: the not-found, unreadable and refused
+  failure lines.
+
 ## Dependencies
 
 All versions checked 2026-12-08 on crates.io, unless a docs source is named.
