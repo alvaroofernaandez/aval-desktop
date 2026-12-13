@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use aval_desktop_core::inbox::Inbox;
-use aval_desktop_core::settings::{Loaded, Settings, State};
+use aval_desktop_core::settings::{FontSize, Loaded, Settings, State};
 use aval_desktop_protocol::path::desktop_dir;
 
 /// `${XDG_CONFIG_HOME:-~/.config}/aval/desktop.toml`; a relative
@@ -109,4 +109,13 @@ pub fn save_chrome(path: &Path, chrome: aval_desktop_core::shell::Chrome) -> io:
     let mut state = load_state(path);
     state.chrome = chrome;
     save_state(path, &state)
+}
+
+/// Writes `terminal.font_size` and keeps the rest of the file (the zoom keys).
+/// `Ok(false)`: the file on disk is invalid and is left alone.
+pub fn save_font_size(path: &Path, size: FontSize) -> io::Result<bool> {
+    let mut store = Store::open(path)?;
+    let mut settings = store.settings().clone();
+    settings.terminal.font_size = size;
+    store.save(settings)
 }

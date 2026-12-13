@@ -124,3 +124,39 @@ fn the_inbox_is_written_atomically_and_keeps_the_rest_of_state() {
         .collect();
     assert_eq!(names, ["state.json"]);
 }
+
+#[test]
+fn a_zoom_writes_only_the_font_size_and_never_over_an_invalid_file() {
+    use aval_desktop::features::settings::store::save_font_size;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("aval/desktop.toml");
+    // No file yet: the size is written, the rest stays default.
+    assert!(save_font_size(&path, FontSize::new(16).unwrap()).unwrap());
+    let store = Store::open(&path).unwrap();
+    let mut want = Settings::default();
+    want.terminal.font_size = FontSize::new(16).unwrap();
+    assert_eq!(store.settings(), &want);
+
+    // Another setting and an unknown key survive.
+    fs::write(&path, "[extra]\nx = \"y\"\n[motion]\nfades = false\n").unwrap();
+    assert!(save_font_size(&path, FontSize::new(11).unwrap()).unwrap());
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("x = \"y\"") && text.contains("fades = false"));
+    assert_eq!(
+        Store::open(&path)
+            .unwrap()
+            .settings()
+            .terminal
+            .font_size
+            .get(),
+        11
+    );
+
+    fs::write(&path, "[terminal]\nfont_size = 99\n").unwrap();
+    assert!(!save_font_size(&path, FontSize::new(12).unwrap()).unwrap());
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "[terminal]\nfont_size = 99\n"
+    );
+}
