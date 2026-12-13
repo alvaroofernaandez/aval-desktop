@@ -44,7 +44,7 @@ and used as `dep.workspace = true`.
 | Path | Holds | Never |
 | --- | --- | --- |
 | `crates/core/src/<feature>.rs` | Pure logic: models, rules, layout trees. One file per feature. | GPUI, I/O, the clock. Time is passed in as an argument. |
-| `crates/core/i18n/` | `es.toml`, later `en.toml`. | |
+| `crates/core/i18n/` | `es.toml` and `en.toml`. | |
 | `crates/protocol/src/` | Socket path rule, starting core ([ADR 0002](adr/0002-core-over-its-unix-socket.md) owns the lifecycle; this page does not restate it), line framing, client, types, events, and the `fake` test server. | GPUI. |
 | `crates/protocol/tests/fixtures/` | JSON-line fixtures for the fake server. | |
 | `crates/app/src/features/<feature>/` | One folder per screen or flow: views and their effects. | A trait with one implementation. |
@@ -175,19 +175,22 @@ invalid file means defaults. The app never shows an error for it.
 
 ## Strings and i18n
 
-- Catalogs: `crates/core/i18n/es.toml` is the default and the only one in the
-  MVP. `en.toml` is added by the English issue.
+- Catalogs: `crates/core/i18n/es.toml` is the default and the fallback;
+  `en.toml` has exactly the same keys and `{placeholders}`.
 - Keys are flat and dotted: `<feature>.<thing>`, for example
   `settings.theme.title`. A TOML file is one table of string values.
 - Catalogs are embedded with `include_str!`. No new dependency.
 - Lookup: `crates/core/src/i18n.rs` exposes `t(key)` and
   `t_with(key, &[("name", value)])`. A `{name}` in the text is replaced by the
-  value. A missing key returns the key itself and logs a warning.
+  value. `t` reads the active language (`set_language`). A key the active catalog
+  lacks shows the Spanish text and logs a warning; a key neither has returns the
+  key itself.
 - Keys are written as string literals in calls to `t(` and `t_with(`, so a
   test can find them.
 - Two tests live in `crates/core/tests/i18n.rs`:
   1. Every key used in the source of the three crates exists in `es.toml`.
-  2. When `en.toml` exists, its key set equals the key set of `es.toml`.
+  2. The key set of `en.toml` equals the key set of `es.toml`
+     (`crates/core/tests/i18n_en.rs` also checks the placeholders).
 - UI copy is the Spanish on the boards. [design/copy.md](../design/copy.md)
   has the rules. Where a board and a SPEC disagree, the board wins.
 - Core errors: the desktop maps each core error `code` to the key
