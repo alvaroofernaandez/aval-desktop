@@ -402,6 +402,7 @@ fn tabs(
         .id("tabs")
         .role(Role::TabList)
         .aria_label(SharedString::from(t("titlebar.tabs")))
+        .min_w_0()
         .flex()
         .items_center()
         .gap(px(4.))
@@ -423,6 +424,7 @@ fn tabs(
                 }))
                 .h(px(28.))
                 .max_w(px(200.))
+                .min_w_0()
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -447,7 +449,8 @@ fn tabs(
                 )
                 .child(match edit.filter(|_| on) {
                     Some(edit) => typed(edit),
-                    None => label(tab.title.clone()),
+                    // Cut with an ellipsis at the tab's width, never over its neighbour.
+                    None => label(tab.title.clone()).min_w_0().truncate(),
                 })
                 .when(tab.needs_you, |d| {
                     d.child(
@@ -462,7 +465,7 @@ fn tabs(
         }))
         .child(
             unavailable(
-                icon_button_sized("new-tab", t("titlebar.new_tab"), Icon::Plus, 14., c),
+                icon_button_sized("new-tab", t("titlebar.new_tab"), Icon::Plus, 14., c).flex_none(),
                 new_tab,
                 c,
             )

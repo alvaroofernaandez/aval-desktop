@@ -2,7 +2,7 @@
 //! The first-run welcome inside the window: it shows once, can be skipped,
 //! saves the theme, runs real checks and opens the first space.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -16,6 +16,7 @@ use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
 use aval_desktop::features::workspace::link::Workspace;
 use aval_desktop_core::onboarding::{CheckState, Project};
 use aval_desktop_core::settings::{KeyStyle, Theme};
+use aval_desktop_core::workspace::{Node, Space, State as WsState, Tab, Terminal, Tree};
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use gpui::TestAppContext;
 
@@ -226,6 +227,80 @@ fn open_space_creates_the_space_and_a_tab_in_the_folder(cx: &mut TestAppContext)
         }
     );
     assert!(seen(&file));
+}
+
+fn space_of(id: &str, tab: &str) -> Space {
+    let pane = format!("{tab}.pane");
+    Space {
+        id: id.into(),
+        name: id.into(),
+        tabs: vec![Tab {
+            id: tab.into(),
+            name: tab.into(),
+            layout: Node::Pane { pane: pane.clone() },
+            panes: BTreeMap::from([(
+                pane,
+                Terminal {
+                    id: format!("{tab}.term"),
+                    cwd: "/".into(),
+                    command: vec!["zsh".into()],
+                    state: WsState::Alive,
+                    exit_code: 0,
+                    parent_id: None,
+                },
+            )]),
+        }],
+    }
+}
+
+#[gpui::test]
+fn the_space_onboarding_opens_becomes_the_active_one(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let dir = tempfile::tempdir().unwrap();
+    let replies = Mutex::new(VecDeque::from([
+        Reply::Space("w2".into()),
+        Reply::Tab("t2".into()),
+    ]));
+    let done = Arc::new(Mutex::new(0));
+    let count = done.clone();
+    let guard = Guard {
+        caller: Some(commands::blocking(move |_| {
+            *count.lock().unwrap() += 1;
+            replies.lock().unwrap().pop_front().unwrap_or(Reply::Done)
+        })),
+        ..Guard::default()
+    };
+    let (view, vcx) = cx.add_window_view(|_, _| frame(Some(config(dir.path())), guard));
+    vcx.run_until_parked();
+    // Core's model.changed beat the reply: the tree already holds the new space.
+    view.update(vcx, |v, cx| {
+        let ws = Workspace {
+            tree: Tree::from_model(vec![space_of("w1", "t1"), space_of("w2", "t2")]),
+            ..Workspace::default()
+        };
+        v.set_workspace(ws, cx);
+    });
+    let welcome = view.read_with(vcx, |v, _| v.onboarding_view()).unwrap();
+    welcome.update(vcx, |w, cx| {
+        w.setup.finish_checks(Default::default());
+        w.setup.set_projects(vec![Project {
+            name: "aval".into(),
+            path: "/code/aval".into(),
+            days: 3,
+            dots: [false; 7],
+        }]);
+        cx.emit(OnboardingEvent::Open(w.setup.projects.first().cloned()));
+    });
+    for _ in 0..100 {
+        vcx.run_until_parked();
+        if *done.lock().unwrap() == 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    vcx.run_until_parked();
+    let (space, tab) = view.read_with(vcx, |v, _| (v.model.space.clone(), v.model.tab.clone()));
+    assert_eq!((space.as_deref(), tab.as_deref()), (Some("w2"), Some("t2")));
 }
 
 fn mounted_with(cx: &mut TestAppContext, reduce: bool) -> bool {

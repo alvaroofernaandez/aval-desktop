@@ -281,7 +281,7 @@ impl FrameView {
     /// the folder, then its first tab there.
     fn open_first_space(&mut self, project: Project, window: &mut Window, cx: &mut Context<Self>) {
         let Some(caller) = self.guard.caller.clone() else {
-            tracing::info!("no core wired: {} not opened", project.path);
+            tracing::warn!("no core wired: {} not opened", project.path);
             return;
         };
         let limit = self.guard.timeout;
@@ -296,8 +296,9 @@ impl FrameView {
                     }
                 }
             };
-            let Reply::Space(space) = ask(Cmd::NewSpace { name: project.name }, cx).await else {
-                tracing::warn!("the first space was not created");
+            let reply = ask(Cmd::NewSpace { name: project.name }, cx).await;
+            let Reply::Space(space) = reply else {
+                tracing::warn!("the first space was not created: {reply:?}");
                 return;
             };
             let tab = Cmd::NewTab {
@@ -305,12 +306,16 @@ impl FrameView {
                 cwd: project.path,
                 size: None,
             };
-            if let Reply::Tab(tab) = ask(tab, cx).await {
+            let reply = ask(tab, cx).await;
+            if let Reply::Failed(why) = &reply {
+                tracing::warn!("the first tab was not created: {why}");
+            }
+            if let Reply::Tab(tab) = reply {
                 this.update(cx, |view, cx| {
-                    view.model.space = Some(space);
                     view.selection.pick_tab(&tab);
                     view.focus_pending = true;
-                    cx.notify();
+                    // The tree may hold the tab already: redraw on it now.
+                    view.rebuild(cx);
                 })
                 .ok();
             }
