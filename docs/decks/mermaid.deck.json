@@ -1,0 +1,37 @@
+{
+  "title": "Mermaid diagrams",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · mermaid (#18)", "title": "Diagrams in your docs, drawn by the app", "lede": "A Mermaid block in a Markdown file becomes a clean drawing in your theme. Nothing is downloaded.", "note": "What changes for the person: diagrams are pictures, not code."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Diagrams in docs are unreadable code today", "items": [
+      {"title": "Code, not a picture", "text": "A flowchart shows as lines of text.", "tone": "warn"},
+      {"title": "Web views are heavy", "text": "A browser engine or a download just to draw boxes.", "tone": "warn"},
+      {"title": "Colours clash", "text": "Outside renderers ignore your theme.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Four steps from file to drawing", "items": [
+      {"title": "Find the block", "text": "A fenced block marked mermaid, with its line numbers."},
+      {"title": "Read the flowchart", "text": "Boxes, arrows and labels become a graph."},
+      {"title": "Place the boxes", "text": "Layers, left to right or top to bottom."},
+      {"title": "Draw with theme colours", "text": "Strokes and text only, monochrome.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is guaranteed", "title": "What the person always gets", "items": [
+      {"title": "No network", "text": "Nothing is loaded from the internet."},
+      {"title": "No error dialog", "text": "Unknown type or typo shows the code with a note."},
+      {"title": "s and y", "text": "s shows or hides the code, y copies it."},
+      {"title": "Redrawn on save", "text": "Edit the file and the drawing follows."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Three chained pull requests, each small."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Parser, layout, view", "items": [
+      {"title": "Parser", "text": "Markdown to Graph; pure, in core."},
+      {"title": "Layout", "text": "Layers and positions; pure, in core.", "tone": "good"},
+      {"title": "View", "text": "GPUI strokes, s and y, reload."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Own parser and layout", "The issue rules out SVG renderers", "mermaid-rs-renderer, merman"],
+      ["Poll the file time", "No new dependency", "A watcher crate"],
+      ["s and y only inside the view", "Never steal terminal keys", "Global chords"],
+      ["Mountable view, not wired to the frame", "No document panel exists yet", "Editing the shared frame"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the parser", "lede": "First failing test: parses_flowchart_nodes_and_labelled_edges. Unverified: visual match with the board."}
+  ]
+}
