@@ -178,3 +178,20 @@ pub fn dots(t_ms: u64) -> [Dot; 24] {
 pub fn final_frame() -> [Dot; 24] {
     dots(READY_MS + 10_000)
 }
+
+/// Where the scene sits in a window, in px.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layout {
+    /// The top-left corner of the 64 x 41 grid.
+    pub origin: (f32, f32),
+    /// Left edge and width of the column with the tagline and the buttons.
+    pub column: (f32, f32),
+}
+
+/// The scene for a `w` x `h` window.
+pub fn layout(w: f32, _h: f32) -> Layout {
+    Layout {
+        origin: (0.0, 0.0),
+        column: (0.0, w),
+    }
+}
