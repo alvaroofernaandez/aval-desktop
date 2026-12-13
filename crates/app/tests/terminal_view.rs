@@ -11,7 +11,9 @@ mod cases {
     use aval_desktop::features::terminal::screen::Size;
     use aval_desktop::features::terminal::view::TerminalView;
     use aval_desktop::features::terminal::wire::Wired;
+    use aval_desktop::theme::motion::{Clock, Prefs};
     use aval_desktop_core::settings::Theme;
+    use aval_desktop_core::settings::{Motion, ReduceMotion};
     use aval_desktop_protocol::events::Event;
     use aval_desktop_protocol::types::TerminalState;
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -49,18 +51,25 @@ mod cases {
     );
 
     fn open() -> Opened {
+        open_with(true, Motion::default())
+    }
+
+    fn open_with(focused: bool, motion: Motion) -> Opened {
         let mut cx = VisualTestAppContext::with_asset_source(
             gpui_platform::current_platform(false),
             Arc::new(NoAssets),
         );
         cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
+        cx.update(|cx| Prefs::apply(&motion, cx));
         let (wired, input) = Wired::local(Pane::new("t1", Size { cols: 20, rows: 4 }));
         let mut entity = None;
         let window = cx
             .open_offscreen_window(size(px(400.), px(120.)), |window, cx| {
                 let view = cx.new(|cx| TerminalView::new(wired, Theme::Dark, 13, cx));
                 let handle = view.read(cx).focus_handle();
-                window.focus(&handle, cx);
+                if focused {
+                    window.focus(&handle, cx);
+                }
                 entity = Some(view.clone());
                 view
             })
@@ -229,6 +238,106 @@ mod cases {
         assert_eq!(got, [b"a".to_vec()], "focus is back on the shell");
     }
 
+    /// The pointer over a `path:line` marks the link; one to a missing file
+    /// is marked as missing, and a plain click on it still selects.
+    pub fn a_link_under_the_pointer_is_marked_found_or_missing() {
+        use aval_desktop::features::terminal::links::Ctx;
+        use aval_desktop_core::terminal::links::Found;
+        let (mut cx, window, view, _input) = open();
+        let ctx = Ctx {
+            cwd: "/".into(),
+            root: "/".into(),
+            home: None,
+        };
+        view.update(&mut cx, |v, _| v.set_links(ctx));
+        feed(&view, &cx, b"at /etc/hosts:1 and /no/such/file.rs:2");
+        repaint(&mut cx, window);
+        let at = |col| view.read_with(&cx, |v, _| v.cell_point(0, col)).unwrap();
+        let (p5, p17, p25, p28) = (at(5), at(17), at(25), at(28));
+        let none = gpui::Modifiers::default();
+        cx.simulate_mouse_move(window.into(), p5, None, none);
+        let found = view.read_with(&cx, |v, _| v.hovered_link().map(|h| h.found.clone()));
+        assert!(matches!(found, Some(Found::At(_))), "{found:?}");
+        cx.simulate_mouse_move(window.into(), p25, None, none);
+        let found = view.read_with(&cx, |v, _| v.hovered_link().map(|h| h.found.clone()));
+        assert_eq!(found, Some(Found::Missing));
+        cx.simulate_mouse_move(window.into(), p17, None, none);
+        assert!(view.read_with(&cx, |v, _| v.hovered_link().is_none()));
+        // A click without Cmd selects: it never opens.
+        cx.simulate_mouse_down(window.into(), p25, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(window.into(), p28, gpui::MouseButton::Left, none);
+        assert!(view.read_with(&cx, |v, _| v.selected_text()).is_some());
+    }
+
+    /// A bare `p` is always the shell's. The pin action pins the hovered link,
+    /// else the selected line.
+    pub fn p_is_typed_and_the_pin_action_pins_a_link_or_a_selection() {
+        use aval_desktop::features::terminal::links::Ctx;
+        use aval_desktop::features::terminal::view::TerminalEvent;
+        use aval_desktop_core::panels::{Pin, PinKind};
+        let (mut cx, window, view, input) = open();
+        let ctx = Ctx {
+            cwd: "/".into(),
+            root: "/".into(),
+            home: None,
+        };
+        view.update(&mut cx, |v, _| v.set_links(ctx));
+        let pins = Rc::new(std::cell::RefCell::new(Vec::<Pin>::new()));
+        let sink = pins.clone();
+        let _sub = cx.update(|app| {
+            app.subscribe(&view, move |_, ev: &TerminalEvent, _| {
+                if let TerminalEvent::Pin(p) = ev {
+                    sink.borrow_mut().push(p.clone());
+                }
+            })
+        });
+        feed(&view, &cx, b"at /etc/hosts:1 and /no/such/file.rs:2");
+        repaint(&mut cx, window);
+        let at = |col| view.read_with(&cx, |v, _| v.cell_point(0, col)).unwrap();
+        let (p0, p5, p17, p25, p28) = (at(0), at(5), at(17), at(25), at(28));
+        let none = gpui::Modifiers::default();
+        let pin = |cx: &mut VisualTestAppContext| view.update(cx, |v, cx| v.pin(cx));
+        let typed = || vec![b"p".to_vec()];
+        // Over a link, `p` is typed.
+        cx.simulate_mouse_move(window.into(), p5, None, none);
+        cx.simulate_keystrokes(window.into(), "p");
+        assert!(pins.borrow().is_empty());
+        assert_eq!(input.try_iter().collect::<Vec<_>>(), typed());
+        // The action pins the hovered link.
+        cx.simulate_mouse_move(window.into(), p5, None, none);
+        pin(&mut cx);
+        {
+            let got = pins.borrow();
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].kind, PinKind::Link);
+            assert_eq!(got[0].label, "/etc/hosts:1");
+            assert_eq!(got[0].path.as_deref(), Some("/etc/hosts"));
+        }
+        // Over a missing file or nothing, the action does nothing.
+        cx.simulate_mouse_move(window.into(), p25, None, none);
+        pin(&mut cx);
+        cx.simulate_mouse_move(window.into(), p17, None, none);
+        pin(&mut cx);
+        assert_eq!(pins.borrow().len(), 1);
+        // With a selection, `p` is typed (and drops the selection).
+        cx.simulate_mouse_down(window.into(), p0, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_keystrokes(window.into(), "p");
+        assert_eq!(pins.borrow().len(), 1);
+        assert_eq!(input.try_iter().collect::<Vec<_>>(), typed());
+        // The action pins the selected line.
+        cx.simulate_mouse_down(window.into(), p0, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(window.into(), p28, gpui::MouseButton::Left, none);
+        pin(&mut cx);
+        let got = pins.borrow();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[1].kind, PinKind::Line);
+        assert!(got[1].label.starts_with("at /etc/hosts:1"));
+    }
+
     /// A zoom changes the cells, and the next paint tells core the new grid.
     pub fn a_zoom_sends_the_new_grid() {
         let (mut cx, window, view, _input) = open();
@@ -242,12 +351,31 @@ mod cases {
         );
         assert_eq!(view.read_with(&cx, |v, _| v.font_size()), 20);
     }
+
+    /// The cursor blink asks the shared clock for frames only while it can be seen to blink:
+    /// a focused terminal with the setting on. Anything else costs no timer (#25).
+    pub fn the_caret_holds_the_clock_only_while_it_blinks() {
+        let running = |focused: bool, blink: bool| {
+            let motion = Motion {
+                cursor_blink: blink,
+                // The OS reduce-motion flag differs between machines (CI runners set it); pin it.
+                reduce: ReduceMotion::Never,
+                ..Motion::default()
+            };
+            let (mut cx, window, _view, _input) = open_with(focused, motion);
+            repaint(&mut cx, window);
+            cx.update(|cx| Clock::running(cx))
+        };
+        assert!(!running(false, true), "an unfocused terminal stays still");
+        assert!(!running(true, false), "cursor_blink off is a solid cursor");
+        assert!(running(true, true), "a focused blinking cursor ticks");
+    }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 8] = [
+        let cases: [(&str, fn()); 11] = [
             ("keys_reach_the_wire", cases::keys_reach_the_wire),
             (
                 "arrows_follow_the_cursor_mode",
@@ -274,8 +402,20 @@ fn main() {
                 cases::the_find_bar_takes_keys_and_escape_gives_them_back,
             ),
             (
+                "a_link_under_the_pointer_is_marked_found_or_missing",
+                cases::a_link_under_the_pointer_is_marked_found_or_missing,
+            ),
+            (
+                "p_is_typed_and_the_pin_action_pins_a_link_or_a_selection",
+                cases::p_is_typed_and_the_pin_action_pins_a_link_or_a_selection,
+            ),
+            (
                 "a_zoom_sends_the_new_grid",
                 cases::a_zoom_sends_the_new_grid,
+            ),
+            (
+                "the_caret_holds_the_clock_only_while_it_blinks",
+                cases::the_caret_holds_the_clock_only_while_it_blinks,
             ),
         ];
         let mut failed = 0;
@@ -287,7 +427,7 @@ fn main() {
                 println!("test {name} ... FAILED");
             }
         }
-        println!("\nterminal_view: {} passed; {failed} failed", 8 - failed);
+        println!("\nterminal_view: {} passed; {failed} failed", 11 - failed);
         if failed > 0 {
             std::process::exit(1);
         }

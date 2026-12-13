@@ -1,0 +1,56 @@
+{
+  "title": "Enlaces archivo:línea y fijados",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #16", "title": "Haz clic en un error y ábrelo en tu editor", "lede": "Cuando una salida dice protocol/src/handshake.rs:88, un clic con ⌘ abre ese archivo en esa línea. Y puedes fijarlo para no perderlo.", "note": "Cuatro PR encadenadas: la lógica y la vista, dos veces."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Un fijado es una referencia que guardas", "lede": "Una línea, un enlace o una fila que quieres tener a mano hasta que la quites."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy copias y pegas rutas a mano", "items": [
+      {"title": "Ruta a mano", "text": "Seleccionas el texto, lo copias y lo pegas en el editor.", "tone": "warn"},
+      {"title": "Sin la línea", "text": "El editor se abre arriba del archivo, no donde falla.", "tone": "warn"},
+      {"title": "Se pierde", "text": "La salida se desplaza y la referencia desaparece.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "De la salida al editor en un clic", "items": [
+      {"title": "Se detecta", "text": "El terminal reconoce ruta:línea y la subraya."},
+      {"title": "Se comprueba", "text": "Si el archivo no existe se ve apagado y no hace nada."},
+      {"title": "Se abre", "text": "⌘ clic (Ctrl en Linux) lanza tu editor en esa línea.", "tone": "good"},
+      {"title": "Se fija", "text": "La tecla p guarda el enlace en la barra Fijados."}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Un test que falla", "items": [
+      {"tag": "10:02", "title": "Falla rejects_version_2", "text": "La salida muestra handshake.rs:88."},
+      {"tag": "10:02", "title": "⌘ clic en el enlace", "text": "Tu editor se abre en la línea 88.", "tone": "good"},
+      {"tag": "10:05", "title": "Pulsas p sobre el enlace", "text": "Queda en Fijados hasta pulsar Quitar."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Lo que nunca hace mal", "items": [
+      {"title": "No confunde URLs", "text": "https://… no es una ruta."},
+      {"title": "No arrastra puntuación", "text": "El punto o la coma final no forman parte."},
+      {"title": "No roba teclas del shell", "text": "La p solo vale sobre un enlace."},
+      {"title": "Un archivo dañado no rompe nada", "text": "Si pins.json es inválido se carga vacío y no se toca."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Dentro: cómo está hecho", "lede": "Las piezas y por qué están donde están."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Lógica pura, vista fina", "items": [
+      {"title": "Buscador de enlaces", "text": "Lee una línea y devuelve rutas, línea y columna.", "tone": "good"},
+      {"title": "Comprobador", "text": "Resuelve contra el cwd y la raíz del repo."},
+      {"title": "Lanzador", "text": "Expande editor.command sin shell y lo ejecuta."},
+      {"title": "Barra Fijados", "text": "Lista y guarda los fijados por repo."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Escáner a mano en core", "El issue lo pide y se prueba sin GPUI", "Una dependencia de regex"],
+      ["Plantilla sin shell", "Evita inyectar comandos", "sh -c"],
+      ["p solo sobre un enlace", "No roba teclas al shell", "Un atajo global"],
+      ["Core no escribe archivos", "Core es puro; la app guarda de forma atómica", "E/S en core"]
+    ]},
+    {"layout": "table", "eyebrow": "Mapa", "title": "Dónde vive cada pieza", "columns": ["Pieza", "Sitio"], "rows": [
+      ["Escáner y comprobador", "crates/core/src/terminal/links.rs"],
+      ["editor.command", "crates/core/src/settings.rs"],
+      ["Fijados (modelo)", "crates/core/src/panels.rs"],
+      ["Clic y barra", "crates/app/src/features/terminal y panels"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Cuatro PR en cadena", "items": [
+      {"title": "1 · Escáner y editor", "text": "Core: detectar, resolver, expandir.", "tone": "good"},
+      {"title": "2 · Clic para abrir", "text": "App: subrayado, ⌘ clic, aviso de error."},
+      {"title": "3 · Modelo de fijados", "text": "Core: Pin y pins.json."},
+      {"title": "4 · Barra Fijados", "text": "App: atajo Fijar, Fijar línea, Quitar, guardado."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por el escáner", "lede": "El primer test que falla es scanner_finds_path_line_col."}
+  ]
+}

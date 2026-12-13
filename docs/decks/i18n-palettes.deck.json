@@ -1,0 +1,208 @@
+{
+ "title": "Idioma y paletas de aval desktop",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · #22 idioma · #21 paletas",
+   "title": "Cambiar idioma y colores desde Ajustes, al momento",
+   "lede": "La ventana pasa de español a inglés y de una paleta de terminal a otra sin reiniciar. Fechas y números se escriben según el formato elegido.",
+   "note": "Dos issues, siete PRs encadenados."
+  },
+  {
+   "layout": "statement",
+   "eyebrow": "Primero, una palabra",
+   "title": "Un catálogo es la lista de todos los textos de la app",
+   "lede": "Cada texto tiene un nombre (una clave) y una frase por idioma. La app pide la clave, nunca escribe la frase."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Hoy solo hay español y dos paletas",
+   "items": [
+    {
+     "title": "Un solo idioma",
+     "text": "El ajuste language.app existe, pero nada lo lee.",
+     "tone": "warn"
+    },
+    {
+     "title": "Terminal con dos looks",
+     "text": "Tinta y Kanagawa; faltan las demás familias de aval.",
+     "tone": "warn"
+    },
+    {
+     "title": "Ajustes frágiles",
+     "text": "Un valor desconocido invalida el archivo entero.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "Cómo se usa",
+   "title": "Cuatro pasos desde Ajustes",
+   "items": [
+    {
+     "title": "Abrir Ajustes",
+     "text": "Apariencia o Idioma."
+    },
+    {
+     "title": "Elegir idioma",
+     "text": "English o Español: todo cambia en el mismo fotograma."
+    },
+    {
+     "title": "Elegir paleta",
+     "text": "Una de 11; las solo oscuras se desactivan en tema claro."
+    },
+    {
+     "title": "Elegir formato",
+     "text": "Sistema, es-ES o en-US para números y fechas.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "timeline",
+   "eyebrow": "Un ejemplo",
+   "title": "Un martes con la app en inglés",
+   "items": [
+    {
+     "tag": "09:00",
+     "title": "Ana abre Ajustes > Idioma",
+     "text": "Elige English; los menús cambian al instante."
+    },
+    {
+     "tag": "09:01",
+     "title": "Elige Gruvbox",
+     "text": "Los colores de la terminal cambian; el marco sigue gris.",
+     "tone": "good"
+    },
+    {
+     "tag": "09:02",
+     "title": "Coste y hora",
+     "text": "Con en-US el coste sale $0.42; con es-ES, 0,42 $."
+    }
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Lo que queda garantizado",
+   "title": "Tests que vigilan el cambio",
+   "items": [
+    {
+     "title": "Mismas claves",
+     "text": "en.toml tiene las claves y los {marcadores} de es.toml."
+    },
+    {
+     "title": "Contraste AA",
+     "text": "Cada paleta pasa 4,5:1 en claro y oscuro, o va marcada."
+    },
+    {
+     "title": "Valor raro, valor seguro",
+     "text": "Paleta desconocida carga ink; idioma desconocido, es."
+    },
+    {
+     "title": "Clave que falta",
+     "text": "Se muestra el español y se avisa en el log."
+    }
+   ]
+  },
+  {
+   "layout": "section",
+   "eyebrow": "Parte dos",
+   "title": "Por dentro: cómo se construye",
+   "lede": "Ajustes tolerantes, tablas de color escritas con su fuente, y un refresco de ventanas."
+  },
+  {
+   "layout": "flow",
+   "eyebrow": "Las piezas",
+   "title": "Del ajuste a la pantalla",
+   "items": [
+    {
+     "title": "Ajustes",
+     "text": "Leen y guardan idioma, formato y paleta."
+    },
+    {
+     "title": "Estado activo",
+     "text": "El idioma y la paleta vigentes, en un solo sitio.",
+     "tone": "good"
+    },
+    {
+     "title": "Refresco",
+     "text": "Todas las ventanas se vuelven a dibujar de una vez."
+    },
+    {
+     "title": "Vistas",
+     "text": "Piden t() y palette() al dibujar; no cambian."
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones",
+   "title": "Por qué se construye así",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Estado global + refresco de ventanas",
+     "Las vistas ya piden t() y palette() al dibujar",
+     "Pasar un catálogo a cada vista"
+    ],
+    [
+     "Colores de aval y su fuente",
+     "No se inventa ninguna paleta",
+     "Elegir tonos a ojo"
+    ],
+    [
+     "Bajo AA: gris de Tinta, comentado",
+     "Es la regla de aval",
+     "Quitar la paleta"
+    ],
+    [
+     "Formato: app, es-ES, en-US",
+     "El tablero dibuja app; el issue, los locales",
+     "Borrar una opción"
+    ],
+    [
+     "en.toml en un PR de datos",
+     "La paridad no pasa con medio catálogo",
+     "Dos mitades sin test"
+    ]
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "El camino",
+   "title": "Siete PRs encadenados",
+   "items": [
+    {
+     "title": "1 y 2: paletas",
+     "text": "Valores y tablas."
+    },
+    {
+     "title": "3: paletas en vivo",
+     "text": "Cierra #21.",
+     "tone": "good"
+    },
+    {
+     "title": "4 y 5: idioma",
+     "text": "Formatos y catálogo."
+    },
+    {
+     "title": "6 y 7: en vivo",
+     "text": "Cambio al momento y test."
+    }
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Empezar por los ajustes tolerantes",
+   "lede": "Todo lo demás lee de ellos. Sin verificar: el escaneo de textos fijos puede dejar trabajo fuera de este plan."
+  }
+ ]
+}
