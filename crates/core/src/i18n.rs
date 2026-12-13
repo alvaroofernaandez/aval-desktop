@@ -1,6 +1,10 @@
 //! The string catalog (docs/build.md, Strings and i18n). Spanish is the only
 //! catalog for now; keys are flat and dotted.
 
+mod format;
+
+pub use format::{Locale, format_cost, format_date, format_number, format_relative, locale_for};
+
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
