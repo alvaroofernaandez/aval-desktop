@@ -229,6 +229,38 @@ mod cases {
         assert_eq!(got, [b"a".to_vec()], "focus is back on the shell");
     }
 
+    /// The pointer over a `path:line` marks the link; one to a missing file
+    /// is marked as missing, and a plain click on it still selects.
+    pub fn a_link_under_the_pointer_is_marked_found_or_missing() {
+        use aval_desktop::features::terminal::links::Ctx;
+        use aval_desktop_core::terminal::links::Found;
+        let (mut cx, window, view, _input) = open();
+        let ctx = Ctx {
+            cwd: "/".into(),
+            root: "/".into(),
+            home: None,
+        };
+        view.update(&mut cx, |v, _| v.set_links(ctx));
+        feed(&view, &cx, b"at /etc/hosts:1 and /no/such/file.rs:2");
+        repaint(&mut cx, window);
+        let at = |col| view.read_with(&cx, |v, _| v.cell_point(0, col)).unwrap();
+        let (p5, p17, p25, p28) = (at(5), at(17), at(25), at(28));
+        let none = gpui::Modifiers::default();
+        cx.simulate_mouse_move(window.into(), p5, None, none);
+        let found = view.read_with(&cx, |v, _| v.hovered_link().map(|h| h.found.clone()));
+        assert!(matches!(found, Some(Found::At(_))), "{found:?}");
+        cx.simulate_mouse_move(window.into(), p25, None, none);
+        let found = view.read_with(&cx, |v, _| v.hovered_link().map(|h| h.found.clone()));
+        assert_eq!(found, Some(Found::Missing));
+        cx.simulate_mouse_move(window.into(), p17, None, none);
+        assert!(view.read_with(&cx, |v, _| v.hovered_link().is_none()));
+        // A click without Cmd selects: it never opens.
+        cx.simulate_mouse_down(window.into(), p25, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(window.into(), p28, gpui::MouseButton::Left, none);
+        assert!(view.read_with(&cx, |v, _| v.selected_text()).is_some());
+    }
+
     /// A zoom changes the cells, and the next paint tells core the new grid.
     pub fn a_zoom_sends_the_new_grid() {
         let (mut cx, window, view, _input) = open();
@@ -247,7 +279,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 8] = [
+        let cases: [(&str, fn()); 9] = [
             ("keys_reach_the_wire", cases::keys_reach_the_wire),
             (
                 "arrows_follow_the_cursor_mode",
@@ -274,6 +306,10 @@ fn main() {
                 cases::the_find_bar_takes_keys_and_escape_gives_them_back,
             ),
             (
+                "a_link_under_the_pointer_is_marked_found_or_missing",
+                cases::a_link_under_the_pointer_is_marked_found_or_missing,
+            ),
+            (
                 "a_zoom_sends_the_new_grid",
                 cases::a_zoom_sends_the_new_grid,
             ),
@@ -287,7 +323,7 @@ fn main() {
                 println!("test {name} ... FAILED");
             }
         }
-        println!("\nterminal_view: {} passed; {failed} failed", 8 - failed);
+        println!("\nterminal_view: {} passed; {failed} failed", 9 - failed);
         if failed > 0 {
             std::process::exit(1);
         }

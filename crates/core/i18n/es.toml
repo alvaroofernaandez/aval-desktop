@@ -552,3 +552,8 @@
 "onboarding.intro.headline" = "Los agentes trabajan. Tú das el visto bueno."
 "onboarding.intro.skip" = "Saltar intro"
 "onboarding.intro.take_control" = "Tomar el control"
+
+# File:line links (#16)
+"links.open_hint" = "Abrir en el editor {mod} clic"
+"links.missing" = "no existe"
+"links.open_failed" = "No se pudo abrir el editor"

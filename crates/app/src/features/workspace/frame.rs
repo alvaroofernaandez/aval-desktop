@@ -21,6 +21,7 @@ mod actions;
 mod closing;
 mod empty;
 mod inbox;
+mod links;
 pub mod onboarding;
 mod review;
 mod shell;
@@ -1354,6 +1355,7 @@ impl FrameView {
         for id in &plan.open {
             match TerminalView::spawn(&socket, id, self.theme, font_size, cx) {
                 Ok(view) => {
+                    self.wire_links(id, &view, cx);
                     self.terminals.insert(id.clone(), view);
                     self.focus_pending = true;
                 }
