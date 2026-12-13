@@ -5,6 +5,7 @@ pub mod colors;
 pub mod dots;
 pub mod led;
 pub mod motion;
+pub mod palettes;
 
 use aval_desktop_core::settings::Theme;
 use gpui::WindowAppearance;

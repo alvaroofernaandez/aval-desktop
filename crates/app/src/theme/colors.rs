@@ -6,7 +6,7 @@ use gpui::Rgba;
 pub type Entry = (&'static str, Rgba);
 
 /// `0xRRGGBB` as an opaque colour; `const` so the table needs no startup work.
-const fn hex(v: u32) -> Rgba {
+pub(super) const fn hex(v: u32) -> Rgba {
     alpha(v, 1.0)
 }
 
