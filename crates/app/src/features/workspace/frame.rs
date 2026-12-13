@@ -20,6 +20,7 @@ use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 mod actions;
 mod closing;
 mod empty;
+mod folder;
 mod inbox;
 pub mod onboarding;
 mod review;
@@ -685,6 +686,23 @@ impl FrameView {
                 // The close is remembered when core answers `Done`.
                 self.close_pane(&pane, true, window, cx);
                 Done::Stopped
+            }
+            (
+                Some(Pending::TabFolder {
+                    tab,
+                    workspace,
+                    panes,
+                }),
+                id,
+            ) if matches!(id, "close" | "new" | "retry") => {
+                self.folder_card_done(id, tab, workspace, panes, window, cx);
+                self.host.close(window, cx);
+                cx.notify();
+                return if id == "close" {
+                    Done::Stopped
+                } else {
+                    Done::Reopened
+                };
             }
             (Some(Pending::CloseTab { panes }), "stop") => {
                 for pane in panes {
@@ -1594,6 +1612,7 @@ impl Render for FrameView {
             }
         }
         self.mount_welcome(window, cx);
+        self.check_folder_card(window, cx);
         let agents = self.agents_open.then(|| self.agents_panel(window, cx));
         let (model, theme) = (&self.model, self.theme);
         let titlebar = match &self.titlebar {
@@ -1738,6 +1757,7 @@ impl Render for FrameView {
             .children(self.palette.clone())
             .children(self.help_view())
             .children(toast)
+            .children(self.folder_notice().map(|text| folder::notice(text, c)))
             .children(toasts)
             .children(self.welcome.mount.as_ref().map(|m| m.view.clone()))
     }
