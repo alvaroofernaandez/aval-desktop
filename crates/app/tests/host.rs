@@ -14,6 +14,7 @@ mod cases {
 
     use aval_desktop::features::app_life::calls::Running;
     use aval_desktop::features::app_life::guard::{Done, Found, Guard, blocking};
+    use aval_desktop::features::review::session::State as ReviewState;
     use aval_desktop::features::settings::sections::UpdateAction;
     use aval_desktop::features::workspace::commands::{self, Cmd, Reply};
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
@@ -25,6 +26,7 @@ mod cases {
     use aval_desktop_core::settings::Theme;
     use aval_desktop_core::update::Event as UpdateEvent;
     use aval_desktop_core::workspace::{Dir, Listed, Node, Space, State, Tab, Terminal, Tree};
+    use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     struct NoAssets;
@@ -1184,6 +1186,122 @@ mod cases {
         );
     }
 
+    /// The calls the review view makes on its own connection, then the watch's.
+    const REVIEW_OPEN: &str = r#"
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@d", "method": "review.diff", "params": {"cwd": "/"}}}
+{"send": {"id": "@d", "result": {"root": "/", "branch": "main", "files": [{"path": "a.rs", "status": "M", "add": 1, "del": 0}]}}}
+{"recv": {"id": "@ls", "method": "review.ls", "params": {"cwd": "/"}}}
+{"send": {"id": "@ls", "result": []}}
+{"recv": {"id": "@r", "method": "review.diff", "params": {"cwd": "/", "path": "a.rs"}}}
+{"send": {"id": "@r", "result": {"root": "/", "branch": "main", "files": [{"path": "a.rs", "status": "M", "add": 1, "del": 0, "rows": [{"kind": "@", "text": "@@ -1 +1,2 @@"}, {"kind": "+", "new": 2, "text": "x"}]}]}}}
+{"recv": {"id": "@ag", "method": "agents"}}
+{"send": {"id": "@ag", "result": []}}
+"#;
+
+    /// One more look at the diff: a second file shows up.
+    const REVIEW_POLL: &str = r#"
+{"recv": {"id": "@d2", "method": "review.diff", "params": {"cwd": "/"}}}
+{"send": {"id": "@d2", "result": {"root": "/", "branch": "main", "files": [{"path": "a.rs", "status": "M", "add": 1, "del": 0}, {"path": "b.rs", "status": "A", "add": 3, "del": 0}]}}}
+{"recv": {"id": "@r2", "method": "review.diff", "params": {"cwd": "/", "path": "a.rs"}}}
+{"send": {"id": "@r2", "result": {"root": "/", "branch": "main", "files": [{"path": "a.rs", "status": "M", "add": 1, "del": 0, "rows": []}]}}}
+"#;
+
+    const WATCH_OK: &str = r#"
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe"}}
+{"send": {"id": "@sub", "result": {}}}
+{"recv": {"id": "@watch", "method": "review.watch", "params": {"cwd": "/"}}}
+{"send": {"id": "@watch", "result": {}}}
+{"recv": {"id": "@unwatch", "method": "review.unwatch", "params": {"cwd": "/"}}}
+"#;
+
+    const WATCH_REFUSED: &str = r#"
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe"}}
+{"send": {"id": "@sub", "result": {}}}
+{"recv": {"id": "@watch", "method": "review.watch"}}
+{"send": {"id": "@watch", "error": {"code": "bad_request", "message": "unknown method"}}}
+"#;
+
+    /// A window whose review talks to a fake core playing `scripts`, one per connection.
+    fn reviewing(
+        dir: &std::path::Path,
+        scripts: &[&str],
+    ) -> (
+        FakeCore,
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        let scripts = scripts
+            .iter()
+            .map(|s| Script::parse("review", s).unwrap())
+            .collect();
+        let core = FakeCore::serve(dir, scripts).unwrap();
+        let (mut cx, window, frame) = open();
+        frame.update(&mut cx, |view, _| {
+            view.set_review_socket(core.socket().to_path_buf())
+        });
+        let ws = Workspace {
+            tree: tree(),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        (core, cx, window, frame)
+    }
+
+    fn review_state(
+        cx: &VisualTestAppContext,
+        frame: &Entity<FrameView>,
+    ) -> Option<(ReviewState, usize)> {
+        frame.read_with(cx, |v, cx| v.review_state(cx))
+    }
+
+    /// The review opens over the panes on the focused pane's folder; a watching
+    /// core means no polling however long it stays; Esc closes it, tells core
+    /// to stop watching (the script's last line) and the frame has the focus.
+    pub fn a_watched_review_opens_without_polling_and_esc_closes_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (core, mut cx, window, frame) = reviewing(dir.path(), &[REVIEW_OPEN, WATCH_OK]);
+        assert_eq!(review_state(&cx, &frame), None);
+        act(&mut cx, window, "review.open");
+        assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 1)));
+        // A poll would ask `review.diff` again: the fake core has no answer for it.
+        cx.advance_clock(Duration::from_secs(10));
+        assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 1)));
+        cx.simulate_keystrokes(window.into(), "escape");
+        cx.run_until_parked();
+        assert_eq!(review_state(&cx, &frame), None, "Esc closes it");
+        let on_frame = window
+            .update(&mut cx, |view, window, cx| {
+                view.opener_focus(cx).is_focused(window)
+            })
+            .unwrap();
+        assert!(on_frame, "the focus is back on the window");
+        assert_eq!(core.finish(), Ok(()));
+    }
+
+    /// An older core refuses `review.watch`: the view looks again every 2 s;
+    /// the same key closes it.
+    pub fn a_review_over_an_older_core_polls_and_the_same_key_closes_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let both = format!("{REVIEW_OPEN}{REVIEW_POLL}");
+        let (core, mut cx, window, frame) = reviewing(dir.path(), &[&both, WATCH_REFUSED]);
+        act(&mut cx, window, "review.open");
+        assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 1)));
+        cx.advance_clock(Duration::from_secs(3));
+        assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 2)));
+        act(&mut cx, window, "review.open");
+        assert_eq!(review_state(&cx, &frame), None);
+        assert_eq!(core.finish(), Ok(()));
+    }
+
     /// A probe that starts and never answers: a core that hangs.
     fn silent() -> Guard {
         Guard {
@@ -1284,7 +1402,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 31] = [
+        let cases: [(&str, fn()); 33] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -1408,6 +1526,14 @@ fn main() {
             (
                 "a_new_space_gets_its_first_tab",
                 cases::a_new_space_gets_its_first_tab,
+            ),
+            (
+                "a_watched_review_opens_without_polling_and_esc_closes_it",
+                cases::a_watched_review_opens_without_polling_and_esc_closes_it,
+            ),
+            (
+                "a_review_over_an_older_core_polls_and_the_same_key_closes_it",
+                cases::a_review_over_an_older_core_polls_and_the_same_key_closes_it,
             ),
         ];
         let mut failed = 0;

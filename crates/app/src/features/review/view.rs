@@ -9,9 +9,9 @@ use aval_desktop_core::review::{
 };
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    AnyElement, App, Context, Div, FocusHandle, Focusable, FontWeight, HighlightStyle, IntoElement,
-    KeyDownEvent, Render, Role, ScrollEvent, SharedString, Stateful, StyledText, Window, div,
-    prelude::*, px,
+    AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight,
+    HighlightStyle, IntoElement, KeyDownEvent, Render, Role, ScrollEvent, SharedString, Stateful,
+    StyledText, Window, div, prelude::*, px,
 };
 
 use super::layout::{self, height, scroll_into_view, window};
@@ -30,6 +30,15 @@ const MARK: f32 = 16.;
 const INDENT: f32 = 96.;
 /// The diff body of the board's 772 px panel: less header, footer and padding.
 const BODY: f32 = 682.;
+
+/// What the view asks of its owner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReviewEvent {
+    /// Esc with no comment box open.
+    Close,
+}
+
+impl<C: ReviewCore + 'static> EventEmitter<ReviewEvent> for ReviewView<C> {}
 
 pub struct ReviewView<C: ReviewCore + 'static> {
     session: Session<C>,
@@ -114,6 +123,10 @@ impl<C: ReviewCore + 'static> ReviewView<C> {
                 "enter" => self.session.send(),
                 "]" => self.session.next_block(),
                 "[" => self.session.prev_block(),
+                "escape" => {
+                    cx.emit(ReviewEvent::Close);
+                    return;
+                }
                 _ => return,
             }
         }

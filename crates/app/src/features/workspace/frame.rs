@@ -18,6 +18,7 @@ use gpui::{
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 mod actions;
+mod review;
 
 use super::link::Workspace;
 use super::panes;
@@ -409,6 +410,10 @@ pub struct FrameView {
     sounds: Option<bool>,
     activation: Option<Subscription>,
     active: bool,
+    /// Core's socket for the review view, and the review open now (#6).
+    review_socket: Option<PathBuf>,
+    review: Option<review::Mount>,
+    review_gen: u64,
 }
 
 impl FrameView {
@@ -444,7 +449,15 @@ impl FrameView {
             sounds: None,
             activation: None,
             active: false,
+            review_socket: None,
+            review: None,
+            review_gen: 0,
         }
+    }
+
+    /// Where the review view reaches core; `with_core` sets it too.
+    pub fn set_review_socket(&mut self, socket: PathBuf) {
+        self.review_socket = Some(socket);
     }
 
     /// Guards quit and close with `guard`.
@@ -1123,6 +1136,7 @@ impl FrameView {
             "leader.open" => self.keys.leader.open(),
             "app.palette" => self.open_palette(window, cx),
             "decisions.next" => self.next_decision(cx),
+            "review.open" => self.toggle_review(window, cx),
             "app.settings" => self.open_settings(window, cx),
             "app.quit" => {
                 if self.guard_quit(window, cx) {
@@ -1217,6 +1231,7 @@ impl FrameView {
     /// Makes the boxes host terminals opened over the socket at `socket`.
     pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
         self.guard = Guard::over(socket.clone());
+        self.review_socket = Some(socket.clone());
         self.reporter = Some(FocusReporter::new(socket.clone()));
         self.core = Some((socket, font_size));
         self
@@ -1467,8 +1482,10 @@ impl Render for FrameView {
                 .iter()
                 .flat_map(|c| &c.panes)
                 .find(|p| p.focused);
-            if let Some(view) = focused.and_then(|p| self.terminals.get(&p.terminal)) {
-                window.focus(&view.read(cx).focus_handle(), cx);
+            match focused.and_then(|p| self.terminals.get(&p.terminal)) {
+                Some(view) => window.focus(&view.read(cx).focus_handle(), cx),
+                // No terminal to give it to (a window with no core): the window keeps it.
+                None => window.focus(&focus, cx),
             }
         }
         let agents = self.agents_open.then(|| self.agents_panel(window, cx));
@@ -1512,6 +1529,7 @@ impl Render for FrameView {
         };
         let docked = self.docked_card();
         let reduce = cx.reduce_motion();
+        let review = self.review.as_ref().map(|m| m.view.clone());
         let columns: Vec<_> = match &model.layout {
             Some(layout) => vec![
                 split(
@@ -1575,7 +1593,10 @@ impl Render for FrameView {
                             .h_full()
                             .flex()
                             .gap(px(6.))
-                            .children(columns)
+                            .children(match review {
+                                Some(view) => vec![div().flex_1().h_full().child(view)],
+                                None => columns,
+                            })
                             .children(model.banner.as_ref().map(|b| {
                                 div()
                                     .absolute()
