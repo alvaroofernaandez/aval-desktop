@@ -188,10 +188,37 @@ pub struct Layout {
     pub column: (f32, f32),
 }
 
-/// The scene for a `w` x `h` window.
-pub fn layout(w: f32, _h: f32) -> Layout {
+/// Where the settled mark starts on the grid and where the column starts, in cells.
+const MARK_LEFT: f32 = 6.0;
+const COLUMN_LEFT: f32 = 24.0;
+const COLUMN_MAX: f32 = 720.0;
+const MARGIN: f32 = 40.0;
+/// How far a small window may crop the grid on a side, so the mark stays on screen.
+const CROP: (f32, f32) = (80.0, 240.0);
+
+/// The scene for a `w` x `h` window: the grid centred (cropped evenly, within `CROP`), and the
+/// column to the right of the settled mark.
+pub fn layout(w: f32, h: f32) -> Layout {
+    let (gw, gh) = (f32::from(GRID.0) * CELL, f32::from(GRID.1) * CELL);
+    let origin = (((w - gw) / 2.0).max(-CROP.0), ((h - gh) / 2.0).max(-CROP.1));
+    let left = origin.0 + COLUMN_LEFT * CELL;
     Layout {
-        origin: (0.0, 0.0),
-        column: (0.0, w),
+        origin,
+        column: (left, COLUMN_MAX.min(w - left - MARGIN)),
+    }
+}
+
+/// The left edge of the mark, in cells: the typed name starts under it.
+pub fn mark_left(cells: &[Dot; 24]) -> f32 {
+    cells.iter().map(|d| d.x).fold(f32::MAX, f32::min)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_settled_mark_starts_where_the_layout_says() {
+        assert_eq!(mark_left(&final_frame()), MARK_LEFT);
     }
 }

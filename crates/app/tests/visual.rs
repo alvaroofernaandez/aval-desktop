@@ -2173,7 +2173,9 @@ fn onboarding_shot(
     setup: aval_desktop_core::onboarding::Setup,
 ) -> image::RgbaImage {
     use aval_desktop::features::onboarding::view::OnboardingView;
-    let img = capture::shoot_still(width, height, || OnboardingView::new(setup.clone()));
+    let img = capture::shoot_still(width, height, || {
+        OnboardingView::new(setup.clone()).with_viewport(width as f32, height as f32)
+    });
     if let Some(dir) = std::env::var_os("ONBOARDING_SHOTS") {
         let name = format!("{:?}-{width}x{height}.png", setup.flow.step);
         img.save(std::path::Path::new(&dir).join(name)).unwrap();

@@ -15,7 +15,6 @@ use gpui::{
 use super::intro;
 use crate::assets::Icon;
 use crate::theme::colors::Colors;
-use crate::theme::dots::dots;
 use crate::theme::motion::Clock;
 use crate::theme::palette;
 
@@ -46,6 +45,8 @@ pub struct OnboardingView {
     intro_from: Option<u64>,
     /// The intro reached its last frame and stops asking for frames.
     intro_rest: bool,
+    /// Stands in for the window's size: a capture drawn in tiles sees only a tile's.
+    viewport: Option<(f32, f32)>,
 }
 
 impl EventEmitter<OnboardingEvent> for OnboardingView {}
@@ -56,7 +57,14 @@ impl OnboardingView {
             setup,
             intro_from: None,
             intro_rest: false,
+            viewport: None,
         }
+    }
+
+    /// Lays the intro out for a `w` x `h` window whatever the real one measures.
+    pub fn with_viewport(mut self, w: f32, h: f32) -> Self {
+        self.viewport = Some((w, h));
+        self
     }
 
     pub fn skip(&mut self, cx: &mut Context<Self>) {
@@ -242,7 +250,7 @@ impl Render for OnboardingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.setup.theme, window.appearance()).colors;
         if self.setup.intro {
-            return self.intro(c, cx).into_any_element();
+            return self.intro(c, window, cx).into_any_element();
         }
         let step = self.setup.flow.step;
         let body = match step {
@@ -324,8 +332,18 @@ impl Render for OnboardingView {
 impl OnboardingView {
     /// The first scene: the dot field sweeping behind the promise. It plays
     /// only when motion allows it; the window decides that when it mounts.
-    fn intro(&mut self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+    fn intro(
+        &mut self,
+        c: &'static Colors,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (cells, letters) = self.intro_frame(cx);
+        let size = window.viewport_size();
+        let (w, h) = self
+            .viewport
+            .unwrap_or((f32::from(size.width), f32::from(size.height)));
+        let place = intro::layout(w, h);
         let mark = cells.iter().map(|d| {
             let mut fill = c.fg;
             fill.a = if d.lit { 1.0 } else { 0.0 };
@@ -337,34 +355,32 @@ impl OnboardingView {
                 .rounded_full()
                 .bg(fill)
         });
+        // The tagline waits for the whole name.
+        let tagline = letters == intro::WORD.len();
         div()
             .id("onboarding-intro")
             .role(Role::Dialog)
             .aria_label(SharedString::from(t("onboarding.title")))
             .absolute()
             .inset_0()
+            .overflow_hidden()
             .bg(c.win)
             .text_color(c.fg)
             .font_family("Inter")
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(24.))
-            .child(dots(c))
             .child(
                 div()
                     .absolute()
-                    .top(px(0.))
-                    .left(px(0.))
+                    .left(px(place.origin.0))
+                    .top(px(place.origin.1))
                     .w(px(f32::from(intro::GRID.0) * intro::CELL))
                     .h(px(f32::from(intro::GRID.1) * intro::CELL))
                     .children(mark)
                     .child(
                         div()
                             .absolute()
-                            .left(px(6. * intro::CELL))
+                            .left(px(intro::mark_left(&cells) * intro::CELL))
                             .top(px(26. * intro::CELL))
+                            .whitespace_nowrap()
                             .font_family(MONO)
                             .text_size(px(20.))
                             .child(intro::WORD[..letters].to_string()),
@@ -372,44 +388,64 @@ impl OnboardingView {
             )
             .child(
                 div()
-                    .font_family(MONO)
-                    .text_size(px(11.))
-                    .text_color(c.muted)
-                    .child(t("onboarding.intro.badge")),
-            )
-            .child(
-                div()
-                    .text_size(px(28.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(t("onboarding.intro.headline")),
-            )
-            .child(
-                div()
+                    .absolute()
+                    .top_0()
+                    .h_full()
+                    .left(px(place.column.0))
+                    .w(px(place.column.1))
                     .flex()
-                    .gap(px(8.))
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(24.))
                     .child(
-                        button(
-                            "ob-replay-intro",
-                            t("onboarding.intro.replay"),
-                            false,
-                            true,
-                            c,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.replay(cx))),
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(12.))
+                            .opacity(if tagline { 1. } else { 0. })
+                            .child(
+                                div()
+                                    .font_family(MONO)
+                                    .text_size(px(11.))
+                                    .text_color(c.muted)
+                                    .child(t("onboarding.intro.badge")),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(28.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(t("onboarding.intro.headline")),
+                            ),
                     )
                     .child(
-                        button("ob-skip-intro", t("onboarding.intro.skip"), false, true, c)
-                            .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
-                    )
-                    .child(
-                        button(
-                            "ob-take-control",
-                            t("onboarding.intro.take_control"),
-                            true,
-                            true,
-                            c,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(
+                                button(
+                                    "ob-replay-intro",
+                                    t("onboarding.intro.replay"),
+                                    false,
+                                    true,
+                                    c,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.replay(cx))),
+                            )
+                            .child(
+                                button("ob-skip-intro", t("onboarding.intro.skip"), false, true, c)
+                                    .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
+                            )
+                            .child(
+                                button(
+                                    "ob-take-control",
+                                    t("onboarding.intro.take_control"),
+                                    true,
+                                    true,
+                                    c,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
+                            ),
                     ),
             )
     }
