@@ -12,6 +12,7 @@ fn project(name: &str, days: u8) -> Project {
         name: name.into(),
         path: format!("/code/{name}"),
         days,
+        dots: [false; 7],
     }
 }
 

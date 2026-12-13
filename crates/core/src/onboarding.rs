@@ -54,6 +54,8 @@ pub struct Project {
     pub name: String,
     pub path: String,
     pub days: u8,
+    /// The last 7 days, the last being today: where a commit landed.
+    pub dots: [bool; 7],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
