@@ -1,0 +1,16 @@
+{
+  "billing": "api",
+  "by": "day",
+  "window": "7d",
+  "rows": [
+    {"key": "2026-12-07", "messages": 12, "input": 100, "output": 2000, "cache_write": 0, "cache_read": 0, "total": 2100, "cost_usd": 0.42},
+    {"key": "2026-12-08", "messages": 3, "input": 10, "output": 200, "cache_write": 0, "cache_read": 0, "total": 210}
+  ],
+  "total": {"messages": 15, "input": 110, "output": 2200, "cache_write": 0, "cache_read": 0, "total": 2310, "cost_usd": 0.42},
+  "block_5h": {"messages": 3, "input": 10, "output": 200, "cache_write": 0, "cache_read": 0, "total": 210, "active": false, "start": "2026-12-08T09:00:00Z", "end": "2026-12-08T14:00:00Z", "remaining_seconds": 0, "share_percent": 40.5},
+  "week_7d": {"messages": 15, "total": 2310, "share_percent": null},
+  "checks": [],
+  "over": false,
+  "files": 4,
+  "corrupt_lines": 0
+}

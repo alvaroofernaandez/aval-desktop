@@ -11,5 +11,6 @@ pub mod path;
 pub mod spawn;
 pub mod stream;
 pub mod types;
+pub mod usage_cli;
 
 pub const NAME: &str = env!("CARGO_PKG_NAME");

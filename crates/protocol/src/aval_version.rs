@@ -41,8 +41,20 @@ pub fn parse(text: &str) -> AvalVersion {
 /// Runs `aval version` with `env` (the login environment) and reads what it
 /// prints. An error: it did not start, did not end in time, or exited non-zero.
 pub fn read(aval: &Path, env: &HashMap<String, String>) -> io::Result<AvalVersion> {
+    capture(aval, env, &["version"], TIMEOUT).map(|text| parse(&text))
+}
+
+/// Runs `aval args` with `env` and returns its stdout; an error when it did
+/// not start, did not end within `timeout`, or exited non-zero.
+pub(crate) fn capture(
+    aval: &Path,
+    env: &HashMap<String, String>,
+    args: &[&str],
+    timeout: Duration,
+) -> io::Result<String> {
+    let label = args.first().copied().unwrap_or_default();
     let mut child = Command::new(aval)
-        .arg("version")
+        .args(args)
         .env_clear()
         .envs(env)
         .stdin(Stdio::null())
@@ -54,7 +66,7 @@ pub fn read(aval: &Path, env: &HashMap<String, String>) -> io::Result<AvalVersio
         let mut text = String::new();
         stdout.read_to_string(&mut text).map(|_| text)
     });
-    let deadline = Instant::now() + TIMEOUT;
+    let deadline = Instant::now() + timeout;
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
@@ -64,7 +76,7 @@ pub fn read(aval: &Path, env: &HashMap<String, String>) -> io::Result<AvalVersio
             let _ = child.wait();
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "aval version timed out",
+                format!("aval {label} timed out"),
             ));
         }
         std::thread::sleep(Duration::from_millis(10));
@@ -74,8 +86,8 @@ pub fn read(aval: &Path, env: &HashMap<String, String>) -> io::Result<AvalVersio
         .map_err(|_| io::Error::other("reader panicked"))??;
     if !status.success() {
         return Err(io::Error::other(format!(
-            "aval version exited with {status}"
+            "aval {label} exited with {status}"
         )));
     }
-    Ok(parse(&text))
+    Ok(text)
 }

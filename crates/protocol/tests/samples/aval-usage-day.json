@@ -1,0 +1,116 @@
+{
+  "billing": "subscription",
+  "by": "day",
+  "window": "7d",
+  "rows": [
+    {
+      "key": "2026-12-06",
+      "messages": 1854,
+      "input": 3815,
+      "output": 1538226,
+      "cache_write": 4845761,
+      "cache_read": 200715410,
+      "total": 207103212
+    },
+    {
+      "key": "2026-12-07",
+      "messages": 10825,
+      "input": 22323,
+      "output": 7868694,
+      "cache_write": 24245576,
+      "cache_read": 1185991032,
+      "total": 1218127625,
+      "unpriced": 2,
+      "unpriced_models": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "key": "2026-12-08",
+      "messages": 9049,
+      "input": 18498,
+      "output": 8655843,
+      "cache_write": 26453067,
+      "cache_read": 1003551652,
+      "total": 1038679060
+    },
+    {
+      "key": "2026-12-09",
+      "messages": 3415,
+      "input": 7079,
+      "output": 2685269,
+      "cache_write": 10616650,
+      "cache_read": 384903383,
+      "total": 398212381
+    },
+    {
+      "key": "2026-12-10",
+      "messages": 8194,
+      "input": 16859,
+      "output": 5229518,
+      "cache_write": 17302736,
+      "cache_read": 933234548,
+      "total": 955783661
+    },
+    {
+      "key": "2026-12-11",
+      "messages": 37,
+      "input": 76,
+      "output": 11261,
+      "cache_write": 31277,
+      "cache_read": 2857834,
+      "total": 2900448
+    },
+    {
+      "key": "2026-12-13",
+      "messages": 3761,
+      "input": 7669,
+      "output": 2875380,
+      "cache_write": 11206021,
+      "cache_read": 402767391,
+      "total": 416856461
+    }
+  ],
+  "total": {
+    "messages": 37135,
+    "input": 76319,
+    "output": 28864191,
+    "cache_write": 94701088,
+    "cache_read": 4114021250,
+    "total": 4237662848,
+    "unpriced": 2,
+    "unpriced_models": [
+      "claude-haiku-5-5"
+    ]
+  },
+  "block_5h": {
+    "messages": 279,
+    "input": 579,
+    "output": 207172,
+    "cache_write": 685549,
+    "cache_read": 24049246,
+    "total": 24942546,
+    "active": true,
+    "start": "2026-12-13T13:00:00Z",
+    "end": "2026-12-13T18:00:00Z",
+    "remaining_seconds": 16790,
+    "share_percent": null
+  },
+  "week_7d": {
+    "messages": 37135,
+    "input": 76319,
+    "output": 28864191,
+    "cache_write": 94701088,
+    "cache_read": 4114021250,
+    "total": 4237662848,
+    "unpriced": 2,
+    "unpriced_models": [
+      "claude-haiku-5-5"
+    ],
+    "share_percent": 11
+  },
+  "checks": [],
+  "over": false,
+  "files": 2663,
+  "corrupt_lines": 0
+}
