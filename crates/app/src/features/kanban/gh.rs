@@ -4,6 +4,7 @@
 use std::io::ErrorKind;
 use std::process::Command;
 
+use aval_desktop_core::i18n::t;
 use aval_desktop_core::kanban::{Issue, MovePlan, Pr, parse_issues, parse_prs};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,9 +38,10 @@ impl Gh for Cli {
         }
         let stderr = String::from_utf8_lossy(&out.stderr);
         let line = stderr.lines().find(|l| !l.trim().is_empty());
-        Err(GhError::Failed(
-            line.unwrap_or("gh failed").trim().to_string(),
-        ))
+        Err(GhError::Failed(line.map_or_else(
+            || t("kanban.gh.silent"),
+            |l| l.trim().to_string(),
+        )))
     }
 }
 

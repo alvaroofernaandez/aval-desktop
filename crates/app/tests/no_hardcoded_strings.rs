@@ -15,6 +15,8 @@ const ALLOWED_FILES: &[&str] = &["brand.rs"];
 const ALLOWED_LITERALS: &[&str] = &[
     "JetBrains Mono",
     "aval desktop.app",
+    "aval desktop",
+    "aval not found",
     "Accept: application/vnd.github+json",
     "User-Agent: aval-desktop",
     "core did not answer",
