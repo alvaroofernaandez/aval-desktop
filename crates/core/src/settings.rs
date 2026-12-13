@@ -19,6 +19,7 @@ pub struct Settings {
     pub notifications: Notifications,
     pub water: Water,
     pub onboarding: Onboarding,
+    pub keys: Keys,
     pub core: Core,
 }
 
@@ -71,6 +72,22 @@ pub struct Water {
 #[serde(default)]
 pub struct Onboarding {
     pub seen: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Keys {
+    pub style: KeyStyle,
+}
+
+/// The key preset the welcome asks for. Both presets bind the same keys until
+/// the Vim preset is settled (#8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeyStyle {
+    #[default]
+    Standard,
+    Vim,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

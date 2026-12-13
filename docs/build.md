@@ -104,6 +104,7 @@ with `name = value`. Boards are in `design/canvas/`.
 | `water.interval_min` | `30`, `45`, `60`, `90` | `45` | Settings, Water | water. unverified: the default; the Water board draws 45. |
 | `water.wait_for_agent` | bool | `true` | Settings, Water | water. unverified: the default; the Water board draws it on. |
 | `onboarding.seen` | bool | `false` | Onboarding | onboarding |
+| `keys.style` | `standard`, `vim` | `standard` | Onboarding | onboarding. unverified: both presets bind the same keys until #8 settles the Vim preset. |
 | `core.aval_path` | string | `""` | none | protocol. Empty means find `aval` on the `PATH` of the resolved login-shell environment ([ADR 0002](adr/0002-core-over-its-unix-socket.md)). |
 
 Notes:

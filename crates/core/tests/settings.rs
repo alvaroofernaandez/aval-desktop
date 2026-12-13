@@ -95,3 +95,22 @@ fn reduce_motion_resolves_system_always_never() {
     assert!(!reduce_motion(ReduceMotion::Never, true));
     assert!(!reduce_motion(ReduceMotion::Never, false));
 }
+
+#[test]
+fn keys_style_defaults_to_standard_and_reads_vim() {
+    assert_eq!(Settings::default().keys.style, KeyStyle::Standard);
+    let loaded = Loaded::from_text(Some("[keys]\nstyle = \"vim\""));
+    assert_eq!(loaded.settings.keys.style, KeyStyle::Vim);
+    let bad = Loaded::from_text(Some("[keys]\nstyle = \"emacs\""));
+    assert!(bad.invalid.is_some());
+}
+
+#[test]
+fn keys_style_is_written_under_its_own_table() {
+    let loaded = Loaded::from_text(None);
+    let mut s = Settings::default();
+    s.keys.style = KeyStyle::Vim;
+    let text = loaded.render(&s).unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    assert_eq!(table["keys"]["style"].as_str(), Some("vim"));
+}
