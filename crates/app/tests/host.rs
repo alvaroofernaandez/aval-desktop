@@ -1991,7 +1991,20 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 76] = [
+        let cases: [(&str, fn()); 80] = [
+            (
+                "a_commit_goes_through_preview_and_result_and_leaves_unstaged_files_out",
+                cases::git::a_commit_goes_through_preview_and_result_and_leaves_unstaged_files_out,
+            ),
+            (
+                "esc_on_the_preview_cancels_the_commit",
+                cases::git::esc_on_the_preview_cancels_the_commit,
+            ),
+            ("no_message_no_preview", cases::git::no_message_no_preview),
+            (
+                "a_failing_hook_shows_its_output_and_keeps_the_staged_file",
+                cases::git::a_failing_hook_shows_its_output_and_keeps_the_staged_file,
+            ),
             (
                 "s_stages_and_unstages_the_focused_file",
                 cases::git::s_stages_and_unstages_the_focused_file,

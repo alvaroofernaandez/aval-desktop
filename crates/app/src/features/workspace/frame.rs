@@ -1217,6 +1217,10 @@ impl FrameView {
         if self.palette.is_some() || self.host.is_open() || self.help_open() {
             return;
         }
+        if self.git_card_key(&ev.keystroke.key, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if self.rename_key(ev, window, cx) {
             cx.stop_propagation();
             return;
@@ -1787,6 +1791,7 @@ impl Render for FrameView {
                     ),
             )
             .children(island)
+            .children(self.git_card_overlay(scrim, cx))
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
             .children(self.help_view())
