@@ -1,0 +1,54 @@
+{
+  "billing": "subscription",
+  "by": "day",
+  "window": "5h",
+  "rows": [
+    {
+      "key": "2026-12-13",
+      "messages": 285,
+      "input": 591,
+      "output": 216270,
+      "cache_write": 699903,
+      "cache_read": 24582525,
+      "total": 25499289
+    }
+  ],
+  "total": {
+    "messages": 285,
+    "input": 591,
+    "output": 216270,
+    "cache_write": 699903,
+    "cache_read": 24582525,
+    "total": 25499289
+  },
+  "block_5h": {
+    "messages": 285,
+    "input": 591,
+    "output": 216270,
+    "cache_write": 699903,
+    "cache_read": 24582525,
+    "total": 25499289,
+    "active": true,
+    "start": "2026-12-13T13:00:00Z",
+    "end": "2026-12-13T18:00:00Z",
+    "remaining_seconds": 16777,
+    "share_percent": null
+  },
+  "week_7d": {
+    "messages": 37141,
+    "input": 76331,
+    "output": 28873289,
+    "cache_write": 94715442,
+    "cache_read": 4114554529,
+    "total": 4238219591,
+    "unpriced": 2,
+    "unpriced_models": [
+      "claude-haiku-5-5"
+    ],
+    "share_percent": 11
+  },
+  "checks": [],
+  "over": false,
+  "files": 2663,
+  "corrupt_lines": 0
+}

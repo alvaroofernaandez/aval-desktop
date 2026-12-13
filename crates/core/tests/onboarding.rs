@@ -3,7 +3,7 @@
 
 use aval_desktop_core::onboarding::{
     Advance, Check, CheckState, Failure, Flow, Next, Project, Responds, Semver, Setup, Source,
-    Step, Value, Version, commit_days, first_run, parse_semver, rank, responds, source,
+    Status, Step, Value, Version, commit_days, first_run, parse_semver, rank, responds, source,
     version_check, week_dots,
 };
 use aval_desktop_core::settings::{KeyStyle, Settings, Theme};
@@ -61,6 +61,31 @@ fn version_check_accepts_0_6_0_and_rejects_0_5_9() {
         })
     );
     assert_eq!(version_check("aval 1.0.0"), Version::Current);
+}
+
+/// aval prints a release as `aval 0.6.1 (darwin/arm64)` and a pre-release as `aval 0.7.0-rc.1 (...)`
+/// (cmd/aval/version.go, no `v`). A pre-release of the minimum comes before the minimum.
+#[test]
+fn version_check_rejects_a_prerelease_of_the_minimum() {
+    let old = Semver {
+        major: 0,
+        minor: 6,
+        patch: 0,
+    };
+    assert_eq!(
+        version_check("aval 0.6.0-rc.1 (darwin/arm64)\n  channel: prerelease\n"),
+        Version::Old(old)
+    );
+    assert_eq!(version_check("aval 0.6.0-beta.2"), Version::Old(old));
+    assert_eq!(
+        version_check("aval 0.7.0-rc.1 (darwin/arm64)"),
+        Version::Current,
+        "a pre-release of a later version is later than the minimum"
+    );
+    assert_eq!(
+        version_check("aval 0.6.1 (darwin/arm64)\n  channel: stable\n"),
+        Version::Current
+    );
 }
 
 #[test]
@@ -272,4 +297,23 @@ fn a_welcome_with_the_intro_starts_on_it_and_leaves_it_once() {
 fn a_welcome_without_the_intro_opens_on_the_setup() {
     let setup = Setup::new(Theme::Dark, KeyStyle::Standard).with_intro(false);
     assert!(!setup.intro);
+}
+
+/// The line under the rows on the Onboarding board: "Buscando aval…" before anything came back,
+/// "Comprobando aval…" while rows are still coming, "Conectado a aval." when all four passed.
+#[test]
+fn the_status_line_follows_the_rows() {
+    let mut check = Check::default();
+    assert_eq!(check.status(), Status::Searching);
+    check.rows[0] = CheckState::Ok(Value::Yes);
+    assert_eq!(check.status(), Status::Checking);
+    check.rows[1] = CheckState::Ok(Value::Yes);
+    check.rows[2] = CheckState::Ok(Value::Yes);
+    assert_eq!(check.status(), Status::Checking, "one row is still pending");
+    check.rows[3] = CheckState::Ok(Value::Yes);
+    assert_eq!(check.status(), Status::Connected);
+    check.rows[1] = CheckState::Fail(Failure::TooOld);
+    assert_eq!(check.status(), Status::Failed);
+    check.rows[3] = CheckState::Skipped;
+    assert_eq!(check.status(), Status::Failed, "a failure wins over a skip");
 }

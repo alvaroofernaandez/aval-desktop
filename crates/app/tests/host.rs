@@ -36,8 +36,10 @@ mod cases {
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     pub mod close;
+    pub mod git;
     pub mod kanban;
     pub mod tabs;
+    pub mod water;
 
     struct NoAssets;
     impl AssetSource for NoAssets {
@@ -1991,7 +1993,40 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 78] = [
+        let cases: [(&str, fn()); 96] = [
+            (
+                "the_branches_tab_switches_with_the_keyboard",
+                cases::git::the_branches_tab_switches_with_the_keyboard,
+            ),
+            (
+                "a_refused_switch_shows_gits_error_and_changes_nothing",
+                cases::git::a_refused_switch_shows_gits_error_and_changes_nothing,
+            ),
+            (
+                "a_commit_goes_through_preview_and_result_and_leaves_unstaged_files_out",
+                cases::git::a_commit_goes_through_preview_and_result_and_leaves_unstaged_files_out,
+            ),
+            (
+                "esc_on_the_preview_cancels_the_commit",
+                cases::git::esc_on_the_preview_cancels_the_commit,
+            ),
+            ("no_message_no_preview", cases::git::no_message_no_preview),
+            (
+                "a_failing_hook_shows_its_output_and_keeps_the_staged_file",
+                cases::git::a_failing_hook_shows_its_output_and_keeps_the_staged_file,
+            ),
+            (
+                "s_stages_and_unstages_the_focused_file",
+                cases::git::s_stages_and_unstages_the_focused_file,
+            ),
+            (
+                "git_open_shows_the_repository_and_the_same_key_closes_it",
+                cases::git::git_open_shows_the_repository_and_the_same_key_closes_it,
+            ),
+            (
+                "git_open_outside_a_repository_shows_gits_message",
+                cases::git::git_open_outside_a_repository_shows_gits_message,
+            ),
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2300,6 +2335,42 @@ fn main() {
             (
                 "a_failed_write_puts_the_card_back_and_says_why",
                 cases::kanban::a_failed_write_puts_the_card_back_and_says_why,
+            ),
+            (
+                "the_reminder_shows_the_card_then_the_toast_at_the_interval",
+                cases::water::the_reminder_shows_the_card_then_the_toast_at_the_interval,
+            ),
+            (
+                "a_disabled_reminder_never_shows",
+                cases::water::a_disabled_reminder_never_shows,
+            ),
+            (
+                "a_blocked_agent_holds_the_reminder_until_it_resolves",
+                cases::water::a_blocked_agent_holds_the_reminder_until_it_resolves,
+            ),
+            (
+                "without_wait_for_agent_a_blocked_agent_does_not_hold_it",
+                cases::water::without_wait_for_agent_a_blocked_agent_does_not_hold_it,
+            ),
+            (
+                "closing_the_toast_counts_the_interval_from_the_close",
+                cases::water::closing_the_toast_counts_the_interval_from_the_close,
+            ),
+            (
+                "snoozing_rearms_the_full_show_in_fifteen_minutes",
+                cases::water::snoozing_rearms_the_full_show_in_fifteen_minutes,
+            ),
+            (
+                "show_now_plays_once_and_keeps_the_schedule",
+                cases::water::show_now_plays_once_and_keeps_the_schedule,
+            ),
+            (
+                "quiet_hours_drop_the_reminder_and_advance_one_interval",
+                cases::water::quiet_hours_drop_the_reminder_and_advance_one_interval,
+            ),
+            (
+                "reduced_motion_renders_no_drops",
+                cases::water::reduced_motion_renders_no_drops,
             ),
         ];
         let mut failed = 0;

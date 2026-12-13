@@ -14,6 +14,7 @@ aval-desktop-protocol = { path = "../protocol" }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+libc.workspace = true
 alacritty_terminal.workspace = true
 futures.workspace = true
 sha2.workspace = true
@@ -54,6 +55,11 @@ harness = false
 # Same reason: the dialog view test opens a GPUI window.
 [[test]]
 name = "dialogs"
+harness = false
+
+# Same reason: the Mermaid view test opens a GPUI window.
+[[test]]
+name = "mermaid"
 harness = false
 
 # Same reason: the window host test opens a GPUI window.

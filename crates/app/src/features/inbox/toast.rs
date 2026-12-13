@@ -9,6 +9,9 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 
+use crate::assets::Icon;
+use crate::features::water::view::dark;
+use crate::features::water::water_color;
 use crate::theme::colors::Colors;
 use crate::theme::motion::{FADE, FADE_RISE};
 
@@ -100,6 +103,7 @@ fn glyph(icon: ToastIcon, c: &Colors) -> (&'static str, gpui::Rgba) {
         ToastIcon::Info => ("i", c.fg),
         ToastIcon::Done => ("√", c.ok),
         ToastIcon::Error => ("×", c.fail),
+        ToastIcon::Water => ("", water_color(dark(c))),
     }
 }
 
@@ -132,7 +136,10 @@ fn one(toast: &Toast, c: &'static Colors) -> gpui::Div {
                 .font_family("JetBrains Mono")
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_size(px(13.))
-                .child(mark),
+                .child(mark)
+                .when(toast.icon == ToastIcon::Water, |d| {
+                    d.child(Icon::GlassWater.view(14.).text_color(tint))
+                }),
         )
         .child(
             div()

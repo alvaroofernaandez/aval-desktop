@@ -4,7 +4,7 @@
 
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::onboarding::{
-    CheckState, Failure, Next, Project, Responds, Setup, Source, Step, Value,
+    CheckState, Failure, Next, Project, Responds, Setup, Source, Status, Step, Value,
 };
 use aval_desktop_core::settings::{KeyStyle, Theme};
 use gpui::{
@@ -12,8 +12,10 @@ use gpui::{
     div, prelude::*, px,
 };
 
+use super::intro;
 use crate::theme::colors::Colors;
 use crate::theme::dots::dots;
+use crate::theme::motion::Clock;
 use crate::theme::palette;
 
 pub const WIDTH: f32 = 720.;
@@ -39,13 +41,21 @@ pub enum OnboardingEvent {
 
 pub struct OnboardingView {
     pub setup: Setup,
+    /// The shared clock's time when the intro began; `None` until its first frame.
+    intro_from: Option<u64>,
+    /// The intro reached its last frame and stops asking for frames.
+    intro_rest: bool,
 }
 
 impl EventEmitter<OnboardingEvent> for OnboardingView {}
 
 impl OnboardingView {
     pub fn new(setup: Setup) -> Self {
-        OnboardingView { setup }
+        OnboardingView {
+            setup,
+            intro_from: None,
+            intro_rest: false,
+        }
     }
 
     pub fn skip(&mut self, cx: &mut Context<Self>) {
@@ -56,6 +66,39 @@ impl OnboardingView {
     pub fn end_intro(&mut self, cx: &mut Context<Self>) {
         self.setup.end_intro();
         cx.notify();
+    }
+
+    /// "Repetir": the intro plays again from its first frame.
+    pub fn replay(&mut self, cx: &mut Context<Self>) {
+        self.intro_from = None;
+        self.intro_rest = false;
+        self.setup.intro = true;
+        cx.notify();
+    }
+
+    /// The intro is on its last frame.
+    pub fn intro_resting(&self) -> bool {
+        self.intro_rest
+    }
+
+    /// The intro's frame: where the cells are and how much of the name is typed. Under reduced
+    /// motion it is the last frame at once; it asks the clock for frames only until then.
+    fn intro_frame(&mut self, cx: &mut gpui::App) -> ([intro::Dot; 24], usize) {
+        if !self.intro_rest {
+            match Clock::sample(cx) {
+                None => self.intro_rest = true,
+                Some(now) => {
+                    let from = *self.intro_from.get_or_insert(now);
+                    let t = now.saturating_sub(from);
+                    if t >= intro::READY_MS {
+                        self.intro_rest = true;
+                    } else {
+                        return (intro::dots(t), intro::typed(t));
+                    }
+                }
+            }
+        }
+        (intro::final_frame(), intro::WORD.len())
     }
 
     pub fn back(&mut self, cx: &mut Context<Self>) {
@@ -111,12 +154,22 @@ pub fn value_text(value: &Value) -> String {
     match value {
         Value::Installed { source, path } => format!("{} · {path}", source_text(*source)),
         Value::Version(v) if v == "dev" => t("onboarding.value.dev"),
-        Value::Version(v) => format!("v{v}"),
+        Value::Version(v) => format!("aval {v}"),
         Value::Yes => t("onboarding.value.yes"),
         Value::Responds(Responds::Instant) => t("onboarding.value.instant"),
         Value::Responds(Responds::Ms(ms)) => {
             t_with("onboarding.value.ms", &[("ms", &ms.to_string())])
         }
+    }
+}
+
+/// The line under the rows; empty when a row failed (the row speaks).
+pub fn status_text(status: Status) -> String {
+    match status {
+        Status::Searching => t("onboarding.searching"),
+        Status::Checking => t("onboarding.checking"),
+        Status::Connected => t("onboarding.connected"),
+        Status::Failed => String::new(),
     }
 }
 
@@ -270,7 +323,19 @@ impl Render for OnboardingView {
 impl OnboardingView {
     /// The first scene: the dot field sweeping behind the promise. It plays
     /// only when motion allows it; the window decides that when it mounts.
-    fn intro(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+    fn intro(&mut self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+        let (cells, letters) = self.intro_frame(cx);
+        let mark = cells.iter().map(|d| {
+            let mut fill = c.fg;
+            fill.a = if d.lit { 1.0 } else { 0.0 };
+            div()
+                .absolute()
+                .left(px(d.x * intro::CELL + 4.))
+                .top(px(d.y * intro::CELL + 4.))
+                .size(px(12.))
+                .rounded_full()
+                .bg(fill)
+        });
         div()
             .id("onboarding-intro")
             .role(Role::Dialog)
@@ -288,6 +353,24 @@ impl OnboardingView {
             .child(dots(c))
             .child(
                 div()
+                    .absolute()
+                    .top(px(0.))
+                    .left(px(0.))
+                    .w(px(f32::from(intro::GRID.0) * intro::CELL))
+                    .h(px(f32::from(intro::GRID.1) * intro::CELL))
+                    .children(mark)
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(6. * intro::CELL))
+                            .top(px(26. * intro::CELL))
+                            .font_family(MONO)
+                            .text_size(px(20.))
+                            .child(intro::WORD[..letters].to_string()),
+                    ),
+            )
+            .child(
+                div()
                     .font_family(MONO)
                     .text_size(px(11.))
                     .text_color(c.muted)
@@ -303,6 +386,16 @@ impl OnboardingView {
                 div()
                     .flex()
                     .gap(px(8.))
+                    .child(
+                        button(
+                            "ob-replay-intro",
+                            t("onboarding.intro.replay"),
+                            false,
+                            true,
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.replay(cx))),
+                    )
                     .child(
                         button("ob-skip-intro", t("onboarding.intro.skip"), false, true, c)
                             .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
@@ -387,20 +480,21 @@ impl OnboardingView {
                     .child(div().flex_1().child(t(key)))
                     .child(div().text_color(c.muted).child(text))
             });
-        let failed = self
-            .setup
-            .check
-            .rows
-            .iter()
-            .any(|r| matches!(r, CheckState::Fail(_)));
+        let status = self.setup.check.status();
+        let failed = status == Status::Failed;
         div()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(heading(t("onboarding.connect.title")))
             .child(div().flex().flex_col().children(rows))
-            .when(self.setup.check.connected(), |d| {
-                d.child(div().text_color(c.ok).child(t("onboarding.connected")))
+            .when(status != Status::Failed, |d| {
+                let tone = if status == Status::Connected {
+                    c.ok
+                } else {
+                    c.muted
+                };
+                d.child(div().text_color(tone).child(status_text(status)))
             })
             .child(
                 div()
