@@ -8,8 +8,8 @@ pub mod i18n;
 pub mod inbox;
 pub mod keys;
 pub mod review;
-pub mod shell;
 pub mod settings;
+pub mod shell;
 pub mod update;
 pub mod workspace;
 

@@ -105,6 +105,7 @@ pub fn open(cx: &mut App, started: Started) {
         let view = cx.new(|_| {
             let view = FrameView::new(first, theme)
                 .with_keys(Keys::load())
+                .with_home(std::env::var("HOME").ok())
                 .with_updater(Updater::live(state.clone()))
                 .with_notifications(notifications);
             let view = match state {

@@ -43,8 +43,8 @@ fn empty_is_none_when_a_tab_exists() {
 
 #[test]
 fn the_start_folder_prefers_the_pane_then_home_then_root() {
-    assert_eq!(start_folder(Some("/work"), Some("/home/a")), "/work");
-    assert_eq!(start_folder(None, Some("/home/a")), "/home/a");
+    assert_eq!(start_folder(Some("/work"), Some("/srv/a")), "/work");
+    assert_eq!(start_folder(None, Some("/srv/a")), "/srv/a");
     assert_eq!(start_folder(None, Some("")), "/");
     assert_eq!(start_folder(None, Some("relative")), "/");
     assert_eq!(start_folder(None, None), "/");
@@ -75,9 +75,15 @@ fn help_lists_real_shortcuts_by_category_and_skips_pending_ones() {
     assert_eq!(find("review.open").unwrap().binding, "⌘⇧R");
     assert_eq!(find("decisions.next").unwrap().binding, "⌘J");
     assert!(find("app.help").is_some(), "the help lists itself");
-    assert!(find("agent.usage").is_none(), "pending actions are left out");
+    assert!(
+        find("agent.usage").is_none(),
+        "pending actions are left out"
+    );
     assert!(find("git.open").is_none());
-    assert!(rows.iter().all(|r| !r.binding.is_empty() && !r.name.is_empty()));
+    assert!(
+        rows.iter()
+            .all(|r| !r.binding.is_empty() && !r.name.is_empty())
+    );
     let order: Vec<Category> = sections.iter().map(|s| s.category).collect();
     let known: Vec<Category> = Category::ALL
         .into_iter()
