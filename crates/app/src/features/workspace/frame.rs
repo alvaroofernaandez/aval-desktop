@@ -27,6 +27,7 @@ mod review;
 mod shell;
 mod tabs;
 mod terminal;
+mod usage;
 
 use super::link::Workspace;
 use super::panes;
@@ -1208,7 +1209,7 @@ impl FrameView {
 
     /// Every key reaches here before the terminal; what is not a binding goes on.
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.palette.is_some() || self.host.is_open() || self.help_open() {
+        if self.palette.is_some() || self.host.is_open() || self.help_open() || self.usage_open() {
             return;
         }
         if self.rename_key(ev, window, cx) {
@@ -1258,6 +1259,7 @@ impl FrameView {
             "agent.list" | "layout.toggle_right" => self.toggle_right(cx),
             "layout.toggle_sidebar" => self.toggle_sidebar(cx),
             "app.help" => self.open_help(window, cx),
+            "agent.usage" => self.open_usage(window, cx),
             "window.minimize" => window.minimize_window(),
             "app.hide" => cx.hide(),
             "agent.stop" => self.ask_stop(),
@@ -1774,6 +1776,7 @@ impl Render for FrameView {
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
             .children(self.help_view())
+            .children(self.usage_view())
             .children(toast)
             .children(self.folder_notice().map(|text| folder::notice(text, c)))
             .children(toasts)

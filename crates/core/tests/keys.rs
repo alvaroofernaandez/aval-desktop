@@ -591,14 +591,17 @@ fn shell_actions_are_real() {
         "window.minimize",
         "app.hide",
         "app.help",
+        "agent.usage",
     ] {
         let gate = action(id).unwrap().gate;
         assert_eq!(gate, Gate::Open, "{id} is a real action");
         assert!(action(id).unwrap().enabled(&NO_AGENT), "{id} is enabled");
     }
-    for id in ["agent.usage", "git.open"] {
-        assert_eq!(action(id).unwrap().gate, Gate::Pending, "{id} waits");
-    }
+    assert_eq!(
+        action("git.open").unwrap().gate,
+        Gate::Pending,
+        "git.open waits"
+    );
 }
 
 /// Copy, paste, find and the font zoom are real actions: each keeps its chord

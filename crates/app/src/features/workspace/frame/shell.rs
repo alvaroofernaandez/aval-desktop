@@ -25,6 +25,7 @@ pub(super) struct Shell {
     /// Counts toggles, so only the last of a burst writes.
     saves: u64,
     help: Option<Entity<HelpView>>,
+    pub(super) usage: Option<Entity<crate::features::usage::view::UsageView>>,
 }
 
 impl FrameView {

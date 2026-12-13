@@ -221,7 +221,7 @@ pub const ACTIONS: &[Action] = &[
     a("agent.stop", Agents, None, Some("a s"), Agent),
     a("agent.review", Agents, None, Some("a r"), Agent),
     a("agent.list", Agents, None, Some("a d"), Open),
-    a("agent.usage", Agents, None, Some("a u"), Pending),
+    a("agent.usage", Agents, None, Some("a u"), Open),
     a("decisions.next", Agents, Some("cmd-j"), None, Open),
     a("review.open", Review, Some("cmd-shift-r"), Some("r"), Open),
     a("inbox.open", Review, None, Some("i"), Open),
