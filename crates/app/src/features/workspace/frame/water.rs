@@ -4,10 +4,12 @@
 
 use std::time::Duration;
 
+use aval_desktop_core::agents::State;
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::inbox::{Toast, ToastAction, ToastIcon};
 use aval_desktop_core::settings;
-use aval_desktop_core::water::Event;
+use aval_desktop_core::water::{Event, in_quiet_hours, parse_hhmm};
+use aval_desktop_protocol::notify::{notify_path, read_dnd};
 use gpui::{AnyElement, App, Context, IntoElement};
 
 use super::FrameView;
@@ -15,11 +17,26 @@ use crate::features::water::{drops, show_duration, view};
 use crate::theme::motion::Prefs;
 
 impl FrameView {
-    /// The `water.*` settings at start.
+    /// The `water.*` settings at start, and the quiet hours of `notify.toml`.
     pub fn with_water(mut self, settings: settings::Water) -> Self {
         self.water.sched.set_interval(settings.interval_min.get());
         self.water.settings = settings;
+        let dnd = notify_path(|k| std::env::var(k).ok())
+            .and_then(|p| read_dnd(&p))
+            .and_then(|d| Some((parse_hhmm(&d.start)?, parse_hhmm(&d.end)?)));
+        self.water.dnd = dnd;
         self
+    }
+
+    pub fn with_quiet_hours(mut self, dnd: Option<(u16, u16)>, now: fn() -> u16) -> Self {
+        self.set_quiet_hours(dnd, now);
+        self
+    }
+
+    /// `now` says the minutes since local midnight; tests replace it.
+    pub fn set_quiet_hours(&mut self, dnd: Option<(u16, u16)>, now: fn() -> u16) {
+        self.water.dnd = dnd;
+        self.water.local_minutes = now;
     }
 
     /// A change in Settings: switching on counts from now, a new interval
@@ -41,8 +58,19 @@ impl FrameView {
         cx.notify();
     }
 
+    /// "Verlo ahora": one show; the schedule stays as it is.
+    pub fn show_water_now(&mut self, cx: &mut Context<Self>) {
+        if self.water.card.is_none() && self.water.toast.is_none() {
+            self.water_play(true, cx);
+        }
+    }
+
     pub fn water_card(&self) -> Option<bool> {
         self.water.card
+    }
+
+    pub fn water_held(&self) -> bool {
+        self.water.settings.enabled && self.water.sched.is_held()
     }
 
     pub fn water_due_at(&self) -> u64 {
@@ -90,8 +118,16 @@ impl FrameView {
             return;
         }
         let now = self.water_now(cx);
-        // Quiet hours and a blocked agent hold the reminder: the next change.
-        let (quiet, blocked) = (false, false);
+        let quiet = self
+            .water
+            .dnd
+            .is_some_and(|(start, end)| in_quiet_hours((self.water.local_minutes)(), start, end));
+        let blocked = self
+            .ws
+            .agents
+            .entries()
+            .iter()
+            .any(|e| e.state == State::Blocked);
         let wait = self.water.settings.wait_for_agent;
         let event = self.water.sched.tick(now, quiet, blocked, wait);
         if event == Event::Show {
@@ -181,11 +217,23 @@ impl FrameView {
         c: &'static crate::theme::colors::Colors,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if self.water.card.is_some() {
+        if let Some(_preview) = self.water.card {
             let reduce = Prefs::get(cx).reduce;
             let min = self.water.settings.interval_min.get();
             return Some(view::card(min, reduce, c, self.water.epoch).into_any_element());
         }
-        None
+        if !self.water_held() {
+            return None;
+        }
+        let place = self
+            .ws
+            .agents
+            .entries()
+            .iter()
+            .find(|e| e.state == State::Blocked)
+            .map(|e| self.seen(e).place)
+            .unwrap_or_default();
+        let reply = cx.listener(|this, _, _, cx| this.next_decision(cx));
+        Some(view::held(&place, c, reply).into_any_element())
     }
 }

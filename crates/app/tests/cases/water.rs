@@ -73,6 +73,35 @@ pub fn a_disabled_reminder_never_shows() {
     assert!(toasts(&cx, &frame).is_empty());
 }
 
+/// A blocked agent holds it; answering shows it at once.
+pub fn a_blocked_agent_holds_the_reminder_until_it_resolves() {
+    let (mut cx, window, frame) = open();
+    feed(&mut cx, window, ready(&[("main.t1", Live::Blocked)]));
+    enable(&mut cx, window, on());
+    pass(&mut cx, Duration::from_millis(45 * MIN));
+    assert!(frame.read_with(&cx, |v, _| v.water_held()));
+    assert_eq!(card(&cx, &frame), None);
+    feed(&mut cx, window, ready(&[("main.t1", Live::Working)]));
+    assert!(!frame.read_with(&cx, |v, _| v.water_held()));
+    assert_eq!(card(&cx, &frame), Some(false), "at once");
+}
+
+/// Without `wait_for_agent` the blocked agent changes nothing.
+pub fn without_wait_for_agent_a_blocked_agent_does_not_hold_it() {
+    let (mut cx, window, frame) = open();
+    feed(&mut cx, window, ready(&[("main.t1", Live::Blocked)]));
+    enable(
+        &mut cx,
+        window,
+        Water {
+            wait_for_agent: false,
+            ..on()
+        },
+    );
+    pass(&mut cx, Duration::from_millis(45 * MIN));
+    assert_eq!(card(&cx, &frame), Some(false));
+}
+
 /// "Cerrar" counts the next one from the close.
 pub fn closing_the_toast_counts_the_interval_from_the_close() {
     let (mut cx, window, frame) = open();
@@ -105,6 +134,38 @@ pub fn snoozing_rearms_the_full_show_in_fifteen_minutes() {
     assert_eq!(card(&cx, &frame), None);
     pass(&mut cx, Duration::from_secs(1));
     assert_eq!(card(&cx, &frame), Some(false));
+}
+
+/// "Verlo ahora" plays one show and leaves the schedule alone.
+pub fn show_now_plays_once_and_keeps_the_schedule() {
+    let (mut cx, window, frame) = open();
+    window
+        .update(&mut cx, |v, _, cx| v.show_water_now(cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(card(&cx, &frame), Some(true));
+    let due = frame.read_with(&cx, |v, _| v.water_due_at());
+    pass(&mut cx, Duration::from_secs(6));
+    assert_eq!(toasts(&cx, &frame).len(), 1);
+    let id = frame.read_with(&cx, |v, _| v.toasts()[0].id);
+    window
+        .update(&mut cx, |v, _, cx| v.close_toast(id, cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(frame.read_with(&cx, |v, _| v.water_due_at()), due);
+}
+
+/// Quiet hours drop a due reminder and the schedule moves one interval.
+pub fn quiet_hours_drop_the_reminder_and_advance_one_interval() {
+    let (mut cx, window, frame) = open();
+    // Local time 23:30, quiet from 22:00 to 07:00.
+    frame.update(&mut cx, |v, _| {
+        v.set_quiet_hours(Some((22 * 60, 7 * 60)), || 23 * 60 + 30)
+    });
+    enable(&mut cx, window, on());
+    pass(&mut cx, Duration::from_millis(45 * MIN));
+    assert_eq!(card(&cx, &frame), None);
+    assert_eq!(frame.read_with(&cx, |v, _| v.water_due_at()), 90 * MIN);
 }
 
 /// Reduced motion draws no drops; otherwise there are drops in flight.

@@ -1184,6 +1184,7 @@ impl FrameView {
                         this.rebuild(cx);
                     }
                     SettingsEvent::Dismissed => this.host.close(window, cx),
+                    SettingsEvent::WaterPreview => this.show_water_now(cx),
                     SettingsEvent::Update(action) => this.update_action(*action, window, cx),
                 }
                 cx.notify();

@@ -31,6 +31,8 @@ pub enum SettingsEvent {
     Changed(Settings),
     /// Esc or the close button.
     Dismissed,
+    /// "Verlo ahora" in the water section (#26).
+    WaterPreview,
     /// A button of Ajustes > App.
     Update(UpdateAction),
 }
@@ -490,7 +492,9 @@ fn row(
                 c,
             )
             .into_any_element(),
-            Control::Button { label } => controls::button(label, c).into_any_element(),
+            Control::Button { label } => controls::button(label, c)
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::WaterPreview)))
+                .into_any_element(),
             Control::OpenFile { label } => {
                 let keymap = live.keymap.clone();
                 div()
