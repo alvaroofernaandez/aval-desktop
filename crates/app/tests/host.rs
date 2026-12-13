@@ -18,9 +18,10 @@ mod cases {
     use aval_desktop::features::workspace::commands::{self, Cmd, Reply};
     use aval_desktop::features::workspace::frame::{FrameModel, FrameView};
     use aval_desktop::features::workspace::link::Workspace;
+    use aval_desktop_core::agents::{Entry, Prompt, Roster, State as Live};
     use aval_desktop_core::app_life::PROBE_SECS;
     use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
-    use aval_desktop_core::decisions::Decision;
+    use aval_desktop_core::decisions::{Decision, Kind};
     use aval_desktop_core::settings::Theme;
     use aval_desktop_core::update::Event as UpdateEvent;
     use aval_desktop_core::workspace::{Dir, Listed, Node, Space, State, Tab, Terminal, Tree};
@@ -274,6 +275,58 @@ mod cases {
             cx.run_until_parked();
             assert_eq!(focused_pane(&cx, &frame), want);
         }
+    }
+
+    /// A roster entry of terminal `terminal`, in `state`, asking `msg` when blocked.
+    fn agent(terminal: &str, state: Live, msg: Option<&str>) -> Entry {
+        Entry {
+            terminal: terminal.into(),
+            state,
+            since: 1_000,
+            spend_usd: None,
+            prompt: msg.map(|m| Prompt {
+                kind: Some(Kind::Permission),
+                msg: Some(m.into()),
+                tool: Some("docker prune".into()),
+            }),
+            exit_code: None,
+        }
+    }
+
+    /// A blocked agent in the roster feeds the pill, the queue and the card
+    /// with its G4 fields; once it leaves `blocked` the card reads stale.
+    pub fn a_blocked_agent_in_the_roster_feeds_the_queue() {
+        use aval_desktop_core::decisions::Face;
+        let (mut cx, window, frame) = open();
+        let with = |state, msg| Workspace {
+            tree: tree(),
+            agents: Roster::from_snapshot(vec![agent("main.t1", state, msg)]),
+            ..Workspace::default()
+        };
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.set_workspace(with(Live::Blocked, Some("borrar datos")), cx);
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        assert_eq!(frame.read_with(&cx, |v, _| v.model.titlebar.decisions), 1);
+        cx.simulate_keystrokes(window.into(), "cmd-j");
+        cx.run_until_parked();
+        assert_eq!(focused_pane(&cx, &frame), "main.p1");
+        let (pane, card) = frame.read_with(&cx, |v, _| v.docked_card()).unwrap();
+        assert_eq!(pane, "main.p1");
+        assert_eq!(card.headline, "main quiere borrar datos");
+        assert_eq!(card.tool.as_deref(), Some("docker prune"));
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.set_workspace(with(Live::Working, None), cx)
+            })
+            .unwrap();
+        assert_eq!(frame.read_with(&cx, |v, _| v.model.titlebar.decisions), 0);
+        let card = frame.read_with(&cx, |v, _| v.docked_card()).unwrap().1;
+        assert_eq!(card.face, Face::Stale);
+        assert_eq!(card.line.as_deref(), Some("Ya estaba respondida"));
     }
 
     /// Cmd+J docks the card of the pane it focuses; the answers are off, a
@@ -1141,7 +1194,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 28] = [
+        let cases: [(&str, fn()); 29] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -1153,6 +1206,10 @@ fn main() {
             (
                 "command_j_focuses_the_next_decisions_pane",
                 cases::command_j_focuses_the_next_decisions_pane,
+            ),
+            (
+                "a_blocked_agent_in_the_roster_feeds_the_queue",
+                cases::a_blocked_agent_in_the_roster_feeds_the_queue,
             ),
             (
                 "the_docked_card_keeps_its_answers_off_and_follows_the_agent",

@@ -867,10 +867,14 @@ impl FrameView {
 
     /// The agents blocked now; the pill counts them and ⌘J walks them.
     pub fn set_decisions(&mut self, items: Vec<Decision>, now: u64, cx: &mut Context<Self>) {
+        self.sync_decisions(items, now);
+        self.rebuild(cx);
+    }
+
+    fn sync_decisions(&mut self, items: Vec<Decision>, now: u64) {
         self.now = now;
         self.decisions.sync(items, now);
         self.decisions.tick(now);
-        self.rebuild(cx);
     }
 
     /// The pane that holds the open decision card, and what the card shows.
@@ -1224,7 +1228,27 @@ impl FrameView {
         self.ws = ws;
         // Core forgets the focus with a link; a retry after a failed send lands here too.
         self.report_focus();
+        self.feed_decisions();
         self.rebuild(cx);
+    }
+
+    /// The blocked agents of the roster become the queue, and the link says
+    /// whether an answer can go out.
+    fn feed_decisions(&mut self) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let (pane, name) = (
+            |terminal: &str| self.tab_of(terminal).map(|(_, _, pane)| pane.to_string()),
+            |terminal: &str| {
+                let tab = self.tab_of(terminal).map(|(_, name, _)| name.to_string());
+                tab.unwrap_or_else(|| terminal.to_string())
+            },
+        );
+        let items = self.ws.agents.blocked(&pane, &name);
+        self.sync_decisions(items, now);
+        let up = matches!(self.ws.link, LinkState::Ready);
+        self.decisions.set_connected(up);
     }
 
     /// A click on a sidebar row shows that tab, or that space's first one, and
