@@ -62,16 +62,35 @@ pub enum Failure {
     NotFound,
     /// `aval version` is below `MIN_VERSION`, or `hello` said `version`.
     TooOld,
-    /// `hello` was refused for another reason, or core did not answer.
+    /// `aval version` did not run or did not end well.
+    Unreadable,
+    /// `hello` was refused for another reason.
     Refused,
+    /// Nothing answered on the socket.
+    Unreachable,
+}
+
+/// What a passing row shows beside its label.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Value {
+    Installed {
+        source: Source,
+        path: String,
+    },
+    /// The number, or "dev" for a build without one.
+    Version(String),
+    Yes,
+    Responds(Responds),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum CheckState {
     #[default]
     Pending,
-    Ok(String),
+    Ok(Value),
     Fail(Failure),
+    /// An earlier row failed, so this one was not tried.
+    Skipped,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

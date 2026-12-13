@@ -2,7 +2,7 @@
 //! version rule and the rows of step 1.
 
 use aval_desktop_core::onboarding::{
-    Check, CheckState, Failure, Project, Responds, Semver, Source, Version, commit_days,
+    Check, CheckState, Failure, Project, Responds, Semver, Source, Value, Version, commit_days,
     parse_semver, rank, responds, source, version_check,
 };
 use std::path::Path;
@@ -108,11 +108,20 @@ fn a_round_trip_under_500_ms_reads_as_instant() {
 
 #[test]
 fn connected_needs_every_row_ok() {
-    let ok = CheckState::Ok("x".into());
+    let ok = CheckState::Ok(Value::Yes);
     let mut check = Check::default();
     assert!(!check.connected());
     check.rows = [ok.clone(), ok.clone(), ok.clone(), ok.clone()];
     assert!(check.connected());
     check.rows[1] = CheckState::Fail(Failure::TooOld);
+    assert!(!check.connected());
+}
+
+#[test]
+fn a_skipped_row_is_not_connected() {
+    let ok = CheckState::Ok(Value::Yes);
+    let check = Check {
+        rows: [ok.clone(), ok.clone(), CheckState::Skipped, ok],
+    };
     assert!(!check.connected());
 }
