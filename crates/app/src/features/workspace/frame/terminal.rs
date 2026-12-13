@@ -16,6 +16,7 @@ impl FrameView {
         match id {
             "terminal.copy" => self.on_focused(cx, |v, cx| v.copy(cx)),
             "terminal.paste" => self.on_focused(cx, |v, cx| v.paste(cx)),
+            "panels.pin" => self.on_focused(cx, |v, cx| v.pin(cx)),
             "terminal.search" => self.on_focused(cx, |v, cx| v.open_find(cx)),
             "app.zoom_in" => self.zoom(Some(1), cx),
             "app.zoom_out" => self.zoom(Some(-1), cx),
@@ -25,7 +26,7 @@ impl FrameView {
         true
     }
 
-    fn focused_terminal(&self) -> Option<Entity<TerminalView>> {
+    pub(super) fn focused_terminal(&self) -> Option<Entity<TerminalView>> {
         let panes = self.model.columns.iter().flat_map(|c| &c.panes);
         let focused = panes.into_iter().find(|p| p.focused)?;
         self.terminals.get(&focused.terminal).cloned()

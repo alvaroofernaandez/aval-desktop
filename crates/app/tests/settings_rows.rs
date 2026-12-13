@@ -83,7 +83,9 @@ fn app_row(row: &Row) -> String {
     };
     let control = match &row.control {
         Control::Segmented { options, selected } => format!("[{}]", star(options, *selected)),
-        Control::Cards { options, selected } => format!("({})", star(options, *selected)),
+        Control::Cards {
+            options, selected, ..
+        } => format!("({})", star(options, *selected)),
         Control::Switch { on, .. } => (if *on { "on" } else { "off" }).to_string(),
         Control::Stepper { value } => value.clone(),
         Control::Button { label } | Control::OpenFile { label } => format!("<{label}>"),
@@ -93,6 +95,26 @@ fn app_row(row: &Row) -> String {
         Control::Field { value } => format!("_{value}_"),
     };
     format!("{} | {} | {control}", row.title, row.hint)
+}
+
+/// #21 and #22 extend two rows beyond the board, which is not edited. Colores: the sub-copy
+/// names "las demás paletas" and the cards list every palette. Fechas y números: es-ES and
+/// en-US join the board's two options. The board's own options stay first.
+fn extended(row: String) -> String {
+    if row.starts_with("Fechas y números | ") {
+        return row.replace("Sistema]", "Sistema es-ES en-US]");
+    }
+    if !row.starts_with("Colores | ") {
+        return row;
+    }
+    row.replace(
+        "Kanagawa añade color a las terminales.",
+        "Las demás paletas añaden color a las terminales.",
+    )
+    .replace(
+        "(Tinta* Kanagawa)",
+        "(Tinta* Kanagawa Catppuccin Tokyo Night Gruvbox Dracula Nord Rosé Pine Solarized One Dark Everforest)",
+    )
 }
 
 #[test]
@@ -123,7 +145,7 @@ fn drawn_sections_equal_the_board() {
         let expected: Vec<String> = block
             .split("gap:24px;border-bottom:1px solid #2e2e2e\">")
             .skip(1)
-            .map(board_row)
+            .map(|r| extended(board_row(r)))
             .collect();
         let got: Vec<String> = rows(section, &settings).iter().map(app_row).collect();
         assert_eq!(got, expected, "{scene}");

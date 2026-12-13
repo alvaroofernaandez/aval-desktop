@@ -75,11 +75,8 @@ fn help_lists_real_shortcuts_by_category_and_skips_pending_ones() {
     assert_eq!(find("review.open").unwrap().binding, "⌘⇧R");
     assert_eq!(find("decisions.next").unwrap().binding, "⌘J");
     assert!(find("app.help").is_some(), "the help lists itself");
-    assert!(
-        find("agent.usage").is_none(),
-        "pending actions are left out"
-    );
-    assert!(find("git.open").is_none());
+    assert!(find("agent.usage").is_some(), "the usage overlay is real");
+    assert!(find("git.open").is_some(), "git.open is built");
     assert!(
         rows.iter()
             .all(|r| !r.binding.is_empty() && !r.name.is_empty())

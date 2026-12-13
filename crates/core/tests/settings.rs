@@ -114,3 +114,104 @@ fn keys_style_is_written_under_its_own_table() {
     let table: toml::Table = text.parse().unwrap();
     assert_eq!(table["keys"]["style"].as_str(), Some("vim"));
 }
+
+#[test]
+fn unknown_palette_loads_as_ink() {
+    let loaded = Loaded::from_text(Some(
+        "[appearance]\ncolors = \"neon\"\nlayout = \"narrow\"\n",
+    ));
+    assert_eq!(loaded.invalid, None);
+    assert_eq!(loaded.settings.appearance.colors, Colors::Ink);
+    assert_eq!(loaded.settings.appearance.layout, Layout::Narrow);
+}
+
+#[test]
+fn unknown_language_loads_as_es() {
+    let loaded = Loaded::from_text(Some("[language]\napp = \"fr\"\nformats = \"fr-FR\"\n"));
+    assert_eq!(loaded.invalid, None);
+    assert_eq!(loaded.settings.language.app, AppLanguage::Es);
+    assert_eq!(loaded.settings.language.formats, Formats::System);
+}
+
+#[test]
+fn every_palette_name_round_trips() {
+    let names = [
+        "ink",
+        "kanagawa",
+        "catppuccin",
+        "tokyo-night",
+        "gruvbox",
+        "dracula",
+        "nord",
+        "rose-pine",
+        "solarized",
+        "one-dark",
+        "everforest",
+    ];
+    assert_eq!(Colors::ALL.len(), names.len());
+    for (colors, name) in Colors::ALL.iter().zip(names) {
+        let text = format!("[appearance]\ncolors = \"{name}\"\n");
+        let loaded = Loaded::from_text(Some(&text));
+        assert_eq!(loaded.settings.appearance.colors, *colors, "{name}");
+        let mut s = Settings::default();
+        s.appearance.colors = *colors;
+        let saved: toml::Table = Loaded::from_text(None).render(&s).unwrap().parse().unwrap();
+        assert_eq!(saved["appearance"]["colors"].as_str(), Some(name));
+    }
+}
+
+#[test]
+fn formats_read_and_write_the_locales() {
+    for (name, want) in [
+        ("app", Formats::App),
+        ("system", Formats::System),
+        ("es-ES", Formats::EsEs),
+        ("en-US", Formats::EnUs),
+    ] {
+        let text = format!("[language]\nformats = \"{name}\"\n");
+        let loaded = Loaded::from_text(Some(&text));
+        assert_eq!(loaded.settings.language.formats, want, "{name}");
+        let mut s = Settings::default();
+        s.language.formats = want;
+        let saved: toml::Table = Loaded::from_text(None).render(&s).unwrap().parse().unwrap();
+        assert_eq!(saved["language"]["formats"].as_str(), Some(name));
+    }
+}
+
+#[test]
+fn editor_template_expands_without_shell() {
+    let argv = editor_argv(
+        "code --goto {path}:{line}:{col}",
+        "/w/my repo/a.rs",
+        8,
+        Some(3),
+    );
+    assert_eq!(argv, vec!["code", "--goto", "/w/my repo/a.rs:8:3"]);
+    // Quotes group words; nothing is expanded or run by a shell.
+    let argv = editor_argv("ed '--name=a b' \"{path}\" $HOME `x`", "/p.rs", 1, None);
+    assert_eq!(argv, vec!["ed", "--name=a b", "/p.rs", "$HOME", "`x`"]);
+    // No column: 1.
+    assert_eq!(
+        editor_argv("e {line}:{col}", "/p", 4, None),
+        vec!["e", "4:1"]
+    );
+}
+
+#[test]
+fn an_empty_editor_command_opens_the_path_with_no_line() {
+    assert_eq!(Settings::default().editor.command, "");
+    assert_eq!(
+        editor_argv("", "/p/a.rs", 9, Some(2)),
+        vec!["open", "/p/a.rs"]
+    );
+    assert_eq!(
+        editor_argv("  ", "/p/a.rs", 9, None),
+        vec!["open", "/p/a.rs"]
+    );
+}
+
+#[test]
+fn editor_command_is_read_from_the_file() {
+    let loaded = Loaded::from_text(Some("[editor]\ncommand = \"zed {path}:{line}\"\n"));
+    assert_eq!(loaded.settings.editor.command, "zed {path}:{line}");
+}

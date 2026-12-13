@@ -1,0 +1,9 @@
+# Saved sample of aval's notify.toml (docs/core-contract.md section 11).
+[sound]
+enabled = true
+blocked = "Ping"
+done = "Glass"
+
+[dnd]
+start = "22:00"
+end = "07:30"

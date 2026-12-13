@@ -1,0 +1,41 @@
+{
+  "title": "Water reminder",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · water reminder", "title": "A gentle nudge to drink water", "lede": "Every 45 minutes by default aval shows a small card and a notice. It waits while an agent needs you and stays silent in quiet hours."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Long sessions make you forget to drink", "items": [
+      {"title": "Hours at the screen", "text": "Focus on agents hides the clock.", "tone": "warn"},
+      {"title": "Bad timing", "text": "A reminder while an agent waits for you is noise.", "tone": "warn"},
+      {"title": "Night noise", "text": "Nobody wants it in quiet hours.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "From timer to toast in four steps", "items": [
+      {"title": "Count", "text": "Due = last close or app start + interval."},
+      {"title": "Check", "text": "Quiet hours drop it; a blocked agent holds it."},
+      {"title": "Show", "text": "Card with light drops, then a toast."},
+      {"title": "Close or snooze", "text": "Close restarts the count; snooze waits 15 min.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "An example", "title": "An afternoon", "items": [
+      {"tag": "14:00", "title": "App starts", "text": "Next reminder due 14:45."},
+      {"tag": "14:45", "title": "An agent is blocked", "text": "The reminder is held and says so.", "tone": "warn"},
+      {"tag": "14:50", "title": "You answer", "text": "The reminder shows at once.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Three chained pull requests."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Scheduler, reader, view", "items": [
+      {"title": "Scheduler", "text": "Pure state machine in core; time is an input.", "tone": "good"},
+      {"title": "Quiet-hours reader", "text": "Reads [dnd] of notify.toml, read-only."},
+      {"title": "Card and toast", "text": "Drawn in the app; reduced motion shows only the card."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Time passed in to pure functions", "Deterministic tests", "A clock in the view"],
+      ["Reader in one protocol module", "aval#417 will replace it", "Parsing in the app"],
+      ["Nothing persisted", "Issue scope", "Saving the schedule"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Safety", "title": "What stays safe", "items": [
+      {"title": "Read-only", "text": "notify.toml is never written."},
+      {"title": "Bad file", "text": "Missing or invalid means no quiet hours."},
+      {"title": "Off by default", "text": "water.enabled is false."},
+      {"title": "Unverified", "text": "Visual match with the boards cannot run here."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the scheduler test first", "lede": "due_time_is_last_close_plus_interval fails on its assertion before any code."}
+  ]
+}

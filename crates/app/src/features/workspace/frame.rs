@@ -21,13 +21,18 @@ mod actions;
 mod closing;
 mod empty;
 mod folder;
+mod git;
 mod inbox;
+mod kanban;
+mod links;
 pub mod onboarding;
 mod plan;
 mod review;
 mod shell;
 mod tabs;
 mod terminal;
+mod usage;
+mod water;
 
 use super::link::Workspace;
 use super::panes;
@@ -59,6 +64,8 @@ use crate::features::inbox::toast::stack;
 use crate::features::keys::island::island;
 use crate::features::keys::palette::{PaletteEvent, PaletteView};
 use crate::features::keys::state::{Keys, Press};
+use crate::features::panels::PinsState;
+use crate::features::panels::store::{Held, pins_path};
 use crate::features::settings::dialog::{self as settings_dialog, SettingsDialog, SettingsEvent};
 use crate::features::settings::sections::Section;
 use crate::features::settings::sections::UpdateAction;
@@ -67,6 +74,7 @@ use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
 use crate::theme::motion::Prefs;
 use crate::theme::palette;
+use crate::theme::palettes;
 
 /// What had the focus when a guard dialog opened (the view restores real focus).
 const OPENER: &str = "frame";
@@ -426,6 +434,9 @@ pub struct FrameView {
     /// The agents panel (#5): shown on the right when toggled.
     agents_open: bool,
     panel: Option<Entity<PanelView>>,
+    /// The git panel (#19): takes the right column while open.
+    git: Option<git::Mount>,
+    git_gen: u64,
     /// Tells core when the window gains or loses the focus.
     reporter: Option<FocusReporter>,
     /// The sound switch of notify.toml, read when the panel opened.
@@ -439,16 +450,21 @@ pub struct FrameView {
     /// The review being opened: its calls are on the background executor.
     review_opening: Option<u64>,
     plan: plan::Slot,
+    /// The kanban of agents (#13).
+    kanban: kanban::Wiring,
     /// The bell's notices, what feeds them, and the toasts on screen (#10).
     inbox: Inbox,
     watch: Watch,
     toasts: Toasts,
+    pins: PinsState,
     notices: inbox::Wiring,
     shell: shell::Shell,
     /// The name typed over a tab or a space, if any.
     rename: Option<Rename>,
     /// The first-run welcome (#24).
     welcome: onboarding::Welcome,
+    /// The water reminder (#26).
+    water: crate::features::water::Water,
 }
 
 impl FrameView {
@@ -482,6 +498,8 @@ impl FrameView {
             settings: None,
             agents_open: false,
             panel: None,
+            git: None,
+            git_gen: 0,
             reporter: None,
             sounds: None,
             activation: None,
@@ -491,13 +509,16 @@ impl FrameView {
             review_gen: 0,
             review_opening: None,
             plan: Default::default(),
+            kanban: kanban::Wiring::default(),
             inbox: Inbox::default(),
             watch: Watch::default(),
             toasts: Toasts::default(),
+            pins: PinsState::default(),
             notices: inbox::Wiring::default(),
             shell: shell::Shell::default(),
             rename: None,
             welcome: onboarding::Welcome::default(),
+            water: Default::default(),
         }
     }
 
@@ -1176,12 +1197,17 @@ impl FrameView {
                 match ev {
                     SettingsEvent::Changed(settings) => {
                         this.theme = settings.appearance.theme;
+                        palettes::set_active(settings.appearance.colors);
+                        crate::i18n::apply(settings, crate::i18n::os_locale().as_deref());
+                        cx.refresh_windows();
                         this.apply_font_size(settings.terminal.font_size.get(), cx);
                         Prefs::apply(&settings.motion, cx);
                         this.notices.settings = settings.notifications.clone();
+                        this.set_water(settings.water.clone(), cx);
                         this.rebuild(cx);
                     }
                     SettingsEvent::Dismissed => this.host.close(window, cx),
+                    SettingsEvent::WaterPreview => this.show_water_now(cx),
                     SettingsEvent::Update(action) => this.update_action(*action, window, cx),
                 }
                 cx.notify();
@@ -1211,7 +1237,11 @@ impl FrameView {
 
     /// Every key reaches here before the terminal; what is not a binding goes on.
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.palette.is_some() || self.host.is_open() || self.help_open() {
+        if self.palette.is_some() || self.host.is_open() || self.help_open() || self.usage_open() {
+            return;
+        }
+        if self.git_card_key(&ev.keystroke.key, window, cx) {
+            cx.stop_propagation();
             return;
         }
         if self.rename_key(ev, window, cx) {
@@ -1250,7 +1280,9 @@ impl FrameView {
             "decisions.next" => self.next_decision(cx),
             "review.open" => self.toggle_review(window, cx),
             "plan.open" => self.toggle_plan(window, cx),
+            "kanban.open" => self.toggle_kanban(window, cx),
             "inbox.open" => self.show_inbox(window, cx),
+            "git.open" => self.toggle_git(window, cx),
             "app.settings" => self.open_settings(window, cx),
             "onboarding.open" => self.reopen_welcome(window, cx),
             "app.quit" => {
@@ -1262,6 +1294,7 @@ impl FrameView {
             "agent.list" | "layout.toggle_right" => self.toggle_right(cx),
             "layout.toggle_sidebar" => self.toggle_sidebar(cx),
             "app.help" => self.open_help(window, cx),
+            "agent.usage" => self.open_usage(window, cx),
             "window.minimize" => window.minimize_window(),
             "app.hide" => cx.hide(),
             "agent.stop" => self.ask_stop(),
@@ -1351,6 +1384,7 @@ impl FrameView {
         self.review_socket = Some(socket.clone());
         self.reporter = Some(FocusReporter::new(socket.clone()));
         self.core = Some((socket, font_size));
+        self.pins.held = Held::open(pins_path(|k| std::env::var(k).ok()));
         self
     }
 
@@ -1380,6 +1414,7 @@ impl FrameView {
         for id in &plan.open {
             match TerminalView::spawn(&socket, id, self.theme, font_size, cx) {
                 Ok(view) => {
+                    self.wire_links(id, &view, cx);
                     self.terminals.insert(id.clone(), view);
                     self.focus_pending = true;
                 }
@@ -1609,9 +1644,12 @@ impl Render for FrameView {
         if self.activation.is_none() && self.reporter.is_some() {
             self.active = window.is_window_active();
             self.report_focus();
-            self.activation = Some(cx.observe_window_activation(window, |this, window, _| {
+            self.activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 this.active = window.is_window_active();
                 this.report_focus();
+                if this.active {
+                    this.refresh_git(cx);
+                }
             }));
         }
         if std::mem::take(&mut self.focus_pending) {
@@ -1629,7 +1667,8 @@ impl Render for FrameView {
         }
         self.mount_welcome(window, cx);
         self.check_folder_card(window, cx);
-        let agents = self.agents_open.then(|| self.agents_panel(window, cx));
+        let agents =
+            (self.agents_open && self.git.is_none()).then(|| self.agents_panel(window, cx));
         if let Some(panel) = agents
             .as_ref()
             .filter(|_| std::mem::take(&mut self.panel_focus))
@@ -1683,7 +1722,9 @@ impl Render for FrameView {
         let docked = self.docked_card();
         let reduce = cx.reduce_motion();
         let review = self.review.as_ref().map(|m| m.view.clone());
+        let board = self.kanban_view(cx);
         let empty = self.empty_view(c, cx);
+        let pins_bar = self.pins_bar(c, cx);
         let columns: Vec<_> = match &model.layout {
             Some(layout) => vec![
                 split(
@@ -1751,7 +1792,8 @@ impl Render for FrameView {
                         self.sidebar_shown()
                             .then(|| div().w(px(260.)).h_full().flex_none().child(sidebar)),
                     )
-                    .child(
+                    .child(with_bar(
+                        pins_bar,
                         div()
                             .relative()
                             .flex_1()
@@ -1759,10 +1801,11 @@ impl Render for FrameView {
                             .flex()
                             .gap(px(6.))
                             .children(self.plan.panel())
-                            .children(match (review, empty) {
-                                (Some(view), _) => vec![div().flex_1().h_full().child(view)],
-                                (None, Some(empty)) => vec![empty],
-                                (None, None) => columns,
+                            .children(match (review, board, empty) {
+                                (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
+                                (None, Some(view), _) => vec![div().flex_1().h_full().child(view)],
+                                (None, None, Some(empty)) => vec![empty],
+                                (None, None, None) => columns,
                             })
                             .children(model.banner.as_ref().map(|b| {
                                 div()
@@ -1772,15 +1815,23 @@ impl Render for FrameView {
                                     .bg(scrim)
                                     .child(banner_card(b, c))
                             })),
-                    )
-                    .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p))),
+                    ))
+                    .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p)))
+                    .children(
+                        self.git
+                            .as_ref()
+                            .map(|g| div().w(px(260.)).h_full().flex_none().child(g.view.clone())),
+                    ),
             )
             .children(island)
+            .children(self.git_card_overlay(scrim, cx))
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
             .children(self.help_view())
+            .children(self.usage_view())
             .children(toast)
             .children(self.folder_notice().map(|text| folder::notice(text, c)))
+            .children(self.water_layer(c, cx))
             .children(toasts)
             .children(self.welcome.mount.as_ref().map(|m| m.view.clone()))
     }
@@ -2024,4 +2075,19 @@ fn action(id: &'static str, b: &Button, primary: bool, c: &'static Colors) -> im
         })
         .when(!primary, |d| d.border_1().border_color(c.border))
         .child(div().relative().top(px(1.)).child(b.label.clone()))
+}
+
+/// The pane area, under the "Fijados" bar when the repo has pins.
+fn with_bar(bar: Option<gpui::Stateful<gpui::Div>>, area: gpui::Div) -> gpui::Div {
+    match bar {
+        None => area,
+        Some(bar) => div()
+            .flex_1()
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(bar)
+            .child(area.w_full()),
+    }
 }

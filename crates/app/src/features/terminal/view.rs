@@ -5,25 +5,29 @@
 use std::path::Path;
 
 use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_core::panels::Pin;
 use aval_desktop_core::settings::Theme;
+use aval_desktop_core::terminal::links::Found;
 use aval_desktop_core::terminal::paste;
 use aval_desktop_core::terminal::search::Finder;
 use aval_desktop_core::terminal::select::{Mode, Pos, Selection};
 use aval_desktop_protocol::client::ClientError;
 use futures::StreamExt;
 use gpui::{
-    App, Bounds, ClipboardItem, Context, Entity, FocusHandle, Font, FontWeight, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba, ScrollDelta,
-    ScrollEvent, ShapedLine, TextAlign, TextRun, Window, canvas, div, fill, font, point,
-    prelude::*, px, size,
+    App, Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Font, FontWeight,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba,
+    ScrollDelta, ScrollEvent, ShapedLine, TextAlign, TextRun, Window, canvas, div, fill, font,
+    point, prelude::*, px, size,
 };
 
+use super::links::{self, Click, Ctx, Hit};
 use super::paint::{self, Row};
 use super::resize::ResizeGate;
 use super::screen::Size;
 use super::wire::{self, Wired};
 use crate::theme::ansi::{Resolver, TermColor};
 use crate::theme::colors::faded;
+use crate::theme::motion::{Clock, Prefs, caret_on};
 use crate::theme::palette;
 
 const MONO: &str = "JetBrains Mono";
@@ -48,7 +52,22 @@ pub struct TerminalView {
     find: Option<FindBar>,
     /// Pixels of wheel not yet worth a line.
     wheel: f32,
+    /// Where `path:line` links are looked for; none until the frame says.
+    links: Option<Ctx>,
+    /// The link under the pointer and the screen row it is on.
+    hover: Option<(Hit, usize)>,
 }
+
+/// What the view tells the window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TerminalEvent {
+    /// The editor of a clicked link did not start.
+    OpenFailed,
+    /// The pin action over a link or on a selected line.
+    Pin(Pin),
+}
+
+impl EventEmitter<TerminalEvent> for TerminalView {}
 
 #[derive(Clone, Copy)]
 struct Geom {
@@ -90,6 +109,8 @@ impl TerminalView {
             geom: None,
             find: None,
             wheel: 0.0,
+            links: None,
+            hover: None,
         }
     }
 
@@ -148,6 +169,50 @@ impl TerminalView {
         Self::new(wired, theme, font_size, cx)
     }
 
+    /// The frame says where this terminal's paths are looked for.
+    pub fn set_links(&mut self, ctx: Ctx) {
+        links::warm();
+        self.links = Some(ctx);
+    }
+
+    /// The link under the pointer as of the last move.
+    pub fn hovered_link(&self) -> Option<&Hit> {
+        self.hover.as_ref().map(|(hit, _)| hit)
+    }
+
+    /// The pin action: the hovered link, else the selected line, goes to the bar.
+    pub fn pin(&mut self, cx: &mut Context<Self>) {
+        if let Some(pin) = self.pin_here() {
+            self.hover = None;
+            cx.emit(TerminalEvent::Pin(pin));
+            cx.notify();
+        }
+    }
+
+    /// What `p` pins: the hovered link, else the selected line.
+    fn pin_here(&self) -> Option<Pin> {
+        if let Some((hit, _)) = &self.hover {
+            let Found::At(path) = &hit.found else {
+                return None;
+            };
+            let label = format!("{}:{}", hit.link.path, hit.link.line);
+            return Some(Pin::link(&label, path, hit.link.line));
+        }
+        let text = self.selected_text()?;
+        let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+        Some(Pin::line(&line.chars().take(80).collect::<String>()))
+    }
+
+    /// The link under `p` and the screen row it is on, `None` outside one.
+    fn link_at(&self, p: Point<Pixels>) -> Option<(Hit, usize)> {
+        let ctx = self.links.as_ref()?;
+        let at = self.cell_at(p)?;
+        let pane = self.wired.pane.lock().ok()?;
+        let top = pane.screen.history_size() - pane.screen.display_offset();
+        let hit = links::hit_at(&pane.screen.lines(), at, ctx, links::is_file)?;
+        Some((hit, at.line - top))
+    }
+
     pub fn focus_handle(&self) -> FocusHandle {
         self.focus.clone()
     }
@@ -180,6 +245,7 @@ impl TerminalView {
             self.on_find_key(ev, cx);
             return;
         }
+        self.hover = None;
         let app_cursor = self
             .wired
             .pane
@@ -205,6 +271,16 @@ impl TerminalView {
 
     fn on_mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
+        if opens_link(ev.modifiers)
+            && let Some((hit, _)) = self.link_at(ev.position)
+        {
+            if links::open(&hit, &links::editor_command(), &mut links::Process::new())
+                == Click::Failed
+            {
+                cx.emit(TerminalEvent::OpenFailed);
+            }
+            return;
+        }
         let Some(at) = self.cell_at(ev.position) else {
             return;
         };
@@ -219,7 +295,15 @@ impl TerminalView {
     }
 
     fn on_mouse_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.dragging || ev.pressed_button != Some(MouseButton::Left) {
+        if !self.dragging {
+            let hover = self.link_at(ev.position);
+            if hover != self.hover {
+                self.hover = hover;
+                cx.notify();
+            }
+            return;
+        }
+        if ev.pressed_button != Some(MouseButton::Left) {
             return;
         }
         if let (Some(at), Some(sel)) = (self.cell_at(ev.position), self.selection.as_mut()) {
@@ -238,6 +322,7 @@ impl TerminalView {
             ScrollDelta::Lines(l) => l.y,
             ScrollDelta::Pixels(p) => p.y / cell_h,
         };
+        self.hover = None;
         self.wheel += lines;
         let whole = self.wheel.trunc();
         if whole != 0.0 {
@@ -425,6 +510,19 @@ impl TerminalView {
                 marks.push((cell(m.line - top, m.col, m.len), faded(pal.colors.warn, a)));
             }
         }
+        if let Some((hit, row)) = &self.hover {
+            let colour = if matches!(hit.found, Found::At(_)) {
+                pal.colors.strong
+            } else {
+                pal.colors.muted
+            };
+            let under = cell(*row, hit.link.start, hit.link.len);
+            let line = Bounds::new(
+                point(under.origin.x, under.origin.y + under.size.height - px(1.0)),
+                gpui::size(under.size.width, px(1.0)),
+            );
+            marks.push((line, colour));
+        }
         let span = self.selection.and_then(|sel| sel.span(&screen.lines()));
         if let Some(span) = span {
             for row in 0..size.rows {
@@ -436,7 +534,7 @@ impl TerminalView {
         marks
     }
 
-    fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window) -> Frame {
+    fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> Frame {
         let pal = palette(self.theme, window.appearance());
         let resolver = Resolver::new(&pal);
         let ts = window.text_system().clone();
@@ -497,6 +595,11 @@ impl TerminalView {
             row.bgs.clear();
         }
         drop(pane);
+        // Only a focused cursor blinks, and only while it is drawn: the clock stays stopped otherwise.
+        let lit =
+            !(cursor.is_some() && Prefs::get(cx).caret_blinks() && self.focus.is_focused(window))
+                || Clock::sample(cx).is_none_or(caret_on);
+        let cursor = cursor.filter(|_| lit);
         let origin = bounds.origin;
         frame.cursor = cursor.map(|c| {
             Bounds::new(
@@ -561,7 +664,13 @@ impl Render for TerminalView {
             Resolver::new(&palette(self.theme, window.appearance())).resolve(TermColor::Background);
         let pal = palette(self.theme, window.appearance());
         let bar = self.find.as_ref().map(|b| find_bar(b, &pal));
+        let tip = self
+            .hover
+            .as_ref()
+            .zip(self.geom)
+            .map(|((hit, row), g)| link_tip(hit, *row, g, &pal));
         div()
+            .id("terminal-view")
             .size_full()
             .relative()
             .bg(bg)
@@ -572,11 +681,17 @@ impl Render for TerminalView {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_scroll(cx.listener(Self::on_wheel))
+            .on_hover(cx.listener(|view, over: &bool, _, cx| {
+                if !over && view.hover.take().is_some() {
+                    cx.notify();
+                }
+            }))
             .children(bar)
+            .children(tip)
             .child(
                 canvas(
                     move |bounds, window, cx: &mut App| {
-                        this.update(cx, |view, _| view.prepaint(bounds, window))
+                        this.update(cx, |view, cx| view.prepaint(bounds, window, cx))
                     },
                     move |bounds, frame: Frame, window, cx: &mut App| {
                         for (b, c) in frame.bgs.iter().chain(&frame.marks) {
@@ -637,4 +752,58 @@ fn find_bar(bar: &FindBar, pal: &crate::theme::Palette) -> impl IntoElement {
         .child(query.flex_1())
         .child(div().w(px(1.0)).h(px(14.0)).bg(c.fg))
         .child(div().text_color(c.muted).child(count))
+}
+
+/// The tooltip under a hovered link: how to open it, or that the file is gone.
+fn link_tip(hit: &Hit, row: usize, g: Geom, pal: &crate::theme::Palette) -> impl IntoElement {
+    let c = pal.colors;
+    let (text, colour) = match hit.found {
+        Found::At(_) => (
+            t_with(
+                "links.open_hint",
+                &[(
+                    "mod",
+                    if cfg!(target_os = "macos") {
+                        "⌘"
+                    } else {
+                        "Ctrl"
+                    },
+                )],
+            ),
+            c.fg,
+        ),
+        Found::Missing => (t("links.missing"), c.muted),
+    };
+    div()
+        .id("terminal-link-tip")
+        .absolute()
+        .left(g.cell_w * hit.link.start as f32)
+        .top(g.cell_h * (row + 1) as f32 + px(2.0))
+        .px(px(8.0))
+        .py(px(3.0))
+        .rounded(px(6.0))
+        .border_1()
+        .border_color(c.border)
+        .bg(c.raised)
+        .text_size(px(11.0))
+        .text_color(colour)
+        .child(text)
+}
+
+/// Cmd on macOS, Ctrl elsewhere: the key that makes a click open a link.
+fn opens_link(m: gpui::Modifiers) -> bool {
+    if cfg!(target_os = "macos") {
+        m.platform
+    } else {
+        m.control
+    }
+}
+
+/// The chord of `panels.pin`, as the tooltip and the bar show it.
+pub fn pin_chord() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "⌘⇧P"
+    } else {
+        "Ctrl+Shift+P"
+    }
 }

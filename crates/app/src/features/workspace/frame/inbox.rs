@@ -102,9 +102,10 @@ impl FrameView {
             }
         }
         self.changed(cx);
+        self.water_check(cx);
     }
 
-    fn seen(&self, e: &Entry) -> Seen {
+    pub(super) fn seen(&self, e: &Entry) -> Seen {
         let place = self
             .tab_of(&e.terminal)
             .map_or_else(|| e.terminal.clone(), |(_, name, _)| name.to_string());
@@ -149,12 +150,16 @@ impl FrameView {
 
     pub fn close_toast(&mut self, id: u64, cx: &mut Context<Self>) {
         self.toasts.dismiss(id);
+        self.water_sync(cx);
         self.arm_toasts(cx);
         cx.notify();
     }
 
     /// The toast's action: shows the pane of its terminal and closes it.
     pub fn act_toast(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self.water_snooze(id, cx) {
+            return;
+        }
         let terminal = self
             .toasts
             .items()
@@ -186,6 +191,7 @@ impl FrameView {
                 }
                 let now = this.toast_clock(cx);
                 this.toasts.tick(now);
+                this.water_sync(cx);
                 this.arm_toasts(cx);
                 cx.notify();
             })

@@ -65,7 +65,7 @@ impl Store {
 
 /// A temp file in the same folder, then a rename over `path`: a crash leaves
 /// the old file or the new one, never half of one.
-fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
     let mut name = path.file_name().unwrap_or_default().to_os_string();

@@ -1,0 +1,51 @@
+{
+  "title": "Tablero kanban de agentes",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #13", "title": "Ves tus issues y tus agentes en un tablero", "lede": "Cuatro columnas, y mover una tarjeta actualiza GitHub, pero solo después de que lo confirmes.", "note": "El cambio para la persona: un solo sitio para ver qué falta, qué se trabaja y qué se revisa."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Una tarjeta es una issue o una tarea de agente", "lede": "La columna depende de sus etiquetas en GitHub o del estado de su agente."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy el estado está repartido", "items": [
+      {"title": "GitHub por un lado", "text": "Las etiquetas dicen qué se trabaja, pero hay que abrir la web.", "tone": "warn"},
+      {"title": "Los agentes por otro", "text": "Su estado vive en la lista de agentes.", "tone": "warn"},
+      {"title": "Mover es a mano", "text": "Cambiar etiquetas a mano es fácil de olvidar.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cuatro columnas, de izquierda a derecha", "items": [
+      {"title": "Por hacer", "text": "Issue abierta sin etiqueta de estado."},
+      {"title": "En curso", "text": "Etiqueta status:in-progress, o un agente trabajando."},
+      {"title": "Revisión", "text": "Etiqueta status:review, o un agente terminado con PR."},
+      {"title": "Terminado", "text": "Issue cerrada. No se ofrece mover aquí.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Mover #12 a Revisión", "items": [
+      {"tag": "1", "title": "Arrastras la tarjeta", "text": "O la enfocas y pulsas la flecha derecha."},
+      {"tag": "2", "title": "Aparece la confirmación", "text": "Lista las etiquetas que cambian. Aún no se escribe nada."},
+      {"tag": "3", "title": "Pulsas Mover y actualizar", "text": "Se ejecuta gh y la tarjeta se queda en su sitio.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Garantías", "title": "Lo que no cambia", "items": [
+      {"title": "Nada se escribe sin confirmar", "text": "Cancelar o Esc no toca GitHub.", "tone": "good"},
+      {"title": "Si gh falla, la tarjeta vuelve", "text": "Se muestra el error de gh y nada cambia.", "tone": "good"},
+      {"title": "Sin sondeos", "text": "Las tarjetas de agentes se mueven con los eventos de core.", "tone": "good"},
+      {"title": "No se fusiona nada aquí", "text": "Mover a Terminado no se ofrece.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Segunda parte", "title": "Por dentro: cómo se construye", "lede": "Las piezas y por qué así."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "De GitHub y core a una tarjeta", "items": [
+      {"title": "Lector de gh", "text": "Pide issues y PRs y entiende su JSON."},
+      {"title": "Regla de columna", "text": "Pura y probada, en core.", "tone": "good"},
+      {"title": "Lista de agentes", "text": "La misma de #5, sin copia."},
+      {"title": "Tablero", "text": "Dibuja columnas y tarjetas."},
+      {"title": "Mover", "text": "Planifica etiquetas, confirma y escribe."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Simple y comprobable", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Regla de columna pura", "Es un criterio con prueba", "Lógica en la vista"],
+      ["El tablero lee la lista de agentes", "Una sola fuente de estado", "Un segundo mapa de estados"],
+      ["gh detrás de un trait", "Las pruebas usan un gh falso", "Lanzar gh real en pruebas"],
+      ["Agente terminado sin PR sigue En curso", "El criterio solo nombra terminado con PR (suposición)", "Adivinar Revisión"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Cuatro PRs encadenados", "items": [
+      {"title": "1 · modelo", "text": "Reglas puras, JSON de gh y textos.", "tone": "good"},
+      {"title": "2 · tablero", "text": "Lectura con gh falso y vista de solo lectura."},
+      {"title": "3 · mover", "text": "Confirmación, escritura y teclado."},
+      {"title": "4 · arrancar agente", "text": "task.new y run al arrastrar a En curso."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Test en rojo: issue con status:review va a Revisión", "lede": "Primero la regla de columna, después el tablero."}
+  ]
+}
