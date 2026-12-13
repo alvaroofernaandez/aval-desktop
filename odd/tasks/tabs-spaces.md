@@ -86,3 +86,27 @@ warnings`, `cargo test --workspace`, `cargo test -p aval-desktop --test visual`,
 
 All five tasks are green, the gate commands pass, and the PR says what was
 skipped (closing a space: core has no call).
+
+## Result
+
+Done, 2026-12-13.
+
+- `core::nav` holds the pure logic (tab and space cycling, select-N, pane
+  focus, the rename editor); `frame/tabs.rs` wires it. Tab and space keys are
+  `Gate::Open`; rename and `pane.go_*` are `Gate::Model`.
+- Each title-bar tab has a close button (hover only, drawn over the edge so the
+  board's tab width holds) that closes the tab's panes; the bar's tabs are
+  clickable now too.
+- F2 / Shift+F2 / double click rename a tab or space inline (`tab.rename`,
+  `workspace.rename`); Enter commits, Esc cancels, an empty name is refused.
+
+Deviations and gaps:
+- No close for a space: core has no call for it.
+- `pane.go_left` and `pane.go_right` were `Pending` too; fixed with the other two.
+- The close button is not visible on the active tab without hover (the board
+  draws none); the label is always set.
+- `palette.rs::enter_runs_the_selection` read the registry's first enabled
+  actions by name; it now derives them.
+- Pane focus uses the first/last pane of the neighbouring subtree, not the
+  geometrically nearest one (same lookup as `pane.swap_*`).
+- Not driven in the real GUI (no osascript allowed); covered by host tests.
