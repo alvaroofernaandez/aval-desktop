@@ -11,6 +11,11 @@ const fn hex(v: u32) -> Rgba {
 }
 
 /// `0xRRGGBB` with the exact alpha of tokens.json (`rgba(.., .12)`), not rounded to 8 bits.
+/// `c` with its opacity set to `a`, for marks drawn over text.
+pub fn faded(c: Rgba, a: f32) -> Rgba {
+    Rgba { a, ..c }
+}
+
 const fn alpha(v: u32, a: f32) -> Rgba {
     Rgba {
         r: ((v >> 16) & 0xff) as f32 / 255.0,

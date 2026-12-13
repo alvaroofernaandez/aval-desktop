@@ -79,6 +79,11 @@ impl Screen {
         self.term.mode().contains(TermMode::BRACKETED_PASTE)
     }
 
+    /// Lines kept above the screen.
+    pub fn history_size(&self) -> usize {
+        self.term.grid().history_size()
+    }
+
     /// Lines the view is scrolled back from the bottom; 0 follows the output.
     pub fn display_offset(&self) -> usize {
         self.term.grid().display_offset()
