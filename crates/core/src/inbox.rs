@@ -394,15 +394,35 @@ pub struct Watch {
     gone: BTreeSet<String>,
 }
 
+/// A notice `Watch::observe` raised, for the caller to toast.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Raised {
+    pub terminal: String,
+    pub kind: Kind,
+    pub place: String,
+}
+
 impl Watch {
-    pub fn observe(&mut self, inbox: &mut Inbox, seen: &[Seen], now: u64) {
+    pub fn observe(&mut self, inbox: &mut Inbox, seen: &[Seen], now: u64) -> Vec<Raised> {
+        let mut raised = Vec::new();
+        let mut raise = |inbox: &mut Inbox, s: &Seen, kind: Kind| {
+            let before = inbox.unread();
+            inbox.raise(&s.terminal, kind, &s.place, s.detail.clone(), now);
+            if inbox.unread() > before {
+                raised.push(Raised {
+                    terminal: s.terminal.clone(),
+                    kind,
+                    place: s.place.clone(),
+                });
+            }
+        };
         for s in seen {
             self.gone.remove(&s.terminal);
             let before = self.last.get(&s.terminal).copied();
             match s.state {
                 State::Blocked => {
                     if !inbox.is_open(&s.terminal, Kind::Blocked) {
-                        inbox.raise(&s.terminal, Kind::Blocked, &s.place, s.detail.clone(), now);
+                        raise(inbox, s, Kind::Blocked);
                     }
                 }
                 State::Done | State::Error => {
@@ -413,7 +433,7 @@ impl Watch {
                         Kind::Error
                     };
                     if before.is_some_and(|b| b != (s.state, s.since)) {
-                        inbox.raise(&s.terminal, kind, &s.place, s.detail.clone(), now);
+                        raise(inbox, s, kind);
                     }
                 }
                 State::Working | State::Idle => inbox.resolve_blocked(&s.terminal),
@@ -437,6 +457,7 @@ impl Watch {
             .iter()
             .map(|s| (s.terminal.clone(), (s.state, s.since)))
             .collect();
+        raised
     }
 }
 

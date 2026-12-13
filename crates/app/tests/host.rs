@@ -23,6 +23,7 @@ mod cases {
     use aval_desktop_core::app_life::PROBE_SECS;
     use aval_desktop_core::app_life::{Agent, AgentState, Reopen};
     use aval_desktop_core::decisions::{Decision, Kind};
+    use aval_desktop_core::inbox::Kind as NoticeKind;
     use aval_desktop_core::settings::Theme;
     use aval_desktop_core::update::Event as UpdateEvent;
     use aval_desktop_core::workspace::{Dir, Listed, Node, Space, State, Tab, Terminal, Tree};
@@ -249,6 +250,212 @@ mod cases {
             let boxes = v.model.columns.iter().flat_map(|c| &c.panes);
             boxes.filter(|p| p.focused).map(|p| p.id.clone()).collect()
         })
+    }
+
+    /// A `Ready` workspace over `tree()` with one agent per `(terminal, state)`.
+    fn ready(agents: &[(&str, Live)]) -> Workspace {
+        use aval_desktop_protocol::link::LinkState;
+        let entries = agents.iter().map(|(t, s)| agent(t, *s, None)).collect();
+        Workspace {
+            link: LinkState::Ready,
+            tree: tree(),
+            agents: Roster::from_snapshot(entries),
+        }
+    }
+
+    fn feed(cx: &mut VisualTestAppContext, window: WindowHandle<FrameView>, ws: Workspace) {
+        window
+            .update(cx, |view, _, cx| view.set_workspace(ws, cx))
+            .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn bell(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> u32 {
+        frame.read_with(cx, |v, _| v.model.titlebar.bell)
+    }
+
+    fn unread(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> u32 {
+        frame.read_with(cx, |v, _| v.inbox().unread())
+    }
+
+    /// Two blocked rosters for one terminal are one notice, counted by the
+    /// bell and not by the decisions pill; leaving `blocked` clears it.
+    pub fn a_blocked_agent_raises_one_notice_and_the_bell_counts_it() {
+        let (mut cx, window, frame) = open();
+        feed(&mut cx, window, ready(&[("main.t1", Live::Blocked)]));
+        feed(&mut cx, window, ready(&[("main.t1", Live::Blocked)]));
+        assert_eq!(frame.read_with(&cx, |v, _| v.inbox().len()), 1);
+        assert_eq!(bell(&cx, &frame), 1);
+        assert_eq!(frame.read_with(&cx, |v, _| v.model.titlebar.decisions), 1);
+        feed(&mut cx, window, ready(&[("main.t1", Live::Working)]));
+        assert_eq!(bell(&cx, &frame), 0);
+        assert_eq!(frame.read_with(&cx, |v, _| v.model.titlebar.decisions), 0);
+    }
+
+    /// A finished agent leaves a notice that the next rosters do not repeat,
+    /// and a terminal that exits takes its blocked notice with it.
+    pub fn a_finished_agent_raises_a_notice_once_and_an_exit_clears_a_blocked_one() {
+        let (mut cx, window, frame) = open();
+        feed(
+            &mut cx,
+            window,
+            ready(&[("main.t1", Live::Working), ("main.t2", Live::Blocked)]),
+        );
+        let done = || ready(&[("main.t1", Live::Done), ("main.t2", Live::Blocked)]);
+        feed(&mut cx, window, done());
+        assert_eq!(unread(&cx, &frame), 2);
+        window
+            .update(&mut cx, |view, _, cx| view.mark_all_read(cx))
+            .unwrap();
+        feed(&mut cx, window, done());
+        assert_eq!(unread(&cx, &frame), 0, "the same state is not news");
+        feed(&mut cx, window, ready(&[("main.t1", Live::Done)]));
+        let blocked_gone = frame.read_with(&cx, |v, _| {
+            v.inbox().is_open("main.t2", NoticeKind::Blocked)
+        });
+        assert!(!blocked_gone, "t2 exited");
+    }
+
+    /// The bell opens the menu; Enter on a row focuses that notice's pane,
+    /// marks it read and closes the menu.
+    pub fn the_bell_opens_the_menu_and_opening_a_notice_focuses_its_pane() {
+        use aval_desktop::features::workspace::titlebar::TitleBarEvent;
+        let (mut cx, window, frame) = open();
+        feed(&mut cx, window, ready(&[("main.t2", Live::Blocked)]));
+        window
+            .update(&mut cx, |view, window, cx| {
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        assert_eq!(focused_pane(&cx, &frame), "main.p0");
+        let bar = frame.read_with(&cx, |v, _| v.titlebar_entity().unwrap());
+        cx.update(|cx| bar.update(cx, |_, cx| cx.emit(TitleBarEvent::Bell)));
+        cx.run_until_parked();
+        assert!(
+            frame.read_with(&cx, |v, _| v.dialog_open()),
+            "the bell opens it"
+        );
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        assert!(
+            !frame.read_with(&cx, |v, _| v.dialog_open()),
+            "opening closes it"
+        );
+        assert_eq!(focused_pane(&cx, &frame), "main.p2");
+        assert_eq!(unread(&cx, &frame), 0);
+        assert_eq!(bell(&cx, &frame), 0);
+    }
+
+    /// `inbox.open` is an action of the palette and the leader.
+    pub fn the_inbox_open_action_shows_the_menu() {
+        let (mut cx, window, frame) = open();
+        feed(&mut cx, window, ready(&[("main.t1", Live::Blocked)]));
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.act("inbox.open", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
+    }
+
+    /// "Marcar todo como leído" leaves "0 sin leer" and no badge.
+    pub fn mark_all_leaves_no_badge() {
+        let (mut cx, window, frame) = open();
+        feed(
+            &mut cx,
+            window,
+            ready(&[("main.t1", Live::Blocked), ("main.t2", Live::Blocked)]),
+        );
+        assert_eq!(bell(&cx, &frame), 2);
+        window
+            .update(&mut cx, |view, _, cx| view.mark_all_read(cx))
+            .unwrap();
+        assert_eq!(bell(&cx, &frame), 0);
+        let text = frame.read_with(&cx, |v, _| v.inbox().view(wall()).unread);
+        assert_eq!(text, "0 sin leer");
+    }
+
+    fn wall() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+    }
+
+    fn open_with_state(
+        path: &std::path::Path,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        let mut cx = VisualTestAppContext::with_asset_source(
+            gpui_platform::current_platform(false),
+            Arc::new(NoAssets),
+        );
+        cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
+        let mut entity = None;
+        let window = cx
+            .open_offscreen_window(size(px(1280.), px(820.)), |_, cx| {
+                let model = FrameModel::new(&Workspace::default(), None, None);
+                let view =
+                    cx.new(|_| FrameView::new(model, Theme::Dark).with_state(path.to_path_buf()));
+                entity = Some(view.clone());
+                view
+            })
+            .unwrap();
+        cx.run_until_parked();
+        (cx, window, entity.unwrap())
+    }
+
+    /// The list is written to `state.json` off the UI thread, 2 s after a
+    /// change, and a window opened on the same file shows it again.
+    pub fn the_inbox_survives_a_restart() {
+        use aval_desktop::features::settings::store::load_state;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("desktop/state.json");
+        let (mut cx, window, _) = open_with_state(&path);
+        feed(&mut cx, window, ready(&[("main.t1", Live::Blocked)]));
+        assert!(!path.exists(), "not before the debounce");
+        cx.advance_clock(Duration::from_secs(3));
+        cx.run_until_parked();
+        assert_eq!(load_state(&path).inbox.unread(), 1);
+        drop((cx, window));
+        let (cx, _, frame) = open_with_state(&path);
+        assert_eq!(unread(&cx, &frame), 1);
+        assert_eq!(
+            bell(&cx, &frame),
+            0,
+            "the bell redraws with the first roster"
+        );
+    }
+
+    /// A notice whose terminal no longer exists stays; opening it says so
+    /// in a toast and marks it read.
+    pub fn a_notice_of_a_gone_terminal_says_so_and_is_read() {
+        use aval_desktop::features::settings::store::save_inbox;
+        use aval_desktop_core::inbox::Inbox;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("desktop/state.json");
+        let mut inbox = Inbox::default();
+        inbox.raise("main.t9", NoticeKind::Done, "aval", None, 1);
+        save_inbox(&path, &inbox).unwrap();
+        let (mut cx, window, frame) = open_with_state(&path);
+        feed(&mut cx, window, ready(&[("main.t1", Live::Working)]));
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.act("inbox.open", window, cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        let titles: Vec<String> = frame.read_with(&cx, |v, _| {
+            v.toasts().iter().map(|t| t.title.clone()).collect()
+        });
+        assert_eq!(titles, ["Ya no está ese panel"]);
+        assert_eq!(unread(&cx, &frame), 0);
     }
 
     /// Cmd+J focuses the pane of the oldest decision, then the next, and
@@ -1430,7 +1637,32 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 34] = [
+        let cases: [(&str, fn()); 41] = [
+            (
+                "a_blocked_agent_raises_one_notice_and_the_bell_counts_it",
+                cases::a_blocked_agent_raises_one_notice_and_the_bell_counts_it,
+            ),
+            (
+                "a_finished_agent_raises_a_notice_once_and_an_exit_clears_a_blocked_one",
+                cases::a_finished_agent_raises_a_notice_once_and_an_exit_clears_a_blocked_one,
+            ),
+            (
+                "the_bell_opens_the_menu_and_opening_a_notice_focuses_its_pane",
+                cases::the_bell_opens_the_menu_and_opening_a_notice_focuses_its_pane,
+            ),
+            (
+                "the_inbox_open_action_shows_the_menu",
+                cases::the_inbox_open_action_shows_the_menu,
+            ),
+            ("mark_all_leaves_no_badge", cases::mark_all_leaves_no_badge),
+            (
+                "the_inbox_survives_a_restart",
+                cases::the_inbox_survives_a_restart,
+            ),
+            (
+                "a_notice_of_a_gone_terminal_says_so_and_is_read",
+                cases::a_notice_of_a_gone_terminal_says_so_and_is_read,
+            ),
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,

@@ -237,6 +237,29 @@ mod watch {
     }
 
     #[test]
+    fn observe_reports_what_it_raised_and_nothing_twice() {
+        use aval_desktop_core::inbox::Kind;
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        let first = watch.observe(&mut inbox, &[seen("t1", State::Blocked, 1)], 2);
+        assert_eq!(first.len(), 1);
+        assert_eq!(
+            (first[0].kind, first[0].place.as_str()),
+            (Kind::Blocked, "aval")
+        );
+        assert!(
+            watch
+                .observe(&mut inbox, &[seen("t1", State::Blocked, 1)], 3)
+                .is_empty()
+        );
+        let done = watch.observe(&mut inbox, &[seen("t1", State::Done, 9)], 10);
+        assert_eq!(done.len(), 1);
+        assert_eq!(
+            (done[0].kind, done[0].terminal.as_str()),
+            (Kind::Done, "t1")
+        );
+    }
+
+    #[test]
     fn two_blocked_rosters_one_notice() {
         let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
         step(&mut inbox, &mut watch, &[seen("t1", State::Blocked, 5)], 10);
