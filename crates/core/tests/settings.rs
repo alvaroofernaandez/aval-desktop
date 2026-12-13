@@ -116,6 +116,69 @@ fn keys_style_is_written_under_its_own_table() {
 }
 
 #[test]
+fn unknown_palette_loads_as_ink() {
+    let loaded = Loaded::from_text(Some(
+        "[appearance]\ncolors = \"neon\"\nlayout = \"narrow\"\n",
+    ));
+    assert_eq!(loaded.invalid, None);
+    assert_eq!(loaded.settings.appearance.colors, Colors::Ink);
+    assert_eq!(loaded.settings.appearance.layout, Layout::Narrow);
+}
+
+#[test]
+fn unknown_language_loads_as_es() {
+    let loaded = Loaded::from_text(Some("[language]\napp = \"fr\"\nformats = \"fr-FR\"\n"));
+    assert_eq!(loaded.invalid, None);
+    assert_eq!(loaded.settings.language.app, AppLanguage::Es);
+    assert_eq!(loaded.settings.language.formats, Formats::System);
+}
+
+#[test]
+fn every_palette_name_round_trips() {
+    let names = [
+        "ink",
+        "kanagawa",
+        "catppuccin",
+        "tokyo-night",
+        "gruvbox",
+        "dracula",
+        "nord",
+        "rose-pine",
+        "solarized",
+        "one-dark",
+        "everforest",
+    ];
+    assert_eq!(Colors::ALL.len(), names.len());
+    for (colors, name) in Colors::ALL.iter().zip(names) {
+        let text = format!("[appearance]\ncolors = \"{name}\"\n");
+        let loaded = Loaded::from_text(Some(&text));
+        assert_eq!(loaded.settings.appearance.colors, *colors, "{name}");
+        let mut s = Settings::default();
+        s.appearance.colors = *colors;
+        let saved: toml::Table = Loaded::from_text(None).render(&s).unwrap().parse().unwrap();
+        assert_eq!(saved["appearance"]["colors"].as_str(), Some(name));
+    }
+}
+
+#[test]
+fn formats_read_and_write_the_locales() {
+    for (name, want) in [
+        ("app", Formats::App),
+        ("system", Formats::System),
+        ("es-ES", Formats::EsEs),
+        ("en-US", Formats::EnUs),
+    ] {
+        let text = format!("[language]\nformats = \"{name}\"\n");
+        let loaded = Loaded::from_text(Some(&text));
+        assert_eq!(loaded.settings.language.formats, want, "{name}");
+        let mut s = Settings::default();
+        s.language.formats = want;
+        let saved: toml::Table = Loaded::from_text(None).render(&s).unwrap().parse().unwrap();
+        assert_eq!(saved["language"]["formats"].as_str(), Some(name));
+    }
+}
+
+#[test]
 fn editor_template_expands_without_shell() {
     let argv = editor_argv(
         "code --goto {path}:{line}:{col}",
