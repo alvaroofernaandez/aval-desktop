@@ -299,7 +299,7 @@ impl Render for OnboardingView {
                     .border_color(c.border)
                     .bg(c.raised)
                     .child(self.header(c, cx))
-                    .child(div().flex_1().p(px(24.)).child(body))
+                    .child(div().flex_1().min_h_0().p(px(24.)).child(body))
                     .child(
                         div()
                             .h(px(64.))
@@ -604,6 +604,7 @@ impl OnboardingView {
                 .id(("ob-folder", i))
                 .role(Role::RadioButton)
                 .h(px(52.))
+                .flex_none()
                 .px(px(12.))
                 .flex()
                 .items_center()
@@ -613,6 +614,7 @@ impl OnboardingView {
                 .child(
                     div()
                         .size(px(14.))
+                        .flex_none()
                         .rounded_full()
                         .border_1()
                         .border_color(if on { c.fg } else { c.strong }),
@@ -620,38 +622,64 @@ impl OnboardingView {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
                         .flex()
                         .flex_col()
                         .child(div().font_weight(FontWeight::MEDIUM).child(p.name.clone()))
                         .child(
                             div()
+                                .truncate()
                                 .text_color(c.muted)
                                 .font_family(MONO)
                                 .text_size(px(11.))
                                 .child(p.path.clone()),
                         ),
                 )
-                .child(div().flex().gap(px(3.)).children(p.dots.map(|d| {
+                .child(
                     div()
-                        .size(px(6.))
-                        .rounded(px(2.))
-                        .bg(if d { c.fg } else { c.strong })
-                })))
-                .child(div().text_color(c.muted).child(t_with(
-                    "onboarding.space.days",
-                    &[("n", &p.days.to_string())],
-                )))
+                        .flex()
+                        .flex_none()
+                        .gap(px(3.))
+                        .children(p.dots.map(|d| {
+                            div()
+                                .size(px(6.))
+                                .rounded(px(2.))
+                                .bg(if d { c.fg } else { c.strong })
+                        })),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .text_color(c.muted)
+                        .child(t_with(
+                            "onboarding.space.days",
+                            &[("n", &p.days.to_string())],
+                        )),
+                )
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_folder(i, cx)))
         });
         div()
+            .size_full()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(heading(t("onboarding.space.title")))
             .child(div().text_color(c.muted).child(t("onboarding.space.hint")))
             .when(!self.setup.projects.is_empty(), |d| {
-                d.child(label(t("onboarding.space.projects"), c))
-                    .child(div().flex().flex_col().gap(px(4.)).children(rows))
+                d.child(label(t("onboarding.space.projects"), c)).child(
+                    // Bounded by the card, so the footer is never covered.
+                    div()
+                        .id("ob-projects")
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .overflow_y_scroll()
+                        .children(rows),
+                )
             })
             .child(
                 link("ob-choose-folder", t("onboarding.space.other"), c)
