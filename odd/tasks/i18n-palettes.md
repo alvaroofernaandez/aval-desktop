@@ -99,4 +99,8 @@ Each issue's criteria are copied into the PR that meets them; a PR says
 
 ## Result
 
-Filled in at the end of the work.
+Seven chained PRs (#175, #176, #177, #178, #180, #181 and this one). The palettes (#21) are
+live in Ajustes for the terminal colours. The language and formats switch live (#22).
+Not done: format functions are not yet called by the views (ages still use the `*.age.*`
+keys, costs are not formatted), and no running window was driven by hand. The scan found no
+hard-coded prose; non-copy literals are on an allow-list in the test.
