@@ -1,0 +1,163 @@
+{
+ "title": "Actualización real de la app",
+ "lang": "es",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · actualización de la app",
+   "title": "El botón de actualizar por fin sabe si hay una versión nueva",
+   "lede": "Hoy el botón nunca aparece porque la comprobación es de mentira. Vamos a consultar las versiones publicadas en GitHub, descargarlas y comprobarlas antes de instalar."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "El problema",
+   "title": "Todo está dibujado, pero nada se mueve",
+   "items": [
+    {
+     "title": "La comprobación es falsa",
+     "text": "Siempre responde que ya tienes la última versión.",
+     "tone": "warn"
+    },
+    {
+     "title": "Omitir se olvida",
+     "text": "Al cerrar la app, la versión omitida vuelve a molestar.",
+     "tone": "warn"
+    },
+    {
+     "title": "No hay prueba del paquete",
+     "text": "Nadie comprueba que el .app construido llegue a abrirse.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "El camino",
+   "title": "Seis pasos pequeños, cada uno con su prueba",
+   "items": [
+    {
+     "title": "Reglas puras",
+     "text": "Leer la versión, nombres, errores de red."
+    },
+    {
+     "title": "Buscar y descargar",
+     "text": "Sin bloquear la ventana; suma mala, nada se instala.",
+     "tone": "good"
+    },
+    {
+     "title": "Recordar",
+     "text": "Versión omitida y última comprobación, en disco."
+    },
+    {
+     "title": "Prueba visual",
+     "text": "Contra el tablero AppLife."
+    },
+    {
+     "title": "Humo del paquete",
+     "text": "Abrir el .app, esperar 3 s, cerrarlo."
+    }
+   ]
+  },
+  {
+   "layout": "tree",
+   "eyebrow": "Qué pasa al instalar",
+   "title": "El paquete viejo no se toca hasta comprobar el nuevo",
+   "items": [
+    {
+     "title": "¿La suma SHA256 coincide?",
+     "tag": "No: no se instala nada",
+     "tone": "good"
+    },
+    {
+     "title": "¿Se puede escribir junto a la app?",
+     "tag": "No: tarjeta de error",
+     "tone": "warn"
+    },
+    {
+     "title": "¿El paquete nuevo pasa codesign?",
+     "tag": "Falla: vuelve el viejo"
+    }
+   ]
+  },
+  {
+   "layout": "compare",
+   "eyebrow": "Lo que descartamos",
+   "title": "No añadimos una librería de red para dos peticiones",
+   "items": [
+    {
+     "tag": "descartado",
+     "title": "Un cliente HTTP en Rust",
+     "text": "Arrastra todo un árbol de TLS y compilación más lenta por dos GET.",
+     "tone": "muted"
+    },
+    {
+     "tag": "elegido",
+     "title": "curl, que ya viene en macOS",
+     "text": "Se ejecuta en otro hilo, con 15 s de límite; si falla, el botón sigue oculto y solo se anota en el log.",
+     "tone": "good"
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisiones tomadas",
+   "title": "Por qué se construye así",
+   "columns": [
+    "Decidimos",
+    "Porque",
+    "En vez de"
+   ],
+   "rows": [
+    [
+     "Repositorio sacado de Cargo.toml",
+     "Un solo sitio, sin git en ejecución",
+     "Leer git remote"
+    ],
+    [
+     "Última versión desde releases/latest",
+     "Ignora borradores y preversiones",
+     "Recorrer la lista de archivos"
+    ],
+    [
+     "Instalar junto al .app actual",
+     "Mismo disco: renombrar es atómico",
+     "Copiar encima"
+    ],
+    [
+     "Aviso de carpeta de terminal solo documentado",
+     "Ningún camino abre un terminal en una carpeta recordada",
+     "Un aviso que nada dispara"
+    ]
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Cómo se prueba",
+   "title": "Nada toca internet en las pruebas",
+   "items": [
+    {
+     "title": "Servidor falso local",
+     "text": "Sirve el JSON, el tar.gz y SHA256SUMS."
+    },
+    {
+     "title": "Suma mala",
+     "text": "El paquete instalado queda idéntico."
+    },
+    {
+     "title": "Carpeta de solo lectura",
+     "text": "Falla con tarjeta y no cambia nada."
+    },
+    {
+     "title": "Script de humo",
+     "text": "Se ejecuta de verdad sobre un .app recién construido."
+    }
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Siguiente paso",
+   "title": "Escribir la primera prueba que falla",
+   "lede": "Sin verificar: firma y notarización con credenciales reales de Apple, y una actualización contra una release real."
+  }
+ ]
+}
