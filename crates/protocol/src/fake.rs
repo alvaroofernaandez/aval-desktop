@@ -112,7 +112,8 @@ fn substitute(value: &Value, bound: &HashMap<String, Value>) -> Value {
     }
 }
 
-/// Serves one script per accepted connection, in order.
+/// Serves one script per accepted connection, in order. Each plays on its own
+/// thread, so a connection that waits (a watch) does not hold up the next one.
 pub struct FakeCore {
     socket: PathBuf,
     thread: JoinHandle<Result<(), String>>,
@@ -124,9 +125,13 @@ impl FakeCore {
         let socket = dir.join("core.sock");
         let listener = UnixListener::bind(&socket)?;
         let thread = thread::spawn(move || {
-            for script in &scripts {
+            let mut plays = Vec::new();
+            for script in scripts {
                 let (stream, _) = listener.accept().map_err(|e| e.to_string())?;
-                script.play(stream)?;
+                plays.push(thread::spawn(move || script.play(stream)));
+            }
+            for play in plays {
+                play.join().map_err(|_| "a script panicked".to_string())??;
             }
             Ok(())
         });

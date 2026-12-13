@@ -9,13 +9,15 @@ pub enum Scenario {
     Flood,
     Launch,
     Palette500,
+    Diff2000,
 }
 
-const SCENARIOS: [Scenario; 4] = [
+const SCENARIOS: [Scenario; 5] = [
     Scenario::KeyToPaint,
     Scenario::Flood,
     Scenario::Launch,
     Scenario::Palette500,
+    Scenario::Diff2000,
 ];
 
 impl Scenario {
@@ -25,20 +27,18 @@ impl Scenario {
             Scenario::Flood => "flood",
             Scenario::Launch => "launch",
             Scenario::Palette500 => "palette-500",
+            Scenario::Diff2000 => "diff-2000",
         }
     }
 }
 
 /// A scenario by name; the error is the message to print before exiting.
 pub fn parse(name: &str) -> Result<Scenario, String> {
-    match name {
-        "diff-2000" => Err("diff-2000 waits for the diff view of #6".into()),
-        _ => SCENARIOS
-            .into_iter()
-            .find(|s| s.name() == name)
-            .ok_or_else(|| {
-                let names: Vec<_> = SCENARIOS.iter().map(|s| s.name()).collect();
-                format!("usage: bench <{}>", names.join("|"))
-            }),
-    }
+    SCENARIOS
+        .into_iter()
+        .find(|s| s.name() == name)
+        .ok_or_else(|| {
+            let names: Vec<_> = SCENARIOS.iter().map(|s| s.name()).collect();
+            format!("usage: bench <{}>", names.join("|"))
+        })
 }

@@ -54,12 +54,12 @@ impl FrameView {
         true
     }
 
-    fn focused_box(&self) -> Option<PaneBox> {
+    pub(super) fn focused_box(&self) -> Option<PaneBox> {
         let mut boxes = self.model.columns.iter().flat_map(|c| &c.panes);
         boxes.find(|p| p.focused).cloned()
     }
 
-    fn cwd_of(&self, terminal: &str) -> String {
+    pub(super) fn cwd_of(&self, terminal: &str) -> String {
         let tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
         let mut terminals = tabs.flat_map(|t| t.panes.values());
         terminals

@@ -1,7 +1,9 @@
 //! The review session over a fake core (#6): what it asks core and what it
 //! shows. No window: the view only draws this state.
 
-use aval_desktop::features::review::session::{Diff, Failure, Reply, ReviewCore, Session, State};
+use aval_desktop::features::review::session::{
+    Diff, Failure, Reply, ReviewCore, Session, State, load,
+};
 use aval_desktop_core::app_life::AgentState;
 use aval_desktop_core::review::{
     Agent, Comment, File, Kind, Mark, Row, Side, Status, Target, block_at,
@@ -372,6 +374,34 @@ fn a_refresh_keeps_the_file_the_line_and_the_open_editor() {
     assert_eq!(s.selected().unwrap().path, "src/core.rs");
     assert_eq!(s.cursor(), 2);
     assert_eq!(s.editor().unwrap().text(), "a medias");
+}
+
+/// The reads of a refresh need no session: they run on another core (another
+/// thread) and the session only takes the answers.
+#[test]
+fn a_load_made_apart_is_applied_where_the_user_is_now() {
+    let mut s = opened();
+    s.select("src/core.rs");
+    let plan = s.refresh_plan();
+    let mut apart = fake();
+    let loaded = load(&mut apart, plan);
+    assert_eq!(
+        count(&s, "diff"),
+        1,
+        "the session itself asked nothing more"
+    );
+    // The user moves on while the answers are on their way.
+    s.down();
+    let at = s.cursor();
+    s.apply(loaded);
+    assert_eq!(s.selected().unwrap().path, "src/core.rs");
+    assert_eq!(s.cursor(), at, "the line is where the user is");
+    let first = s.files()[0].path.clone();
+    let plan = s.refresh_plan();
+    let loaded = load(&mut fake(), plan);
+    s.select(&first);
+    s.apply(loaded);
+    assert_eq!(s.selected().unwrap().path, first, "the file is theirs too");
 }
 
 #[test]
