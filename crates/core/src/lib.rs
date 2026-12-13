@@ -16,6 +16,7 @@ pub mod settings;
 pub mod shell;
 pub mod terminal;
 pub mod update;
+pub mod usage;
 pub mod water;
 pub mod workspace;
 

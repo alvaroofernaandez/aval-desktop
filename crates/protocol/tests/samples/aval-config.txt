@@ -1,0 +1,4 @@
+repo = ~/code
+theme = dark
+usage.billing = api
+usage.budget.claude.week = 20
