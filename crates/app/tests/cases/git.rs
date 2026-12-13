@@ -229,3 +229,69 @@ pub fn a_failing_hook_shows_its_output_and_keeps_the_staged_file() {
         other => panic!("not read: {other:?}"),
     }
 }
+
+fn two_branches(dir: &std::path::Path) {
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "user.name", "t"]);
+    git(dir, &["config", "user.email", "t@t"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join("a.txt"), "one\n").unwrap();
+    git(dir, &["add", "a.txt"]);
+    git(dir, &["commit", "-q", "-m", "first"]);
+    git(dir, &["switch", "-q", "-c", "other"]);
+    std::fs::write(dir.join("a.txt"), "other\n").unwrap();
+    git(dir, &["commit", "-q", "-am", "second"]);
+    git(dir, &["switch", "-q", "main"]);
+}
+
+fn open_on(
+    dir: &std::path::Path,
+) -> (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+) {
+    let (mut cx, window, frame) = open_with(Guard::default());
+    let ws = Workspace {
+        tree: tree_in(dir.to_str().unwrap()),
+        ..Workspace::default()
+    };
+    window
+        .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+        .unwrap();
+    act(&mut cx, window, "git.open");
+    (cx, window, frame)
+}
+
+fn branch_of(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> Option<String> {
+    match frame.read_with(cx, |v, cx| v.git_load(cx)) {
+        Some(Load::Ready(snap)) => snap.status.branch,
+        _ => None,
+    }
+}
+
+/// Right opens Ramas; down and Enter switch to the other branch.
+pub fn the_branches_tab_switches_with_the_keyboard() {
+    let dir = tempfile::tempdir().unwrap();
+    two_branches(dir.path());
+    let (mut cx, window, frame) = open_on(dir.path());
+    cx.simulate_keystrokes(window.into(), "right down enter");
+    cx.run_until_parked();
+    assert_eq!(branch_of(&cx, &frame).as_deref(), Some("other"));
+    assert_eq!(frame.read_with(&cx, |v, cx| v.git_notice(cx)), None);
+}
+
+/// A switch git refuses shows its message and the branch stays.
+pub fn a_refused_switch_shows_gits_error_and_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    two_branches(dir.path());
+    std::fs::write(dir.path().join("a.txt"), "dirty\n").unwrap();
+    let (mut cx, window, frame) = open_on(dir.path());
+    cx.simulate_keystrokes(window.into(), "right down enter");
+    cx.run_until_parked();
+    let notice = frame
+        .read_with(&cx, |v, cx| v.git_notice(cx))
+        .expect("a notice");
+    assert!(notice.starts_with("No se pudo cambiar de rama"), "{notice}");
+    assert_eq!(branch_of(&cx, &frame).as_deref(), Some("main"));
+}

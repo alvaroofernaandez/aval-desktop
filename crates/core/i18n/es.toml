@@ -604,3 +604,6 @@
 "git.branches.empty" = "No hay ramas"
 "git.history.empty" = "Todavía no hay commits"
 "git.switch.failed" = "No se pudo cambiar de rama"
+"git.tab.changes" = "Cambios"
+"git.tab.branches" = "Ramas"
+"git.tab.history" = "Historial"

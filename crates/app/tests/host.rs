@@ -1991,7 +1991,15 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 80] = [
+        let cases: [(&str, fn()); 82] = [
+            (
+                "the_branches_tab_switches_with_the_keyboard",
+                cases::git::the_branches_tab_switches_with_the_keyboard,
+            ),
+            (
+                "a_refused_switch_shows_gits_error_and_changes_nothing",
+                cases::git::a_refused_switch_shows_gits_error_and_changes_nothing,
+            ),
             (
                 "a_commit_goes_through_preview_and_result_and_leaves_unstaged_files_out",
                 cases::git::a_commit_goes_through_preview_and_result_and_leaves_unstaged_files_out,

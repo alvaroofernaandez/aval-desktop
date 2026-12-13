@@ -13,6 +13,8 @@ use aval_desktop_core::git::{
 pub struct Snapshot {
     pub status: Status,
     pub sections: Sections,
+    pub branches: Vec<Branch>,
+    pub history: Vec<Entry>,
 }
 
 /// Reads branch, files and counts of the repository at `cwd`. The error is
@@ -22,7 +24,12 @@ pub fn read(cwd: &str) -> Result<Snapshot, String> {
     let unstaged = parse_numstat(&run(cwd, &["diff", "--numstat", "-z"])?);
     let staged = parse_numstat(&run(cwd, &["diff", "--cached", "--numstat", "-z"])?);
     let sections = sections(&status, &staged, &unstaged);
-    Ok(Snapshot { status, sections })
+    Ok(Snapshot {
+        status,
+        sections,
+        branches: branches(cwd)?,
+        history: history(cwd)?,
+    })
 }
 
 fn git(cwd: &str, args: &[&str]) -> Command {

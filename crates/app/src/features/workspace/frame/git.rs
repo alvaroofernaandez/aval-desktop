@@ -3,6 +3,7 @@
 //! window gains the focus and after the panel's own actions; never on a timer.
 
 use aval_desktop_core::git::{Commit, Phase, Side};
+use aval_desktop_core::i18n::t;
 use futures::StreamExt;
 use gpui::{
     AppContext, ClipboardItem, Context, Entity, Focusable, Hsla, IntoElement, Subscription, Window,
@@ -50,6 +51,7 @@ impl FrameView {
                 }
                 GitEvent::Toggle(side, path) => this.git_toggle(*side, path.clone(), cx),
                 GitEvent::Review(message) => this.git_review(message.clone(), window, cx),
+                GitEvent::Switch(name) => this.git_switch(name.clone(), cx),
             },
         );
         self.git_gen += 1;
@@ -160,6 +162,34 @@ impl FrameView {
                 };
                 mount.view.update(cx, |view, cx| {
                     view.notice = done.err();
+                    cx.notify();
+                });
+                frame.refresh_git(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// `git switch`; a refusal shows git's message and the lists stay as git
+    /// has them.
+    fn git_switch(&mut self, name: String, cx: &mut Context<Self>) {
+        let (Some(pane), Some(mount)) = (self.focused_box(), self.git.as_ref()) else {
+            return;
+        };
+        let (cwd, id) = (self.cwd_of(&pane.terminal), mount.id);
+        cx.spawn(async move |this, cx| {
+            let done = cx
+                .background_executor()
+                .spawn(async move { runner::switch(&cwd, &name) })
+                .await;
+            let _ = this.update(cx, |frame, cx| {
+                let Some(mount) = frame.git.as_ref().filter(|m| m.id == id) else {
+                    return;
+                };
+                mount.view.update(cx, |view, cx| {
+                    view.notice = done
+                        .err()
+                        .map(|why| format!("{}: {why}", t("git.switch.failed")));
                     cx.notify();
                 });
                 frame.refresh_git(cx);
@@ -348,6 +378,11 @@ impl FrameView {
     pub fn git_commit(&self, cx: &gpui::App) -> Option<Commit> {
         let (card, _) = self.git.as_ref()?.card.as_ref()?;
         Some(card.read(cx).commit.clone())
+    }
+
+    /// Git's message of the last write that failed, for the tests.
+    pub fn git_notice(&self, cx: &gpui::App) -> Option<String> {
+        self.git.as_ref()?.view.read(cx).notice.clone()
     }
 
     /// Types `text` in the commit message field, for the tests.

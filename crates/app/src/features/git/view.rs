@@ -2,7 +2,7 @@
 //! staged and the unstaged files. It holds only what it draws; the window
 //! reads git and hands the result in.
 
-use aval_desktop_core::git::{Letter, Row, Side, header, ready, step};
+use aval_desktop_core::git::{Letter, Row, Side, ago, header, ready, step};
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
 use gpui::{
@@ -24,6 +24,32 @@ pub enum GitEvent {
     Toggle(Side, String),
     /// "Revisar commit": the message to commit with.
     Review(String),
+    /// `git switch` to a branch of the Ramas tab.
+    Switch(String),
+}
+
+/// The tabs this panel draws.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Changes,
+    Branches,
+    History,
+}
+
+impl Tab {
+    const ALL: [(Tab, &'static str); 3] = [
+        (Tab::Changes, "git.tab.changes"),
+        (Tab::Branches, "git.tab.branches"),
+        (Tab::History, "git.tab.history"),
+    ];
+
+    fn at(self) -> usize {
+        Tab::ALL
+            .iter()
+            .position(|(tab, _)| *tab == self)
+            .unwrap_or(0)
+    }
 }
 
 impl EventEmitter<GitEvent> for GitView {}
@@ -43,6 +69,7 @@ pub struct GitView {
     pub theme: Theme,
     /// Git's message of the last write that failed, until the next one works.
     pub notice: Option<String>,
+    pub tab: Tab,
     /// The focused row, an index into `Sections::rows`.
     at: usize,
     focus: FocusHandle,
@@ -63,11 +90,27 @@ impl GitView {
             load: Load::Loading,
             theme,
             notice: None,
+            tab: Tab::Changes,
             at: 0,
             focus: cx.focus_handle(),
             message: String::new(),
             field: cx.focus_handle(),
         }
+    }
+
+    fn show(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.tab = tab;
+        self.at = 0;
+        cx.notify();
+    }
+
+    /// The branch under the cursor, unless it is the one checked out.
+    fn switch(&self) -> Option<GitEvent> {
+        let Load::Ready(snap) = &self.load else {
+            return None;
+        };
+        let branch = snap.branches.get(self.at)?;
+        (!branch.current).then(|| GitEvent::Switch(branch.name.clone()))
     }
 
     /// The row under the cursor, as the event that toggles it.
@@ -95,23 +138,39 @@ impl GitView {
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
-        if ev.keystroke.key == "enter" && ev.keystroke.modifiers.secondary(cx) {
+        if self.tab == Tab::Changes
+            && ev.keystroke.key == "enter"
+            && ev.keystroke.modifiers.secondary(cx)
+        {
             return self.review(cx);
         }
-        if self.field.is_focused(window) {
+        if self.tab == Tab::Changes && self.field.is_focused(window) {
             if edit(&mut self.message, &ev.keystroke) {
                 cx.notify();
             }
             return;
         }
-        let len = match &self.load {
-            Load::Ready(snap) => snap.sections.rows().len(),
+        let len = match (&self.load, self.tab) {
+            (Load::Ready(snap), Tab::Changes) => snap.sections.rows().len(),
+            (Load::Ready(snap), Tab::Branches) => snap.branches.len(),
+            (Load::Ready(snap), Tab::History) => snap.history.len(),
             _ => 0,
         };
         let delta = match ev.keystroke.key.as_str() {
             "down" => 1,
             "up" => -1,
-            "s" if !ev.keystroke.modifiers.modified() => {
+            key @ ("left" | "right") => {
+                let to = (self.tab.at() + Tab::ALL.len() + usize::from(key == "right") * 2 - 1)
+                    % Tab::ALL.len();
+                return self.show(Tab::ALL[to].0, cx);
+            }
+            "enter" if self.tab == Tab::Branches => {
+                if let Some(event) = self.switch() {
+                    cx.emit(event);
+                }
+                return;
+            }
+            "s" if self.tab == Tab::Changes && !ev.keystroke.modifiers.modified() => {
                 if let Some(event) = self.toggle() {
                     cx.emit(event);
                 }
@@ -146,6 +205,53 @@ impl Render for GitView {
             Load::Loading => {}
             Load::Failed(message) => {
                 body = body.child(note(message, c.fail));
+            }
+            Load::Ready(snap) if self.tab == Tab::Branches => {
+                title = header(&snap.status);
+                if snap.branches.is_empty() {
+                    body = body.child(note(&t("git.branches.empty"), c.muted));
+                }
+                for (n, branch) in snap.branches.iter().enumerate() {
+                    let name = branch.name.clone();
+                    let click = cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.at = n;
+                        if let Some(event) = this.switch() {
+                            cx.emit(event);
+                        }
+                        cx.notify();
+                    });
+                    body = body.child(list_row(
+                        &branch.name,
+                        if branch.current { "\u{25cf}" } else { "" },
+                        &name,
+                        n == at,
+                        c,
+                        click,
+                    ));
+                }
+            }
+            Load::Ready(snap) if self.tab == Tab::History => {
+                title = header(&snap.status);
+                if snap.history.is_empty() {
+                    body = body.child(note(&t("git.history.empty"), c.muted));
+                }
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs());
+                for (n, entry) in snap.history.iter().enumerate() {
+                    let detail = format!("{} \u{b7} {}", entry.author, ago(now, entry.at));
+                    body = body.child(list_row(
+                        &entry.subject,
+                        &detail,
+                        &entry.hash,
+                        n == at,
+                        c,
+                        cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.at = n;
+                            cx.notify();
+                        }),
+                    ));
+                }
             }
             Load::Ready(snap) => {
                 title = header(&snap.status);
@@ -197,12 +303,42 @@ impl Render for GitView {
             .text_size(px(12.))
             .overflow_hidden()
             .child(bar(title, c, cx))
+            .child(self.tabs(c, cx))
             .child(body)
-            .child(self.commit_bar(window, c, cx))
+            .when(self.tab == Tab::Changes, |d| {
+                d.child(self.commit_bar(window, c, cx))
+            })
     }
 }
 
 impl GitView {
+    fn tabs(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .h(px(32.))
+            .flex_none()
+            .px(px(8.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .border_b_1()
+            .border_color(c.border)
+            .children(Tab::ALL.map(|(tab, key)| {
+                div()
+                    .id(SharedString::from(key))
+                    .role(Role::Tab)
+                    .aria_label(SharedString::from(t(key)))
+                    .h(px(24.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(8.))
+                    .when(tab == self.tab, |d| d.bg(c.sel))
+                    .hover(|s| s.bg(c.hover))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.show(tab, cx)))
+                    .child(SharedString::from(t(key)))
+            }))
+    }
+
     /// The message field, then "Revisar commit" or why it is off.
     fn commit_bar(
         &self,
@@ -322,6 +458,46 @@ fn bar(title: String, c: &'static Colors, cx: &mut Context<GitView>) -> impl Int
                 .hover(|s| s.bg(c.hover))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(GitEvent::Close)))
                 .child(Icon::PanelRight.view(16.).text_color(c.muted)),
+        )
+}
+
+/// A branch or a commit: the main text, a muted detail on the right.
+fn list_row(
+    text: &str,
+    detail: &str,
+    id: &str,
+    selected: bool,
+    c: &'static Colors,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(SharedString::from(format!("git-row-{id}")))
+        .role(Role::ListItem)
+        .aria_label(SharedString::from(text.to_string()))
+        .h(px(28.))
+        .flex_none()
+        .px(px(10.))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .rounded(px(8.))
+        .when(selected, |d| d.bg(c.sel))
+        .hover(|s| s.bg(c.hover))
+        .on_click(on_click)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(SharedString::from(text.to_string())),
+        )
+        .child(
+            div()
+                .flex_none()
+                .text_size(px(11.))
+                .text_color(c.muted)
+                .child(SharedString::from(detail.to_string())),
         )
 }
 
