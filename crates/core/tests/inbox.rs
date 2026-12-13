@@ -217,3 +217,127 @@ fn the_list_round_trips_and_a_bad_file_gives_an_empty_inbox() {
     assert!(Inbox::from_json(Some("{nope")).is_empty());
     assert!(Inbox::from_json(None).is_empty());
 }
+
+mod watch {
+    use aval_desktop_core::agents::State;
+    use aval_desktop_core::inbox::{Inbox, Seen, Watch};
+
+    fn seen(terminal: &str, state: State, since: u64) -> Seen {
+        Seen {
+            terminal: terminal.into(),
+            state,
+            since,
+            place: "aval".into(),
+            detail: None,
+        }
+    }
+
+    fn step(inbox: &mut Inbox, watch: &mut Watch, roster: &[Seen], now: u64) {
+        watch.observe(inbox, roster, now);
+    }
+
+    #[test]
+    fn two_blocked_rosters_one_notice() {
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        step(&mut inbox, &mut watch, &[seen("t1", State::Blocked, 5)], 10);
+        step(&mut inbox, &mut watch, &[seen("t1", State::Blocked, 5)], 20);
+        assert_eq!(inbox.len(), 1);
+        assert_eq!(inbox.unread(), 1);
+        assert_eq!(inbox.view(20).fresh[0].times, None);
+    }
+
+    #[test]
+    fn leaving_blocked_clears_the_notice_and_blocking_again_counts() {
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        step(&mut inbox, &mut watch, &[seen("t1", State::Blocked, 5)], 10);
+        step(
+            &mut inbox,
+            &mut watch,
+            &[seen("t1", State::Working, 15)],
+            20,
+        );
+        assert_eq!(inbox.unread(), 0);
+        step(
+            &mut inbox,
+            &mut watch,
+            &[seen("t1", State::Blocked, 25)],
+            30,
+        );
+        assert_eq!(inbox.view(30).fresh[0].times.as_deref(), Some("2 veces"));
+    }
+
+    #[test]
+    fn a_read_blocked_notice_is_not_raised_again_while_the_agent_stays_blocked() {
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        let roster = [seen("t1", State::Blocked, 5)];
+        step(&mut inbox, &mut watch, &roster, 10);
+        inbox.mark_all_read();
+        step(&mut inbox, &mut watch, &roster, 20);
+        assert_eq!(inbox.unread(), 0);
+        assert_eq!(inbox.view(20).older[0].times, None);
+    }
+
+    #[test]
+    fn done_raises_once_and_a_later_roster_does_not_count_it_again() {
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        step(&mut inbox, &mut watch, &[seen("t1", State::Working, 1)], 2);
+        let done = [seen("t1", State::Done, 8)];
+        step(&mut inbox, &mut watch, &done, 9);
+        assert_eq!(inbox.unread(), 1);
+        inbox.mark_all_read();
+        step(&mut inbox, &mut watch, &done, 30);
+        assert_eq!(inbox.unread(), 0, "the same state is not news");
+        step(&mut inbox, &mut watch, &[seen("t1", State::Error, 40)], 41);
+        assert_eq!(inbox.unread(), 1);
+    }
+
+    #[test]
+    fn a_terminal_first_seen_done_raises_nothing() {
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        step(&mut inbox, &mut watch, &[seen("t1", State::Done, 1)], 2);
+        assert!(inbox.is_empty());
+    }
+
+    #[test]
+    fn a_terminal_that_leaves_the_roster_drops_what_is_read_and_clears_blocked() {
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        step(
+            &mut inbox,
+            &mut watch,
+            &[seen("t1", State::Blocked, 1), seen("t2", State::Working, 1)],
+            2,
+        );
+        step(
+            &mut inbox,
+            &mut watch,
+            &[seen("t1", State::Blocked, 1), seen("t2", State::Done, 5)],
+            6,
+        );
+        assert_eq!(inbox.unread(), 2);
+        step(&mut inbox, &mut watch, &[], 9);
+        assert_eq!(inbox.unread(), 1, "blocked goes, the unread done stays");
+        inbox.mark_all_read();
+        step(&mut inbox, &mut watch, &[], 10);
+        assert_eq!(inbox.len(), 0, "read and gone: dropped");
+    }
+
+    #[test]
+    fn a_notice_of_a_terminal_never_seen_is_left_alone() {
+        let (mut inbox, mut watch) = (Inbox::default(), Watch::default());
+        step(&mut inbox, &mut watch, &[seen("t9", State::Blocked, 1)], 2);
+        let mut restarted = Watch::default();
+        step(&mut inbox, &mut restarted, &[], 5);
+        assert_eq!(inbox.unread(), 1, "an empty first roster proves nothing");
+        step(
+            &mut inbox,
+            &mut restarted,
+            &[seen("t9", State::Working, 6)],
+            7,
+        );
+        assert_eq!(
+            inbox.unread(),
+            0,
+            "a present terminal that is not blocked is proof"
+        );
+    }
+}
