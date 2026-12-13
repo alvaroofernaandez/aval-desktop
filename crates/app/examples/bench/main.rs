@@ -3,6 +3,7 @@
 //! The view keeps the spike's colour literals: it is a harness, not product UI.
 
 mod diff;
+mod idle;
 mod keys;
 mod palette;
 mod screen;
@@ -50,6 +51,8 @@ fn main() {
         Scenario::Palette500 => palette::run(),
         // The diff is in memory too: no core, no terminal.
         Scenario::Diff2000 => diff::run(),
+        // Nothing animates: no core, no terminal.
+        Scenario::Idle => idle::run(),
         Scenario::Launch => {
             connect();
             write(launch());

@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use aval_desktop::bench::stats::{Report, frame_gaps, percentile};
+use aval_desktop::bench::stats::{Report, cpu_percent, cpu_seconds, frame_gaps, mean, percentile};
 use aval_desktop::bench::{Scenario, parse};
 use serde_json::json;
 
@@ -58,6 +58,8 @@ fn scenarios_that_exist_parse() {
     assert_eq!(parse("launch"), Ok(Scenario::Launch));
     assert_eq!(parse("palette-500"), Ok(Scenario::Palette500));
     assert_eq!(parse("diff-2000"), Ok(Scenario::Diff2000));
+    assert_eq!(parse("idle"), Ok(Scenario::Idle));
+    assert_eq!(Scenario::Idle.name(), "idle");
     assert_eq!(Scenario::Palette500.name(), "palette-500");
     assert_eq!(Scenario::Diff2000.name(), "diff-2000");
     assert_eq!(Scenario::KeyToPaint.name(), "key-to-paint");
@@ -72,7 +74,27 @@ fn an_unknown_scenario_lists_the_rest() {
         "launch",
         "palette-500",
         "diff-2000",
+        "idle",
     ] {
         assert!(usage.contains(name), "{usage}");
     }
+}
+
+#[test]
+fn ps_cpu_time_reads_as_seconds() {
+    assert_eq!(cpu_seconds("0:01.23"), Some(1.23));
+    assert_eq!(cpu_seconds("  12:03.50 "), Some(723.5));
+    assert_eq!(cpu_seconds("1:02:03.00"), Some(3723.0));
+    assert_eq!(cpu_seconds("1-02:03:04.50"), Some(93784.5));
+    assert_eq!(cpu_seconds(""), None);
+    assert_eq!(cpu_seconds("abc"), None);
+}
+
+#[test]
+fn cpu_percent_is_the_time_used_over_the_time_elapsed() {
+    // A quarter second of CPU in one second is 25 % of one core.
+    assert_eq!(cpu_percent(10.0, 10.25, 1.0), Some(25.0));
+    assert_eq!(cpu_percent(10.0, 10.0, 0.0), None, "no time elapsed");
+    assert_eq!(mean(&[1.0, 2.0, 6.0]), Some(3.0));
+    assert_eq!(mean(&[]), None);
 }

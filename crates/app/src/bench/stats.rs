@@ -19,6 +19,29 @@ pub fn percentile(xs: &[f64], p: f64) -> Option<f64> {
     Some(v[rank.min(v.len()) - 1])
 }
 
+/// The CPU time `ps -o time=` prints, `[[d-]h:]m:ss.ss`, in seconds.
+pub fn cpu_seconds(ps: &str) -> Option<f64> {
+    let ps = ps.trim();
+    let (days, clock) = match ps.split_once('-') {
+        Some((d, rest)) => (d.parse::<f64>().ok()?, rest),
+        None => (0.0, ps),
+    };
+    let mut total = 0.0;
+    for part in clock.split(':') {
+        total = total * 60.0 + part.parse::<f64>().ok()?;
+    }
+    Some(days * 86400.0 + total)
+}
+
+/// Percent of one core used between two CPU readings `elapsed` seconds apart.
+pub fn cpu_percent(before: f64, after: f64, elapsed: f64) -> Option<f64> {
+    (elapsed > 0.0).then(|| (after - before) / elapsed * 100.0)
+}
+
+pub fn mean(xs: &[f64]) -> Option<f64> {
+    (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64)
+}
+
 /// Gaps between consecutive frames, in ms, and how many exceed `DROP_MS`.
 pub fn frame_gaps(at: &[Instant]) -> (Vec<f64>, usize) {
     let gaps: Vec<f64> = at
