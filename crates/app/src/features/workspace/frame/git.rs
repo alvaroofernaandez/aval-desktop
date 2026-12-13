@@ -40,6 +40,8 @@ impl FrameView {
                 cx.notify();
             }
             GitEvent::Toggle(side, path) => this.git_toggle(*side, path.clone(), cx),
+            // The commit card is mounted by the next change.
+            GitEvent::Review(_) => {}
         });
         self.git_gen += 1;
         let id = self.git_gen;

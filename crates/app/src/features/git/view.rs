@@ -2,7 +2,7 @@
 //! staged and the unstaged files. It holds only what it draws; the window
 //! reads git and hands the result in.
 
-use aval_desktop_core::git::{Letter, Row, Side, header, step};
+use aval_desktop_core::git::{Letter, Row, Side, header, ready, step};
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
 use gpui::{
@@ -12,6 +12,8 @@ use gpui::{
 
 use super::runner::Snapshot;
 use crate::assets::Icon;
+use crate::features::keys::kbd;
+use crate::features::settings::field::{edit, line};
 use crate::theme::colors::Colors;
 use crate::theme::palette;
 
@@ -20,6 +22,8 @@ pub enum GitEvent {
     Close,
     /// Stage the file of a row in `Unstaged`, unstage one in `Staged`.
     Toggle(Side, String),
+    /// "Revisar commit": the message to commit with.
+    Review(String),
 }
 
 impl EventEmitter<GitEvent> for GitView {}
@@ -42,6 +46,9 @@ pub struct GitView {
     /// The focused row, an index into `Sections::rows`.
     at: usize,
     focus: FocusHandle,
+    /// The commit message being typed, and its field's focus.
+    pub message: String,
+    field: FocusHandle,
 }
 
 impl Focusable for GitView {
@@ -58,6 +65,8 @@ impl GitView {
             notice: None,
             at: 0,
             focus: cx.focus_handle(),
+            message: String::new(),
+            field: cx.focus_handle(),
         }
     }
 
@@ -71,7 +80,30 @@ impl GitView {
         Some(GitEvent::Toggle(*side, row.path.clone()))
     }
 
-    fn on_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+    /// Staged files, for the commit-readiness rule.
+    fn staged(&self) -> usize {
+        match &self.load {
+            Load::Ready(snap) => snap.sections.staged.len(),
+            _ => 0,
+        }
+    }
+
+    fn review(&mut self, cx: &mut Context<Self>) {
+        if ready(&self.message, self.staged()).is_ok() {
+            cx.emit(GitEvent::Review(self.message.trim().to_string()));
+        }
+    }
+
+    fn on_key(&mut self, ev: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
+        if ev.keystroke.key == "enter" && ev.keystroke.modifiers.secondary(cx) {
+            return self.review(cx);
+        }
+        if self.field.is_focused(window) {
+            if edit(&mut self.message, &ev.keystroke) {
+                cx.notify();
+            }
+            return;
+        }
         let len = match &self.load {
             Load::Ready(snap) => snap.sections.rows().len(),
             _ => 0,
@@ -148,7 +180,9 @@ impl Render for GitView {
         div()
             .id("git")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| this.on_key(ev, cx)))
+            .on_key_down(
+                cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key(ev, window, cx)),
+            )
             .role(Role::Complementary)
             .aria_label(SharedString::from(t("git.title")))
             .size_full()
@@ -164,6 +198,89 @@ impl Render for GitView {
             .overflow_hidden()
             .child(bar(title, c, cx))
             .child(body)
+            .child(self.commit_bar(window, c, cx))
+    }
+}
+
+impl GitView {
+    /// The message field, then "Revisar commit" or why it is off.
+    fn commit_bar(
+        &self,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let blocked = ready(&self.message, self.staged()).err();
+        let field = self.field.clone();
+        let click_field = self.field.clone();
+        let chord = if cfg!(target_os = "macos") {
+            "\u{2318}\u{21b5}"
+        } else {
+            "Ctrl+\u{21b5}"
+        };
+        div()
+            .flex_none()
+            .p(px(8.))
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .border_t_1()
+            .border_color(c.border)
+            .child(
+                div()
+                    .h(px(28.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(if field.is_focused(window) {
+                        c.strong
+                    } else {
+                        c.border
+                    })
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(move |_, _, window, cx| {
+                            window.focus(&click_field, cx);
+                        }),
+                    )
+                    .child(line(
+                        "git-message",
+                        &self.message,
+                        &t("git.message"),
+                        &field,
+                        window,
+                        c,
+                    )),
+            )
+            .child(
+                div()
+                    .id("git-review")
+                    .role(Role::Button)
+                    .aria_label(SharedString::from(t("git.review")))
+                    .h(px(28.))
+                    .px(px(10.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(6.))
+                    .rounded(px(8.))
+                    .bg(c.sel)
+                    .when(blocked.is_some(), |d| d.opacity(0.5))
+                    .when(blocked.is_none(), |d| {
+                        d.hover(|s| s.bg(c.hover))
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.review(cx)))
+                    })
+                    .child(SharedString::from(t("git.review")))
+                    .child(kbd(chord, false, c)),
+            )
+            .children(blocked.map(|why| {
+                div()
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(SharedString::from(why.reason()))
+            }))
     }
 }
 
