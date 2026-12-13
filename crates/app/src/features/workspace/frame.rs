@@ -23,6 +23,7 @@ mod inbox;
 mod review;
 mod shell;
 mod terminal;
+mod tabs;
 
 use super::link::Workspace;
 use super::panes;
@@ -1220,6 +1221,7 @@ impl FrameView {
             "agent.stop" => self.ask_stop(),
             _ if self.model_action(id, window, cx) => {}
             _ if self.terminal_action(id, cx) => {}
+            _ if self.tab_action(id, window, cx) => {}
             "pane.close" => {
                 let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
                 let focused = panes.find(|p| p.focused).map(|p| p.id.clone());

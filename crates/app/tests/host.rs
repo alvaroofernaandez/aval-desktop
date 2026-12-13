@@ -35,6 +35,8 @@ mod cases {
     use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
+    pub mod tabs;
+
     struct NoAssets;
     impl AssetSource for NoAssets {
         fn load(&self, _: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
@@ -1987,7 +1989,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 52] = [
+        let cases: [(&str, fn()); 55] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2192,6 +2194,18 @@ fn main() {
             (
                 "a_review_opens_off_the_ui_thread",
                 cases::a_review_opens_off_the_ui_thread,
+            ),
+            (
+                "tab_keys_switch_the_tab_shown",
+                cases::tabs::tab_keys_switch_the_tab_shown,
+            ),
+            (
+                "space_keys_switch_the_space_shown",
+                cases::tabs::space_keys_switch_the_space_shown,
+            ),
+            (
+                "pane_go_moves_the_focus",
+                cases::tabs::pane_go_moves_the_focus,
             ),
         ];
         let mut failed = 0;
