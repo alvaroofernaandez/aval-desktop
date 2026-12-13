@@ -1,0 +1,24 @@
+{
+  "title": "App life: finishing #37",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · app life finish", "title": "Closing things never loses work by surprise", "lede": "Closing a tab asks before stopping a working agent, every closed pane can come back, and a missing folder is explained."},
+    {"layout": "cards", "eyebrow": "What is missing", "title": "Three gaps a user can hit today", "items": [
+      {"title": "Tab close does not ask", "text": "A working agent in a tab stops with no question.", "tone": "warn"},
+      {"title": "Idle panes cannot come back", "text": "Only panes closed through a dialog can be reopened.", "tone": "warn"},
+      {"title": "Missing folder is silent", "text": "A new terminal in a deleted folder gives no explanation.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The plan", "title": "Two small PRs, in order", "items": [
+      {"title": "Record every close", "text": "Core says Done, the pane goes on the stack and the toast shows."},
+      {"title": "Ask on tab close", "text": "One question for the whole tab when an agent works.", "tone": "good"},
+      {"title": "Folder fallback", "text": "A terminal opens in the workspace folder and says so."},
+      {"title": "Agent folder card", "text": "An agent tab with a missing folder shows the card."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Record the close when core answers Done", "A refused close must leave nothing to reopen", "Recording before the call"],
+      ["One dialog per tab", "The user closes a tab, not each pane", "A dialog per pane"],
+      ["Rule for many panes lives in core", "Testable without a window", "Logic in the view"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing core test first", "lede": "Then wire the close, then the folder fallback. Unverified: real macOS visual run."}
+  ]
+}
