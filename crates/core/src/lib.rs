@@ -10,6 +10,7 @@ pub mod keys;
 pub mod review;
 pub mod settings;
 pub mod shell;
+pub mod terminal;
 pub mod update;
 pub mod workspace;
 
