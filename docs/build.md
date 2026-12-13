@@ -114,6 +114,10 @@ Notes:
   `desktop-keys.toml`.
 - `terminal.font_size` has no stated range on the board. unverified: the
   limits. Issue #4 sets them and adds a test.
+- The zoom shortcuts (`app.zoom_in`, `app.zoom_out`, `app.zoom_reset`) step
+  `terminal.font_size` by 1 px inside its 9 to 24 range, apply it to every open
+  terminal and write it to `desktop.toml` (the rest of the file is kept; an
+  invalid file is left alone). They add no key.
 - The editor command (#16) and the agent mode (#17) have no board and no fixed
   names yet. Their issue adds a row to this table in the same pull request.
 - The Settings board shows a `Conexión` section and a `Teclado` section. They

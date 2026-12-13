@@ -22,6 +22,7 @@ mod empty;
 mod inbox;
 mod review;
 mod shell;
+mod terminal;
 
 use super::link::Workspace;
 use super::panes;
@@ -1135,6 +1136,7 @@ impl FrameView {
                 match ev {
                     SettingsEvent::Changed(settings) => {
                         this.theme = settings.appearance.theme;
+                        this.apply_font_size(settings.terminal.font_size.get(), cx);
                         this.notices.settings = settings.notifications.clone();
                         this.rebuild(cx);
                     }
@@ -1217,6 +1219,7 @@ impl FrameView {
             "app.hide" => cx.hide(),
             "agent.stop" => self.ask_stop(),
             _ if self.model_action(id, window, cx) => {}
+            _ if self.terminal_action(id, cx) => {}
             "pane.close" => {
                 let mut panes = self.model.columns.iter().flat_map(|c| &c.panes);
                 let focused = panes.find(|p| p.focused).map(|p| p.id.clone());

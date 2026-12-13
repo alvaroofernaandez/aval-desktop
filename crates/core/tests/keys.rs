@@ -585,3 +585,23 @@ fn shell_actions_are_real() {
         assert_eq!(action(id).unwrap().gate, Gate::Pending, "{id} waits");
     }
 }
+
+/// Copy, paste, find and the font zoom are real actions: each keeps its chord
+/// and is enabled with no agent in the pane. Select all is still unbuilt.
+#[test]
+fn the_terminal_io_actions_are_real() {
+    let keymap = Keymap::load("", true);
+    let rows = entries(&keymap, &NO_AGENT);
+    for (id, key) in [
+        ("terminal.copy", "cmd-c"),
+        ("terminal.paste", "cmd-v"),
+        ("terminal.search", "cmd-f"),
+        ("app.zoom_in", "cmd-="),
+        ("app.zoom_out", "cmd--"),
+        ("app.zoom_reset", "cmd-0"),
+    ] {
+        assert_eq!(keymap.action_for(&chord(key)), Some(id), "{id}");
+        assert!(row(&rows, id).enabled, "{id}");
+    }
+    assert!(!row(&rows, "terminal.select_all").enabled);
+}
