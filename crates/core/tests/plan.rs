@@ -131,3 +131,47 @@ fn commit_is_matched_by_task_id_newest_first() {
         None
     );
 }
+
+fn model(runs: &[Run]) -> Model {
+    let log = [Commit {
+        hash: "aaa".into(),
+        subject: "feat: T1 state".into(),
+    }];
+    Model::new(
+        "review-send.md",
+        &format!("# Enviar\n{SAMPLE}"),
+        runs,
+        &log,
+        "review-send",
+    )
+}
+
+#[test]
+fn the_title_is_the_first_heading() {
+    assert_eq!(model(&[]).title, "Enviar");
+    assert_eq!(
+        Model::new("x.md", "- [ ] **T1** a\n", &[], &[], "b").title,
+        "x"
+    );
+}
+
+#[test]
+fn summary_names_done_of_total_and_the_running_task() {
+    let running = [run("x.md", "T3", RunState::Running)];
+    assert_eq!(
+        model(&running).summary(),
+        "2 de 4 tareas terminadas · la tarea 3 está en marcha"
+    );
+    assert_eq!(model(&[]).summary(), "2 de 4 tareas terminadas");
+    let done = Model::new("x.md", "- [x] **T1** a\n- [x] **T2** b\n", &[], &[], "b");
+    assert_eq!(done.summary(), "Las 2 tareas, terminadas");
+    assert_eq!(model(&[]).chip(), "Tareas 2/4");
+}
+
+#[test]
+fn a_done_row_shows_the_hash_of_its_commit() {
+    let m = model(&[]);
+    assert_eq!(m.hash(&m.rows[0]), Some("aaa"));
+    assert_eq!(m.hash(&m.rows[1]), None);
+    assert_eq!(m.hash(&m.rows[2]), None);
+}

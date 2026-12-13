@@ -1,6 +1,8 @@
 //! The plan of an `odd/tasks` file: its items, progress, which file to show,
 //! how runs and commits attach to items. Pure: the caller reads files and git.
 
+use crate::i18n::t_with;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
     pub id: String,
@@ -182,4 +184,81 @@ pub fn commit_for<'a>(id: &str, log: &'a [Commit]) -> Option<&'a Commit> {
             !before.is_some_and(word) && !after.is_some_and(word)
         })
     })
+}
+
+/// The first `# ` heading of a plan file.
+fn heading(text: &str) -> Option<&str> {
+    text.lines()
+        .find_map(|l| l.strip_prefix("# "))
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+}
+
+/// One plan file as the view shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Model {
+    pub title: String,
+    pub rows: Vec<Row>,
+    /// The branch's commits, newest first.
+    pub log: Vec<Commit>,
+    pub branch: String,
+}
+
+impl Model {
+    /// `file` is the plan's file name; it titles the plan when it has no heading.
+    pub fn new(file: &str, text: &str, runs: &[Run], log: &[Commit], branch: &str) -> Model {
+        let stem = file.strip_suffix(".md").unwrap_or(file);
+        Model {
+            title: heading(text).unwrap_or(stem).to_string(),
+            rows: merge(&parse(text), runs),
+            log: log.to_vec(),
+            branch: branch.to_string(),
+        }
+    }
+
+    fn counts(&self) -> (usize, usize) {
+        let done = self
+            .rows
+            .iter()
+            .filter(|r| r.status == Status::Done)
+            .count();
+        (done, self.rows.len())
+    }
+
+    /// "2 de 4 tareas terminadas · la tarea 3 está en marcha".
+    pub fn summary(&self) -> String {
+        let (done, total) = self.counts();
+        let (d, n) = (done.to_string(), total.to_string());
+        if done == total {
+            return t_with("plan.summary.all", &[("total", &n)]);
+        }
+        let head = t_with("plan.summary", &[("done", &d), ("total", &n)]);
+        match running(&self.rows) {
+            Some(at) => {
+                let task = (at + 1).to_string();
+                format!(
+                    "{head} · {}",
+                    t_with("plan.summary.running", &[("n", &task)])
+                )
+            }
+            None => head,
+        }
+    }
+
+    /// The session chip: "Tareas 2/4".
+    pub fn chip(&self) -> String {
+        let (done, total) = self.counts();
+        t_with(
+            "plan.chip",
+            &[("done", &done.to_string()), ("total", &total.to_string())],
+        )
+    }
+
+    /// The commit a done row shows.
+    pub fn hash(&self, row: &Row) -> Option<&str> {
+        if row.status != Status::Done {
+            return None;
+        }
+        commit_for(&row.item.id, &self.log).map(|c| c.hash.as_str())
+    }
 }
