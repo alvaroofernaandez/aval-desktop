@@ -9,10 +9,11 @@ use aval_desktop_core::onboarding::{
 use aval_desktop_core::settings::{KeyStyle, Theme};
 use gpui::{
     AnyElement, Context, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Window,
-    div, prelude::*, px,
+    WindowAppearance, div, prelude::*, px, relative,
 };
 
 use super::intro;
+use crate::assets::Icon;
 use crate::theme::colors::Colors;
 use crate::theme::dots::dots;
 use crate::theme::motion::Clock;
@@ -246,7 +247,7 @@ impl Render for OnboardingView {
         let step = self.setup.flow.step;
         let body = match step {
             Step::Connect => self.connect(c, cx),
-            Step::Theme => self.theme_step(c, cx),
+            Step::Theme => self.theme_step(c, window.appearance(), cx),
             Step::Space => self.space_step(c, cx),
         };
         let can = self.setup.can_continue();
@@ -516,7 +517,12 @@ impl OnboardingView {
             .into_any_element()
     }
 
-    fn theme_step(&self, c: &'static Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn theme_step(
+        &self,
+        c: &'static Colors,
+        appearance: WindowAppearance,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let themes = [
             (Theme::Dark, "onboarding.theme.dark"),
             (Theme::Light, "onboarding.theme.light"),
@@ -547,13 +553,24 @@ impl OnboardingView {
                             .flex_1()
                             .h(px(116.))
                             .flex()
-                            .items_end()
-                            .p(px(12.))
-                            .rounded(px(8.))
+                            .flex_col()
+                            .gap(px(8.))
+                            .p(px(8.))
+                            .rounded(px(12.))
                             .border_1()
                             .border_color(if on { c.fg } else { c.border })
                             .bg(if on { c.sel } else { c.panel })
-                            .child(t(key))
+                            .child(theme_preview(value, appearance))
+                            .child(
+                                div()
+                                    .h(px(20.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(t(key))
+                                    .when(on, |d| d.child(Icon::Check.view(14.).text_color(c.fg))),
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| this.pick_theme(value, cx)))
                     })),
             )
@@ -687,6 +704,79 @@ impl OnboardingView {
             )
             .into_any_element()
     }
+}
+
+/// A small window in the colours of `theme` (Onboarding board, `th.*`): three panes over the
+/// theme's window colour. `System` is dark on the left half and light on the right.
+fn theme_preview(theme: Theme, appearance: WindowAppearance) -> impl IntoElement {
+    let scene = |t: Theme| {
+        let c = palette(t, appearance).colors;
+        // (x, y, w, h) of the board's 200 x 80 drawing.
+        let pane = |x: f32, y: f32, w: f32, h: f32, edge| {
+            div()
+                .absolute()
+                .left(relative(x / 200.))
+                .top(relative(y / 80.))
+                .w(relative(w / 200.))
+                .h(relative(h / 80.))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(edge)
+                .bg(c.panel)
+        };
+        let line = |y: f32, w: f32| {
+            div()
+                .absolute()
+                .left(relative(62. / 200.))
+                .top(relative(y / 80.))
+                .w(relative(w / 200.))
+                .h(px(2.))
+                .bg(c.muted)
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .bg(c.win)
+            .child(pane(6., 10., 42., 63., c.border))
+            .child(pane(54., 10., 80., 63., c.strong))
+            .child(pane(140., 10., 53., 29., c.border))
+            .child(pane(140., 44., 53., 29., c.border))
+            .child(line(22., 40.))
+            .child(line(30., 56.))
+            .child(line(38., 28.))
+    };
+    let base = if theme == Theme::System {
+        Theme::Dark
+    } else {
+        theme
+    };
+    div()
+        .relative()
+        .h(px(72.))
+        .flex_none()
+        .rounded(px(6.))
+        .overflow_hidden()
+        .child(scene(base))
+        .when(theme == Theme::System, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .h_full()
+                    .w(relative(0.5))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .right_0()
+                            .h_full()
+                            .w(relative(2.))
+                            .child(scene(Theme::Light)),
+                    ),
+            )
+        })
 }
 
 fn heading(text: String) -> impl IntoElement {

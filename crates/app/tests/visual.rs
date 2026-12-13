@@ -2173,7 +2173,12 @@ fn onboarding_shot(
     setup: aval_desktop_core::onboarding::Setup,
 ) -> image::RgbaImage {
     use aval_desktop::features::onboarding::view::OnboardingView;
-    capture::shoot_still(width, height, || OnboardingView::new(setup.clone()))
+    let img = capture::shoot_still(width, height, || OnboardingView::new(setup.clone()));
+    if let Some(dir) = std::env::var_os("ONBOARDING_SHOTS") {
+        let name = format!("{:?}-{width}x{height}.png", setup.flow.step);
+        img.save(std::path::Path::new(&dir).join(name)).unwrap();
+    }
+    img
 }
 
 #[cfg(target_os = "macos")]
@@ -2248,9 +2253,9 @@ fn onboarding_theme_cards_preview() -> Outcome {
         count(&img, area(0), dark_win, 2) > 1000,
         "Oscuro shows no dark preview"
     );
-    assert_eq!(
-        count(&img, area(0), light_win, 2),
-        0,
+    // Antialiased white text lands on f0f0f0 now and then; a light preview is thousands.
+    assert!(
+        count(&img, area(0), light_win, 2) < 100,
         "Oscuro shows light colours"
     );
     assert!(
