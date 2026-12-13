@@ -42,3 +42,4 @@ All times in ms.
 | 2026-12-10 12:06 | ad63034 | Mac16,1, Apple M4, macOS 26.5.1 | `flood` | 1 627 | 5.6 | 11.1 | 14.6 | 22.3 | 162 fps, 0 dropped, 48.8 MiB/s, layout p95 6.2, peak RSS 154 MiB |
 | 2026-12-10 18:58 | 8ebce14 | Mac16,1, Apple M4, macOS 26.5.1 | `palette-500` | 420 | 5.7 | 5.9 | 5.9 | 9.4 | 500 actions, median of three runs (p95 5.8, 5.9, 5.9); the floor is the wait for the next frame |
 | 2026-12-13 09:49 | 73ee1b4 | Mac16,1, Apple M4, macOS 26.5.1 | `diff-2000` | 400 | 4.7 | 7.0 | 10.3 | 13.5 | 2 000 rows, move = one `j`; open 59-71 ms in three runs (limit 200); a first cold run opened in 295 ms on a loaded machine (load 29) and is not the figure; moves p95 5.9, 9.6, 7.0 |
+| 2026-12-13 | 7f5e83b | Mac16,1, Apple M4, macOS 26.5.1 | `idle` | 30 | 0.0 | 6.5 | 7.5 | 7.5 | unit is % of one core; mean 0.94 (one start-up spike, median 0); `clock_running` false; no run from before the motion work exists, so the +0.5 point comparison is not measured |
