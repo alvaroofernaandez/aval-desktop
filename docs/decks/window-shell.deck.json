@@ -1,0 +1,41 @@
+{
+  "title": "Window shell",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · window shell", "title": "A window that explains itself", "lede": "A fresh aval shows a black void and keys that do nothing. We make the window say what to do and make its keys real.", "note": "Slice window-shell."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Found in a live run", "items": [
+      {"title": "A black void", "text": "No space means an empty main area and no hint.", "tone": "warn"},
+      {"title": "A silent key", "text": "Cmd-T does nothing when there is no space.", "tone": "warn"},
+      {"title": "Wrong folder", "text": "New terminals open in the root folder.", "tone": "warn"},
+      {"title": "Dead keys", "text": "Five keys are listed but switched off.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The solution", "title": "Four changes", "items": [
+      {"title": "Empty state", "text": "Short Spanish copy and the right button."},
+      {"title": "Home folder", "text": "Focused pane, then home, then root."},
+      {"title": "Real keys", "text": "Sidebar, right panel, minimize, hide."},
+      {"title": "Help overlay", "text": "Every shortcut in one list, Esc closes.", "tone": "good"}
+    ]},
+    {"layout": "tree", "eyebrow": "How it decides", "title": "What the main area shows", "items": [
+      {"title": "No space yet?", "tag": "Nuevo espacio, Cmd-N", "tone": "warn"},
+      {"title": "A space with no tab?", "tag": "Nueva terminal, Cmd-T"},
+      {"title": "A tab with panes?", "tag": "The terminals", "tone": "good"}
+    ]},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Logic apart from drawing", "items": [
+      {"title": "core::shell", "text": "Pure, tested first.", "tone": "good"},
+      {"title": "state.json", "text": "Remembers the two panels."},
+      {"title": "Window wiring", "text": "Buttons, keys, overlay."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Tab with no space makes a space", "Core's new space is empty; the app adds the tab", "A second creation path"],
+      ["Help is built from the registry", "One list cannot drift", "Hand-written copy"],
+      ["No visual board case", "No design board exists for these surfaces", "Inventing a reference"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Done means", "title": "What we check", "items": [
+      {"title": "Tests first", "text": "Each rule fails before it passes."},
+      {"title": "Keys flipped", "text": "Five gates leave Pending; two stay."},
+      {"title": "Review and queue findable", "text": "In the help list and the palette."},
+      {"title": "Gates green", "text": "fmt, clippy, tests, docs."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the pure models", "lede": "Then wire them into the window."}
+  ]
+}
