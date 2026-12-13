@@ -493,3 +493,8 @@
 "review.empty.hint" = "Cuando el agente toque archivos, aparecerán aquí."
 "review.notrepo" = "Esta carpeta no es un repositorio"
 "review.retry" = "Reintentar"
+
+# Terminal pane: find bar (cmd-f). New copy, not drawn on a board.
+"terminal.find.placeholder" = "Buscar en la terminal"
+"terminal.find.count" = "{n} de {total}"
+"terminal.find.none" = "Sin resultados"

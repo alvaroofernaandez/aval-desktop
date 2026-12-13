@@ -146,12 +146,108 @@ mod cases {
         repaint(&mut cx);
         assert_eq!(view.read_with(&cx, |v, _| v.wired.take_size()), Some(first));
     }
+
+    fn repaint(cx: &mut VisualTestAppContext, window: WindowHandle<TerminalView>) {
+        cx.update_window(window.into(), |_, window, _| window.refresh())
+            .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn feed(view: &Entity<TerminalView>, cx: &VisualTestAppContext, data: &[u8]) {
+        view.read_with(cx, |v, _| v.wired.apply(&output(0, data), &|| {}));
+    }
+
+    /// Dragging selects the cells from the press to the pointer, both ends in.
+    pub fn a_drag_selects_and_a_double_click_takes_a_word() {
+        let (mut cx, window, view, _input) = open();
+        feed(&view, &cx, b"hello big world");
+        repaint(&mut cx, window);
+        let at = |col| view.read_with(&cx, |v, _| v.cell_point(0, col)).unwrap();
+        let (p0, p4, p7) = (at(0), at(4), at(7));
+        let none = gpui::Modifiers::default();
+        assert_eq!(view.read_with(&cx, |v, _| v.selected_text()), None);
+        cx.simulate_mouse_down(window.into(), p0, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(window.into(), p4, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(window.into(), p4, gpui::MouseButton::Left, none);
+        let got = view.read_with(&cx, |v, _| v.selected_text());
+        assert_eq!(got.as_deref(), Some("hello"));
+        // A double click on "big".
+        cx.simulate_event(
+            window.into(),
+            gpui::MouseDownEvent {
+                position: p7,
+                modifiers: none,
+                button: gpui::MouseButton::Left,
+                click_count: 2,
+                first_mouse: false,
+            },
+        );
+        let got = view.read_with(&cx, |v, _| v.selected_text());
+        assert_eq!(got.as_deref(), Some("big"));
+        // Typing drops the selection.
+        cx.simulate_keystrokes(window.into(), "a");
+        assert_eq!(view.read_with(&cx, |v, _| v.selected_text()), None);
+    }
+
+    /// A paste is one chunk, bracketed only after the program turned mode 2004 on.
+    pub fn a_paste_is_bracketed_only_when_asked() {
+        let (mut cx, window, view, input) = open();
+        view.update(&mut cx, |v, cx| v.paste_text("ls\npwd", cx));
+        feed(&view, &cx, b"\x1b[?2004h");
+        view.update(&mut cx, |v, cx| v.paste_text("ls\npwd", cx));
+        let _ = window;
+        let got: Vec<Vec<u8>> = input.try_iter().collect();
+        assert_eq!(
+            got,
+            [b"ls\rpwd".to_vec(), b"\x1b[200~ls\npwd\x1b[201~".to_vec()]
+        );
+    }
+
+    /// The find bar takes the keys, finds, and gives them back on Escape.
+    pub fn the_find_bar_takes_keys_and_escape_gives_them_back() {
+        let (mut cx, window, view, input) = open();
+        feed(&view, &cx, b"one error\r\ntwo\r\nanother ERROR");
+        repaint(&mut cx, window);
+        view.update(&mut cx, |v, cx| v.open_find(cx));
+        cx.simulate_keystrokes(window.into(), "e r r o r");
+        assert_eq!(
+            view.read_with(&cx, |v, _| v.find_query().map(str::to_owned))
+                .as_deref(),
+            Some("error")
+        );
+        assert_eq!(input.try_iter().count(), 0, "nothing reaches the shell");
+        cx.simulate_keystrokes(window.into(), "enter shift-enter backspace");
+        assert_eq!(
+            view.read_with(&cx, |v, _| v.find_query().map(str::to_owned))
+                .as_deref(),
+            Some("erro")
+        );
+        cx.simulate_keystrokes(window.into(), "escape");
+        assert!(!view.read_with(&cx, |v, _| v.find_open()));
+        cx.simulate_keystrokes(window.into(), "a");
+        let got: Vec<Vec<u8>> = input.try_iter().collect();
+        assert_eq!(got, [b"a".to_vec()], "focus is back on the shell");
+    }
+
+    /// A zoom changes the cells, and the next paint tells core the new grid.
+    pub fn a_zoom_sends_the_new_grid() {
+        let (mut cx, window, view, _input) = open();
+        let first = view.read_with(&cx, |v, _| v.wired.take_size()).unwrap();
+        view.update(&mut cx, |v, cx| v.set_font_size(20, cx));
+        repaint(&mut cx, window);
+        let bigger = view.read_with(&cx, |v, _| v.wired.take_size()).unwrap();
+        assert!(
+            bigger.cols() < first.cols() && bigger.rows() < first.rows(),
+            "{bigger:?} {first:?}"
+        );
+        assert_eq!(view.read_with(&cx, |v, _| v.font_size()), 20);
+    }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 4] = [
+        let cases: [(&str, fn()); 8] = [
             ("keys_reach_the_wire", cases::keys_reach_the_wire),
             (
                 "arrows_follow_the_cursor_mode",
@@ -165,6 +261,22 @@ fn main() {
                 "the_grid_goes_to_core_once_and_again_after_a_restart",
                 cases::the_grid_goes_to_core_once_and_again_after_a_restart,
             ),
+            (
+                "a_drag_selects_and_a_double_click_takes_a_word",
+                cases::a_drag_selects_and_a_double_click_takes_a_word,
+            ),
+            (
+                "a_paste_is_bracketed_only_when_asked",
+                cases::a_paste_is_bracketed_only_when_asked,
+            ),
+            (
+                "the_find_bar_takes_keys_and_escape_gives_them_back",
+                cases::the_find_bar_takes_keys_and_escape_gives_them_back,
+            ),
+            (
+                "a_zoom_sends_the_new_grid",
+                cases::a_zoom_sends_the_new_grid,
+            ),
         ];
         let mut failed = 0;
         for (name, case) in cases {
@@ -175,7 +287,7 @@ fn main() {
                 println!("test {name} ... FAILED");
             }
         }
-        println!("\nterminal_view: {} passed; {failed} failed", 4 - failed);
+        println!("\nterminal_view: {} passed; {failed} failed", 8 - failed);
         if failed > 0 {
             std::process::exit(1);
         }

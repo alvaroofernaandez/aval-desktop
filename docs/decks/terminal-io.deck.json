@@ -1,0 +1,35 @@
+{
+  "title": "Terminal I/O",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · terminal I/O", "title": "A terminal you can copy from", "lede": "Select text, copy it, paste into the shell, find in the output and zoom the letters. Six shortcuts that do nothing today."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Six shortcuts are switched off", "items": [
+      {"title": "No copy", "text": "You can see the text but cannot take it.", "tone": "warn"},
+      {"title": "No paste", "text": "Cmd-V reaches nothing.", "tone": "warn"},
+      {"title": "No find, no zoom", "text": "Long output and small letters stay as they are.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "What changes", "title": "Four things you will notice", "items": [
+      {"title": "Drag to select", "text": "Double-click a word, triple-click a line."},
+      {"title": "Cmd-C and Cmd-V", "text": "Copy to the clipboard, paste safely."},
+      {"title": "Cmd-F", "text": "A find bar over the pane, Enter for the next match."},
+      {"title": "Cmd-= and Cmd--", "text": "Bigger or smaller letters, remembered.", "tone": "good"}
+    ]},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Logic apart from the window", "items": [
+      {"title": "Core model", "text": "Selection, paste, find and zoom steps, tested alone.", "tone": "good"},
+      {"title": "Screen adapter", "text": "Turns the grid and its history into plain lines."},
+      {"title": "Pane view", "text": "Mouse, highlight, find bar and keys."}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is guaranteed", "title": "Edge cases we test first", "items": [
+      {"title": "Wide characters", "text": "Never cut in half when selected."},
+      {"title": "Wrapped lines", "text": "Copied as one line, not broken."},
+      {"title": "Bracketed paste", "text": "Used only when the program asked for it."},
+      {"title": "Zoom limits", "text": "Stays between 9 and 24 pixels."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Cmd-C with no selection does nothing", "Ctrl-C already interrupts", "Sending an interrupt"],
+      ["Strip the paste end marker", "A paste cannot escape its bracket", "Sending text as is"],
+      ["Reuse the font size setting", "It already exists and is bounded", "A new setting"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the tests", "lede": "Paste and zoom first, then selection, then find, then the window."}
+  ]
+}
