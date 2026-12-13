@@ -145,3 +145,12 @@ fn rows_list_staged_before_unstaged_and_step_stays_inside() {
     assert_eq!(step(3, 0, -1), 0, "stops at the first row");
     assert_eq!(step(0, 0, 1), 0, "an empty list has no row to move to");
 }
+
+#[test]
+fn the_disabled_button_says_why() {
+    assert_eq!(
+        NotReady::NoMessage.reason(),
+        "Escribe un mensaje para el commit"
+    );
+    assert_eq!(NotReady::NoStaged.reason(), "Prepara al menos un archivo");
+}

@@ -143,6 +143,16 @@ pub enum NotReady {
     NoStaged,
 }
 
+impl NotReady {
+    /// The muted reason beside the disabled button.
+    pub fn reason(self) -> String {
+        match self {
+            NotReady::NoMessage => t("git.reason.message"),
+            NotReady::NoStaged => t("git.reason.staged"),
+        }
+    }
+}
+
 /// A commit needs a message and at least one staged file.
 pub fn ready(message: &str, staged: usize) -> Result<(), NotReady> {
     if message.trim().is_empty() {
@@ -360,7 +370,8 @@ impl Commit {
 /// How many lines of git's output the failure card keeps.
 const FAILED_LINES: usize = 4;
 
-fn files_text(n: usize) -> String {
+/// "1 archivo", "3 archivos".
+pub fn files_text(n: usize) -> String {
     match n {
         1 => t("git.files.one"),
         n => t_with("git.files.many", &[("n", &n.to_string())]),
