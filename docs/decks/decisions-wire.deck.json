@@ -1,0 +1,40 @@
+{
+  "title": "Conectar las decisiones a los agentes",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · decisiones", "title": "Un agente bloqueado ya te avisa y le puedes responder", "lede": "La tarjeta y la cola de decisiones existen, pero la ventana real nunca las alimenta. Este plan las conecta."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy la cola está siempre vacía", "items": [
+      {"title": "Nadie la alimenta", "text": "Solo los tests le pasan decisiones.", "tone": "warn"},
+      {"title": "Los botones no hacen nada", "text": "Permitir, Siempre y Denegar no envían ni confirman.", "tone": "warn"},
+      {"title": "⌘J no lleva a ningún sitio", "text": "No hay decisiones reales a las que saltar.", "tone": "warn"}
+    ]},
+    {"layout": "flow", "eyebrow": "El camino", "title": "Del agente bloqueado a la tarjeta", "items": [
+      {"title": "Core avisa", "text": "El agente pasa a bloqueado y manda tipo, mensaje y herramienta."},
+      {"title": "La lista de agentes", "text": "Ya guarda esos datos; falta convertirlos en decisiones.", "tone": "good"},
+      {"title": "La cola y la tarjeta", "text": "Cuentan, ordenan y enseñan la más antigua."}
+    ]},
+    {"layout": "steps", "eyebrow": "Cuatro pasos", "title": "Cada paso lleva su prueba y su commit", "items": [
+      {"title": "Agentes a decisiones", "text": "Solo los bloqueados, con o sin datos de core."},
+      {"title": "Cada respuesta, su tecla", "text": "Una tabla única y probada."},
+      {"title": "Alimentar la ventana", "text": "Pastilla, ⌘J y «Ya estaba respondida»."},
+      {"title": "Responder con send", "text": "Envía la tecla y luego muestra el recibo.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Nunca se afirma algo que no pasó", "items": [
+      {"title": "Solo send", "text": "Ningún otro método de core se llama al responder."},
+      {"title": "Recibo tras el envío", "text": "«Permitido una vez» sale cuando core aceptó la tecla."},
+      {"title": "Sin core, sin botones", "text": "Con el enlace caído los botones quedan apagados."},
+      {"title": "Sin texto en el log", "text": "El mensaje del agente no se registra."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones tomadas", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Convertir en core, sin ventana", "Se prueba sin GPUI", "Un bucle dentro de la vista"],
+      ["Recibo solo tras el envío", "No mentir al usuario", "Recibo optimista"],
+      ["Un envío en segundo plano", "La ventana no se bloquea", "Enviar en el hilo de la UI"],
+      ["Si falla, la tarjeta sigue pendiente", "El estado de error no está dibujado", "Inventar una cara de error"]
+    ]},
+    {"layout": "compare", "eyebrow": "Un riesgo", "title": "La tecla exacta la decide el agente", "items": [
+      {"tag": "sin verificar", "title": "Dígitos 1, 2 y 3", "text": "Son el menú de permisos de Claude Code; no los fija core.", "tone": "warn"},
+      {"tag": "en el plan", "title": "Tabla única", "text": "Si cambian, se corrige en un solo sitio.", "tone": "good"}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por la conversión en core", "lede": "Es lo más pequeño y desbloquea el resto."}
+  ]
+}

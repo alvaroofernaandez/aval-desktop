@@ -225,3 +225,10 @@ fn a_receipt_and_a_stale_card_drop_the_buttons_and_keep_the_agent() {
 fn no_open_card_has_no_view() {
     assert!(queue(vec![decision("a", "x", 10)]).card_view(100).is_none());
 }
+
+#[test]
+fn each_choice_has_its_key() {
+    assert_eq!(Choice::Once.key(), b"1");
+    assert_eq!(Choice::Always.key(), b"2");
+    assert_eq!(Choice::Deny.key(), b"3");
+}

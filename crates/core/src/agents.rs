@@ -413,3 +413,31 @@ pub fn epoch(text: &str) -> Option<u64> {
     let days = era * 146_097 + doe - 719_468;
     u64::try_from(days * 86_400 + hour * 3600 + min * 60 + sec - offset).ok()
 }
+
+impl Roster {
+    /// The blocked agents as decisions. `pane` finds the pane of a terminal;
+    /// a terminal with none is left out. `name` is the agent's name.
+    pub fn blocked(
+        &self,
+        pane: &dyn Fn(&str) -> Option<String>,
+        name: &dyn Fn(&str) -> String,
+    ) -> Vec<crate::decisions::Decision> {
+        self.entries
+            .iter()
+            .filter(|e| e.state == State::Blocked)
+            .filter_map(|e| {
+                let asked = e.prompt.clone().unwrap_or_default();
+                Some(crate::decisions::Decision {
+                    pane: pane(&e.terminal)?,
+                    agent: name(&e.terminal),
+                    kind: asked.kind,
+                    msg: asked.msg,
+                    tool: asked.tool,
+                    why: None,
+                    risk: None,
+                    since: e.since,
+                })
+            })
+            .collect()
+    }
+}

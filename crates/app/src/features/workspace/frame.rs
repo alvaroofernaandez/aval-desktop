@@ -31,7 +31,7 @@ use aval_desktop_core::app_life::{
     self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
     reopen_plan, resolve_folder,
 };
-use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue};
+use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue, SHOWN_FOR};
 use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
 use futures::future::Either;
@@ -171,6 +171,13 @@ pub struct FrameModel {
     pub space: Option<String>,
     pub tab: Option<String>,
     pub banner: Option<Banner>,
+}
+
+/// Now in epoch seconds, the clock the agents' times are on.
+fn wall_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 fn button(act: Act, key: &str) -> Button {
@@ -867,10 +874,14 @@ impl FrameView {
 
     /// The agents blocked now; the pill counts them and ⌘J walks them.
     pub fn set_decisions(&mut self, items: Vec<Decision>, now: u64, cx: &mut Context<Self>) {
+        self.sync_decisions(items, now);
+        self.rebuild(cx);
+    }
+
+    fn sync_decisions(&mut self, items: Vec<Decision>, now: u64) {
         self.now = now;
         self.decisions.sync(items, now);
         self.decisions.tick(now);
-        self.rebuild(cx);
     }
 
     /// The pane that holds the open decision card, and what the card shows.
@@ -879,15 +890,50 @@ impl FrameView {
         Some((pane, self.decisions.card_view(self.now)?))
     }
 
-    /// A press on an answer button. Until core can carry the answer
-    /// (aval#412) every button is off, so nothing is recorded or sent.
+    /// A press on an answer button. The key goes to the agent through `send`
+    /// off the UI thread; the receipt shows once core took it. A refused
+    /// send leaves the card as it was.
     pub fn answer(&mut self, choice: Choice, cx: &mut Context<Self>) {
         let on = self
             .docked_card()
             .is_some_and(|(_, card)| card.buttons.iter().any(|b| b.choice == choice && b.enabled));
-        if on && self.decisions.answer(choice, self.now).is_ok() {
-            cx.notify();
+        let terminal = self.docked_card().and_then(|(pane, _)| {
+            let mut boxes = self.model.columns.iter().flat_map(|c| &c.panes);
+            boxes.find(|p| p.id == pane).map(|p| p.terminal.clone())
+        });
+        let (Some(terminal), Some(send), true) = (terminal, &self.guard.answerer, on) else {
+            return;
+        };
+        let task = send(cx.background_executor(), &terminal, choice);
+        cx.spawn(async move |this, cx| {
+            let sent = task.await;
+            this.update(cx, |view, cx| match sent {
+                Ok(()) => view.receipt(choice, cx),
+                Err(code) => tracing::warn!("answer not sent: {code}"),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Core took the key: the card shows its receipt for a few seconds.
+    fn receipt(&mut self, choice: Choice, cx: &mut Context<Self>) {
+        if self.decisions.answer(choice, self.now).is_err() {
+            return;
         }
+        cx.notify();
+        let until = self.now + SHOWN_FOR;
+        cx.spawn(async move |this, cx| {
+            let wait = std::time::Duration::from_secs(SHOWN_FOR);
+            cx.background_executor().timer(wait).await;
+            this.update(cx, |view, cx| {
+                view.now = wall_now().max(until);
+                view.decisions.tick(view.now);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Core went away or came back: the answers follow.
@@ -1224,7 +1270,27 @@ impl FrameView {
         self.ws = ws;
         // Core forgets the focus with a link; a retry after a failed send lands here too.
         self.report_focus();
+        self.feed_decisions();
         self.rebuild(cx);
+    }
+
+    /// The blocked agents of the roster become the queue, and the link says
+    /// whether an answer can go out.
+    fn feed_decisions(&mut self) {
+        let now = wall_now();
+        let (pane, name) = (
+            |terminal: &str| self.tab_of(terminal).map(|(_, _, pane)| pane.to_string()),
+            |terminal: &str| {
+                let tab = self.tab_of(terminal).map(|(_, name, _)| name.to_string());
+                tab.unwrap_or_else(|| terminal.to_string())
+            },
+        );
+        let items = self.ws.agents.blocked(&pane, &name);
+        self.sync_decisions(items, now);
+        let up = matches!(self.ws.link, LinkState::Ready);
+        self.decisions.set_connected(up);
+        self.decisions
+            .set_sendable(up && self.guard.answerer.is_some());
     }
 
     /// A click on a sidebar row shows that tab, or that space's first one, and
