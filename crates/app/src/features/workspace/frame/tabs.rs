@@ -110,9 +110,7 @@ impl FrameView {
             .flat_map(|t| t.layout.panes())
             .map(str::to_string)
             .collect();
-        for pane in panes {
-            self.close_pane(&pane, false, window, cx);
-        }
+        self.close_panes(panes, window, cx);
     }
 
     /// A double click on tab `n` of the bar: the tab is shown, then renamed.

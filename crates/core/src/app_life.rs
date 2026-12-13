@@ -132,6 +132,15 @@ pub fn close_pane(agent: Option<AgentState>, opener: &str) -> Close {
     }
 }
 
+/// Closing the panes of a tab: one dialog when any of them works.
+pub fn close_panes(agents: impl IntoIterator<Item = Option<AgentState>>, opener: &str) -> Close {
+    let works = |agent| matches!(agent, Some(AgentState::Working | AgentState::Blocked));
+    match agents.into_iter().any(works) {
+        true => Close::Ask(confirm("close-pane", "stop", opener)),
+        false => Close::Now,
+    }
+}
+
 /// The summary rows, in the board's order, skipping zero counts.
 pub fn quit_lines(summary: &Summary) -> Vec<String> {
     let rows = [

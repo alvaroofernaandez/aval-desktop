@@ -249,3 +249,15 @@ fn an_unreadable_core_still_asks_before_quitting() {
     assert_eq!(buttons[1].id, "quit");
     assert_eq!(ask_quit(true, "frame").id, "restart");
 }
+
+#[test]
+fn closing_a_tab_asks_once_when_any_pane_works() {
+    use AgentState::{Idle, Working};
+    assert_eq!(close_panes([None, Some(Idle)], "tab"), Close::Now);
+    assert_eq!(close_panes([], "tab"), Close::Now);
+    let Close::Ask(request) = close_panes([Some(Idle), Some(Working), Some(Working)], "tab") else {
+        panic!("expected one dialog");
+    };
+    assert_eq!(request.id, "close-pane");
+    assert!(request.destructive);
+}

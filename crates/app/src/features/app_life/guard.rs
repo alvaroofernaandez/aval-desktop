@@ -1,6 +1,7 @@
 //! What the window needs to guard quitting and closing a working pane: where
 //! it learns what runs, how it stops a terminal, and which dialog is open.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -59,6 +60,10 @@ pub enum Pending {
     },
     /// `pane.close` found helpers under the pane's terminal: stopping them
     /// is the retry with `children`.
+    /// Closing a tab with a working agent in it: stopping is closing each pane.
+    CloseTab {
+        panes: Vec<String>,
+    },
     ClosePaneTree {
         pane: String,
         terminal: String,
@@ -95,6 +100,8 @@ pub struct Guard {
     /// The calls that change core's model (G1).
     pub caller: Option<Caller>,
     pub pending: Option<Pending>,
+    /// What each pane being closed leaves to reopen, until core answers.
+    pub closing: HashMap<String, Closed>,
     /// How long to wait for the probe.
     pub timeout: Duration,
     /// A probe is running: another ask is ignored until it ends.
@@ -112,6 +119,7 @@ impl Default for Guard {
             exists: None,
             caller: None,
             pending: None,
+            closing: HashMap::new(),
             timeout: Duration::from_secs(PROBE_SECS),
             probing: false,
         }

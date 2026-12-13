@@ -35,6 +35,7 @@ mod cases {
     use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
+    pub mod close;
     pub mod tabs;
 
     struct NoAssets;
@@ -1989,7 +1990,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 64] = [
+        let cases: [(&str, fn()); 68] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2242,6 +2243,22 @@ fn main() {
             (
                 "a_double_click_on_a_sidebar_row_renames_it",
                 cases::tabs::a_double_click_on_a_sidebar_row_renames_it,
+            ),
+            (
+                "closing_an_idle_pane_makes_it_reopenable",
+                cases::close::closing_an_idle_pane_makes_it_reopenable,
+            ),
+            (
+                "a_refused_close_leaves_nothing_to_reopen",
+                cases::close::a_refused_close_leaves_nothing_to_reopen,
+            ),
+            (
+                "closing_a_tab_with_a_working_agent_asks_first",
+                cases::close::closing_a_tab_with_a_working_agent_asks_first,
+            ),
+            (
+                "closing_a_tab_of_idle_panes_needs_no_dialog",
+                cases::close::closing_a_tab_of_idle_panes_needs_no_dialog,
             ),
         ];
         let mut failed = 0;
