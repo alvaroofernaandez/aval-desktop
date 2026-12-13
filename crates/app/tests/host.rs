@@ -594,7 +594,7 @@ mod cases {
     }
 
     /// A roster entry of terminal `terminal`, in `state`, asking `msg` when blocked.
-    fn agent(terminal: &str, state: Live, msg: Option<&str>) -> Entry {
+    pub(super) fn agent(terminal: &str, state: Live, msg: Option<&str>) -> Entry {
         Entry {
             terminal: terminal.into(),
             state,
@@ -1990,7 +1990,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 68] = [
+        let cases: [(&str, fn()); 73] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2259,6 +2259,26 @@ fn main() {
             (
                 "closing_a_tab_of_idle_panes_needs_no_dialog",
                 cases::close::closing_a_tab_of_idle_panes_needs_no_dialog,
+            ),
+            (
+                "a_new_terminal_from_a_missing_folder_opens_in_the_workspace_folder",
+                cases::close::a_new_terminal_from_a_missing_folder_opens_in_the_workspace_folder,
+            ),
+            (
+                "a_new_terminal_from_a_folder_that_exists_says_nothing",
+                cases::close::a_new_terminal_from_a_folder_that_exists_says_nothing,
+            ),
+            (
+                "an_agent_tab_in_a_missing_folder_shows_the_card",
+                cases::close::an_agent_tab_in_a_missing_folder_shows_the_card,
+            ),
+            (
+                "the_card_opens_a_new_tab_in_the_workspace_folder",
+                cases::close::the_card_opens_a_new_tab_in_the_workspace_folder,
+            ),
+            (
+                "a_terminal_tab_in_a_missing_folder_shows_no_card",
+                cases::close::a_terminal_tab_in_a_missing_folder_shows_no_card,
             ),
         ];
         let mut failed = 0;
