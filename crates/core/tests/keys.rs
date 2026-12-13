@@ -115,6 +115,23 @@ fn the_board_rows_show_their_name_and_binding() {
     );
 }
 
+/// Ctrl+C and Ctrl+V belong to the shell on Linux, so copy and paste take
+/// Ctrl+Shift, like any Linux terminal.
+#[test]
+fn linux_copy_and_paste_leave_ctrl_c_to_the_shell() {
+    let keymap = Keymap::load("", false);
+    assert_eq!(keymap.action_for(&chord("ctrl-c")), None);
+    assert_eq!(keymap.action_for(&chord("ctrl-v")), None);
+    assert_eq!(
+        keymap.action_for(&chord("ctrl-shift-c")),
+        Some("terminal.copy")
+    );
+    assert_eq!(
+        keymap.action_for(&chord("ctrl-shift-v")),
+        Some("terminal.paste")
+    );
+}
+
 #[test]
 fn linux_maps_cmd_to_ctrl() {
     let keymap = Keymap::load("", false);

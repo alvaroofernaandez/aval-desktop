@@ -386,6 +386,10 @@ impl Chord {
         if !mac && self.cmd {
             self.cmd = false;
             self.ctrl = true;
+            // Ctrl+C and Ctrl+V are the shell's; copy and paste take Ctrl+Shift.
+            if matches!(self.key.as_str(), "c" | "v") {
+                self.shift = true;
+            }
         }
         self
     }
