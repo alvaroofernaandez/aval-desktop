@@ -1,0 +1,42 @@
+{
+  "title": "Git panel",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · git panel (#19)", "title": "See your changes and commit without leaving aval", "lede": "A panel on the right shows the branch, the files you changed and the history. You commit through a preview, and aval never pushes."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "Staged means: goes into the next commit", "lede": "Staged files are the ones the commit takes. Unstaged files stay on disk and stay out."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Today you leave the app to know what changed", "items": [
+      {"title": "Which branch am I on?", "text": "You open a terminal and type git status.", "tone": "warn"},
+      {"title": "What will this commit take?", "text": "Staged and unstaged files are easy to mix up.", "tone": "warn"},
+      {"title": "Did the agent change things?", "text": "You find out late, by chance.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Preview, decide, run, result", "items": [
+      {"title": "Write a message", "text": "Stage files with the row button or the s key."},
+      {"title": "Review the commit", "text": "A card shows files, lines added and removed."},
+      {"title": "Decide", "text": "Enter commits, Esc cancels."},
+      {"title": "See the result", "text": "The short hash, and a clear error if git failed.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is guaranteed", "title": "Safe by construction", "items": [
+      {"title": "No push", "text": "The app has no push command at all."},
+      {"title": "No discard", "text": "Changes are never thrown away."},
+      {"title": "Failures change nothing", "text": "The lists are read again from git."},
+      {"title": "Unstaged stays out", "text": "Tested on a real temporary repository."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Pure logic in core, a small git runner, a panel view."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Reader, rules, panel", "items": [
+      {"title": "Git runner", "text": "Runs git in the repo folder, off the UI thread."},
+      {"title": "Git rules", "text": "Pure parsers, totals and the commit-ready rule in core.", "tone": "good"},
+      {"title": "Panel", "text": "Draws tabs, rows and the commit card."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Parsers are pure functions", "Tested without git or a window", "Logic inside the view"],
+      ["Refresh on core events and focus", "No timers, no wasted work", "Polling git"],
+      ["Three chained PRs under 400 lines", "Each one reviewable alone", "One large PR"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Three slices", "items": [
+      {"title": "1 Changes", "text": "Parsers and the read-only Cambios tab.", "tone": "good"},
+      {"title": "2 Commit", "text": "Stage, unstage and the commit card."},
+      {"title": "3 Branches and history", "text": "Ramas, Historial and git switch."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the first failing parser test", "lede": "Unverified: the live refresh from core and the look on macOS."}
+  ]
+}

@@ -21,6 +21,7 @@ pub struct Settings {
     pub onboarding: Onboarding,
     pub keys: Keys,
     pub core: Core,
+    pub editor: Editor,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -115,28 +116,81 @@ pub enum Theme {
     System,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Colors {
-    #[default]
-    Ink,
-    Kanagawa,
+/// An enum stored as a string: an unknown value reads as the default, so one
+/// stale value never invalidates the file (and so is never saved over).
+macro_rules! named_enum {
+    ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident = $text:literal),+ $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub enum $name { $($(#[$vmeta])* $variant),+ }
+
+        impl $name {
+            /// Every value, in the order Ajustes lists them.
+            pub const ALL: &'static [$name] = &[$($name::$variant),+];
+
+            /// The value in `desktop.toml`.
+            pub fn name(self) -> &'static str {
+                match self { $($name::$variant => $text),+ }
+            }
+
+            /// `None` for a value this version does not know.
+            pub fn from_name(name: &str) -> Option<$name> {
+                match name { $($text => Some($name::$variant),)+ _ => None }
+            }
+        }
+
+        impl Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                s.serialize_str(self.name())
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                let text = String::deserialize(d)?;
+                Ok($name::from_name(&text).unwrap_or_default())
+            }
+        }
+    };
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AppLanguage {
-    #[default]
-    Es,
-    En,
+named_enum! {
+    /// The terminal palette (`appearance.colors`); the chrome stays Tinta.
+    Colors {
+        #[default]
+        Ink = "ink",
+        Kanagawa = "kanagawa",
+        Catppuccin = "catppuccin",
+        TokyoNight = "tokyo-night",
+        Gruvbox = "gruvbox",
+        Dracula = "dracula",
+        Nord = "nord",
+        RosePine = "rose-pine",
+        Solarized = "solarized",
+        OneDark = "one-dark",
+        Everforest = "everforest",
+    }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Formats {
-    App,
-    #[default]
-    System,
+named_enum! {
+    /// `language.app`: `es` or `en`; anything else is `es`.
+    AppLanguage {
+        #[default]
+        Es = "es",
+        En = "en",
+    }
+}
+
+named_enum! {
+    /// `language.formats`: how numbers, dates and times are written.
+    Formats {
+        /// Follows `language.app`.
+        App = "app",
+        #[default]
+        System = "system",
+        EsEs = "es-ES",
+        EnUs = "en-US",
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -385,4 +439,58 @@ impl Debounce {
         }
         due
     }
+}
+
+/// The editor `path:line` links open in (#16).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Editor {
+    /// A template with `{path}`, `{line}` and `{col}`. Empty: `open {path}`.
+    pub command: String,
+}
+
+/// The arguments to run for `command`: split on blanks (single and double
+/// quotes group, nothing else is special), then `{path}`, `{line}` and `{col}`
+/// filled in (`col` is 1 when the link has none). No shell is involved. An
+/// empty template opens the path with no line.
+pub fn editor_argv(command: &str, path: &str, line: u32, col: Option<u32>) -> Vec<String> {
+    let words = split_words(if command.trim().is_empty() {
+        "open {path}"
+    } else {
+        command
+    });
+    let (line, col) = (line.to_string(), col.unwrap_or(1).to_string());
+    words
+        .into_iter()
+        .map(|w| {
+            w.replace("{path}", path)
+                .replace("{line}", &line)
+                .replace("{col}", &col)
+        })
+        .collect()
+}
+
+fn split_words(text: &str) -> Vec<String> {
+    let (mut words, mut word, mut quote, mut open) = (Vec::new(), String::new(), None, false);
+    for c in text.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => word.push(c),
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                open = true;
+            }
+            (None, c) if c.is_whitespace() => {
+                if open || !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+                open = false;
+            }
+            (None, c) => word.push(c),
+        }
+    }
+    if open || !word.is_empty() {
+        words.push(word);
+    }
+    words
 }

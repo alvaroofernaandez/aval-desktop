@@ -39,9 +39,14 @@ fn aval_version_sample_parses() {
             channel: Some("dev".into()),
         }
     );
+    // The release and pre-release samples follow `cmd/aval/version.go`: `aval <version> (<os>/<arch>)`,
+    // the version without a `v`. Only the dev sample is real output of an installed binary.
     let release = parse(&sample("aval-version-release.txt"));
-    assert_eq!(release.headline, "aval v0.6.1 (darwin/arm64)");
+    assert_eq!(release.headline, "aval 0.6.1 (darwin/arm64)");
     assert_eq!(release.channel.as_deref(), Some("stable"));
+    let pre = parse(&sample("aval-version-prerelease.txt"));
+    assert_eq!(pre.headline, "aval 0.7.0-rc.1 (darwin/arm64)");
+    assert_eq!(pre.channel.as_deref(), Some("prerelease"));
 }
 
 #[test]
@@ -73,4 +78,16 @@ fn read_fails_when_aval_exits_with_an_error() {
     let dir = tempfile::tempdir().unwrap();
     let aval = script(dir.path(), "aval", "exit 3");
     assert!(read(&aval, &HashMap::new()).is_err());
+}
+
+/// Against the real binary, where one is installed: the headline starts with `aval ` and the
+/// three fields are there. Skipped (it passes) on a machine without `aval` on the `PATH`.
+#[test]
+fn an_installed_aval_prints_the_fields_the_reader_expects() {
+    let Ok(real) = read(Path::new("aval"), &std::env::vars().collect()) else {
+        eprintln!("skipped: no `aval` on the PATH");
+        return;
+    };
+    assert!(real.headline.starts_with("aval "), "{}", real.headline);
+    assert!(real.commit.is_some() && real.built.is_some() && real.channel.is_some());
 }

@@ -10,6 +10,7 @@ use aval_desktop_core::update::{Failure, Update};
 use aval_desktop_protocol::link::LinkState;
 
 use crate::assets::Icon;
+use crate::theme::palettes;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
@@ -85,6 +86,8 @@ pub enum Control {
     Cards {
         options: Vec<String>,
         selected: usize,
+        /// Per card: the palette has no light set, so it is disabled under the light theme.
+        dark_only: Vec<bool>,
     },
     /// `enabled: false` is drawn but inert (Sonidos).
     Switch {
@@ -273,6 +276,35 @@ fn switch(s: &Settings, on: bool, set: fn(&mut Settings, bool)) -> (Control, Vec
     )
 }
 
+const COLOURS: [Colors; 11] = [
+    Colors::Ink,
+    Colors::Kanagawa,
+    Colors::Catppuccin,
+    Colors::TokyoNight,
+    Colors::Gruvbox,
+    Colors::Dracula,
+    Colors::Nord,
+    Colors::RosePine,
+    Colors::Solarized,
+    Colors::OneDark,
+    Colors::Everforest,
+];
+
+/// The catalog key of each palette name, in `COLOURS` order.
+const COLOUR_KEYS: [&str; 11] = [
+    "settings.appearance.colors.ink",
+    "settings.appearance.colors.kanagawa",
+    "settings.appearance.colors.catppuccin",
+    "settings.appearance.colors.tokyo_night",
+    "settings.appearance.colors.gruvbox",
+    "settings.appearance.colors.dracula",
+    "settings.appearance.colors.nord",
+    "settings.appearance.colors.rose_pine",
+    "settings.appearance.colors.solarized",
+    "settings.appearance.colors.one_dark",
+    "settings.appearance.colors.everforest",
+];
+
 /// The rows of `section` showing `s`, with the sounds off.
 pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
     rows_with_sounds(section, s, false)
@@ -291,11 +323,8 @@ pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row
             };
             let (options, selected, colour_picks) = choice(
                 s,
-                [
-                    t("settings.appearance.colors.ink"),
-                    t("settings.appearance.colors.kanagawa"),
-                ],
-                [Colors::Ink, Colors::Kanagawa],
+                COLOUR_KEYS.map(t),
+                COLOURS,
                 s.appearance.colors,
                 |n, v| n.appearance.colors = v,
             );
@@ -333,7 +362,14 @@ pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row
                 row(
                     t("settings.appearance.colors.title"),
                     t("settings.appearance.colors.hint"),
-                    (Control::Cards { options, selected }, colour_picks),
+                    (
+                        Control::Cards {
+                            options,
+                            selected,
+                            dark_only: COLOURS.map(|c| !palettes::available(c, true)).to_vec(),
+                        },
+                        colour_picks,
+                    ),
                 ),
                 row(
                     t("settings.appearance.font_size.title"),
@@ -370,8 +406,10 @@ pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row
                     [
                         t("settings.language.formats.app"),
                         t("settings.language.formats.system"),
+                        t("settings.language.formats.es_es"),
+                        t("settings.language.formats.en_us"),
                     ],
-                    [Formats::App, Formats::System],
+                    [Formats::App, Formats::System, Formats::EsEs, Formats::EnUs],
                     s.language.formats,
                     |n, v| n.language.formats = v,
                 ),

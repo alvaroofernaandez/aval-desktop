@@ -434,11 +434,19 @@ fn row(
             dialog.update(cx, |d, cx| d.pick(next, cx)).ok();
         }
     });
-    let tall = matches!(row.control, Control::Cards { .. });
+    let card_lines = match &row.control {
+        Control::Cards { options, .. } => Some(controls::card_lines(options.len())),
+        _ => None,
+    };
     let font_size = matches!(row.control, Control::Stepper { .. });
     let id = SharedString::from(row.title.clone());
     div()
-        .h(px(if tall { 96. } else { 64. }))
+        .h(px(match card_lines {
+            Some(1) => 96.,
+            // 64 px cards and 8 px gaps, 16 px above and below.
+            Some(n) => (n * 72 + 24) as f32,
+            None => 64.,
+        }))
         // As in the header: Chrome rounds the centred half pixel down the page.
         .pt(px(1.))
         .flex()
@@ -476,9 +484,12 @@ fn row(
             Control::Segmented { options, selected } => {
                 controls::segmented(id, &options, selected, &pick, c).into_any_element()
             }
-            Control::Cards { options, selected } => {
-                controls::cards(id, &options, selected, &pick, c).into_any_element()
-            }
+            Control::Cards {
+                options,
+                selected,
+                dark_only,
+            } => controls::cards(id, &options, selected, &dark_only, live.light, &pick, c)
+                .into_any_element(),
             Control::Switch { on, enabled } => {
                 controls::switch(id, on, enabled, &pick, c).into_any_element()
             }
