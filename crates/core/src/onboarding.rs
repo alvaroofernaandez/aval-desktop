@@ -124,10 +124,22 @@ pub fn parse_semver(text: &str) -> Option<Semver> {
         })
 }
 
+/// Whether `v`, as printed in `text`, carries a pre-release tag (`0.7.0-rc.1`).
+fn is_prerelease(text: &str, v: Semver) -> bool {
+    let printed = format!("{}.{}.{}", v.major, v.minor, v.patch);
+    text.find(&printed)
+        .and_then(|at| text[at + printed.len()..].strip_prefix('-'))
+        .is_some_and(|tag| tag.starts_with(|c: char| c.is_ascii_alphabetic()))
+}
+
+/// A build without a number is a dev build. A pre-release of the minimum
+/// comes before the minimum, as semver orders it.
 pub fn version_check(text: &str) -> Version {
     match parse_semver(text) {
         None => Version::Dev,
-        Some(v) if v >= MIN_VERSION => Version::Current,
+        Some(v) if v > MIN_VERSION || (v == MIN_VERSION && !is_prerelease(text, v)) => {
+            Version::Current
+        }
         Some(v) => Version::Old(v),
     }
 }
