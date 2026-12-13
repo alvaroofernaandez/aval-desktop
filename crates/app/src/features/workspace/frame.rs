@@ -22,8 +22,8 @@ mod empty;
 mod inbox;
 mod review;
 mod shell;
-mod terminal;
 mod tabs;
+mod terminal;
 
 use super::link::Workspace;
 use super::panes;
