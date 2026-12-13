@@ -1,5 +1,6 @@
 //! Client of aval core over its unix socket (ADR 0002).
 
+pub mod aval_version;
 pub mod client;
 pub mod errors;
 pub mod events;

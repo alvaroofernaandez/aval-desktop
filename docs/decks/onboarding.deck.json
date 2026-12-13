@@ -1,0 +1,39 @@
+{
+ "title": "First-run welcome and setup",
+ "lang": "en",
+ "slides": [
+  {"layout": "cover", "eyebrow": "plan · onboarding", "title": "A first launch that tells you the truth", "lede": "A short welcome checks that aval is really there, lets you pick a theme and keys, and opens your first project."},
+  {"layout": "cards", "eyebrow": "The problem", "title": "A new user sees an empty window", "items": [
+    {"title": "No sign of aval", "text": "Nothing says whether it is installed or reachable.", "tone": "warn"},
+    {"title": "No first choice", "text": "Theme and keys are buried in Settings.", "tone": "warn"},
+    {"title": "No first space", "text": "There is no way to start from a project folder.", "tone": "warn"}
+  ]},
+  {"layout": "steps", "eyebrow": "The solution", "title": "Three steps, three pull requests", "items": [
+    {"title": "Connect", "text": "Real checks: installed, current, compatible, responds.", "tone": "good"},
+    {"title": "Make it yours", "text": "Theme applies at once; keys style is saved."},
+    {"title": "First space", "text": "Projects from your folders, ranked by recent commits."},
+    {"title": "Intro", "text": "A calm animation, skipped when motion is reduced."}
+  ]},
+  {"layout": "checklist", "eyebrow": "Real checks", "title": "Each row reflects the machine", "items": [
+    {"title": "aval is installed", "text": "Found on the login PATH or at your chosen path."},
+    {"title": "Version is current", "text": "At least v0.6.0; a dev build counts as current."},
+    {"title": "Works with this app", "text": "The handshake succeeds with no version error."},
+    {"title": "aval responds", "text": "Under 500 ms reads as instant, else the time."}
+  ]},
+  {"layout": "compare", "eyebrow": "When it fails", "title": "Setup never traps you", "items": [
+    {"tag": "a check fails", "title": "One plain line and Retry", "text": "A fail mark, Reintentar and a way to choose the path.", "tone": "warn"},
+    {"tag": "always", "title": "Continue stays enabled", "text": "You can finish setup offline.", "tone": "good"}
+  ]},
+  {"layout": "flow", "eyebrow": "The pieces", "title": "Pure rules, thin screens", "items": [
+    {"title": "Core rules", "text": "Steps, ranking, version rule."},
+    {"title": "Version reader", "text": "First semver in the output.", "tone": "good"},
+    {"title": "Check runner", "text": "Runs off the UI thread."},
+    {"title": "The panel", "text": "Three steps and the intro."}
+  ]},
+  {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+    ["A dev build passes the version check", "The installed build has no semver", "Failing every dev build"],
+    ["Open space = new space, then a tab in the folder", "A space has no folder in the protocol", "Changing the shared flow"],
+    ["Reduced motion skips intro, checks still run", "The issue demands real checks", "Faking a connected state"]
+  ]},
+  {"layout": "closing", "eyebrow": "Next step", "title": "Start with the ranking test", "lede": "The first failing test ranks projects by commit days; the version rule follows."}
+]}
