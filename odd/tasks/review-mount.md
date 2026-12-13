@@ -79,4 +79,11 @@ warnings`, `cargo test --workspace`, `cargo test -p aval-desktop --test visual`,
 
 ## Result
 
-(filled when done)
+Done, chained on #144.
+
+- `review.open` is a real action (`cmd-shift-r`, palette entry); the same key or Esc closes the view and the focus goes back to the frame.
+- The mounted view follows `review.watch` + `diff.changed`; a core that refuses `review.watch` (`hello` lists no methods, so the refusal is the detection) is polled every 2 s.
+- Reads (connect, first diff, agents, refresh) run on the background executor over their own connection; the view's own connection is for the user's writes. Still on the UI thread: adding, editing, deleting and sending comments, and selecting another file.
+- `diff-2000` (in-memory 2 000 rows, release, M4): open 59-71 ms (limit 200; one cold run on a loaded machine took 295 ms), move p50 4.7 / p95 7.0 / p99 10.3 ms (limit 16). The bench starts no core terminal, so there is none to kill.
+- Checks: fmt, clippy -D warnings, `cargo test --workspace` (71 suites ok, host 34/34), visual 21 passed / 46 skipped, check-docs: all exit 0.
+- Not done: refresh on pane focus (only the 2 s timer); `FakeCore` now plays each script on its own thread.
