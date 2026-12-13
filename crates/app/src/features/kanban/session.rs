@@ -168,10 +168,10 @@ impl Session {
                 detail: None,
             },
             Err(err) => {
-                if let Some((number, labels)) = undo {
-                    if let Some(issue) = self.board.issues.iter_mut().find(|i| i.number == number) {
-                        issue.labels = labels;
-                    }
+                if let Some((number, labels)) = undo
+                    && let Some(issue) = self.board.issues.iter_mut().find(|i| i.number == number)
+                {
+                    issue.labels = labels;
                 }
                 Notice {
                     ok: false,
