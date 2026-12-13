@@ -18,7 +18,7 @@ pub mod window;
 
 use std::path::PathBuf;
 
-use aval_desktop_core::settings::{Notifications, ReduceMotion, Settings, Theme};
+use aval_desktop_core::settings::{Notifications, Settings, Theme};
 use aval_desktop_protocol::link::SocketCore;
 use aval_desktop_protocol::path::socket_path;
 use futures::channel::mpsc::{UnboundedReceiver, unbounded};
@@ -29,8 +29,8 @@ use crate::features::settings::store::{Store, config_path, state_path};
 pub struct Started {
     pub updates: UnboundedReceiver<link::Update>,
     pub theme: Theme,
-    /// `motion.reduce`: whether the OS setting decides.
-    pub motion: ReduceMotion,
+    /// The `motion.*` settings.
+    pub motion: aval_desktop_core::settings::Motion,
     /// Core's socket and the terminal font size; none without a socket path.
     pub core: Option<(PathBuf, u8)>,
     /// Where the inbox is kept, and the notification settings.
@@ -51,7 +51,7 @@ pub fn start() -> Started {
         .map_or_else(Theme::default, |s| s.appearance.theme);
     let motion = settings
         .as_ref()
-        .map_or_else(ReduceMotion::default, |s| s.motion.reduce);
+        .map_or_else(Default::default, |s| s.motion.clone());
     let state = state_path(var);
     let notifications = settings.as_ref().map_or_else(
         || Settings::default().notifications,

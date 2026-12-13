@@ -2,8 +2,6 @@
 //! (Toasts board). A toast never takes the focus: it is drawn, hovered and
 //! clicked, but nothing in it is focusable.
 
-use std::time::Duration;
-
 use aval_desktop_core::i18n::t;
 use aval_desktop_core::inbox::{Toast, ToastIcon};
 use gpui::{
@@ -12,14 +10,15 @@ use gpui::{
 };
 
 use crate::theme::colors::Colors;
+use crate::theme::motion::{FADE, FADE_RISE};
 
 pub const WIDTH: f32 = 360.;
 pub const HEIGHT: f32 = 62.;
 pub const GAP: f32 = 8.;
 pub const MARGIN: f32 = 20.;
 /// The fade-in, in ms, and how far the toast rises while it fades.
-pub const ENTER_MS: u64 = 120;
-pub const ENTER_RISE: f32 = 8.;
+pub const ENTER_MS: u64 = FADE.ms;
+pub const ENTER_RISE: f32 = FADE_RISE;
 
 /// Opacity and distance still to rise at `t` (0 to 1) of the enter; reduced
 /// motion shows the toast whole at once.
@@ -71,7 +70,7 @@ pub fn stack<V: 'static>(
             ));
             row.with_animation(
                 ("toast-in", id as usize),
-                Animation::new(Duration::from_millis(ENTER_MS)),
+                Animation::new(FADE.duration(false)),
                 move |row, t| {
                     let (opacity, rise) = enter(reduce, t);
                     row.opacity(opacity).mt(px(rise))

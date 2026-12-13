@@ -13,7 +13,7 @@ use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
 use crate::features::app_life::updater::Updater;
 use crate::features::keys::state::Keys;
-use crate::theme::motion::{os_reduce_motion, should_reduce};
+use crate::theme::motion::Prefs;
 
 actions!(app, [Quit]);
 
@@ -79,7 +79,7 @@ pub fn open(cx: &mut App, started: Started) {
         state,
         notifications,
     } = started;
-    cx.set_reduce_motion(should_reduce(motion, os_reduce_motion()));
+    Prefs::apply(&motion, cx);
     install_menu(cx);
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {

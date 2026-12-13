@@ -85,3 +85,13 @@ fn values_are_the_documented_strings() {
     assert_eq!(WaterInterval::new(50), None);
     assert_eq!(FontSize::new(25), None);
 }
+
+#[test]
+fn reduce_motion_resolves_system_always_never() {
+    assert!(reduce_motion(ReduceMotion::System, true));
+    assert!(!reduce_motion(ReduceMotion::System, false));
+    assert!(reduce_motion(ReduceMotion::Always, false));
+    assert!(reduce_motion(ReduceMotion::Always, true));
+    assert!(!reduce_motion(ReduceMotion::Never, true));
+    assert!(!reduce_motion(ReduceMotion::Never, false));
+}
