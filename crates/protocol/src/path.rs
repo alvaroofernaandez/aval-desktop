@@ -24,3 +24,8 @@ fn state_home(var: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
 fn absolute(var: &impl Fn(&str) -> Option<String>, key: &str) -> Option<PathBuf> {
     var(key).map(PathBuf::from).filter(|p| p.is_absolute())
 }
+
+/// Where core keeps one JSON file per task run (docs/core-contract.md section 11).
+pub fn runs_dir(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    Some(state_home(&var)?.join("aval/runs"))
+}
