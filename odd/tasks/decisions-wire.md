@@ -67,4 +67,29 @@ visual`, `scripts/check-docs.sh`.
 
 ## Result
 
-(filled at the end)
+Done, in four commits after the plan.
+
+- `Roster::blocked` (core) and `Choice::key` (core) are tested in
+  `crates/core/tests`.
+- `FrameView::set_workspace` feeds the queue, the pill and ⌘J from the roster,
+  and turns a decision stale when its agent leaves `blocked`. G4 fields show
+  when core sends them; without them the card says "<agent> te espera".
+- `decisions::send` sends one `send` per answer; the fake-core test lets
+  `hello` and that `send` through and fails `finish()` on any other call.
+- The receipt shows after core took the key and closes after 3 s.
+
+Not done:
+
+- Core errors on answering (`not_found`, `stale`, `not_running`) are logged and
+  leave the card pending; the fail face (D12) is undrawn.
+- The keys `1`, `2`, `3` are unverified against a live Claude Code menu; they
+  live in `Choice::key` only.
+- The agent name on the card is the tab's name, as the agents panel uses.
+- Visual boards: `node design/tools/shoot.mjs DecisionQueue` made the
+  references; the other 40 visual cases skip without theirs. No drawing
+  changed.
+
+Verified: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets
+-- -D warnings`, `cargo test --workspace` (449 passed, 0 failed, 0 ignored),
+`cargo test -p aval-desktop --test visual decisions` (6 passed),
+`scripts/check-docs.sh`.
