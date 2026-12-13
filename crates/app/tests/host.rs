@@ -38,6 +38,7 @@ mod cases {
     pub mod close;
     pub mod git;
     pub mod tabs;
+    pub mod water;
 
     struct NoAssets;
     impl AssetSource for NoAssets {
@@ -1991,7 +1992,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 82] = [
+        let cases: [(&str, fn()); 91] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2313,6 +2314,42 @@ fn main() {
             (
                 "a_terminal_tab_in_a_missing_folder_shows_no_card",
                 cases::close::a_terminal_tab_in_a_missing_folder_shows_no_card,
+            ),
+            (
+                "the_reminder_shows_the_card_then_the_toast_at_the_interval",
+                cases::water::the_reminder_shows_the_card_then_the_toast_at_the_interval,
+            ),
+            (
+                "a_disabled_reminder_never_shows",
+                cases::water::a_disabled_reminder_never_shows,
+            ),
+            (
+                "a_blocked_agent_holds_the_reminder_until_it_resolves",
+                cases::water::a_blocked_agent_holds_the_reminder_until_it_resolves,
+            ),
+            (
+                "without_wait_for_agent_a_blocked_agent_does_not_hold_it",
+                cases::water::without_wait_for_agent_a_blocked_agent_does_not_hold_it,
+            ),
+            (
+                "closing_the_toast_counts_the_interval_from_the_close",
+                cases::water::closing_the_toast_counts_the_interval_from_the_close,
+            ),
+            (
+                "snoozing_rearms_the_full_show_in_fifteen_minutes",
+                cases::water::snoozing_rearms_the_full_show_in_fifteen_minutes,
+            ),
+            (
+                "show_now_plays_once_and_keeps_the_schedule",
+                cases::water::show_now_plays_once_and_keeps_the_schedule,
+            ),
+            (
+                "quiet_hours_drop_the_reminder_and_advance_one_interval",
+                cases::water::quiet_hours_drop_the_reminder_and_advance_one_interval,
+            ),
+            (
+                "reduced_motion_renders_no_drops",
+                cases::water::reduced_motion_renders_no_drops,
             ),
         ];
         let mut failed = 0;

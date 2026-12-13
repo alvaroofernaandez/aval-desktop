@@ -11,4 +11,5 @@ pub mod panels;
 pub mod review;
 pub mod settings;
 pub mod terminal;
+pub mod water;
 pub mod workspace;

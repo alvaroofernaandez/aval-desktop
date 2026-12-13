@@ -29,6 +29,7 @@ mod review;
 mod shell;
 mod tabs;
 mod terminal;
+mod water;
 
 use super::link::Workspace;
 use super::panes;
@@ -456,6 +457,8 @@ pub struct FrameView {
     rename: Option<Rename>,
     /// The first-run welcome (#24).
     welcome: onboarding::Welcome,
+    /// The water reminder (#26).
+    water: crate::features::water::Water,
 }
 
 impl FrameView {
@@ -507,6 +510,7 @@ impl FrameView {
             shell: shell::Shell::default(),
             rename: None,
             welcome: onboarding::Welcome::default(),
+            water: Default::default(),
         }
     }
 
@@ -1191,9 +1195,11 @@ impl FrameView {
                         this.apply_font_size(settings.terminal.font_size.get(), cx);
                         Prefs::apply(&settings.motion, cx);
                         this.notices.settings = settings.notifications.clone();
+                        this.set_water(settings.water.clone(), cx);
                         this.rebuild(cx);
                     }
                     SettingsEvent::Dismissed => this.host.close(window, cx),
+                    SettingsEvent::WaterPreview => this.show_water_now(cx),
                     SettingsEvent::Update(action) => this.update_action(*action, window, cx),
                 }
                 cx.notify();
@@ -1810,6 +1816,7 @@ impl Render for FrameView {
             .children(self.help_view())
             .children(toast)
             .children(self.folder_notice().map(|text| folder::notice(text, c)))
+            .children(self.water_layer(c, cx))
             .children(toasts)
             .children(self.welcome.mount.as_ref().map(|m| m.view.clone()))
     }

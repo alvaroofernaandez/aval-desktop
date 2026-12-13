@@ -1059,6 +1059,7 @@ fn settings_click_saves_and_esc_dismisses() -> Outcome {
                 SettingsEvent::Changed(s) => format!("changed {:?}", s.appearance.theme),
                 SettingsEvent::Dismissed => "dismissed".to_string(),
                 SettingsEvent::Update(_) => "update".to_string(),
+                SettingsEvent::WaterPreview => "water preview".to_string(),
             })
         })
         .detach()
