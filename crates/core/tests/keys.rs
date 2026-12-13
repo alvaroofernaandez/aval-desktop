@@ -553,9 +553,7 @@ fn the_model_turns_on_what_core_can_do() {
     ] {
         assert!(row(&rows, id).enabled, "{id}");
     }
-    for id in ["pane.zoom"] {
-        assert!(!row(&rows, id).enabled, "{id}");
-    }
+    assert!(!row(&rows, "pane.zoom").enabled, "pane.zoom");
     let old = entries(&Keymap::load("", true), &NO_AGENT);
     assert!(!row(&old, "pane.split_right").enabled, "a core before G1");
 }

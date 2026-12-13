@@ -9,7 +9,8 @@ use aval_desktop_core::workspace::Dir;
 use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::types::{
-    CellSize, Dir as Wire, PaneClose, PaneMove, PaneResize, PaneSplit, TabNew, WorkspaceNew,
+    CellSize, Dir as Wire, PaneClose, PaneMove, PaneResize, PaneSplit, TabNew, TabRename,
+    WorkspaceNew, WorkspaceRename,
 };
 use gpui::{BackgroundExecutor, Task};
 
@@ -46,6 +47,14 @@ pub enum Cmd {
         size: Option<CellSize>,
     },
     NewSpace {
+        name: String,
+    },
+    RenameTab {
+        id: String,
+        name: String,
+    },
+    RenameSpace {
+        id: String,
         name: String,
     },
 }
@@ -150,6 +159,20 @@ fn call(conn: &mut Connection, cmd: &Cmd) -> Result<Reply, ClientError> {
             })?
             .tab,
         ),
+        Cmd::RenameTab { id, name } => {
+            conn.call(&TabRename {
+                id: id.clone(),
+                name: name.clone(),
+            })?;
+            Reply::Done
+        }
+        Cmd::RenameSpace { id, name } => {
+            conn.call(&WorkspaceRename {
+                id: id.clone(),
+                name: name.clone(),
+            })?;
+            Reply::Done
+        }
         Cmd::NewSpace { name } => Reply::Space(
             conn.call(&WorkspaceNew {
                 id: None,

@@ -1989,7 +1989,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 58] = [
+        let cases: [(&str, fn()); 64] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2218,6 +2218,30 @@ fn main() {
             (
                 "a_tab_has_a_close_button_with_a_label",
                 cases::tabs::a_tab_has_a_close_button_with_a_label,
+            ),
+            (
+                "renaming_a_tab_sends_the_name_on_enter",
+                cases::tabs::renaming_a_tab_sends_the_name_on_enter,
+            ),
+            (
+                "escape_cancels_a_rename",
+                cases::tabs::escape_cancels_a_rename,
+            ),
+            (
+                "an_empty_name_is_not_sent",
+                cases::tabs::an_empty_name_is_not_sent,
+            ),
+            (
+                "renaming_a_space_sends_workspace_rename",
+                cases::tabs::renaming_a_space_sends_workspace_rename,
+            ),
+            (
+                "a_double_click_renames_the_tab_clicked",
+                cases::tabs::a_double_click_renames_the_tab_clicked,
+            ),
+            (
+                "a_double_click_on_a_sidebar_row_renames_it",
+                cases::tabs::a_double_click_on_a_sidebar_row_renames_it,
             ),
         ];
         let mut failed = 0;

@@ -8,8 +8,8 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Stateful,
-    Window, div, prelude::*, px,
+    ClickEvent, Context, Div, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString,
+    Stateful, Window, div, prelude::*, px,
 };
 
 use super::titlebar::{self, Control, chip, unavailable};
@@ -65,9 +65,18 @@ pub struct Footer {
     pub text: String,
 }
 
+/// A name being typed over the row of tab or space `id`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SidebarEdit {
+    pub id: String,
+    pub text: String,
+    pub invalid: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SidebarModel {
     pub spaces: Vec<SidebarSpace>,
+    pub edit: Option<SidebarEdit>,
     pub footer: Footer,
     pub new_space: Control,
 }
@@ -124,6 +133,7 @@ impl SidebarModel {
             .collect();
         SidebarModel {
             spaces,
+            edit: None,
             footer: footer(link),
             new_space: Control::unavailable(),
         }
@@ -170,6 +180,10 @@ fn footer(link: &LinkState) -> Footer {
 pub enum Pick {
     Tab(String),
     Space(String),
+    /// A double click on a tab row.
+    RenameTab(String),
+    /// A double click on a space row.
+    RenameSpace(String),
     /// The new space button.
     NewSpace,
 }
@@ -187,6 +201,7 @@ impl Render for SidebarView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
         let m = &self.model;
+        let edit = m.edit.as_ref();
         div()
             .id("sidebar")
             .role(Role::Navigation)
@@ -210,12 +225,17 @@ impl Render for SidebarView {
                 let rows = s
                     .tabs
                     .iter()
-                    .map(|tab| tab_row(tab, c, cx).into_any_element());
-                std::iter::once(space_row(i, apart, s, c, cx).into_any_element()).chain(rows)
+                    .map(|tab| tab_row(tab, edit, c, cx).into_any_element());
+                std::iter::once(space_row(i, apart, s, edit, c, cx).into_any_element()).chain(rows)
             }))
             .child(div().flex_1())
             .child(footer_row(&m.footer, c))
     }
+}
+
+/// What a name being typed looks like: the text and a caret, red when refused.
+fn typed(edit: &SidebarEdit) -> Div {
+    label(format!("{}\u{258f}", edit.text)).when(edit.invalid, |d| d.text_color(gpui::red()))
 }
 
 /// A line of text one pixel down: GPUI rounds a centred half pixel toward
@@ -276,6 +296,7 @@ fn space_row(
     i: usize,
     apart: bool,
     s: &SidebarSpace,
+    edit: Option<&SidebarEdit>,
     c: &Colors,
     cx: &Context<SidebarView>,
 ) -> impl IntoElement {
@@ -301,7 +322,13 @@ fn space_row(
         .rounded(px(8.))
         .font_weight(FontWeight::MEDIUM)
         .hover(|d| d.bg(c.hover))
-        .on_click(cx.listener(move |_, _, _, cx| cx.emit(Pick::Space(id.clone()))))
+        .on_click(cx.listener(move |_, ev: &ClickEvent, _, cx| {
+            cx.emit(if ev.click_count() == 2 {
+                Pick::RenameSpace(id.clone())
+            } else {
+                Pick::Space(id.clone())
+            })
+        }))
         .child(chevron.view(12.).text_color(c.muted))
         .child(
             div()
@@ -317,7 +344,13 @@ fn space_row(
                 .text_size(px(11.))
                 .child(s.name.chars().next().map(String::from).unwrap_or_default()),
         )
-        .child(label(s.name.clone()).flex_1())
+        .child(
+            match edit.filter(|e| e.id == s.id) {
+                Some(e) => typed(e),
+                None => label(s.name.clone()),
+            }
+            .flex_1(),
+        )
         .children(s.count.clone().map(|n| {
             label(n)
                 .text_size(px(11.))
@@ -338,7 +371,12 @@ fn space_row(
         })
 }
 
-fn tab_row(tab: &SidebarTab, c: &Colors, cx: &Context<SidebarView>) -> impl IntoElement {
+fn tab_row(
+    tab: &SidebarTab,
+    edit: Option<&SidebarEdit>,
+    c: &Colors,
+    cx: &Context<SidebarView>,
+) -> impl IntoElement {
     let text = if tab.active { c.fg } else { c.muted };
     let id = tab.id.clone();
     div()
@@ -357,9 +395,18 @@ fn tab_row(tab: &SidebarTab, c: &Colors, cx: &Context<SidebarView>) -> impl Into
         .text_color(text)
         .when(tab.active, |d| d.bg(c.sel))
         .when(!tab.active, |d| d.hover(|s| s.bg(c.hover)))
-        .on_click(cx.listener(move |_, _, _, cx| cx.emit(Pick::Tab(id.clone()))))
+        .on_click(cx.listener(move |_, ev: &ClickEvent, _, cx| {
+            cx.emit(if ev.click_count() == 2 {
+                Pick::RenameTab(id.clone())
+            } else {
+                Pick::Tab(id.clone())
+            })
+        }))
         .child(tab.icon.view(14.).text_color(text))
-        .child(label(tab.name.clone()))
+        .child(match edit.filter(|e| e.id == tab.id) {
+            Some(e) => typed(e),
+            None => label(tab.name.clone()),
+        })
         .children(tab.detail.clone().map(|detail| {
             div()
                 .ml_auto()

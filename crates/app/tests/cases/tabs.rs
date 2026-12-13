@@ -199,3 +199,141 @@ pub fn a_tab_has_a_close_button_with_a_label() {
     let (cx, _window, frame) = open();
     assert!(!frame.read_with(&cx, |v, _| v.model.titlebar.close_tab.enabled));
 }
+
+type Focused = (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<Cmd>>>,
+);
+
+/// A window on `nav_tree` with the focus on the frame, so keys reach it.
+fn focused_nav() -> Focused {
+    let (guard, sent) = calling(vec![]);
+    let (mut cx, window, frame) = on_nav(guard);
+    window
+        .update(&mut cx, |view, window, cx| {
+            let focus = view.opener_focus(cx);
+            window.focus(&focus, cx);
+        })
+        .unwrap();
+    (cx, window, frame, sent)
+}
+
+fn keys(cx: &mut VisualTestAppContext, window: WindowHandle<FrameView>, keys: &str) {
+    cx.simulate_keystrokes(window.into(), keys);
+    cx.run_until_parked();
+}
+
+type Edit = Option<aval_desktop::features::workspace::titlebar::Edit>;
+
+fn edit_tab(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> Edit {
+    frame.read_with(cx, |v, _| v.model.titlebar.edit_tab.clone())
+}
+
+fn edit(text: &str, invalid: bool) -> Edit {
+    Some(aval_desktop::features::workspace::titlebar::Edit {
+        text: text.into(),
+        invalid,
+    })
+}
+
+/// F2 opens the name of the tab shown; Enter sends `tab.rename` with the typed name.
+pub fn renaming_a_tab_sends_the_name_on_enter() {
+    let (mut cx, window, frame, sent) = focused_nav();
+    keys(&mut cx, window, "f2");
+    assert_eq!(edit_tab(&cx, &frame), edit("t1", false));
+    keys(&mut cx, window, "backspace backspace n e w");
+    assert_eq!(edit_tab(&cx, &frame), edit("new", false));
+    assert!(sent.lock().unwrap().is_empty(), "nothing before Enter");
+    keys(&mut cx, window, "enter");
+    assert_eq!(
+        *sent.lock().unwrap(),
+        [Cmd::RenameTab {
+            id: "t1".into(),
+            name: "new".into()
+        }]
+    );
+    assert_eq!(edit_tab(&cx, &frame), None, "the box closes");
+}
+
+/// Esc leaves the name as it was and calls nothing.
+pub fn escape_cancels_a_rename() {
+    let (mut cx, window, frame, sent) = focused_nav();
+    keys(&mut cx, window, "f2 x");
+    assert_eq!(edit_tab(&cx, &frame), edit("t1x", false));
+    keys(&mut cx, window, "escape");
+    assert_eq!(edit_tab(&cx, &frame), None);
+    keys(&mut cx, window, "enter");
+    assert!(sent.lock().unwrap().is_empty());
+}
+
+/// An empty name is not sent: the box stays open and is marked, and a name
+/// typed after it goes through.
+pub fn an_empty_name_is_not_sent() {
+    let (mut cx, window, frame, sent) = focused_nav();
+    keys(&mut cx, window, "f2 backspace backspace enter");
+    assert!(sent.lock().unwrap().is_empty());
+    assert_eq!(edit_tab(&cx, &frame), edit("", true));
+    keys(&mut cx, window, "z enter");
+    assert_eq!(
+        *sent.lock().unwrap(),
+        [Cmd::RenameTab {
+            id: "t1".into(),
+            name: "z".into()
+        }]
+    );
+}
+
+/// Shift+F2 names the space shown, through `workspace.rename`.
+pub fn renaming_a_space_sends_workspace_rename() {
+    let (mut cx, window, frame, sent) = focused_nav();
+    keys(&mut cx, window, "shift-f2");
+    assert_eq!(
+        frame.read_with(&cx, |v, _| v.model.titlebar.edit_space.clone()),
+        edit("aval", false)
+    );
+    keys(&mut cx, window, "backspace x enter");
+    assert_eq!(
+        *sent.lock().unwrap(),
+        [Cmd::RenameSpace {
+            id: "aval".into(),
+            name: "avax".into()
+        }]
+    );
+}
+
+/// A double click on a tab of the bar shows it and opens its name.
+pub fn a_double_click_renames_the_tab_clicked() {
+    use aval_desktop::features::workspace::titlebar::TitleBarEvent;
+    let (mut cx, _window, frame, _) = focused_nav();
+    bar_event(&mut cx, &frame, TitleBarEvent::RenameTab(1));
+    assert_eq!(shown(&cx, &frame).1, "t2");
+    assert_eq!(edit_tab(&cx, &frame), edit("t2", false));
+}
+
+/// A double click on a sidebar row names that row's tab or space.
+pub fn a_double_click_on_a_sidebar_row_renames_it() {
+    use aval_desktop::features::workspace::sidebar::Pick;
+    let (mut cx, window, frame, sent) = focused_nav();
+    let side = frame.read_with(&cx, |v, _| v.sidebar_entity().unwrap());
+    cx.update(|cx| side.update(cx, |_, cx| cx.emit(Pick::RenameTab("t3".into()))));
+    cx.run_until_parked();
+    assert_eq!(shown(&cx, &frame).1, "t3");
+    assert_eq!(
+        frame.read_with(&cx, |v, _| v.model.sidebar.edit.clone().map(|e| e.id)),
+        Some("t3".to_string())
+    );
+    keys(&mut cx, window, "escape");
+    cx.update(|cx| side.update(cx, |_, cx| cx.emit(Pick::RenameSpace("docs".into()))));
+    cx.run_until_parked();
+    assert_eq!(shown(&cx, &frame).0, "docs");
+    keys(&mut cx, window, "x enter");
+    assert_eq!(
+        *sent.lock().unwrap(),
+        [Cmd::RenameSpace {
+            id: "docs".into(),
+            name: "docsx".into()
+        }]
+    );
+}

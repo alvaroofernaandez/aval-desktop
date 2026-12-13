@@ -40,6 +40,7 @@ use aval_desktop_core::app_life::{
 use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue, SHOWN_FOR};
 use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::inbox::{Inbox, Toasts, Watch};
+use aval_desktop_core::nav::{Rename, Target};
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
 use futures::channel::mpsc::UnboundedReceiver;
 use futures::future::Either;
@@ -436,6 +437,8 @@ pub struct FrameView {
     toasts: Toasts,
     notices: inbox::Wiring,
     shell: shell::Shell,
+    /// The name typed over a tab or a space, if any.
+    rename: Option<Rename>,
 }
 
 impl FrameView {
@@ -481,6 +484,7 @@ impl FrameView {
             toasts: Toasts::default(),
             notices: inbox::Wiring::default(),
             shell: shell::Shell::default(),
+            rename: None,
         }
     }
 
@@ -1175,6 +1179,10 @@ impl FrameView {
         if self.palette.is_some() || self.host.is_open() || self.help_open() {
             return;
         }
+        if self.rename_key(ev, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if ev.keystroke.key == "escape" && self.ws.agents.stop_view().is_some() {
             cx.stop_propagation();
             self.on_panel(&PanelEvent::Cancel, window, cx);
@@ -1384,12 +1392,23 @@ impl FrameView {
     /// A click on a sidebar row shows that tab, or that space's first one, and
     /// focuses its pane like a click on the pane does.
     fn pick(&mut self, pick: &Pick, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rename.take().is_some() {
+            self.rebuild(cx);
+        }
         let picked = match pick {
             Pick::Tab(id) => {
                 self.selection.pick_tab(id);
                 true
             }
             Pick::Space(id) => self.selection.pick_space(&self.ws.tree, id),
+            Pick::RenameTab(id) => {
+                self.rename_picked(Target::Tab(id.clone()), cx);
+                false
+            }
+            Pick::RenameSpace(id) => {
+                self.rename_picked(Target::Space(id.clone()), cx);
+                false
+            }
             Pick::NewSpace => {
                 self.run("space.new", window, cx);
                 false
@@ -1515,6 +1534,7 @@ impl FrameView {
         model.titlebar.decisions = self.decisions.items().len() as u32;
         model.titlebar.bell = self.bell();
         model.titlebar.update = titlebar::update_pill(&self.update);
+        self.apply_edit(&mut model);
         if let Some(bar) = &self.titlebar {
             bar.update(cx, |v, cx| {
                 v.model = model.titlebar.clone();
@@ -1581,6 +1601,8 @@ impl Render for FrameView {
                         TitleBarEvent::NewTab => this.run("tab.new", window, cx),
                         TitleBarEvent::PickTab(n) => this.pick_tab_at(*n, cx),
                         TitleBarEvent::CloseTab(n) => this.close_tab_at(*n, window, cx),
+                        TitleBarEvent::RenameTab(n) => this.rename_tab_at(*n, cx),
+                        TitleBarEvent::RenameSpace => this.run("space.rename", window, cx),
                         TitleBarEvent::RightPanel => this.run("agent.list", window, cx),
                         TitleBarEvent::Sidebar => this.run("layout.toggle_sidebar", window, cx),
                     },

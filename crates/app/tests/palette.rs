@@ -88,10 +88,15 @@ mod cases {
         let mut o = open();
         keys(&mut o, "enter");
         keys(&mut o, "down enter");
-        assert_eq!(
-            *o.3.borrow(),
-            ["layout.toggle_sidebar", "agent.next_waiting"]
-        );
+        // The registry's order decides which two actions are the first enabled.
+        let ctx = Context {
+            agent_in_pane: false,
+            can_reopen: false,
+            model: false,
+        };
+        let rows = entries(&Keymap::load("", true), &ctx);
+        let first: Vec<&str> = rows.iter().filter(|r| r.enabled).map(|r| r.id).collect();
+        assert_eq!(*o.3.borrow(), first[..2]);
     }
 
     /// `j` and `k` move the selection while nothing is typed; typed, they are letters.

@@ -6,8 +6,8 @@ use aval_desktop_protocol::link::LinkState;
 
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, Div, EventEmitter, FontWeight, Hsla, IntoElement, Render, Role, SharedString,
-    Stateful, Window, div, prelude::*, px,
+    ClickEvent, Context, Div, EventEmitter, FontWeight, Hsla, IntoElement, Render, Role,
+    SharedString, Stateful, Window, div, prelude::*, px,
 };
 
 use crate::assets::Icon;
@@ -125,6 +125,14 @@ impl Control {
     }
 }
 
+/// A name being typed over a tab or the space button.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edit {
+    pub text: String,
+    /// The last Enter found it empty.
+    pub invalid: bool,
+}
+
 /// Everything the title bar draws.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TitleBarModel {
@@ -139,6 +147,9 @@ pub struct TitleBarModel {
     pub new_tab: Control,
     /// The close button of each tab: core closes a tab by closing its panes.
     pub close_tab: Control,
+    /// The name typed over the active tab, and over the space button.
+    pub edit_tab: Option<Edit>,
+    pub edit_space: Option<Edit>,
     /// The update button (#37); none when there is nothing to do.
     pub update: Option<UpdatePill>,
 }
@@ -154,6 +165,8 @@ impl TitleBarModel {
             decisions: 0,
             new_tab: Control::unavailable(),
             close_tab: Control::unavailable(),
+            edit_tab: None,
+            edit_space: None,
             update: None,
         }
     }
@@ -181,6 +194,10 @@ pub enum TitleBarEvent {
     PickTab(usize),
     /// The close button of tab `n` was clicked.
     CloseTab(usize),
+    /// Tab `n` was double clicked.
+    RenameTab(usize),
+    /// The space button was double clicked.
+    RenameSpace,
     /// The right panel button was clicked.
     RightPanel,
     /// The layout button was clicked: show or hide the sidebar.
@@ -221,9 +238,16 @@ impl Render for TitleBarView {
                     .gap(px(8.))
                     .children((0..3).map(|_| div().size(px(12.)).rounded(px(6.)).bg(c.border))),
             )
-            .child(space(&m.space, c))
+            .child(space(&m.space, m.edit_space.as_ref(), c, cx))
             .child(div().w(px(1.)).h(px(16.)).flex_none().bg(c.border))
-            .child(tabs(&m.tabs, m.active, (&m.new_tab, &m.close_tab), c, cx))
+            .child(tabs(
+                &m.tabs,
+                m.active,
+                (&m.new_tab, &m.close_tab),
+                m.edit_tab.as_ref(),
+                c,
+                cx,
+            ))
             .child(div().flex_1())
             .children(m.chip.as_ref().map(|chip| core_chip(chip, c)))
             .when(m.decisions > 0, |d| {
@@ -298,7 +322,17 @@ fn label(text: impl Into<SharedString>) -> Div {
     div().relative().top(px(1.)).child(text.into())
 }
 
-fn space(space: &Space, c: &Colors) -> impl IntoElement {
+/// What a name being typed looks like: the text and a caret.
+fn typed(edit: &Edit) -> Div {
+    label(format!("{}\u{258f}", edit.text))
+}
+
+fn space(
+    space: &Space,
+    edit: Option<&Edit>,
+    c: &Colors,
+    cx: &mut Context<TitleBarView>,
+) -> impl IntoElement {
     let aria = if space.needs_you {
         t_with("titlebar.space", &[("name", &space.name)])
     } else {
@@ -317,9 +351,17 @@ fn space(space: &Space, c: &Colors) -> impl IntoElement {
         .pr(px(8.))
         .rounded(px(8.))
         .border_1()
-        .border_color(c.border)
+        .border_color(match edit {
+            Some(e) if e.invalid => c.fail,
+            _ => c.border,
+        })
         .bg(c.panel)
         .font_weight(FontWeight::MEDIUM)
+        .on_click(cx.listener(|_, ev: &ClickEvent, _, cx| {
+            if ev.click_count() == 2 {
+                cx.emit(TitleBarEvent::RenameSpace);
+            }
+        }))
         .child(
             div()
                 .size(px(20.))
@@ -339,7 +381,10 @@ fn space(space: &Space, c: &Colors) -> impl IntoElement {
                         .unwrap_or_default(),
                 ),
         )
-        .child(label(space.name.clone()))
+        .child(match edit {
+            Some(edit) => typed(edit),
+            None => label(space.name.clone()),
+        })
         .when(space.needs_you, |d| {
             d.child(div().size(px(6.)).rounded(px(3.)).bg(c.warn))
         })
@@ -349,6 +394,7 @@ fn tabs(
     tabs: &[Tab],
     active: usize,
     (new_tab, close_tab): (&Control, &Control),
+    edit: Option<&Edit>,
     c: &'static Colors,
     cx: &mut Context<TitleBarView>,
 ) -> impl IntoElement {
@@ -368,7 +414,13 @@ fn tabs(
                 .relative()
                 .role(Role::Tab)
                 .aria_selected(on)
-                .on_click(cx.listener(move |_, _, _, cx| cx.emit(TitleBarEvent::PickTab(i))))
+                .on_click(cx.listener(move |_, ev: &ClickEvent, _, cx| {
+                    cx.emit(if ev.click_count() == 2 {
+                        TitleBarEvent::RenameTab(i)
+                    } else {
+                        TitleBarEvent::PickTab(i)
+                    })
+                }))
                 .h(px(28.))
                 .max_w(px(200.))
                 .flex()
@@ -378,7 +430,11 @@ fn tabs(
                 .rounded(px(8.))
                 .border_1()
                 .when(on, |d| {
-                    d.border_color(c.border).bg(c.raised).text_color(c.fg)
+                    let border = match edit {
+                        Some(e) if e.invalid => c.fail,
+                        _ => c.border,
+                    };
+                    d.border_color(border).bg(c.raised).text_color(c.fg)
                 })
                 .when(!on, |d| {
                     d.border_color(gpui::transparent_black())
@@ -389,7 +445,10 @@ fn tabs(
                         .view(14.)
                         .text_color(if on { c.fg } else { c.muted }),
                 )
-                .child(label(tab.title.clone()))
+                .child(match edit.filter(|_| on) {
+                    Some(edit) => typed(edit),
+                    None => label(tab.title.clone()),
+                })
                 .when(tab.needs_you, |d| {
                     d.child(
                         label("!")
@@ -397,7 +456,7 @@ fn tabs(
                             .font_weight(FontWeight::SEMIBOLD),
                     )
                 })
-                .when(close_tab.enabled, |d| {
+                .when(close_tab.enabled && !(on && edit.is_some()), |d| {
                     d.child(close_button(i, &tab.title, group, c, cx))
                 })
         }))
