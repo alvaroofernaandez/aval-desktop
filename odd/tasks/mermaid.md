@@ -28,8 +28,9 @@ About 1100 changed lines, three chained PRs (aval-work-units):
 - **2 `feat/mermaid-02-layout`:** layered layout in `panels.rs`: rank by
   longest path (cycles broken), order within a rank, positions per direction.
 - **3 `feat/mermaid-03-view`:** `crates/app/src/features/panels/`: strokes
-  drawing, `s` toggles code, `y` copies, reload when the file changes (mtime
-  poll), copy in `es.toml`, unsupported/syntax note with the code as text, visual case.
+  drawing, `s` toggles code, `y` copies, reload when the file changes (text
+  compared each second), copy in `es.toml`, unsupported/syntax note with the code
+  as text. No board-comparison case: `design/out/` has no Mermaid reference PNG.
 
 ## Decisions
 
