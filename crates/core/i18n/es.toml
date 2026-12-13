@@ -573,3 +573,15 @@
 "plan.none" = "No hay un plan en odd/tasks de esta carpeta"
 "plan.others" = "Otros planes"
 "keys.action.plan.open" = "Ver el plan de la tarea"
+
+# Agent checklist panel (design/canvas/Panels.dc.html, "Lista de pasos")
+"checklist.title" = "{title}: {done} de {total} hechos"
+"checklist.hint" = "marca lo que esté hecho"
+"checklist.skip" = "Omitir"
+"checklist.send" = "Enviar respuesta"
+"checklist.stale.changed" = "El agente ha cambiado esta pregunta. Tu borrador anterior no se envió."
+"checklist.stale.timeout" = "Sin respuesta a los 5 min"
+"checklist.stale.elsewhere" = "Respondida en otra ventana"
+"checklist.stale.already" = "Ya estaba respondida"
+"checklist.stale.gone" = "El agente ya no espera esta respuesta"
+"checklist.offline" = "No se puede conectar con aval"

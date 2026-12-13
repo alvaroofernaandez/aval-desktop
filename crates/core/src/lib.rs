@@ -2,6 +2,7 @@
 
 pub mod agents;
 pub mod app_life;
+pub mod checklist;
 pub mod decisions;
 pub mod dialogs;
 pub mod i18n;
