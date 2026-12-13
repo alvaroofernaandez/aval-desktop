@@ -277,6 +277,8 @@ pub enum ToastIcon {
     Info,
     Done,
     Error,
+    /// The water reminder's glass.
+    Water,
 }
 
 /// The one action a toast offers: its label and the terminal it shows.
@@ -294,6 +296,8 @@ pub struct Toast {
     pub sub: Option<String>,
     pub action: Option<ToastAction>,
     pub sticky: bool,
+    /// The water reminder (#26): its close and its action reach the schedule.
+    pub water: bool,
     /// When it ends, in ms; none while paused or sticky.
     due: Option<u64>,
     left: u64,
@@ -308,6 +312,7 @@ impl Toast {
             sub: None,
             action: None,
             sticky: false,
+            water: false,
             due: None,
             left: TOAST_MS,
         }

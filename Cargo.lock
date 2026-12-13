@@ -542,6 +542,7 @@ dependencies = [
  "gpui-pre",
  "gpui-pre-platform",
  "image",
+ "libc",
  "objc2-app-kit 0.3.2",
  "serde",
  "serde_json",

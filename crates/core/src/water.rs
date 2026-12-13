@@ -53,6 +53,11 @@ impl Scheduler {
         self.phase == Phase::Held
     }
 
+    /// Shown and not yet closed or snoozed.
+    pub fn is_showing(&self) -> bool {
+        self.phase == Phase::Showing
+    }
+
     /// A new interval counts from the last close, or the app start.
     pub fn set_interval(&mut self, interval_min: u8) {
         self.interval = u64::from(interval_min) * MIN_MS;

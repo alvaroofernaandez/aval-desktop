@@ -97,3 +97,19 @@ fn show_now_keeps_schedule() {
     assert!(!s.is_held());
     assert_eq!(s.tick(45 * M, false, false, true), Event::Show);
 }
+
+#[test]
+fn a_show_lasts_until_it_is_closed_or_snoozed() {
+    let mut s = Scheduler::new(0, 45);
+    assert!(!s.is_showing());
+    s.tick(45 * M, false, false, true);
+    assert!(s.is_showing());
+    s.snooze(46 * M);
+    assert!(!s.is_showing());
+    s.tick(61 * M, false, false, true);
+    assert!(s.is_showing());
+    s.close(62 * M);
+    assert!(!s.is_showing());
+    assert_eq!(s.show_now(), Event::Show);
+    assert!(!s.is_showing(), "a preview is not a show");
+}

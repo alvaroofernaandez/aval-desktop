@@ -552,3 +552,13 @@
 "onboarding.intro.headline" = "Los agentes trabajan. Tú das el visto bueno."
 "onboarding.intro.skip" = "Saltar intro"
 "onboarding.intro.take_control" = "Tomar el control"
+
+# Water reminder (#26)
+"water.card.title" = "Hora de beber agua"
+"water.card.sub" = "Cada {min} min · desde el último aviso"
+"water.toast.title" = "Hora de beber agua"
+"water.toast.sub" = "Último vaso hace {min} min"
+"water.toast.snooze" = "Posponer 15 min"
+"water.held.title" = "Tu recordatorio de agua espera a que respondas a {place}"
+"water.held.sub" = "En espera: un agente te necesita"
+"water.held.action" = "Responder"
