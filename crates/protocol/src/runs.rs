@@ -186,3 +186,16 @@ pub fn git_log(repo: &Path, branch: &str, count: usize) -> Vec<LogEntry> {
         })
         .collect()
 }
+
+/// The branch checked out in `repo`.
+pub fn git_branch(repo: &Path) -> Option<String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", "--abbrev-ref", "HEAD"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!name.is_empty()).then_some(name)
+}

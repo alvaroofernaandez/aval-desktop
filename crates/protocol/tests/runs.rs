@@ -102,3 +102,21 @@ fn git_log_lists_the_branch_newest_first() {
     assert!(git_log(repo.path(), "nope", 5).is_empty());
     assert!(git_log(Path::new("/no/such"), "main", 5).is_empty());
 }
+
+#[test]
+fn git_branch_is_the_checked_out_branch() {
+    let repo = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-C"])
+            .arg(repo.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}");
+    };
+    git(&["init", "-q", "-b", "feature"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+    assert_eq!(git_branch(repo.path()).as_deref(), Some("feature"));
+    assert_eq!(git_branch(Path::new("/no/such")), None);
+}
