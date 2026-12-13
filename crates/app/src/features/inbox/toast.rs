@@ -150,9 +150,12 @@ fn one(toast: &Toast, c: &'static Colors) -> gpui::Div {
                         .child(toast.title.clone()),
                 )
                 .children(toast.sub.clone().map(|sub| {
+                    // An agent's figures are code-like: the board sets them in mono, 11 px.
+                    let mono = toast.icon == ToastIcon::Done;
                     div()
                         .overflow_hidden()
-                        .text_size(px(12.))
+                        .when(mono, |d| d.font_family("JetBrains Mono"))
+                        .text_size(px(if mono { 11. } else { 12. }))
                         .line_height(px(16.))
                         .text_color(c.muted)
                         .child(sub)

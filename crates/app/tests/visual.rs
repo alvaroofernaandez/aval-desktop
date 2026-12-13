@@ -17,6 +17,7 @@ mod support {
     pub mod sidebar;
     #[cfg(target_os = "macos")]
     pub mod titlebar;
+    pub mod toasts;
     pub mod visual;
 }
 
@@ -55,6 +56,8 @@ const CARD_DIFF_RATIO: f64 = 0.09;
 const QUEUE_DIFF_RATIO: f64 = 0.06;
 /// Calibrated on the Inbox board (2026-12-10): the menu differs on 5.83%, all text edges; see docs/build.md.
 const INBOX_DIFF_RATIO: f64 = 0.07;
+/// Calibrated on the Toasts board (2026-12-13): the toasts differ on 7.05%, all text edges; see docs/build.md.
+const TOASTS_DIFF_RATIO: f64 = 0.085;
 /// Calibrated on the Review board (2026-12-10): the panels differ on 4.15% dark and 4.50% light (text edges, the unmasked send area); see docs/build.md.
 const REVIEW_DIFF_RATIO: f64 = 0.06;
 /// Gaps the aside has not closed: the board's three file groups (core has no staged split).
@@ -535,6 +538,26 @@ mod capture {
         }
     }
 
+    /// The Toasts board's top two toasts, with the stack's 20 px margin around.
+    pub struct ToastsScene;
+
+    impl Render for ToastsScene {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::inbox::toast::{Handlers, stack};
+            let on = Handlers::<ToastsScene> {
+                hover: |_, _, _, _| {},
+                close: |_, _, _| {},
+                act: |_, _, _| {},
+            };
+            let items = super::support::toasts::board_toasts();
+            div()
+                .relative()
+                .size_full()
+                .bg(gpui::black())
+                .children(stack(&items, &DARK, true, &on, cx))
+        }
+    }
+
     /// The Review board's diff panel and aside.
     pub struct ReviewScene(pub bool, pub Option<Entity<ReviewView<BoardCore>>>);
 
@@ -803,6 +826,50 @@ fn inbox_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn inbox_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The Toasts board's copy and agent toasts, 360x132 at (900, 598) of the 1280x820 sheet.
+#[cfg(target_os = "macos")]
+fn toasts_case(dx: u32) -> Outcome {
+    // The scene keeps the stack's 20 px margin: 400x172 holds the 360x132 stack.
+    let scene = capture::shoot_view(400, 172, capture::ToastsScene);
+    let mut actual = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut actual, &scene, 880 + i64::from(dx), 578);
+    // Masked: the gap between the toasts, where the board's terminal shows through;
+    // "builder", which the board sets in mono inside the title; the copy toast's check mark and both close crosses, which the board draws as
+    // strokes and the app as glyphs.
+    let region = Region {
+        crop: Some((900, 598, 360, 132)),
+        masks: &[
+            (0, 62, 360, 8),
+            (46, 82, 58, 18),
+            (12, 18, 26, 26),
+            (324, 18, 24, 26),
+            (324, 88, 24, 26),
+        ],
+    };
+    assert_matches_board_in("Toasts", "default", &actual, region, TOASTS_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn toasts_dark() -> Outcome {
+    toasts_case(0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn toasts_dark() -> Outcome {
+    macos_only()
+}
+
+/// The toasts 8 px to the right do not pass.
+#[cfg(target_os = "macos")]
+fn toasts_shift_fails() -> Outcome {
+    shifted_must_fail("toasts 8 px off", || toasts_case(8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn toasts_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -1773,6 +1840,8 @@ const CASES: &[Case] = &[
     ("decisions::queue-light", queue_light),
     ("inbox::dark", inbox_dark),
     ("inbox::shift_fails", inbox_shift_fails),
+    ("toasts::dark", toasts_dark),
+    ("toasts::shift_fails", toasts_shift_fails),
     ("review::dark", review_dark),
     ("review::light", review_light),
     ("review::shift_fails", review_shift_fails),

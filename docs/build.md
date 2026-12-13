@@ -453,7 +453,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -542,6 +542,15 @@ and compares it with the board PNG.
   5.83%, all text edges and the unread rows' title baseline, so the limit is 7%.
   Masked: the close button the board draws on its first row. Shifted 8 px it
   differs on 14.89% and fails.
+- **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
+  (900, 598), dark only: the board has one view; the app's stack is shot on its
+  own with reduced motion, so the fade is not caught half way). Measured 7.05%,
+  all text edges, so the limit is 8.5%: text is most of this small crop, so the
+  margin is narrower than on the other boards. Shifted 8 px it differs on 9.91%
+  and fails. Masked: the gap between the toasts (the board's terminal shows
+  through), the word "builder" (the board sets it in mono inside the title), the
+  copy toast's check mark and both close crosses (the board draws strokes, the app
+  glyphs). The water toast is not built (#26).
 - **Review board** (2026-12-10, #6, the diff panel and the aside, 1002x772 at
   (272, 42), dark and light, shot in tiles; the board's sidebar is not drawn).
   Measured 4.15% dark and 4.50% light, so the limit is 6%. Masked: the aside from
