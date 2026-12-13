@@ -2,8 +2,9 @@
 //! folder and read again on `diff.changed` (core's `review.watch`), when the
 //! window gains the focus and after the panel's own actions; never on a timer.
 
+use aval_desktop_core::git::Side;
 use futures::StreamExt;
-use gpui::{AppContext, Context, Entity, Subscription, Window};
+use gpui::{AppContext, Context, Entity, Focusable, Subscription, Window};
 
 use super::FrameView;
 use crate::features::git::runner::{self, Snapshot};
@@ -30,13 +31,15 @@ impl FrameView {
             return;
         }
         let theme = self.theme;
-        let view = cx.new(|_| GitView {
-            load: Load::Loading,
-            theme,
-        });
-        let close = cx.subscribe_in(&view, window, |this, _, GitEvent::Close, _, cx| {
-            this.git = None;
-            cx.notify();
+        let view = cx.new(|cx| GitView::new(theme, cx));
+        window.focus(&view.read(cx).focus_handle(cx), cx);
+        let close = cx.subscribe_in(&view, window, |this, _, ev: &GitEvent, _, cx| match ev {
+            GitEvent::Close => {
+                this.git = None;
+                this.focus_pending = true;
+                cx.notify();
+            }
+            GitEvent::Toggle(side, path) => this.git_toggle(*side, path.clone(), cx),
         });
         self.git_gen += 1;
         let id = self.git_gen;
@@ -118,6 +121,37 @@ impl FrameView {
                 .spawn(async move { runner::read(&cwd) })
                 .await;
             let _ = this.update(cx, |frame, cx| frame.git_read(id, read, cx));
+        })
+        .detach();
+    }
+
+    /// Stages or unstages `path`, then reads again; a failure shows git's
+    /// message and the lists are read from git all the same.
+    fn git_toggle(&mut self, side: Side, path: String, cx: &mut Context<Self>) {
+        let (Some(pane), Some(mount)) = (self.focused_box(), self.git.as_ref()) else {
+            return;
+        };
+        let (cwd, id) = (self.cwd_of(&pane.terminal), mount.id);
+        cx.spawn(async move |this, cx| {
+            let done = cx
+                .background_executor()
+                .spawn(async move {
+                    match side {
+                        Side::Unstaged => runner::stage(&cwd, &path),
+                        Side::Staged => runner::unstage(&cwd, &path),
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |frame, cx| {
+                let Some(mount) = frame.git.as_ref().filter(|m| m.id == id) else {
+                    return;
+                };
+                mount.view.update(cx, |view, cx| {
+                    view.notice = done.err();
+                    cx.notify();
+                });
+                frame.refresh_git(cx);
+            });
         })
         .detach();
     }

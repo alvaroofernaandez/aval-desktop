@@ -71,3 +71,44 @@ fn a_folder_that_is_no_repository_reports_gits_message() {
     let err = read(dir.path().to_str().unwrap()).unwrap_err();
     assert!(err.contains("not a git repository"), "{err}");
 }
+
+#[test]
+fn staging_and_unstaging_move_a_file_between_the_lists() {
+    use aval_desktop::features::git::runner::{stage, unstage};
+    let dir = repo();
+    let cwd = dir.path().to_str().unwrap();
+    std::fs::write(dir.path().join("a.txt"), "one\ntwo\n").unwrap();
+    stage(cwd, "a.txt").unwrap();
+    let snap = read(cwd).unwrap();
+    assert_eq!(snap.sections.staged.len(), 1);
+    assert!(snap.sections.unstaged.is_empty());
+    unstage(cwd, "a.txt").unwrap();
+    let snap = read(cwd).unwrap();
+    assert!(snap.sections.staged.is_empty());
+    assert_eq!(snap.sections.unstaged.len(), 1);
+}
+
+#[test]
+fn a_failed_stage_returns_gits_message_and_changes_nothing() {
+    use aval_desktop::features::git::runner::stage;
+    let dir = repo();
+    let cwd = dir.path().to_str().unwrap();
+    let before = read(cwd).unwrap();
+    let err = stage(cwd, "missing.txt").unwrap_err();
+    assert!(err.contains("did not match any files"), "{err}");
+    assert_eq!(read(cwd).unwrap(), before);
+}
+
+#[test]
+fn unstaging_works_before_the_first_commit() {
+    use aval_desktop::features::git::runner::{stage, unstage};
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+    let cwd = dir.path().to_str().unwrap();
+    stage(cwd, "a.txt").unwrap();
+    unstage(cwd, "a.txt").unwrap();
+    let snap = read(cwd).unwrap();
+    assert!(snap.sections.staged.is_empty());
+    assert_eq!(snap.sections.unstaged.len(), 1, "back to untracked");
+}

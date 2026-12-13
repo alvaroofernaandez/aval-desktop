@@ -2,12 +2,12 @@
 //! staged and the unstaged files. It holds only what it draws; the window
 //! reads git and hands the result in.
 
-use aval_desktop_core::git::{Letter, Row, header};
+use aval_desktop_core::git::{Letter, Row, Side, header, step};
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    Context, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Window, div,
-    prelude::*, px,
+    ClickEvent, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
+    KeyDownEvent, Render, Role, SharedString, Window, div, prelude::*, px,
 };
 
 use super::runner::Snapshot;
@@ -18,6 +18,8 @@ use crate::theme::palette;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GitEvent {
     Close,
+    /// Stage the file of a row in `Unstaged`, unstage one in `Staged`.
+    Toggle(Side, String),
 }
 
 impl EventEmitter<GitEvent> for GitView {}
@@ -35,6 +37,59 @@ pub enum Load {
 pub struct GitView {
     pub load: Load,
     pub theme: Theme,
+    /// Git's message of the last write that failed, until the next one works.
+    pub notice: Option<String>,
+    /// The focused row, an index into `Sections::rows`.
+    at: usize,
+    focus: FocusHandle,
+}
+
+impl Focusable for GitView {
+    fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl GitView {
+    pub fn new(theme: Theme, cx: &mut Context<Self>) -> Self {
+        GitView {
+            load: Load::Loading,
+            theme,
+            notice: None,
+            at: 0,
+            focus: cx.focus_handle(),
+        }
+    }
+
+    /// The row under the cursor, as the event that toggles it.
+    fn toggle(&self) -> Option<GitEvent> {
+        let Load::Ready(snap) = &self.load else {
+            return None;
+        };
+        let rows = snap.sections.rows();
+        let (side, row) = rows.get(self.at.min(rows.len().saturating_sub(1)))?;
+        Some(GitEvent::Toggle(*side, row.path.clone()))
+    }
+
+    fn on_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+        let len = match &self.load {
+            Load::Ready(snap) => snap.sections.rows().len(),
+            _ => 0,
+        };
+        let delta = match ev.keystroke.key.as_str() {
+            "down" => 1,
+            "up" => -1,
+            "s" if !ev.keystroke.modifiers.modified() => {
+                if let Some(event) = self.toggle() {
+                    cx.emit(event);
+                }
+                return;
+            }
+            _ => return,
+        };
+        self.at = step(len, self.at, delta);
+        cx.notify();
+    }
 }
 
 impl Render for GitView {
@@ -50,6 +105,11 @@ impl Render for GitView {
             .gap(px(2.))
             .overflow_y_scroll();
         let mut title = String::new();
+        let at = self.at;
+        let mut index = 0;
+        if let Some(message) = &self.notice {
+            body = body.child(note(message, c.fail));
+        }
         match &self.load {
             Load::Loading => {}
             Load::Failed(message) => {
@@ -61,9 +121,9 @@ impl Render for GitView {
                 if sections.staged.is_empty() && sections.unstaged.is_empty() {
                     body = body.child(note(&t("git.empty"), c.muted));
                 }
-                for (key, rows) in [
-                    ("git.staged", &sections.staged),
-                    ("git.unstaged", &sections.unstaged),
+                for (key, side, rows) in [
+                    ("git.staged", Side::Staged, &sections.staged),
+                    ("git.unstaged", Side::Unstaged, &sections.unstaged),
                 ] {
                     if rows.is_empty() {
                         continue;
@@ -73,13 +133,22 @@ impl Render for GitView {
                         c,
                     ));
                     for row in rows {
-                        body = body.child(file_row(key, row, c));
+                        let (n, path) = (index, row.path.clone());
+                        let click = cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.at = n;
+                            cx.emit(GitEvent::Toggle(side, path.clone()));
+                            cx.notify();
+                        });
+                        body = body.child(file_row(side, row, index == at, c, click));
+                        index += 1;
                     }
                 }
             }
         }
         div()
             .id("git")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| this.on_key(ev, cx)))
             .role(Role::Complementary)
             .aria_label(SharedString::from(t("git.title")))
             .size_full()
@@ -169,14 +238,25 @@ fn glyph(letter: Letter) -> &'static str {
     }
 }
 
-fn file_row(section: &str, row: &Row, c: &'static Colors) -> impl IntoElement {
+fn file_row(
+    side: Side,
+    row: &Row,
+    selected: bool,
+    c: &'static Colors,
+    on_toggle: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
     let ink = match row.letter {
         Letter::Added => c.ok,
         Letter::Deleted => c.fail,
         Letter::Modified | Letter::Renamed => c.warn,
     };
+    let (id, key, sign) = match side {
+        Side::Staged => ("staged", "git.unstage", "\u{2212}"),
+        Side::Unstaged => ("unstaged", "git.stage", "+"),
+    };
+    let action = SharedString::from(t_with(key, &[("name", &row.name)]));
     div()
-        .id(SharedString::from(format!("git-{section}-{}", row.path)))
+        .id(SharedString::from(format!("git-{id}-{}", row.path)))
         .role(Role::ListItem)
         .aria_label(SharedString::from(row.path.clone()))
         .h(px(28.))
@@ -186,6 +266,7 @@ fn file_row(section: &str, row: &Row, c: &'static Colors) -> impl IntoElement {
         .items_center()
         .gap(px(8.))
         .rounded(px(8.))
+        .when(selected, |d| d.bg(c.sel))
         .hover(|s| s.bg(c.hover))
         .child(
             div()
@@ -217,5 +298,21 @@ fn file_row(section: &str, row: &Row, c: &'static Colors) -> impl IntoElement {
                 .text_size(px(11.))
                 .text_color(c.muted)
                 .child(SharedString::from(row.delta())),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("git-toggle-{id}-{}", row.path)))
+                .role(Role::Button)
+                .aria_label(action)
+                .size(px(20.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .text_color(c.muted)
+                .hover(|s| s.bg(c.sel))
+                .on_click(on_toggle)
+                .child(sign),
         )
 }

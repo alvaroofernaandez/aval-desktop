@@ -86,3 +86,31 @@ pub fn git_open_outside_a_repository_shows_gits_message() {
         "{load:?}"
     );
 }
+
+/// With the panel focused, `s` stages the file under the cursor and, once it
+/// is staged, unstages it.
+pub fn s_stages_and_unstages_the_focused_file() {
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+    let (mut cx, window, frame) = open_with(Guard::default());
+    let ws = Workspace {
+        tree: tree_in(dir.path().to_str().unwrap()),
+        ..Workspace::default()
+    };
+    window
+        .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+        .unwrap();
+    act(&mut cx, window, "git.open");
+    let counts = |cx: &VisualTestAppContext| match frame.read_with(cx, |v, cx| v.git_load(cx)) {
+        Some(Load::Ready(snap)) => (snap.sections.staged.len(), snap.sections.unstaged.len()),
+        other => panic!("not read: {other:?}"),
+    };
+    assert_eq!(counts(&cx), (0, 1));
+    cx.simulate_keystrokes(window.into(), "s");
+    cx.run_until_parked();
+    assert_eq!(counts(&cx), (1, 0));
+    cx.simulate_keystrokes(window.into(), "s");
+    cx.run_until_parked();
+    assert_eq!(counts(&cx), (0, 1));
+}

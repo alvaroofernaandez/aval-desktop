@@ -567,3 +567,5 @@
 "git.unstaged" = "Sin preparar ({n})"
 "git.empty" = "Sin cambios"
 "git.close" = "Cerrar Git"
+"git.stage" = "Preparar {name}"
+"git.unstage" = "Dejar de preparar {name}"

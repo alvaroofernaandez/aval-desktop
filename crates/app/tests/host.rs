@@ -1991,7 +1991,11 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 75] = [
+        let cases: [(&str, fn()); 76] = [
+            (
+                "s_stages_and_unstages_the_focused_file",
+                cases::git::s_stages_and_unstages_the_focused_file,
+            ),
             (
                 "git_open_shows_the_repository_and_the_same_key_closes_it",
                 cases::git::git_open_shows_the_repository_and_the_same_key_closes_it,

@@ -1,5 +1,5 @@
 //! Runs `git` in a repository (D11: the app does, not core). Blocking: call
-//! it on the background executor. Reads only; the writes come with the commit.
+//! it on the background executor. Never pushes, forces or discards.
 
 use std::process::{Command, Stdio};
 
@@ -38,4 +38,18 @@ fn run(cwd: &str, args: &[&str]) -> Result<String, String> {
     }
     let err = String::from_utf8_lossy(&out.stderr);
     Err(err.trim().to_string())
+}
+
+/// `git add -- <path>`.
+pub fn stage(cwd: &str, path: &str) -> Result<(), String> {
+    run(cwd, &["add", "--", path]).map(drop)
+}
+
+/// `git restore --staged -- <path>`; before the first commit there is no
+/// HEAD to restore from, so the entry leaves the index with `rm --cached`.
+pub fn unstage(cwd: &str, path: &str) -> Result<(), String> {
+    if run(cwd, &["rev-parse", "--verify", "-q", "HEAD"]).is_err() {
+        return run(cwd, &["rm", "--cached", "-q", "--", path]).map(drop);
+    }
+    run(cwd, &["restore", "--staged", "--", path]).map(drop)
 }
