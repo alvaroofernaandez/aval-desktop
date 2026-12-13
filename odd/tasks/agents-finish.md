@@ -34,3 +34,13 @@ existing `Agents` case.
 ## Steps
 
 RED test on an assertion, GREEN, refactor; gates before each push.
+
+## Result
+
+- PR 1 (`feat/agents-06-offline-keys`): `Roster::follow_link` + `offline_since`
+  wired in `set_workspace`; `Roster::step`; panel takes up, down, enter, esc and
+  is focused when opened by key.
+- PR 2 (`feat/agents-07-sounds-bench`): the Sonidos switch shows `notify.toml`
+  (disabled); bench scenario `agent-event`, p95 5.9 ms on an M4 (limit 50).
+- Still not done: model and effort on the row (aval#412), the footer
+  "main +82 -14" (#19), `notify.set` (aval#417), the agents tab strip's other tabs.

@@ -48,3 +48,21 @@ fn the_stepper_stops_at_its_bounds() {
         .collect();
     assert_eq!(sizes, [23, 24]);
 }
+
+#[test]
+fn the_sounds_switch_shows_notify_toml_and_stays_disabled() {
+    use aval_desktop::features::settings::sections::{Control, rows_with_sounds};
+    let s = Settings::default();
+    for on in [false, true] {
+        let row = &rows_with_sounds(Section::Notifications, &s, on)[0];
+        assert_eq!(row.control, Control::Switch { on, enabled: false });
+        assert!(row.picks.is_empty());
+    }
+    assert_eq!(
+        rows(Section::Notifications, &s)[0].control,
+        Control::Switch {
+            on: false,
+            enabled: false
+        }
+    );
+}

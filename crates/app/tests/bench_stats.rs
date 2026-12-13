@@ -59,6 +59,8 @@ fn scenarios_that_exist_parse() {
     assert_eq!(parse("palette-500"), Ok(Scenario::Palette500));
     assert_eq!(parse("diff-2000"), Ok(Scenario::Diff2000));
     assert_eq!(parse("idle"), Ok(Scenario::Idle));
+    assert_eq!(parse("agent-event"), Ok(Scenario::AgentEvent));
+    assert_eq!(Scenario::AgentEvent.name(), "agent-event");
     assert_eq!(Scenario::Idle.name(), "idle");
     assert_eq!(Scenario::Palette500.name(), "palette-500");
     assert_eq!(Scenario::Diff2000.name(), "diff-2000");
@@ -75,6 +77,7 @@ fn an_unknown_scenario_lists_the_rest() {
         "palette-500",
         "diff-2000",
         "idle",
+        "agent-event",
     ] {
         assert!(usage.contains(name), "{usage}");
     }
