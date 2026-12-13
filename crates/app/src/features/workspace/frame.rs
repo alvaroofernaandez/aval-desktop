@@ -46,6 +46,7 @@ use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
 use crate::features::dialogs::host::Host;
 use crate::features::dialogs::view::{self as dialog, Content, DialogEvent, DialogView};
+use crate::features::inbox::toast::stack;
 use crate::features::keys::island::island;
 use crate::features::keys::palette::{PaletteEvent, PaletteView};
 use crate::features::keys::state::{Keys, Press};
@@ -1581,12 +1582,20 @@ impl Render for FrameView {
                 .unwrap_or_default();
             island(&self.keys.leader, &self.keys_context(), &lead, c)
         });
+        let reduce_toasts = cx.reduce_motion();
         let toast = self.notice().map(|title| {
             let chord = self.keys.keymap.chord_of("pane.reopen");
             let keys = chord.map(|k| k.glyphs(self.keys.keymap.mac));
             let reopen = cx.listener(|this, _, window, cx| this.reopen(window, cx));
             toast(title, keys.unwrap_or_default(), c, reopen)
         });
+        let toasts = stack(
+            self.toasts.items(),
+            c,
+            reduce_toasts,
+            &self.toast_handlers(),
+            cx,
+        );
         div()
             .relative()
             .size_full()
@@ -1634,6 +1643,7 @@ impl Render for FrameView {
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
             .children(toast)
+            .children(toasts)
     }
 }
 

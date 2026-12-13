@@ -12,6 +12,7 @@ use gpui::{AppContext, Context, Entity, Focusable, Subscription, WeakEntity, Win
 
 use super::{FrameView, wall_now};
 use crate::features::inbox::menu::{self, MenuEvent, MenuPanel};
+use crate::features::inbox::toast;
 use crate::features::workspace::titlebar::TitleBarView;
 use aval_desktop_protocol::link::LinkState;
 
@@ -26,6 +27,8 @@ pub(super) struct Wiring {
     menu: Option<WeakEntity<MenuPanel>>,
     /// Counts changes, so only the last one of a burst writes.
     saves: u64,
+    /// The same for the toast timer.
+    wakes: u64,
     /// Toast time is milliseconds from here.
     epoch: Instant,
     quit: Option<Subscription>,
@@ -41,6 +44,7 @@ impl Default for Wiring {
             },
             menu: None,
             saves: 0,
+            wakes: 0,
             epoch: Instant::now(),
             quit: None,
         }
@@ -127,9 +131,72 @@ impl FrameView {
         self.push_toast(toast, cx);
     }
 
+    pub(super) fn toast_handlers(&self) -> toast::Handlers<FrameView> {
+        toast::Handlers {
+            hover: FrameView::hover_toast,
+            close: FrameView::close_toast,
+            act: FrameView::act_toast,
+        }
+    }
+
+    /// The pointer entered or left a toast: its timer stops or runs on.
+    pub fn hover_toast(&mut self, id: u64, on: bool, cx: &mut Context<Self>) {
+        let now = self.toast_clock(cx);
+        self.toasts.hover(id, on, now);
+        self.arm_toasts(cx);
+    }
+
+    pub fn close_toast(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.toasts.dismiss(id);
+        self.arm_toasts(cx);
+        cx.notify();
+    }
+
+    /// The toast's action: shows the pane of its terminal and closes it.
+    pub fn act_toast(&mut self, id: u64, cx: &mut Context<Self>) {
+        let terminal = self
+            .toasts
+            .items()
+            .iter()
+            .find(|t| t.id == id)
+            .and_then(|t| t.action.as_ref().map(|a| a.terminal.clone()));
+        self.close_toast(id, cx);
+        if let Some(terminal) = terminal {
+            self.show_terminal(&terminal, cx);
+        }
+    }
+
+    /// Wakes when the next toast is due and drops what is over. A newer call
+    /// replaces the wake of an older one.
+    fn arm_toasts(&mut self, cx: &mut Context<Self>) {
+        self.notices.wakes += 1;
+        let generation = self.notices.wakes;
+        let Some(due) = self.toasts.next_due() else {
+            return;
+        };
+        let wait = due.saturating_sub(self.toast_clock(cx));
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(wait))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.notices.wakes != generation {
+                    return;
+                }
+                let now = this.toast_clock(cx);
+                this.toasts.tick(now);
+                this.arm_toasts(cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     pub(super) fn push_toast(&mut self, toast: Toast, cx: &mut Context<Self>) {
         let now = self.toast_clock(cx);
         self.toasts.push(toast, now);
+        self.arm_toasts(cx);
         cx.notify();
     }
 
@@ -239,8 +306,14 @@ impl FrameView {
             self.rebuild(cx);
             return;
         }
+        self.show_terminal(&notice.terminal, cx);
+    }
+
+    /// Picks the tab and the pane of `terminal`; one that no longer exists
+    /// says so in a toast.
+    fn show_terminal(&mut self, terminal: &str, cx: &mut Context<Self>) {
         let found = self
-            .tab_of(&notice.terminal)
+            .tab_of(terminal)
             .map(|(tab, _, pane)| (tab.to_string(), pane.to_string()));
         match found {
             Some((tab, pane)) => {

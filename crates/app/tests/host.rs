@@ -458,6 +458,105 @@ mod cases {
         assert_eq!(unread(&cx, &frame), 0);
     }
 
+    fn titles(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> Vec<String> {
+        frame.read_with(cx, |v, _| {
+            v.toasts().iter().map(|t| t.title.clone()).collect()
+        })
+    }
+
+    fn done_roster(n: u64) -> Workspace {
+        let mut ws = ready(&[]);
+        ws.agents = Roster::from_snapshot(vec![Entry {
+            since: n,
+            ..agent("main.t1", Live::Done, None)
+        }]);
+        ws
+    }
+
+    /// A finished agent raises a toast; a fourth one in a row drops the oldest.
+    pub fn a_fourth_toast_drops_the_oldest() {
+        let (mut cx, window, frame) = open();
+        feed(&mut cx, window, ready(&[("main.t1", Live::Working)]));
+        for n in 1..=4 {
+            feed(&mut cx, window, done_roster(n));
+            feed(&mut cx, window, ready(&[("main.t1", Live::Working)]));
+            // A read notice lets the next finish count as news again.
+            window
+                .update(&mut cx, |view, _, cx| view.mark_all_read(cx))
+                .unwrap();
+        }
+        let shown = frame.read_with(&cx, |v, _| v.toasts().len());
+        assert_eq!(shown, 3, "at most three");
+    }
+
+    /// A toast goes after 6 s, and the pointer over it stops the clock.
+    pub fn a_toast_goes_after_six_seconds_and_hover_pauses_it() {
+        let (mut cx, window, frame) = open();
+        feed(&mut cx, window, ready(&[("main.t1", Live::Working)]));
+        feed(&mut cx, window, done_roster(1));
+        assert_eq!(frame.read_with(&cx, |v, _| v.toasts().len()), 1);
+        cx.advance_clock(Duration::from_secs(4));
+        cx.run_until_parked();
+        let id = frame.read_with(&cx, |v, _| v.toasts()[0].id);
+        window
+            .update(&mut cx, |view, _, cx| view.hover_toast(id, true, cx))
+            .unwrap();
+        cx.advance_clock(Duration::from_secs(10));
+        cx.run_until_parked();
+        assert_eq!(frame.read_with(&cx, |v, _| v.toasts().len()), 1, "paused");
+        window
+            .update(&mut cx, |view, _, cx| view.hover_toast(id, false, cx))
+            .unwrap();
+        cx.advance_clock(Duration::from_millis(1_900));
+        cx.run_until_parked();
+        assert_eq!(frame.read_with(&cx, |v, _| v.toasts().len()), 1, "2 s left");
+        cx.advance_clock(Duration::from_millis(200));
+        cx.run_until_parked();
+        assert_eq!(frame.read_with(&cx, |v, _| v.toasts().len()), 0, "gone");
+    }
+
+    /// A toast never takes the keyboard focus, when it comes or when it goes.
+    pub fn a_toast_never_takes_the_focus() {
+        let (mut cx, window, frame) = open();
+        feed(&mut cx, window, ready(&[("main.t1", Live::Working)]));
+        window
+            .update(&mut cx, |view, window, cx| {
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        let before = window
+            .update(&mut cx, |_, window, cx| window.focused(cx))
+            .unwrap();
+        feed(&mut cx, window, done_roster(1));
+        assert_eq!(titles(&cx, &frame).len(), 1);
+        let during = window
+            .update(&mut cx, |_, window, cx| window.focused(cx))
+            .unwrap();
+        assert_eq!(before, during, "the focus did not move");
+        cx.advance_clock(Duration::from_secs(7));
+        cx.run_until_parked();
+        let after = window
+            .update(&mut cx, |_, window, cx| window.focused(cx))
+            .unwrap();
+        assert_eq!(before, after);
+    }
+
+    /// The action of a toast shows the pane of its terminal and closes it.
+    pub fn a_toast_action_shows_its_pane() {
+        let (mut cx, window, frame) = open();
+        feed(&mut cx, window, ready(&[("main.t2", Live::Working)]));
+        let mut done = ready(&[]);
+        done.agents = Roster::from_snapshot(vec![agent("main.t2", Live::Done, None)]);
+        feed(&mut cx, window, done);
+        let id = frame.read_with(&cx, |v, _| v.toasts()[0].id);
+        window
+            .update(&mut cx, |view, _, cx| view.act_toast(id, cx))
+            .unwrap();
+        assert_eq!(focused_pane(&cx, &frame), "main.p2");
+        assert!(frame.read_with(&cx, |v, _| v.toasts().is_empty()));
+    }
+
     /// Cmd+J focuses the pane of the oldest decision, then the next, and
     /// wraps; the title-bar pill counts them.
     pub fn command_j_focuses_the_next_decisions_pane() {
@@ -1637,7 +1736,23 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 41] = [
+        let cases: [(&str, fn()); 45] = [
+            (
+                "a_fourth_toast_drops_the_oldest",
+                cases::a_fourth_toast_drops_the_oldest,
+            ),
+            (
+                "a_toast_goes_after_six_seconds_and_hover_pauses_it",
+                cases::a_toast_goes_after_six_seconds_and_hover_pauses_it,
+            ),
+            (
+                "a_toast_never_takes_the_focus",
+                cases::a_toast_never_takes_the_focus,
+            ),
+            (
+                "a_toast_action_shows_its_pane",
+                cases::a_toast_action_shows_its_pane,
+            ),
             (
                 "a_blocked_agent_raises_one_notice_and_the_bell_counts_it",
                 cases::a_blocked_agent_raises_one_notice_and_the_bell_counts_it,
