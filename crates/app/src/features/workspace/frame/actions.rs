@@ -77,8 +77,9 @@ impl FrameView {
         let Some(pane) = self.focused_box() else {
             return;
         };
+        let from = self.cwd_of(&pane.terminal);
         let cmd = Cmd::Split {
-            cwd: self.cwd_of(&pane.terminal),
+            cwd: self.terminal_start(from, cx),
             size: self.cells_of(&pane.terminal, cx),
             pane: pane.id,
             dir,
@@ -134,14 +135,14 @@ impl FrameView {
             return self.new_space(window, cx);
         };
         let focused = self.focused_box();
+        let from = focused.as_ref().map(|p| self.cwd_of(&p.terminal));
+        let cwd = match from {
+            Some(from) => self.terminal_start(from, cx),
+            None => self.start_cwd(None),
+        };
         let cmd = Cmd::NewTab {
             workspace,
-            cwd: self.start_cwd(
-                focused
-                    .as_ref()
-                    .map(|p| self.cwd_of(&p.terminal))
-                    .as_deref(),
-            ),
+            cwd,
             size: focused.and_then(|p| self.cells_of(&p.terminal, cx)),
         };
         self.command(cmd, window, cx);

@@ -430,6 +430,7 @@ record the median run.
 | `palette-500` | One keystroke in the palette. | Load 500 actions, type a query one character at a time, and take the time from each key to the end of the frame that shows the filtered list. |
 | `diff-2000` | Opening a large diff. | Open a diff of 2000 lines. Report the time to the first frame, then the p95 frame time over a scripted scroll to the end. |
 | `idle` | CPU of a window with animation-capable parts and nothing animating. | Show a still LED and an idle dot field for 30 s. Once per second take the process CPU time (`ps -o time=`) and report the mean percent of one core. The shared motion clock must not be running. |
+| `agent-event` | An agent event on screen (#5). | Keep 40 agents in a roster, apply one `agent.state` event per sample and take the time from `Tracker::on` to the end of the paint of the agents panel. 400 events, 5 ms apart. The limit is a p95 under 50 ms; the socket read and the GPU present are not in it. |
 
 Targets in the issues: the palette filters 500 actions in under 16 ms per
 keystroke (#8), and a window that is usable in under 1 s (#4, "usable" is the
@@ -486,7 +487,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -615,6 +616,26 @@ and compares it with the board PNG.
   differs on 24.02% and fails. The dialogs of the board (quit 560 px, close and
   restart 440 px) are not compared: `DialogView` is 520 px wide as the Modals
   board draws it, so no crop matches.
+- **Motion board** (2026-12-13, #25, the two static LED cards, `done` and `error`, dark
+  and light; one crop of 312x72 at (1012, 216) of the 1440x1240 sheet, the gap between
+  the cards masked). Found by sliding the Led board's shot over the sheet; the LED sits
+  on the card's own panel colour, not on the Led board's white page. Both themes pass
+  at the 1.5% limit; the LEDs 8 px right differ on 24.24% and fail. Not shot: the four moving LED cards
+  (idle, thinking, tool, waiting), the token loops and the dot field, which are
+  mid-animation when the board is shot; they are covered by `led_frame_*` and
+  `dots` tests instead.
+
+- **Onboarding board** (2026-12-13, #24): not compared. A probe shot the app's panel
+  (720x580 at (480, 120) of the 1280x820 sheet) for `core`, `theme` and `space`, dark and
+  light: 6.3% to 7.7% of pixels differ on `core` and `space`, 15% to 17% on `theme`. The
+  board draws what the view does not yet: step dots joined by dotted links, a lead
+  paragraph under each title, boxed check rows with icons, theme preview cards, the leader
+  island and folder icons. A limit loose enough to pass would prove nothing, so there is no
+  case; `onboarding_flow`, `onboarding_checks` and `onboarding_copy` cover behaviour and text.
+  Copy checked against the boards: the version row, the status line, "aval necesita
+  actualizarse" and "No se puede conectar con aval." (CoreStates and `design/copy.md`).
+  Not drawn on any board, so unverified against one: the not-found, unreadable and refused
+  failure lines.
 
 ## Dependencies
 

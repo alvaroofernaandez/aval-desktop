@@ -20,6 +20,8 @@ use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 mod actions;
 mod closing;
 mod empty;
+mod folder;
+mod git;
 mod inbox;
 mod links;
 pub mod onboarding;
@@ -397,6 +399,8 @@ pub struct FrameView {
     selection: Selection,
     /// The next render moves GPUI focus to the focused pane's terminal.
     focus_pending: bool,
+    /// The agents panel takes the keys on its next frame (opened by key).
+    panel_focus: bool,
     /// The keymap, the leader island and what ran last (#8).
     keys: Keys,
     palette: Option<Entity<PaletteView>>,
@@ -425,6 +429,9 @@ pub struct FrameView {
     /// The agents panel (#5): shown on the right when toggled.
     agents_open: bool,
     panel: Option<Entity<PanelView>>,
+    /// The git panel (#19): takes the right column while open.
+    git: Option<git::Mount>,
+    git_gen: u64,
     /// Tells core when the window gains or loses the focus.
     reporter: Option<FocusReporter>,
     /// The sound switch of notify.toml, read when the panel opened.
@@ -463,6 +470,7 @@ impl FrameView {
             ws: Workspace::default(),
             selection: Selection::default(),
             focus_pending: false,
+            panel_focus: false,
             keys: Keys::default(),
             palette: None,
             focus: None,
@@ -480,6 +488,8 @@ impl FrameView {
             settings: None,
             agents_open: false,
             panel: None,
+            git: None,
+            git_gen: 0,
             reporter: None,
             sounds: None,
             activation: None,
@@ -690,6 +700,23 @@ impl FrameView {
                 // The close is remembered when core answers `Done`.
                 self.close_pane(&pane, true, window, cx);
                 Done::Stopped
+            }
+            (
+                Some(Pending::TabFolder {
+                    tab,
+                    workspace,
+                    panes,
+                }),
+                id,
+            ) if matches!(id, "close" | "new" | "retry") => {
+                self.folder_card_done(id, tab, workspace, panes, window, cx);
+                self.host.close(window, cx);
+                cx.notify();
+                return if id == "close" {
+                    Done::Stopped
+                } else {
+                    Done::Reopened
+                };
             }
             (Some(Pending::CloseTab { panes }), "stop") => {
                 for pane in panes {
@@ -1139,6 +1166,7 @@ impl FrameView {
         };
         let dialog = cx.new(|cx| {
             let mut dialog = SettingsDialog::new(Section::Appearance, store, cx);
+            dialog.set_sounds(crate::features::agents::sounds::on_disk(), cx);
             dialog.set_update(
                 self.version.clone(),
                 self.update.clone(),
@@ -1194,6 +1222,10 @@ impl FrameView {
         if self.palette.is_some() || self.host.is_open() || self.help_open() {
             return;
         }
+        if self.git_card_key(&ev.keystroke.key, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if self.rename_key(ev, window, cx) {
             cx.stop_propagation();
             return;
@@ -1230,6 +1262,7 @@ impl FrameView {
             "decisions.next" => self.next_decision(cx),
             "review.open" => self.toggle_review(window, cx),
             "inbox.open" => self.show_inbox(window, cx),
+            "git.open" => self.toggle_git(window, cx),
             "app.settings" => self.open_settings(window, cx),
             "onboarding.open" => self.reopen_welcome(window, cx),
             "app.quit" => {
@@ -1373,6 +1406,8 @@ impl FrameView {
     /// next frame on.
     pub fn set_workspace(&mut self, mut ws: Workspace, cx: &mut Context<Self>) {
         ws.agents.keep_stop_of(&self.ws.agents);
+        let up = matches!(ws.link, LinkState::Ready);
+        ws.agents.follow_link(&self.ws.agents, up, wall_now());
         if panes::reopen(&self.ws.link, &ws.link) {
             // Their streams ended with the old core; `sync_terminals` opens them anew.
             self.terminals.clear();
@@ -1499,6 +1534,8 @@ impl FrameView {
             names: Box::new(|id| id.to_string()),
             sounds: None,
             current: None,
+            cursor: None,
+            focus: cx.focus_handle(),
         };
         feed(&mut view);
         let panel = cx.new(|_| view);
@@ -1538,6 +1575,10 @@ impl FrameView {
             }
             PanelEvent::NewTab => self.run("tab.new", window, cx),
             PanelEvent::Close => self.agents_open = false,
+            PanelEvent::Leave => {
+                self.focus_pending = true;
+                cx.notify();
+            }
         }
         cx.notify();
     }
@@ -1582,9 +1623,12 @@ impl Render for FrameView {
         if self.activation.is_none() && self.reporter.is_some() {
             self.active = window.is_window_active();
             self.report_focus();
-            self.activation = Some(cx.observe_window_activation(window, |this, window, _| {
+            self.activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 this.active = window.is_window_active();
                 this.report_focus();
+                if this.active {
+                    this.refresh_git(cx);
+                }
             }));
         }
         if std::mem::take(&mut self.focus_pending) {
@@ -1601,7 +1645,15 @@ impl Render for FrameView {
             }
         }
         self.mount_welcome(window, cx);
-        let agents = self.agents_open.then(|| self.agents_panel(window, cx));
+        self.check_folder_card(window, cx);
+        let agents =
+            (self.agents_open && self.git.is_none()).then(|| self.agents_panel(window, cx));
+        if let Some(panel) = agents
+            .as_ref()
+            .filter(|_| std::mem::take(&mut self.panel_focus))
+        {
+            window.focus(&panel.read(cx).focus_handle(cx), cx);
+        }
         let (model, theme) = (&self.model, self.theme);
         let titlebar = match &self.titlebar {
             Some(titlebar) => titlebar.clone(),
@@ -1740,13 +1792,20 @@ impl Render for FrameView {
                                     .child(banner_card(b, c))
                             })),
                     ))
-                    .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p))),
+                    .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p)))
+                    .children(
+                        self.git
+                            .as_ref()
+                            .map(|g| div().w(px(260.)).h_full().flex_none().child(g.view.clone())),
+                    ),
             )
             .children(island)
+            .children(self.git_card_overlay(scrim, cx))
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
             .children(self.help_view())
             .children(toast)
+            .children(self.folder_notice().map(|text| folder::notice(text, c)))
             .children(toasts)
             .children(self.welcome.mount.as_ref().map(|m| m.view.clone()))
     }

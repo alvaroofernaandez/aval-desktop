@@ -76,6 +76,7 @@ impl FrameView {
         self.agents_open = !self.agents_open;
         // notify.toml is read when core starts: look again each time the panel opens.
         self.sounds = self.agents_open.then(sounds::on_disk);
+        self.panel_focus = self.agents_open;
         self.save_chrome(cx);
     }
 

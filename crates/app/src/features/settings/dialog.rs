@@ -15,7 +15,7 @@ use gpui::{
 use super::controls::{self, MONO, Pick};
 use super::field;
 use super::search::search;
-use super::sections::{Control, Row, Section, UpdateAction, app_rows, rows, status};
+use super::sections::{Control, Row, Section, UpdateAction, app_rows, rows_with_sounds, status};
 use super::store::Store;
 use crate::assets::Icon;
 use crate::brand::{Brand, Tone, mark};
@@ -45,6 +45,8 @@ pub struct SettingsDialog {
     socket: Option<PathBuf>,
     aval_path_focus: FocusHandle,
     app: App2,
+    /// `[sound] enabled` of core's notify.toml, read when the dialog opened.
+    sounds: bool,
 }
 
 /// The version, update and skipped version Ajustes > App shows.
@@ -64,6 +66,7 @@ struct Live<'a> {
     aval_path_focus: FocusHandle,
     /// Ajustes > App: its rows now.
     app_rows: Vec<Row>,
+    sounds: bool,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsDialog {}
@@ -100,6 +103,7 @@ impl SettingsDialog {
             link: LinkState::Connecting,
             socket: socket_path(|k| std::env::var(k).ok()),
             aval_path_focus: cx.focus_handle(),
+            sounds: false,
             app: App2 {
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 update: Update::Idle,
@@ -121,6 +125,12 @@ impl SettingsDialog {
             update,
             skipped,
         };
+        cx.notify();
+    }
+
+    /// What notify.toml says about the sounds; Avisos shows it, read-only.
+    pub fn set_sounds(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.sounds = on;
         cx.notify();
     }
 
@@ -148,6 +158,7 @@ impl Render for SettingsDialog {
                 .map(|p| p.display().to_string())
                 .unwrap_or_default(),
             aval_path_focus: self.aval_path_focus.clone(),
+            sounds: self.sounds,
             app_rows: app_rows(
                 &self.app.version,
                 &self.app.update,
@@ -358,7 +369,7 @@ fn content(
             div().flex().flex_col().children(
                 match section {
                     Section::App => live.app_rows.clone(),
-                    _ => rows(section, settings),
+                    _ => rows_with_sounds(section, settings, live.sounds),
                 }
                 .into_iter()
                 .map(|r| row(r, settings, c, live, cx)),

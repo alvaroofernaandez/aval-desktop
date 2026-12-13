@@ -11,7 +11,9 @@ mod cases {
     use aval_desktop::features::terminal::screen::Size;
     use aval_desktop::features::terminal::view::TerminalView;
     use aval_desktop::features::terminal::wire::Wired;
+    use aval_desktop::theme::motion::{Clock, Prefs};
     use aval_desktop_core::settings::Theme;
+    use aval_desktop_core::settings::{Motion, ReduceMotion};
     use aval_desktop_protocol::events::Event;
     use aval_desktop_protocol::types::TerminalState;
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -49,18 +51,25 @@ mod cases {
     );
 
     fn open() -> Opened {
+        open_with(true, Motion::default())
+    }
+
+    fn open_with(focused: bool, motion: Motion) -> Opened {
         let mut cx = VisualTestAppContext::with_asset_source(
             gpui_platform::current_platform(false),
             Arc::new(NoAssets),
         );
         cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
+        cx.update(|cx| Prefs::apply(&motion, cx));
         let (wired, input) = Wired::local(Pane::new("t1", Size { cols: 20, rows: 4 }));
         let mut entity = None;
         let window = cx
             .open_offscreen_window(size(px(400.), px(120.)), |window, cx| {
                 let view = cx.new(|cx| TerminalView::new(wired, Theme::Dark, 13, cx));
                 let handle = view.read(cx).focus_handle();
-                window.focus(&handle, cx);
+                if focused {
+                    window.focus(&handle, cx);
+                }
                 entity = Some(view.clone());
                 view
             })
@@ -342,12 +351,31 @@ mod cases {
         );
         assert_eq!(view.read_with(&cx, |v, _| v.font_size()), 20);
     }
+
+    /// The cursor blink asks the shared clock for frames only while it can be seen to blink:
+    /// a focused terminal with the setting on. Anything else costs no timer (#25).
+    pub fn the_caret_holds_the_clock_only_while_it_blinks() {
+        let running = |focused: bool, blink: bool| {
+            let motion = Motion {
+                cursor_blink: blink,
+                // The OS reduce-motion flag differs between machines (CI runners set it); pin it.
+                reduce: ReduceMotion::Never,
+                ..Motion::default()
+            };
+            let (mut cx, window, _view, _input) = open_with(focused, motion);
+            repaint(&mut cx, window);
+            cx.update(|cx| Clock::running(cx))
+        };
+        assert!(!running(false, true), "an unfocused terminal stays still");
+        assert!(!running(true, false), "cursor_blink off is a solid cursor");
+        assert!(running(true, true), "a focused blinking cursor ticks");
+    }
 }
 
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 10] = [
+        let cases: [(&str, fn()); 11] = [
             ("keys_reach_the_wire", cases::keys_reach_the_wire),
             (
                 "arrows_follow_the_cursor_mode",
@@ -385,6 +413,10 @@ fn main() {
                 "a_zoom_sends_the_new_grid",
                 cases::a_zoom_sends_the_new_grid,
             ),
+            (
+                "the_caret_holds_the_clock_only_while_it_blinks",
+                cases::the_caret_holds_the_clock_only_while_it_blinks,
+            ),
         ];
         let mut failed = 0;
         for (name, case) in cases {
@@ -395,7 +427,7 @@ fn main() {
                 println!("test {name} ... FAILED");
             }
         }
-        println!("\nterminal_view: {} passed; {failed} failed", 10 - failed);
+        println!("\nterminal_view: {} passed; {failed} failed", 11 - failed);
         if failed > 0 {
             std::process::exit(1);
         }

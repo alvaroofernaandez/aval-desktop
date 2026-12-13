@@ -4,6 +4,7 @@ pub mod agents;
 pub mod app_life;
 pub mod decisions;
 pub mod dialogs;
+pub mod git;
 pub mod i18n;
 pub mod inbox;
 pub mod keys;

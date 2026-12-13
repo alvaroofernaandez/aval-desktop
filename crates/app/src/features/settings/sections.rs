@@ -273,8 +273,14 @@ fn switch(s: &Settings, on: bool, set: fn(&mut Settings, bool)) -> (Control, Vec
     )
 }
 
-/// The rows of `section` showing `s`.
+/// The rows of `section` showing `s`, with the sounds off.
 pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
+    rows_with_sounds(section, s, false)
+}
+
+/// `rows`, with the Sonidos switch showing `sounds`, the value of core's
+/// `notify.toml`. It stays disabled: core has no `notify.set` before G11.
+pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row> {
     match section {
         Section::Appearance => {
             let px = s.terminal.font_size.get();
@@ -415,7 +421,7 @@ pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
                 t("settings.notifications.sounds.hint"),
                 (
                     Control::Switch {
-                        on: false,
+                        on: sounds,
                         enabled: false,
                     },
                     Vec::new(),
