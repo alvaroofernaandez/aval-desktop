@@ -62,6 +62,19 @@ pub enum Choice {
     Deny,
 }
 
+impl Choice {
+    /// The bytes that pick this answer in the agent's permission menu.
+    /// unverified: the digits of Claude Code's menu (yes, yes and do not ask
+    /// again, no); the agent owns them, not core.
+    pub fn key(self) -> &'static [u8] {
+        match self {
+            Choice::Once => b"1",
+            Choice::Always => b"2",
+            Choice::Deny => b"3",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnswerError {
     NoCard,
