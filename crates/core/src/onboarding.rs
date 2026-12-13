@@ -3,6 +3,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::settings::{KeyStyle, Settings, Theme};
+
 pub const MAX_PROJECTS: usize = 8;
 
 /// The oldest `aval` this app works with.
@@ -242,4 +244,77 @@ pub fn week_dots(today: &str, dates: &[&str]) -> [bool; 7] {
         }
     }
     dots
+}
+
+/// The welcome shows on the first launch, until it is finished or skipped.
+pub fn first_run(settings: &Settings) -> bool {
+    !settings.onboarding.seen
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Next {
+    Step,
+    /// The end: open this project as the first space, or none.
+    Open(Option<Project>),
+}
+
+/// What the welcome shows and has chosen so far.
+#[derive(Clone, Debug)]
+pub struct Setup {
+    pub flow: Flow,
+    pub check: Check,
+    /// The checks are running.
+    pub checking: bool,
+    pub projects: Vec<Project>,
+    pub folder: usize,
+    pub theme: Theme,
+    pub keys: KeyStyle,
+}
+
+impl Setup {
+    /// A welcome whose checks are about to run.
+    pub fn new(theme: Theme, keys: KeyStyle) -> Self {
+        Setup {
+            flow: Flow::default(),
+            check: Check::default(),
+            checking: true,
+            projects: Vec::new(),
+            folder: 0,
+            theme,
+            keys,
+        }
+    }
+
+    pub fn can_continue(&self) -> bool {
+        self.flow.can_continue(!self.checking)
+    }
+
+    pub fn finish_checks(&mut self, check: Check) {
+        self.check = check;
+        self.checking = false;
+    }
+
+    /// "Reintentar" and a new `aval` path: all rows wait again.
+    pub fn retry(&mut self) {
+        self.check = Check::default();
+        self.checking = true;
+    }
+
+    pub fn set_projects(&mut self, projects: Vec<Project>) {
+        self.projects = projects;
+        self.folder = 0;
+    }
+
+    pub fn pick_folder(&mut self, index: usize) {
+        if index < self.projects.len() {
+            self.folder = index;
+        }
+    }
+
+    pub fn on_continue(&mut self) -> Next {
+        match self.flow.advance() {
+            Advance::Moved => Next::Step,
+            Advance::Finished => Next::Open(self.projects.get(self.folder).cloned()),
+        }
+    }
 }

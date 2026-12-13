@@ -2,9 +2,11 @@
 //! version rule and the rows of step 1.
 
 use aval_desktop_core::onboarding::{
-    Advance, Check, CheckState, Failure, Flow, Project, Responds, Semver, Source, Step, Value,
-    Version, commit_days, parse_semver, rank, responds, source, version_check, week_dots,
+    Advance, Check, CheckState, Failure, Flow, Next, Project, Responds, Semver, Setup, Source,
+    Step, Value, Version, commit_days, first_run, parse_semver, rank, responds, source,
+    version_check, week_dots,
 };
+use aval_desktop_core::settings::{KeyStyle, Settings, Theme};
 use std::path::Path;
 
 fn project(name: &str, days: u8) -> Project {
@@ -173,4 +175,86 @@ fn week_dots_mark_the_days_with_commits_ending_today() {
 fn week_dots_cross_a_month_and_a_year() {
     let dots = week_dots("2027-01-02", &["2026-12-31", "2027-01-02"]);
     assert_eq!(dots, [false, false, false, false, true, false, true]);
+}
+
+fn found(n: usize) -> Vec<Project> {
+    (0..n)
+        .map(|i| project(&format!("p{i}"), 7 - i as u8))
+        .collect()
+}
+
+#[test]
+fn first_run_shows_the_welcome_until_it_is_seen() {
+    let mut settings = Settings::default();
+    assert!(first_run(&settings));
+    settings.onboarding.seen = true;
+    assert!(!first_run(&settings));
+}
+
+#[test]
+fn a_new_setup_is_checking_and_continue_waits() {
+    let setup = Setup::new(Theme::System, KeyStyle::Standard);
+    assert!(setup.checking);
+    assert!(!setup.can_continue());
+    assert_eq!(setup.check, Check::default());
+}
+
+#[test]
+fn a_failed_check_still_lets_the_person_continue() {
+    let mut setup = Setup::new(Theme::System, KeyStyle::Standard);
+    let mut check = Check::default();
+    check.rows[0] = CheckState::Fail(Failure::NotFound);
+    setup.finish_checks(check);
+    assert!(!setup.checking);
+    assert!(!setup.check.connected());
+    assert!(setup.can_continue());
+}
+
+#[test]
+fn retry_starts_the_checks_again_from_pending() {
+    let mut setup = Setup::new(Theme::System, KeyStyle::Standard);
+    let mut check = Check::default();
+    check.rows[0] = CheckState::Fail(Failure::NotFound);
+    setup.finish_checks(check);
+    setup.retry();
+    assert!(setup.checking);
+    assert_eq!(setup.check, Check::default());
+}
+
+#[test]
+fn the_last_step_opens_the_chosen_project() {
+    let mut setup = Setup::new(Theme::System, KeyStyle::Standard);
+    setup.set_projects(found(3));
+    setup.pick_folder(1);
+    assert_eq!(setup.on_continue(), Next::Step);
+    assert_eq!(setup.on_continue(), Next::Step);
+    let Next::Open(Some(chosen)) = setup.on_continue() else {
+        panic!("want a project");
+    };
+    assert_eq!(chosen.name, "p1");
+}
+
+#[test]
+fn with_no_projects_the_last_step_opens_nothing() {
+    let mut setup = Setup::new(Theme::System, KeyStyle::Standard);
+    setup.on_continue();
+    setup.on_continue();
+    assert_eq!(setup.on_continue(), Next::Open(None));
+}
+
+#[test]
+fn picking_a_folder_past_the_list_is_ignored() {
+    let mut setup = Setup::new(Theme::System, KeyStyle::Standard);
+    setup.set_projects(found(2));
+    setup.pick_folder(5);
+    assert_eq!(setup.folder, 0);
+}
+
+#[test]
+fn new_projects_reset_the_choice() {
+    let mut setup = Setup::new(Theme::System, KeyStyle::Standard);
+    setup.set_projects(found(3));
+    setup.pick_folder(2);
+    setup.set_projects(found(1));
+    assert_eq!(setup.folder, 0);
 }
