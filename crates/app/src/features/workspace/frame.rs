@@ -1133,6 +1133,7 @@ impl FrameView {
         };
         let dialog = cx.new(|cx| {
             let mut dialog = SettingsDialog::new(Section::Appearance, store, cx);
+            dialog.set_sounds(crate::features::agents::sounds::on_disk(), cx);
             dialog.set_update(
                 self.version.clone(),
                 self.update.clone(),
