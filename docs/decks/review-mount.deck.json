@@ -1,0 +1,36 @@
+{
+  "title": "Montar la vista de revisión en la ventana",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #6 montaje", "title": "La revisión del diff por fin se abre desde la ventana", "lede": "La vista existe y está probada, pero ninguna tecla la abre. Este plan la monta sobre el panel enfocado, sin sondeo y con Esc para cerrarla.", "note": "Encadenado sobre #144."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Vigilar es pedirle a core que avise", "lede": "En vez de preguntar cada 2 segundos, core manda diff.changed cuando algo cambia."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy la revisión no se puede usar", "items": [
+      {"title": "Sin tecla", "text": "review.open está desactivada: nadie puede abrirla.", "tone": "warn"},
+      {"title": "Sin ventana", "text": "ReviewView solo vive en pruebas y capturas.", "tone": "warn"},
+      {"title": "Sin medida", "text": "El bench diff-2000 todavía sale con error.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Abrir, vigilar, cerrar", "items": [
+      {"title": "Se pulsa ⌘⇧R", "text": "O r en el líder, o la paleta ⌘K."},
+      {"title": "Se abre sobre el panel", "text": "Revisa la carpeta del panel enfocado, con el Link real."},
+      {"title": "Core avisa", "text": "review.watch y diff.changed refrescan sin preguntar.", "tone": "good"},
+      {"title": "Esc cierra", "text": "Se deja de vigilar y el foco vuelve al panel."}
+    ]},
+    {"layout": "compare", "eyebrow": "Sin sondeo", "title": "Se sondea solo si core no sabe vigilar", "items": [
+      {"tag": "core con review.watch", "title": "Cero consultas extra", "text": "Una prueba cuenta las peticiones y no hay ninguna más.", "tone": "good"},
+      {"tag": "core antiguo", "title": "Cada 2 segundos", "text": "Se detecta porque review.watch responde bad_request.", "tone": "muted"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se construye así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Probar review.watch y sondear si falla", "hello solo devuelve la versión, no lista métodos", "Leer una lista que no existe"],
+      ["Seguimiento sin GPUI, probado con el core falso", "Se cuentan las peticiones sin abrir ventana", "Lógica dentro de frame.rs"],
+      ["La vista ocupa el área de paneles", "Son 1002 px y la barra lateral debe seguir", "Un diálogo con velo"],
+      ["Bench sobre 2.000 filas en memoria", "Mide la vista, no git ni el socket; no deja terminales", "Un repositorio real"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Cuatro commits, cada uno con su prueba", "items": [
+      {"title": "01 Tecla", "text": "review.open pasa de Pending a Open.", "tone": "good"},
+      {"title": "02 Seguimiento", "text": "Feed sobre review.watch, probado contando peticiones."},
+      {"title": "03 Montaje", "text": "frame.rs abre, cierra y devuelve el foco."},
+      {"title": "04 Bench", "text": "diff-2000: abrir en menos de 200 ms, mover una línea en menos de 16 ms."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, la tecla review.open", "lede": "Falla porque sigue en Pending. Sin verificar: los 200 ms y los 16 ms hasta medirlos."}
+  ]
+}
