@@ -261,6 +261,68 @@ mod cases {
         assert!(view.read_with(&cx, |v, _| v.selected_text()).is_some());
     }
 
+    /// `p` pins the hovered link or the selected line; anywhere else it is typed.
+    pub fn p_pins_a_link_or_a_selection_and_otherwise_types() {
+        use aval_desktop::features::terminal::links::Ctx;
+        use aval_desktop::features::terminal::view::TerminalEvent;
+        use aval_desktop_core::panels::{Pin, PinKind};
+        let (mut cx, window, view, input) = open();
+        let ctx = Ctx {
+            cwd: "/".into(),
+            root: "/".into(),
+            home: None,
+        };
+        view.update(&mut cx, |v, _| v.set_links(ctx));
+        let pins = Rc::new(std::cell::RefCell::new(Vec::<Pin>::new()));
+        let sink = pins.clone();
+        let _sub = cx.update(|app| {
+            app.subscribe(&view, move |_, ev: &TerminalEvent, _| {
+                if let TerminalEvent::Pin(p) = ev {
+                    sink.borrow_mut().push(p.clone());
+                }
+            })
+        });
+        feed(&view, &cx, b"at /etc/hosts:1 and /no/such/file.rs:2");
+        repaint(&mut cx, window);
+        let at = |col| view.read_with(&cx, |v, _| v.cell_point(0, col)).unwrap();
+        let (p0, p5, p17, p25, p28) = (at(0), at(5), at(17), at(25), at(28));
+        let none = gpui::Modifiers::default();
+        // Over a missing file `p` is the shell's.
+        cx.simulate_mouse_move(window.into(), p25, None, none);
+        cx.simulate_keystrokes(window.into(), "p");
+        assert!(pins.borrow().is_empty());
+        assert_eq!(input.try_iter().collect::<Vec<_>>(), [b"p".to_vec()]);
+        // Over a link it pins, and nothing is typed.
+        cx.simulate_mouse_move(window.into(), p5, None, none);
+        cx.simulate_keystrokes(window.into(), "p");
+        {
+            let got = pins.borrow();
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].kind, PinKind::Link);
+            assert_eq!(got[0].label, "/etc/hosts:1");
+            assert_eq!(got[0].path.as_deref(), Some("/etc/hosts"));
+        }
+        assert_eq!(input.try_iter().count(), 0);
+        // With no link and no selection it is typed.
+        cx.simulate_mouse_move(window.into(), p17, None, none);
+        cx.simulate_keystrokes(window.into(), "p");
+        assert_eq!(pins.borrow().len(), 1);
+        assert_eq!(input.try_iter().collect::<Vec<_>>(), [b"p".to_vec()]);
+        // With a selected line it pins the line.
+        cx.simulate_mouse_down(window.into(), p0, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_keystrokes(window.into(), "p");
+        let got = pins.borrow();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[1].kind, PinKind::Line);
+        assert!(got[1].label.starts_with("at /etc/hosts:1"));
+        // Ctrl-P is never taken.
+        drop(got);
+        cx.simulate_keystrokes(window.into(), "ctrl-p");
+        assert_eq!(pins.borrow().len(), 2);
+    }
+
     /// A zoom changes the cells, and the next paint tells core the new grid.
     pub fn a_zoom_sends_the_new_grid() {
         let (mut cx, window, view, _input) = open();
@@ -279,7 +341,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 9] = [
+        let cases: [(&str, fn()); 10] = [
             ("keys_reach_the_wire", cases::keys_reach_the_wire),
             (
                 "arrows_follow_the_cursor_mode",
@@ -310,6 +372,10 @@ fn main() {
                 cases::a_link_under_the_pointer_is_marked_found_or_missing,
             ),
             (
+                "p_pins_a_link_or_a_selection_and_otherwise_types",
+                cases::p_pins_a_link_or_a_selection_and_otherwise_types,
+            ),
+            (
                 "a_zoom_sends_the_new_grid",
                 cases::a_zoom_sends_the_new_grid,
             ),
@@ -323,7 +389,7 @@ fn main() {
                 println!("test {name} ... FAILED");
             }
         }
-        println!("\nterminal_view: {} passed; {failed} failed", 9 - failed);
+        println!("\nterminal_view: {} passed; {failed} failed", 10 - failed);
         if failed > 0 {
             std::process::exit(1);
         }

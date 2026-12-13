@@ -58,6 +58,8 @@ use crate::features::inbox::toast::stack;
 use crate::features::keys::island::island;
 use crate::features::keys::palette::{PaletteEvent, PaletteView};
 use crate::features::keys::state::{Keys, Press};
+use crate::features::panels::PinsState;
+use crate::features::panels::store::{Held, pins_path};
 use crate::features::settings::dialog::{self as settings_dialog, SettingsDialog, SettingsEvent};
 use crate::features::settings::sections::Section;
 use crate::features::settings::sections::UpdateAction;
@@ -439,6 +441,7 @@ pub struct FrameView {
     inbox: Inbox,
     watch: Watch,
     toasts: Toasts,
+    pins: PinsState,
     notices: inbox::Wiring,
     shell: shell::Shell,
     /// The name typed over a tab or a space, if any.
@@ -488,6 +491,7 @@ impl FrameView {
             inbox: Inbox::default(),
             watch: Watch::default(),
             toasts: Toasts::default(),
+            pins: PinsState::default(),
             notices: inbox::Wiring::default(),
             shell: shell::Shell::default(),
             rename: None,
@@ -1326,6 +1330,7 @@ impl FrameView {
         self.review_socket = Some(socket.clone());
         self.reporter = Some(FocusReporter::new(socket.clone()));
         self.core = Some((socket, font_size));
+        self.pins.held = Held::open(pins_path(|k| std::env::var(k).ok()));
         self
     }
 
@@ -1645,6 +1650,7 @@ impl Render for FrameView {
         let reduce = cx.reduce_motion();
         let review = self.review.as_ref().map(|m| m.view.clone());
         let empty = self.empty_view(c, cx);
+        let pins_bar = self.pins_bar(c, cx);
         let columns: Vec<_> = match &model.layout {
             Some(layout) => vec![
                 split(
@@ -1712,7 +1718,8 @@ impl Render for FrameView {
                         self.sidebar_shown()
                             .then(|| div().w(px(260.)).h_full().flex_none().child(sidebar)),
                     )
-                    .child(
+                    .child(with_bar(
+                        pins_bar,
                         div()
                             .relative()
                             .flex_1()
@@ -1732,7 +1739,7 @@ impl Render for FrameView {
                                     .bg(scrim)
                                     .child(banner_card(b, c))
                             })),
-                    )
+                    ))
                     .children(agents.map(|p| div().w(px(260.)).h_full().flex_none().child(p))),
             )
             .children(island)
@@ -1983,4 +1990,19 @@ fn action(id: &'static str, b: &Button, primary: bool, c: &'static Colors) -> im
         })
         .when(!primary, |d| d.border_1().border_color(c.border))
         .child(div().relative().top(px(1.)).child(b.label.clone()))
+}
+
+/// The pane area, under the "Fijados" bar when the repo has pins.
+fn with_bar(bar: Option<gpui::Stateful<gpui::Div>>, area: gpui::Div) -> gpui::Div {
+    match bar {
+        None => area,
+        Some(bar) => div()
+            .flex_1()
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(bar)
+            .child(area.w_full()),
+    }
 }

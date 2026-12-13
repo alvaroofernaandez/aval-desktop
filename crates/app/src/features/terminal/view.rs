@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_core::panels::Pin;
 use aval_desktop_core::settings::Theme;
 use aval_desktop_core::terminal::links::Found;
 use aval_desktop_core::terminal::paste;
@@ -57,10 +58,12 @@ pub struct TerminalView {
 }
 
 /// What the view tells the window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TerminalEvent {
     /// The editor of a clicked link did not start.
     OpenFailed,
+    /// `p` over a link or on a selected line: the person pins it.
+    Pin(Pin),
 }
 
 impl EventEmitter<TerminalEvent> for TerminalView {}
@@ -176,6 +179,20 @@ impl TerminalView {
         self.hover.as_ref().map(|(hit, _)| hit)
     }
 
+    /// What `p` pins: the hovered link, else the selected line.
+    fn pin_here(&self) -> Option<Pin> {
+        if let Some((hit, _)) = &self.hover {
+            let Found::At(path) = &hit.found else {
+                return None;
+            };
+            let label = format!("{}:{}", hit.link.path, hit.link.line);
+            return Some(Pin::link(&label, path, hit.link.line));
+        }
+        let text = self.selected_text()?;
+        let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+        Some(Pin::line(&line.chars().take(80).collect::<String>()))
+    }
+
     /// The link under `p` and the screen row it is on, `None` outside one.
     fn link_at(&self, p: Point<Pixels>) -> Option<(Hit, usize)> {
         let ctx = self.links.as_ref()?;
@@ -218,6 +235,16 @@ impl TerminalView {
             self.on_find_key(ev, cx);
             return;
         }
+        if is_pin_key(ev)
+            && let Some(pin) = self.pin_here()
+        {
+            self.hover = None;
+            cx.emit(TerminalEvent::Pin(pin));
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        self.hover = None;
         let app_cursor = self
             .wired
             .pane
@@ -764,4 +791,10 @@ fn opens_link(m: gpui::Modifiers) -> bool {
     } else {
         m.control
     }
+}
+
+/// A bare `p`: no modifier, so Ctrl-P and the like stay the shell's.
+fn is_pin_key(ev: &KeyDownEvent) -> bool {
+    let m = ev.keystroke.modifiers;
+    ev.keystroke.key == "p" && !(m.control || m.platform || m.alt || m.shift || m.function)
 }

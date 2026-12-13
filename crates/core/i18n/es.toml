@@ -557,3 +557,8 @@
 "links.open_hint" = "Abrir en el editor {mod} clic"
 "links.missing" = "no existe"
 "links.open_failed" = "No se pudo abrir el editor"
+"links.pin_hint" = "Fijar p"
+"pins.title" = "Fijados"
+"pins.pin_line" = "Fijar línea"
+"pins.remove" = "Quitar {name}"
+"pins.open" = "Abrir {name}"
