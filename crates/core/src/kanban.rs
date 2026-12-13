@@ -238,3 +238,19 @@ impl Board {
         (column, card)
     }
 }
+
+/// A run file of core (`<state>/aval/runs/<id>.json`): the task branch and
+/// the terminal of its agent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunRef {
+    pub branch: String,
+    pub terminal: String,
+}
+
+pub fn parse_run(json: &str) -> Option<RunRef> {
+    let run: Value = serde_json::from_str(json).ok()?;
+    Some(RunRef {
+        branch: text(&run, "branch")?,
+        terminal: text(&run, "terminal")?,
+    })
+}

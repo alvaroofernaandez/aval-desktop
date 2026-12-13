@@ -171,3 +171,18 @@ fn gh_pr_json_is_read() {
         r#"[{"number": 35, "headRefName": "task/deck", "state": "OPEN", "statusCheckRollup": []}]"#;
     assert_eq!(parse_prs(json).unwrap(), [pr(35, "task/deck")]);
 }
+
+#[test]
+fn a_run_file_gives_branch_and_terminal() {
+    let json = r#"{"id": "r1", "file": "odd/tasks/x.md", "item": "T1", "path": "/w/x",
+        "branch": "task/deck", "terminal": "t1", "state": "running", "started": "2026-12-10T10:00:00Z"}"#;
+    assert_eq!(
+        parse_run(json),
+        Some(RunRef {
+            branch: "task/deck".into(),
+            terminal: "t1".into()
+        })
+    );
+    assert_eq!(parse_run(r#"{"branch": "b"}"#), None);
+    assert_eq!(parse_run("nope"), None);
+}

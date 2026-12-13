@@ -564,3 +564,7 @@
 "kanban.card.working" = "Trabajando · {age}"
 "kanban.card.waits" = "Te espera"
 "kanban.card.pr" = "PR #{n} abierto"
+"kanban.synced" = "Sincronizado con GitHub hace {n} min"
+"kanban.synced.now" = "Sincronizado con GitHub ahora"
+"kanban.gh.missing" = "gh no está instalado"
+"kanban.read_failed" = "No se pudo leer GitHub: {line}"

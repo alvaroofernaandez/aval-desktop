@@ -4,6 +4,7 @@ pub mod decisions;
 pub mod dialogs;
 pub mod help;
 pub mod inbox;
+pub mod kanban;
 pub mod keys;
 pub mod onboarding;
 pub mod review;
