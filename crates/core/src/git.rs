@@ -383,3 +383,61 @@ pub fn last_lines(output: &str, n: usize) -> String {
     let lines: Vec<&str> = output.lines().filter(|l| !l.trim().is_empty()).collect();
     lines[lines.len().saturating_sub(n)..].join("\n")
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Branch {
+    pub name: String,
+    pub current: bool,
+}
+
+/// `git branch --list`: `* ` marks the current branch, two spaces the rest.
+/// A detached HEAD is no branch to switch to and is left out.
+pub fn parse_branches(out: &str) -> Vec<Branch> {
+    out.lines()
+        .filter_map(|line| {
+            let name = line.get(2..)?.trim();
+            (!name.is_empty() && !name.starts_with('(')).then(|| Branch {
+                name: name.to_string(),
+                current: line.starts_with('*'),
+            })
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub hash: String,
+    pub author: String,
+    /// Unix seconds.
+    pub at: u64,
+    pub subject: String,
+}
+
+/// `git log --format=%H%x1f%an%x1f%at%x1f%s`.
+pub fn parse_log(out: &str) -> Vec<Entry> {
+    out.lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(4, '\x1f');
+            Some(Entry {
+                hash: parts.next()?.to_string(),
+                author: parts.next()?.to_string(),
+                at: parts.next()?.parse().ok()?,
+                subject: parts.next()?.to_string(),
+            })
+        })
+        .collect()
+}
+
+/// "hace 2 min", "hace 3 h", "hace 4 d", "hace 2 sem", "hace 5 meses".
+pub fn ago(now: u64, at: u64) -> String {
+    let secs = now.saturating_sub(at);
+    let (n, unit) = match secs {
+        0..60 => return t("git.ago.now"),
+        60..3_600 => (secs / 60, "git.ago.min"),
+        3_600..86_400 => (secs / 3_600, "git.ago.hour"),
+        86_400..604_800 => (secs / 86_400, "git.ago.day"),
+        604_800..2_592_000 => (secs / 604_800, "git.ago.week"),
+        _ => (secs / 2_592_000, "git.ago.month"),
+    };
+    t_with(unit, &[("n", &n.to_string())])
+}
