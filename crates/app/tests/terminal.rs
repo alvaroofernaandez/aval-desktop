@@ -1,6 +1,7 @@
 use aval_desktop::features::terminal::keys::encode;
 use aval_desktop::features::terminal::pane::Pane;
 use aval_desktop::features::terminal::screen::Size;
+use aval_desktop_core::terminal::select::Lines;
 use aval_desktop_protocol::events::Event;
 use aval_desktop_protocol::types::TerminalState;
 use gpui::{Keystroke, Modifiers};
@@ -340,4 +341,86 @@ mod wired {
         assert!(!wired.take_dirty(), "taken once");
         assert_eq!(wired.pane.lock().unwrap().screen.row_text(0), "a");
     }
+}
+
+/// Typed text is text: no printable key, alone or with shift, encodes to a
+/// control byte (the live run that showed `exit` then "Terminado" was the
+/// shell running the typed word, not an EOF made by the encoder).
+#[test]
+fn typed_text_never_encodes_to_a_control_byte() {
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    for ch in (0x20u8..0x7f).map(char::from) {
+        let s = ch.to_string();
+        let key = if ch == ' ' { "space" } else { &s };
+        for mods in [Modifiers::default(), shift] {
+            let got = encode(&ks(key, Some(&s), mods), false).unwrap();
+            assert_eq!(got, s.as_bytes(), "{ch:?} with {mods:?}");
+            assert!(got.iter().all(|&b| b >= 0x20), "{ch:?}");
+        }
+    }
+    // Without a `key_char` (a keystroke made by hand) a plain letter still is the letter.
+    for ch in 'a'..='z' {
+        let s = ch.to_string();
+        assert_eq!(encode(&plain(&s), false).as_deref(), Some(s.as_bytes()));
+    }
+    // ^D only with Control held.
+    let ctrl = Modifiers {
+        control: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        encode(&ks("d", Some("d"), ctrl), false).as_deref(),
+        Some(&[4][..])
+    );
+}
+
+#[test]
+fn the_screen_tracks_bracketed_paste() {
+    let mut pane = pane();
+    assert!(!pane.screen.bracketed_paste());
+    pane.on(&output(0, b"\x1b[?2004h"));
+    assert!(pane.screen.bracketed_paste());
+    pane.on(&output(9, b"\x1b[?2004l"));
+    assert!(!pane.screen.bracketed_paste());
+}
+
+#[test]
+fn the_screen_gives_history_and_rows_as_lines() {
+    let mut pane = pane();
+    // 4 rows: 7 lines leave 3 in the history.
+    pane.on(&output(0, b"l0\r\nl1\r\nl2\r\nl3\r\nl4\r\nl5\r\nl6"));
+    let lines = pane.screen.lines();
+    assert_eq!(lines.len(), 7);
+    let text = |n: usize| {
+        let l = lines.line(n).unwrap();
+        l.cells
+            .iter()
+            .map(|c| c.ch)
+            .collect::<String>()
+            .trim_end()
+            .to_owned()
+    };
+    assert_eq!(
+        (text(0), text(3), text(6)),
+        ("l0".into(), "l3".into(), "l6".into())
+    );
+    assert_eq!(lines.line(7), None);
+    assert_eq!(lines.line(0).unwrap().cells.len(), 20);
+}
+
+#[test]
+fn the_screen_marks_wrapped_rows_and_wide_spacers() {
+    let mut pane = pane();
+    // 20 columns: 25 characters wrap once; then a wide character.
+    pane.on(&output(0, "abcdefghijklmnopqrstuvwxy\r\n中x".as_bytes()));
+    let lines = pane.screen.lines();
+    assert!(lines.line(0).unwrap().wrapped);
+    assert!(!lines.line(1).unwrap().wrapped);
+    let wide = lines.line(2).unwrap();
+    assert_eq!((wide.cells[0].ch, wide.cells[0].spacer), ('中', false));
+    assert!(wide.cells[1].spacer);
+    assert_eq!(wide.cells[2].ch, 'x');
 }

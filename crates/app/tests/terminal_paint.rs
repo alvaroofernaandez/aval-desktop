@@ -58,3 +58,34 @@ fn app_cursor_mode_reaches_the_arrow_keys() {
     assert!(!screen(b"").app_cursor());
     assert!(screen(b"\x1b[?1h").app_cursor());
 }
+
+/// 8 columns, 3 rows; l0..l5 leave l0..l2 in the history.
+#[test]
+fn a_scrolled_back_screen_paints_the_history() {
+    let mut s = screen(b"l0\r\nl1\r\nl2\r\nl3\r\nl4\r\nl5");
+    let texts = |s: &Screen| -> Vec<String> {
+        paint::rows(s, &resolver())
+            .iter()
+            .map(|r| r.text.trim_end().to_owned())
+            .collect()
+    };
+    assert_eq!(texts(&s), ["l3", "l4", "l5"]);
+    s.scroll(2);
+    assert_eq!(s.display_offset(), 2);
+    assert_eq!(texts(&s), ["l1", "l2", "l3"]);
+    s.scroll(-9);
+    assert_eq!(s.display_offset(), 0);
+}
+
+#[test]
+fn reveal_scrolls_only_when_the_line_is_out_of_view() {
+    let mut s = screen(b"l0\r\nl1\r\nl2\r\nl3\r\nl4\r\nl5");
+    s.reveal(4);
+    assert_eq!(s.display_offset(), 0);
+    s.reveal(0);
+    assert_eq!(s.display_offset(), 3);
+    s.reveal(2);
+    assert_eq!(s.display_offset(), 3, "inside the three rows now shown");
+    s.reveal(5);
+    assert_eq!(s.display_offset(), 0);
+}

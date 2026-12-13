@@ -43,9 +43,11 @@ pub struct Cursor {
 pub fn rows(screen: &Screen, resolver: &Resolver) -> Vec<Row> {
     let grid = screen.term.grid();
     let default_bg = resolver.resolve(TermColor::Background);
+    // Scrolled back, row 0 is a line of the history.
+    let offset = grid.display_offset() as i32;
     (0..grid.screen_lines())
         .map(|r| {
-            let line = &grid[Line(r as i32)];
+            let line = &grid[Line(r as i32 - offset)];
             let mut row = Row {
                 text: String::with_capacity(grid.columns()),
                 runs: Vec::new(),
