@@ -186,3 +186,79 @@ fn a_run_file_gives_branch_and_terminal() {
     assert_eq!(parse_run(r#"{"branch": "b"}"#), None);
     assert_eq!(parse_run("nope"), None);
 }
+
+fn doing_issue() -> Issue {
+    issue(12, &["status:in-progress", "area:decks"], false)
+}
+
+#[test]
+fn move_to_review_plans_label_swap() {
+    let plan = plan_move(&doing_issue(), Column::Review, Some(35)).unwrap();
+    assert_eq!(plan.remove, ["status:in-progress"]);
+    assert_eq!(plan.add, ["status:review"]);
+    assert_eq!(plan.link_pr, Some(35));
+    assert_eq!(plan.title(), "Mover #12 a Revisión");
+    assert_eq!(
+        plan.lines(),
+        [
+            "- quitar etiqueta status:in-progress",
+            "+ añadir etiqueta status:review",
+            "+ enlazar PR #35"
+        ]
+    );
+    assert_eq!(
+        plan.done_line(),
+        "#12 pasó a Revisión. GitHub, actualizado."
+    );
+}
+
+#[test]
+fn the_write_is_gh_issue_edit_plus_a_pr_link() {
+    let plan = plan_move(&doing_issue(), Column::Review, Some(35)).unwrap();
+    assert_eq!(
+        plan.gh_calls(),
+        [
+            vec![
+                "issue",
+                "edit",
+                "12",
+                "--remove-label",
+                "status:in-progress",
+                "--add-label",
+                "status:review"
+            ],
+            vec!["issue", "comment", "12", "--body", "Pull request: #35"],
+        ]
+    );
+    let plain = plan_move(&issue(5, &[], false), Column::Doing, None).unwrap();
+    assert_eq!(plain.remove, Vec::<String>::new());
+    assert_eq!(plain.lines(), ["+ añadir etiqueta status:in-progress"]);
+    assert_eq!(plain.gh_calls().len(), 1, "no PR, no comment");
+}
+
+#[test]
+fn moving_back_to_todo_only_removes_the_label() {
+    let plan = plan_move(&issue(7, &["status:review"], false), Column::Todo, None).unwrap();
+    assert_eq!(plan.remove, ["status:review"]);
+    assert!(plan.add.is_empty());
+}
+
+#[test]
+fn done_is_never_offered_and_a_closed_issue_does_not_move() {
+    assert_eq!(plan_move(&doing_issue(), Column::Done, None), None);
+    assert_eq!(plan_move(&issue(1, &[], true), Column::Todo, None), None);
+    assert_eq!(plan_move(&doing_issue(), Column::Doing, None), None);
+}
+
+#[test]
+fn a_step_skips_nothing_and_stops_before_done() {
+    assert_eq!(neighbor(Column::Todo, 1), Some(Column::Doing));
+    assert_eq!(neighbor(Column::Doing, -1), Some(Column::Todo));
+    assert_eq!(neighbor(Column::Todo, -1), None);
+    assert_eq!(
+        neighbor(Column::Review, 1),
+        None,
+        "Terminado is not offered"
+    );
+    assert_eq!(neighbor(Column::Done, -1), None);
+}

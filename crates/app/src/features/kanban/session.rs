@@ -1,7 +1,9 @@
 //! What the board shows: the load state, the tab and the data. No GPUI.
 
 use aval_desktop_core::i18n::{t, t_with};
-use aval_desktop_core::kanban::{Board, Tab, Task};
+use aval_desktop_core::kanban::{
+    Board, Column, MovePlan, Tab, Task, issue_column, neighbor, plan_move,
+};
 
 use super::gh::{Fetched, GhError};
 
@@ -18,6 +20,11 @@ pub struct Session {
     synced_at: Option<u64>,
     gh_error: Option<GhError>,
     core_down: bool,
+    pending: Option<MovePlan>,
+    /// The move being written, and the labels to put back if it fails.
+    moved: Option<MovePlan>,
+    undo: Option<(u32, Vec<String>)>,
+    notice: Option<Notice>,
 }
 
 impl Session {
@@ -30,6 +37,10 @@ impl Session {
             synced_at: None,
             gh_error: None,
             core_down: false,
+            pending: None,
+            moved: None,
+            undo: None,
+            notice: None,
         }
     }
 
@@ -80,6 +91,102 @@ impl Session {
             }
             (Tab::Issues, None) => None,
         }
+    }
+}
+
+/// The line a finished move leaves: the result, or why GitHub was not updated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Notice {
+    pub ok: bool,
+    pub text: String,
+    /// The `gh` error line of a failure.
+    pub detail: Option<String>,
+}
+
+impl Session {
+    /// Asks to move issue `number` to `to`: stages the confirm. False when the
+    /// move is not offered. Nothing is written.
+    pub fn request(&mut self, number: u32, to: Column) -> bool {
+        let Some(issue) = self.board.issues.iter().find(|i| i.number == number) else {
+            return false;
+        };
+        let pr = self.board.pr_for(number);
+        self.pending = plan_move(issue, to, pr);
+        self.notice = None;
+        self.pending.is_some()
+    }
+
+    /// The same as a drag, from the keyboard: one column left or right.
+    pub fn request_step(&mut self, number: u32, delta: i32) -> bool {
+        let from = self
+            .board
+            .issues
+            .iter()
+            .find(|i| i.number == number)
+            .map(issue_column);
+        match from.and_then(|from| neighbor(from, delta)) {
+            Some(to) => self.request(number, to),
+            None => false,
+        }
+    }
+
+    /// The move waiting for "Mover y actualizar".
+    pub fn pending(&self) -> Option<&MovePlan> {
+        self.pending.as_ref()
+    }
+
+    pub fn cancel(&mut self) {
+        self.pending = None;
+    }
+
+    /// "Mover y actualizar": the card moves on screen and the plan is handed
+    /// out to be written.
+    pub fn confirm(&mut self) -> Option<MovePlan> {
+        let plan = self.pending.take()?;
+        let issue = self
+            .board
+            .issues
+            .iter_mut()
+            .find(|i| i.number == plan.number)?;
+        self.undo = Some((plan.number, issue.labels.clone()));
+        issue.labels.retain(|l| !plan.remove.contains(l));
+        issue.labels.extend(plan.add.iter().cloned());
+        self.moved = Some(plan.clone());
+        Some(plan)
+    }
+
+    /// The write answered: a failure puts the card back.
+    pub fn written(&mut self, result: Result<(), GhError>) {
+        let undo = self.undo.take();
+        let Some(plan) = self.moved.take() else {
+            return;
+        };
+        self.notice = Some(match result {
+            Ok(()) => Notice {
+                ok: true,
+                text: plan.done_line(),
+                detail: None,
+            },
+            Err(err) => {
+                if let Some((number, labels)) = undo {
+                    if let Some(issue) = self.board.issues.iter_mut().find(|i| i.number == number) {
+                        issue.labels = labels;
+                    }
+                }
+                Notice {
+                    ok: false,
+                    text: t("kanban.move.failed"),
+                    detail: Some(match err {
+                        GhError::Missing => t("kanban.gh.missing"),
+                        GhError::Failed(line) => line,
+                    }),
+                }
+            }
+        });
+    }
+
+    pub fn notice(&self) -> Option<&Notice> {
+        self.notice.as_ref()
     }
 }
 

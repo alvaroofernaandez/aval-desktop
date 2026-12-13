@@ -149,3 +149,153 @@ fn the_tasks_tab_says_when_core_is_not_reached() {
     s.tab = Tab::Issues;
     assert_eq!(s.error(), None);
 }
+
+mod moves {
+    use super::*;
+    use aval_desktop::features::kanban::gh::write;
+    use aval_desktop_core::kanban::Pr;
+
+    /// Records every call; fails the ones that edit when told to.
+    struct Writer {
+        calls: Mutex<Vec<String>>,
+        fail: Option<GhError>,
+    }
+
+    impl Gh for Writer {
+        fn run(&self, _: &str, args: &[&str]) -> Result<String, GhError> {
+            self.calls.lock().unwrap().push(args.join(" "));
+            match &self.fail {
+                Some(err) => Err(err.clone()),
+                None => Ok(String::new()),
+            }
+        }
+    }
+
+    fn writer(fail: Option<GhError>) -> Writer {
+        Writer {
+            calls: Mutex::new(Vec::new()),
+            fail,
+        }
+    }
+
+    /// Issue #13 in "En curso", loaded.
+    fn board() -> Session {
+        let mut s = Session::new();
+        s.finish(loaded(read(&Fake::ok(), "/r")), 1_000);
+        s
+    }
+
+    #[test]
+    fn confirm_modal_blocks_write_until_confirmed() {
+        let gh = writer(None);
+        let mut s = board();
+        assert!(s.request(13, Column::Review));
+        assert_eq!(s.pending().unwrap().title(), "Mover #13 a Revisión");
+        assert_eq!(s.pending().unwrap().to, Column::Review);
+        assert!(
+            gh.calls.lock().unwrap().is_empty(),
+            "nothing is written yet"
+        );
+        // The card has not moved either.
+        let columns = s.board.columns(Tab::Issues, &Default::default(), 1_000);
+        assert_eq!(columns[1].cards[0].number, Some(13));
+        s.cancel();
+        assert!(s.pending().is_none());
+        assert!(
+            s.confirm().is_none(),
+            "a cancelled move cannot be confirmed"
+        );
+        assert!(gh.calls.lock().unwrap().is_empty());
+
+        s.request(13, Column::Review);
+        let plan = s.confirm().unwrap();
+        write(&gh, "/r", &plan).unwrap();
+        s.written(Ok(()));
+        assert_eq!(
+            *gh.calls.lock().unwrap(),
+            ["issue edit 13 --remove-label status:in-progress --add-label status:review"]
+        );
+        let columns = s.board.columns(Tab::Issues, &Default::default(), 1_000);
+        assert_eq!(columns[2].cards[0].number, Some(13), "the card moved");
+        assert_eq!(
+            s.notice().map(|n| (n.ok, n.text.as_str())),
+            Some((true, "#13 pasó a Revisión. GitHub, actualizado."))
+        );
+    }
+
+    #[test]
+    fn failed_gh_restores_card() {
+        let gh = writer(Some(GhError::Failed("HTTP 403".into())));
+        let mut s = board();
+        s.request(13, Column::Review);
+        let plan = s.confirm().unwrap();
+        let columns = s.board.columns(Tab::Issues, &Default::default(), 1_000);
+        assert_eq!(
+            columns[2].cards[0].number,
+            Some(13),
+            "it moves while it writes"
+        );
+        let result = write(&gh, "/r", &plan);
+        assert_eq!(result, Err(GhError::Failed("HTTP 403".into())));
+        s.written(result);
+        let columns = s.board.columns(Tab::Issues, &Default::default(), 1_000);
+        assert_eq!(columns[1].cards[0].number, Some(13), "the card goes back");
+        let notice = s.notice().unwrap();
+        assert!(!notice.ok);
+        assert_eq!(notice.text, "No se pudo actualizar GitHub");
+        assert_eq!(notice.detail.as_deref(), Some("HTTP 403"));
+    }
+
+    #[test]
+    fn keyboard_move_matches_drag() {
+        let mut dragged = board();
+        let mut keyed = board();
+        assert!(dragged.request(13, Column::Review));
+        assert!(keyed.request_step(13, 1));
+        assert_eq!(dragged.pending(), keyed.pending());
+        let mut back = board();
+        assert!(back.request_step(13, -1));
+        assert_eq!(back.pending().unwrap().to, Column::Todo);
+        assert!(
+            !board().request_step(21, -1),
+            "left of Por hacer is nothing"
+        );
+        assert!(
+            !board().request(13, Column::Done),
+            "Terminado is not offered"
+        );
+    }
+
+    #[test]
+    fn a_known_pr_is_linked_when_the_issue_goes_to_review() {
+        let mut s = board();
+        s.board.tasks[0].issue = Some(13);
+        s.board.prs = vec![Pr {
+            number: 35,
+            branch: "task/deck".into(),
+            open: true,
+        }];
+        s.request(13, Column::Review);
+        assert_eq!(s.pending().unwrap().link_pr, Some(35));
+    }
+
+    #[test]
+    fn write_stops_at_the_first_failing_call() {
+        let gh = writer(Some(GhError::Missing));
+        let mut s = board();
+        s.board.tasks[0].issue = Some(13);
+        s.board.prs = vec![Pr {
+            number: 35,
+            branch: "task/deck".into(),
+            open: true,
+        }];
+        s.request(13, Column::Review);
+        let plan = s.confirm().unwrap();
+        assert_eq!(write(&gh, "/r", &plan), Err(GhError::Missing));
+        assert_eq!(
+            gh.calls.lock().unwrap().len(),
+            1,
+            "no comment after a failed edit"
+        );
+    }
+}

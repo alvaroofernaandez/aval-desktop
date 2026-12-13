@@ -214,6 +214,16 @@ impl Board {
             .collect()
     }
 
+    /// The open pull request of a task that works on issue `number`.
+    pub fn pr_for(&self, number: u32) -> Option<u32> {
+        let task = self.tasks.iter().find(|t| t.issue == Some(number))?;
+        let pr = self
+            .prs
+            .iter()
+            .find(|p| p.open && p.branch == task.branch)?;
+        Some(pr.number)
+    }
+
     fn task_card(&self, task: &Task, roster: &Roster, now: u64) -> (Column, CardView) {
         let entry = task
             .terminal
@@ -253,4 +263,126 @@ pub fn parse_run(json: &str) -> Option<RunRef> {
         branch: text(&run, "branch")?,
         terminal: text(&run, "terminal")?,
     })
+}
+
+/// What moving an issue card changes on GitHub.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovePlan {
+    pub number: u32,
+    pub from: Column,
+    pub to: Column,
+    pub remove: Vec<String>,
+    pub add: Vec<String>,
+    /// A pull request to link in the issue, when one is known.
+    pub link_pr: Option<u32>,
+}
+
+impl Column {
+    /// The label an open issue carries in this column.
+    fn label(self) -> Option<&'static str> {
+        match self {
+            Column::Doing => Some("status:in-progress"),
+            Column::Review => Some("status:review"),
+            Column::Todo | Column::Done => None,
+        }
+    }
+}
+
+/// The plan of moving `issue` to `to`; none when the move is not offered:
+/// to or from "Terminado" (merging and closing are not done here), or to
+/// the column it is in. `pr` is the pull request known for the issue; it is
+/// linked only when the issue goes to "Revisión".
+pub fn plan_move(issue: &Issue, to: Column, pr: Option<u32>) -> Option<MovePlan> {
+    let from = issue_column(issue);
+    if from == to || from == Column::Done || to == Column::Done {
+        return None;
+    }
+    let owned = |label: &&str| issue.labels.iter().any(|l| l == *label);
+    Some(MovePlan {
+        number: issue.number,
+        from,
+        to,
+        remove: from
+            .label()
+            .filter(owned)
+            .map(str::to_string)
+            .into_iter()
+            .collect(),
+        add: to.label().map(str::to_string).into_iter().collect(),
+        link_pr: pr.filter(|_| to == Column::Review),
+    })
+}
+
+/// The column a step of `delta` (-1 left, 1 right) from `from` reaches, when
+/// moving there is offered.
+pub fn neighbor(from: Column, delta: i32) -> Option<Column> {
+    let at = COLUMNS.iter().position(|c| *c == from)? as i32 + delta;
+    let to = *COLUMNS.get(usize::try_from(at).ok()?)?;
+    (from != Column::Done && to != Column::Done).then_some(to)
+}
+
+impl MovePlan {
+    /// "Mover #12 a Revisión".
+    pub fn title(&self) -> String {
+        t_with(
+            "kanban.move.title",
+            &[
+                ("n", &self.number.to_string()),
+                ("column", &t(self.to.key())),
+            ],
+        )
+    }
+
+    /// The change list of the confirm: "- quitar etiqueta ...", "+ añadir ...".
+    pub fn lines(&self) -> Vec<String> {
+        let label = |key, name: &String| t_with(key, &[("label", name)]);
+        let pr = self
+            .link_pr
+            .map(|n| t_with("kanban.move.link", &[("n", &n.to_string())]));
+        self.remove
+            .iter()
+            .map(|l| label("kanban.move.remove", l))
+            .chain(self.add.iter().map(|l| label("kanban.move.add", l)))
+            .chain(pr)
+            .collect()
+    }
+
+    /// The `gh` calls that write it, each the arguments after `gh`.
+    pub fn gh_calls(&self) -> Vec<Vec<String>> {
+        let mut edit = vec!["issue".to_string(), "edit".into(), self.number.to_string()];
+        for (flag, labels) in [("--remove-label", &self.remove), ("--add-label", &self.add)] {
+            for label in labels {
+                edit.extend([flag.to_string(), label.clone()]);
+            }
+        }
+        let mut calls = Vec::new();
+        if edit.len() > 3 {
+            calls.push(edit);
+        }
+        if let Some(pr) = self.link_pr {
+            calls.push(
+                ["issue", "comment"]
+                    .map(String::from)
+                    .into_iter()
+                    .chain([
+                        self.number.to_string(),
+                        "--body".into(),
+                        format!("Pull request: #{pr}"),
+                    ])
+                    .collect(),
+            );
+        }
+        calls
+    }
+
+    /// "#12 pasó a Revisión. GitHub, actualizado."
+    pub fn done_line(&self) -> String {
+        t_with(
+            "kanban.move.done",
+            &[
+                ("n", &self.number.to_string()),
+                ("column", &t(self.to.key())),
+            ],
+        )
+    }
 }

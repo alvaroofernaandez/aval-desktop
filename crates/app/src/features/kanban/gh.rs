@@ -4,7 +4,7 @@
 use std::io::ErrorKind;
 use std::process::Command;
 
-use aval_desktop_core::kanban::{Issue, Pr, parse_issues, parse_prs};
+use aval_desktop_core::kanban::{Issue, MovePlan, Pr, parse_issues, parse_prs};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GhError {
@@ -83,4 +83,14 @@ pub fn read(gh: &dyn Gh, cwd: &str) -> Result<Fetched, GhError> {
         issues: parse_issues(&issues).map_err(GhError::Failed)?,
         prs: parse_prs(&prs).map_err(GhError::Failed)?,
     })
+}
+
+/// Writes a move: each `gh` call of the plan, stopping at the first that
+/// fails. Nothing else touches GitHub.
+pub fn write(gh: &dyn Gh, cwd: &str, plan: &MovePlan) -> Result<(), GhError> {
+    for call in plan.gh_calls() {
+        let args: Vec<&str> = call.iter().map(String::as_str).collect();
+        gh.run(cwd, &args)?;
+    }
+    Ok(())
 }
