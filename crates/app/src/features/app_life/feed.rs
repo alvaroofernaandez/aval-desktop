@@ -1,12 +1,58 @@
-//! Where the update machine's first event comes from. Issue #37 names no feed
-//! URL or asset names (#38 owns them), so this is a stub: no network, no
-//! download, no install. A real check replaces `check` and feeds the same
-//! `Checked` event.
+//! Where the update machine's first event comes from.
 
-use aval_desktop_core::update::Failure;
+use std::process::Command;
 
-/// The latest published version, or why it could not be read. The stub says
-/// the running version is the latest.
+use aval_desktop_core::update::{
+    CHECK_TIMEOUT_SECS, Failure, Latest, failure_of_status, parse_latest, repo_slug,
+};
+
+/// Where releases are published and how long a check may take.
+pub struct Feed {
+    pub api: String,
+    pub repo: String,
+    pub timeout_secs: u64,
+}
+
+impl Feed {
+    /// The GitHub releases of this repository (`repository` in Cargo.toml).
+    pub fn github() -> Feed {
+        Feed {
+            api: "https://api.github.com".into(),
+            repo: env!("CARGO_PKG_REPOSITORY").into(),
+            timeout_secs: CHECK_TIMEOUT_SECS,
+        }
+    }
+}
+
+/// Asks the feed for the newest release. Blocks: call it off the UI thread.
+pub fn fetch(feed: &Feed) -> Result<Latest, Failure> {
+    let slug = repo_slug(&feed.repo).ok_or_else(|| Failure::Check("no repository".into()))?;
+    let url = format!("{}/repos/{slug}/releases/latest", feed.api);
+    let out = Command::new("curl")
+        .args(["-sS", "--max-time", &feed.timeout_secs.to_string()])
+        .args(["-H", "Accept: application/vnd.github+json"])
+        .args(["-H", "User-Agent: aval-desktop"])
+        .args(["-w", "\n%{http_code}", &url])
+        .output()
+        .map_err(|_| Failure::Check("curl".into()))?;
+    if !out.status.success() {
+        return Err(match out.status.code() {
+            // Could not resolve the host, or connect.
+            Some(6 | 7) => Failure::Offline,
+            Some(28) => Failure::Check("timeout".into()),
+            other => Failure::Check(format!("curl {}", other.unwrap_or(-1))),
+        });
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (body, status) = text.rsplit_once('\n').unwrap_or(("", "0"));
+    match status.trim().parse::<u16>() {
+        Ok(200) => parse_latest(body),
+        Ok(other) => Err(failure_of_status(other)),
+        Err(_) => Err(Failure::Check("bad reply".into())),
+    }
+}
+
+/// The stub the frame calls until the live check is wired.
 pub fn check(current: &str) -> Result<String, Failure> {
     Ok(current.to_string())
 }
