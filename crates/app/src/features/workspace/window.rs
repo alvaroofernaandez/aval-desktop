@@ -1,7 +1,6 @@
 //! The workspace window: opened by `main`, fed by the link thread's updates.
 
 use aval_desktop_core::i18n::t;
-use aval_desktop_core::settings::reduce_motion;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
@@ -14,7 +13,7 @@ use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
 use crate::features::app_life::updater::Updater;
 use crate::features::keys::state::Keys;
-use crate::theme::motion::os_reduce_motion;
+use crate::theme::motion::Prefs;
 
 actions!(app, [Quit]);
 
@@ -80,7 +79,7 @@ pub fn open(cx: &mut App, started: Started) {
         state,
         notifications,
     } = started;
-    cx.set_reduce_motion(reduce_motion(motion, os_reduce_motion()));
+    Prefs::apply(&motion, cx);
     install_menu(cx);
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {

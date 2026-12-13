@@ -1144,6 +1144,7 @@ impl FrameView {
                     SettingsEvent::Changed(settings) => {
                         this.theme = settings.appearance.theme;
                         this.apply_font_size(settings.terminal.font_size.get(), cx);
+                        Prefs::apply(&settings.motion, cx);
                         this.notices.settings = settings.notifications.clone();
                         this.rebuild(cx);
                     }

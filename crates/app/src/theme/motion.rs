@@ -260,8 +260,10 @@ struct ClockHandle(Entity<Clock>);
 impl Global for ClockHandle {}
 
 impl Clock {
-    fn now_ms(&self) -> u64 {
-        self.origin.elapsed().as_millis() as u64
+    /// Milliseconds since the clock began, by the executor's clock so a test
+    /// can move it.
+    fn now_ms(&self, now: Instant) -> u64 {
+        now.saturating_duration_since(self.origin).as_millis() as u64
     }
 
     /// The time to draw at, for an element that is being drawn now; `None`
@@ -272,24 +274,27 @@ impl Clock {
             return None;
         }
         if cx.try_global::<ClockHandle>().is_none() {
+            let origin = cx.background_executor().now();
             let clock = cx.new(|_| Clock {
                 state: ClockState::default(),
-                origin: Instant::now(),
+                origin,
                 task: None,
             });
             cx.set_global(ClockHandle(clock));
         }
         let clock = cx.global::<ClockHandle>().0.clone();
+        let at = cx.background_executor().now();
         clock.update(cx, |clock, cx| {
-            let now = clock.now_ms();
+            let now = clock.now_ms(at);
             if clock.state.touch(now, false) {
                 clock.task = Some(cx.spawn(async move |this, cx| {
                     loop {
                         cx.background_executor()
                             .timer(Duration::from_millis(TICK_MS))
                             .await;
+                        let at = cx.background_executor().now();
                         let go = this.update(cx, |clock, cx| {
-                            let now = clock.now_ms();
+                            let now = clock.now_ms(at);
                             let go = clock.state.tick(now);
                             if go {
                                 cx.refresh_windows();
