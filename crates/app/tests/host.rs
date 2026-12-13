@@ -1994,7 +1994,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 97] = [
+        let cases: [(&str, fn()); 98] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2236,6 +2236,10 @@ fn main() {
             (
                 "the_plan_opens_on_the_pane_folder_and_follows_the_file",
                 cases::plan::the_plan_opens_on_the_pane_folder_and_follows_the_file,
+            ),
+            (
+                "an_exited_tab_is_not_listed",
+                cases::tabs::an_exited_tab_is_not_listed,
             ),
             (
                 "tab_keys_switch_the_tab_shown",

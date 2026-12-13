@@ -1269,6 +1269,42 @@ fn titlebar_case(view: &str) -> Outcome {
     assert_matches_board_within("TitleBar", view, &actual, None, TITLEBAR_DIFF_RATIO)
 }
 
+/// A tab title is cut at the tab's width: a longer title with the same start
+/// draws the same bar, and a tab never reaches its neighbour.
+#[cfg(target_os = "macos")]
+fn titlebar_long_title_truncates() -> Outcome {
+    use aval_desktop::assets::Icon;
+    use aval_desktop::features::workspace::titlebar::{Space, Tab, TitleBarModel, TitleBarView};
+    use aval_desktop_core::settings::Theme;
+    let bar = |title: String| {
+        let tab = |title: String| Tab {
+            title,
+            icon: Icon::SquareTerminal,
+            needs_you: false,
+        };
+        let space = Space {
+            name: "aval".to_string(),
+            needs_you: false,
+        };
+        let link = aval_desktop_protocol::link::LinkState::Ready;
+        let model = TitleBarModel::new(&link, space, vec![tab(title), tab("zsh".into())], 0);
+        capture::shoot_tiled(1280, 36, || TitleBarView {
+            model: model.clone(),
+            theme: Theme::Dark,
+        })
+    };
+    let start = "cat /var/folders/xx/yyyy/T/".to_string();
+    let long = bar(format!("{start}{}", "a".repeat(60)));
+    let longer = bar(format!("{start}{}", "a".repeat(120)));
+    assert!(long == longer, "a long title is not cut at the tab's width");
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn titlebar_long_title_truncates() -> Outcome {
+    macos_only()
+}
+
 /// The calibrated limit still fails a bar drawn 8 px to the right.
 #[cfg(target_os = "macos")]
 fn titlebar_shift_fails() -> Outcome {
@@ -2105,6 +2141,10 @@ const CASES: &[Case] = &[
     ("titlebar::light-reconnecting", titlebar_light_reconnecting),
     ("titlebar::light-mismatch", titlebar_light_mismatch),
     ("titlebar::shift_fails", titlebar_shift_fails),
+    (
+        "titlebar::long_title_truncates",
+        titlebar_long_title_truncates,
+    ),
     ("sidebar::dark", sidebar_dark),
     ("sidebar::light", sidebar_light),
     ("sidebar::mistakes_fail", sidebar_mistakes_fail),

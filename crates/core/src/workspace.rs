@@ -231,6 +231,17 @@ impl Tree {
         matches!(change.op.as_str(), "split" | "close" | "move" | "resize")
     }
 
+    /// The tree without the tabs whose terminals all exited.
+    pub fn live(&self) -> Tree {
+        let mut tree = self.clone();
+        for space in &mut tree.workspaces {
+            space.tabs.retain(|t| {
+                t.panes.is_empty() || t.panes.values().any(|p| p.state != State::Exited)
+            });
+        }
+        tree
+    }
+
     /// The spaces to draw: the named ones in tree order, then `bg` when it
     /// holds a tab. An empty `bg` is never drawn.
     pub fn shown(&self) -> Vec<&Space> {

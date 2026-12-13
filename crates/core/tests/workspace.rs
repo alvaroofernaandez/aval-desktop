@@ -160,3 +160,28 @@ fn an_empty_bg_is_not_shown() {
     assert_eq!(ids, ["proj"]);
     assert!(shown(&[]).is_empty());
 }
+
+#[test]
+fn live_drops_the_tabs_whose_terminals_all_exited() {
+    let mut gone = listed("t1", Some("proj"));
+    gone.state = State::Exited;
+    let tree = Tree::from_ls(&[gone, listed("t2", Some("proj")), listed("t3", None)]);
+    let live = tree.live();
+    let tabs: Vec<_> = live
+        .workspaces
+        .iter()
+        .flat_map(|w| w.tabs.iter().map(|t| t.id.as_str()))
+        .collect();
+    assert_eq!(tabs, ["t2.tab", "t3.tab"]);
+    assert_eq!(live.model, tree.model);
+    assert_eq!(live.stale, tree.stale);
+}
+
+#[test]
+fn live_hides_a_bg_whose_terminals_all_exited() {
+    let mut gone = listed("t1", None);
+    gone.state = State::Exited;
+    let live = Tree::from_ls(&[gone, listed("t2", Some("proj"))]).live();
+    let ids: Vec<_> = live.shown().iter().map(|s| s.id.clone()).collect();
+    assert_eq!(ids, ["proj"]);
+}

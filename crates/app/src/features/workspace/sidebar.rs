@@ -347,7 +347,7 @@ fn space_row(
         .child(
             match edit.filter(|e| e.id == s.id) {
                 Some(e) => typed(e),
-                None => label(s.name.clone()),
+                None => label(s.name.clone()).min_w_0().truncate(),
             }
             .flex_1(),
         )
@@ -405,7 +405,7 @@ fn tab_row(
         .child(tab.icon.view(14.).text_color(text))
         .child(match edit.filter(|e| e.id == tab.id) {
             Some(e) => typed(e),
-            None => label(tab.name.clone()),
+            None => label(tab.name.clone()).min_w_0().truncate(),
         })
         .children(tab.detail.clone().map(|detail| {
             div()
