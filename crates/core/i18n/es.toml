@@ -566,5 +566,8 @@
 "kanban.card.pr" = "PR #{n} abierto"
 "kanban.synced" = "Sincronizado con GitHub hace {n} min"
 "kanban.synced.now" = "Sincronizado con GitHub ahora"
+"kanban.sync" = "Sincronizar con GitHub"
+"kanban.empty" = "Vacío"
 "kanban.gh.missing" = "gh no está instalado"
 "kanban.read_failed" = "No se pudo leer GitHub: {line}"
+"keys.action.kanban.open" = "Abrir el tablero"

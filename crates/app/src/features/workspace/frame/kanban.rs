@@ -1,0 +1,129 @@
+//! The kanban over the pane area (#13): opened on the focused pane's folder,
+//! read from `gh` and `task.ls` when it opens and on "Sincronizar con GitHub",
+//! never on a timer. Agent cards follow the roster the window already keeps.
+
+use std::sync::Arc;
+
+use gpui::{AppContext, Context, Entity, Focusable, Subscription, Window};
+
+use super::{FrameView, wall_now};
+use crate::features::kanban::gh::{self, Cli, Gh};
+use crate::features::kanban::session::{Loaded, Session};
+use crate::features::kanban::tasks;
+use crate::features::kanban::view::{KanbanEvent, KanbanView};
+use aval_desktop_core::kanban::Tab;
+use aval_desktop_protocol::path::runs_dir;
+
+/// What the window keeps of the board: the `gh` it runs, and the open view.
+pub(super) struct Wiring {
+    gh: Arc<dyn Gh>,
+    open: Option<Open>,
+}
+
+struct Open {
+    view: Entity<KanbanView>,
+    cwd: String,
+    _events: Subscription,
+}
+
+impl Default for Wiring {
+    fn default() -> Self {
+        Wiring {
+            gh: Arc::new(Cli),
+            open: None,
+        }
+    }
+}
+
+impl FrameView {
+    /// Runs `gh` through `gh` instead of the real binary (tests).
+    pub fn set_kanban_gh(&mut self, gh: Arc<dyn Gh>) {
+        self.kanban.gh = gh;
+    }
+
+    /// Whether the board is open.
+    pub fn kanban_open(&self) -> bool {
+        self.kanban.open.is_some()
+    }
+
+    /// `kanban.open`: opens the board on the focused pane's folder, or closes it.
+    pub(super) fn toggle_kanban(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kanban.open.take().is_some() {
+            self.focus_pending = true;
+            cx.notify();
+            return;
+        }
+        let cwd = match self.focused_box() {
+            Some(pane) => self.cwd_of(&pane.terminal),
+            None => self.start_cwd(None),
+        };
+        let view = cx.new(|cx| KanbanView::new(Session::new(), self.theme, wall_now(), cx));
+        window.focus(&view.read(cx).focus_handle(cx), cx);
+        let events = cx.subscribe(&view, |this, _, ev: &KanbanEvent, cx| match ev {
+            KanbanEvent::Close => {
+                this.kanban.open = None;
+                this.focus_pending = true;
+                cx.notify();
+            }
+            KanbanEvent::Sync => this.sync_kanban(cx),
+        });
+        self.kanban.open = Some(Open {
+            view,
+            cwd,
+            _events: events,
+        });
+        self.sync_kanban(cx);
+        cx.notify();
+    }
+
+    /// Reads GitHub and core again on the background executor.
+    fn sync_kanban(&mut self, cx: &mut Context<Self>) {
+        let Some(open) = &self.kanban.open else {
+            return;
+        };
+        let (view, cwd, gh) = (open.view.clone(), open.cwd.clone(), self.kanban.gh.clone());
+        let socket = self.review_socket.clone();
+        view.update(cx, |v, cx| {
+            v.session.begin();
+            cx.notify();
+        });
+        let task = cx.background_spawn(async move {
+            let dir = runs_dir(|k| std::env::var(k).ok());
+            Loaded {
+                gh: gh::read(&*gh, &cwd),
+                tasks: socket.and_then(|s| tasks::load(&s, &cwd, dir.as_deref())),
+            }
+        });
+        cx.spawn(async move |_, cx| {
+            let loaded = task.await;
+            view.update(cx, |v, cx| {
+                v.session.finish(loaded, wall_now());
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The open board, fed the roster, the theme and the clock; none while closed.
+    pub(super) fn kanban_view(&self, cx: &mut Context<Self>) -> Option<Entity<KanbanView>> {
+        let view = self.kanban.open.as_ref()?.view.clone();
+        let (roster, theme) = (self.ws.agents.clone(), self.theme);
+        view.update(cx, |v, _| {
+            v.roster = roster;
+            v.theme = theme;
+            v.now = wall_now();
+        });
+        Some(view)
+    }
+}
+
+impl FrameView {
+    /// What the open board shows: whether it loads, and its issue cards.
+    pub fn kanban_state(&self, cx: &gpui::App) -> Option<(bool, usize)> {
+        let view = self.kanban.open.as_ref()?.view.read(cx);
+        Some((
+            view.session.is_loading(),
+            view.session.board.count(Tab::Issues),
+        ))
+    }
+}

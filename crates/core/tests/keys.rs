@@ -654,3 +654,14 @@ fn tab_space_and_pane_focus_actions_are_real() {
         assert!(row(&model, id).enabled, "{id}");
     }
 }
+
+/// `kanban.open` opens the board: Cmd+Shift+B (no shell control key) and the
+/// no leader key (the leader grid follows the Herdr board).
+#[test]
+fn kanban_open_is_a_real_action() {
+    let action = aval_desktop_core::keys::action("kanban.open");
+    assert_eq!(action.and_then(|a| a.chord), Some("cmd-shift-b"));
+    assert_eq!(action.and_then(|a| a.leader), None);
+    let keymap = Keymap::load("", true);
+    assert!(row(&entries(&keymap, &NO_AGENT), "kanban.open").enabled);
+}

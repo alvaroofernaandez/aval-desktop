@@ -36,6 +36,7 @@ mod cases {
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
     pub mod close;
+    pub mod kanban;
     pub mod tabs;
 
     struct NoAssets;
@@ -1990,7 +1991,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 73] = [
+        let cases: [(&str, fn()); 74] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2279,6 +2280,10 @@ fn main() {
             (
                 "a_terminal_tab_in_a_missing_folder_shows_no_card",
                 cases::close::a_terminal_tab_in_a_missing_folder_shows_no_card,
+            ),
+            (
+                "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
+                cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),
         ];
         let mut failed = 0;
