@@ -222,3 +222,25 @@ pub fn header(status: &Status) -> String {
         ),
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Staged,
+    Unstaged,
+}
+
+impl Sections {
+    /// Every row in the order the panel draws them, staged first.
+    pub fn rows(&self) -> Vec<(Side, &Row)> {
+        let staged = self.staged.iter().map(|r| (Side::Staged, r));
+        staged
+            .chain(self.unstaged.iter().map(|r| (Side::Unstaged, r)))
+            .collect()
+    }
+}
+
+/// The row after moving `delta` from `at` in a list of `len`, held inside it.
+pub fn step(len: usize, at: usize, delta: i32) -> usize {
+    let last = len.saturating_sub(1) as i64;
+    (at as i64 + delta as i64).clamp(0, last) as usize
+}

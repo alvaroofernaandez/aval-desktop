@@ -1,6 +1,7 @@
 //! The git panel rules (#19): what the parsers read from git's output.
 
 use aval_desktop_core::git::{Change, Letter, parse_status};
+use std::collections::HashMap;
 
 #[test]
 fn parses_status_v2_branch_and_files() {
@@ -115,4 +116,32 @@ fn header_names_files_branch_and_commits_ahead() {
     assert_eq!(header(&one), "Cambios · 1 archivo · main");
     let detached = parse_status("# branch.head (detached)\x00");
     assert_eq!(header(&detached), "Cambios · 0 archivos · sin rama");
+}
+
+use aval_desktop_core::git::{Side, step};
+
+#[test]
+fn rows_list_staged_before_unstaged_and_step_stays_inside() {
+    let status = parse_status(
+        "# branch.head main\x00\
+1 MM N... 100644 100644 100644 abc abc a.rs\x00? b.txt\x00",
+    );
+    let sections = sections(&status, &HashMap::new(), &HashMap::new());
+    let rows: Vec<_> = sections
+        .rows()
+        .iter()
+        .map(|(s, r)| (*s, r.path.clone()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (Side::Staged, "a.rs".to_string()),
+            (Side::Unstaged, "a.rs".to_string()),
+            (Side::Unstaged, "b.txt".to_string()),
+        ]
+    );
+    assert_eq!(step(3, 0, 1), 1);
+    assert_eq!(step(3, 2, 1), 2, "stops at the last row");
+    assert_eq!(step(3, 0, -1), 0, "stops at the first row");
+    assert_eq!(step(0, 0, 1), 0, "an empty list has no row to move to");
 }
