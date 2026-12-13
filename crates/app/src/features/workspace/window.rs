@@ -78,6 +78,7 @@ pub fn open(cx: &mut App, started: Started) {
         core,
         state,
         notifications,
+        water,
         welcome,
     } = started;
     Prefs::apply(&motion, cx);
@@ -108,7 +109,8 @@ pub fn open(cx: &mut App, started: Started) {
                 .with_keys(Keys::load())
                 .with_home(std::env::var("HOME").ok())
                 .with_updater(Updater::live(state.clone()))
-                .with_notifications(notifications);
+                .with_notifications(notifications)
+                .with_water(water);
             let view = match state {
                 Some(path) => view.with_state(path),
                 None => view,

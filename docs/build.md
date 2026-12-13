@@ -581,7 +581,7 @@ and compares it with the board PNG.
   and fails. Masked: the gap between the toasts (the board's terminal shows
   through), the word "builder" (the board sets it in mono inside the title), the
   copy toast's check mark and both close crosses (the board draws strokes, the app
-  glyphs). The water toast is not built (#26).
+  glyphs). The water toast is built (#26) but not compared: it has no render in this check.
 - **Review board** (2026-12-10, #6, the diff panel and the aside, 1002x772 at
   (272, 42), dark and light, shot in tiles; the board's sidebar is not drawn).
   Measured 4.15% dark and 4.50% light, so the limit is 6%. Masked: the aside from

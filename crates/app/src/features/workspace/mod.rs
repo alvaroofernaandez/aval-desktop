@@ -36,6 +36,8 @@ pub struct Started {
     /// Where the inbox is kept, and the notification settings.
     pub state: Option<PathBuf>,
     pub notifications: Notifications,
+    /// The `water.*` settings (#26).
+    pub water: aval_desktop_core::settings::Water,
     /// The first-run welcome, when `onboarding.seen` is false (#24).
     pub welcome: Option<frame::onboarding::Config>,
 }
@@ -59,6 +61,9 @@ pub fn start() -> Started {
         || Settings::default().notifications,
         |s| s.notifications.clone(),
     );
+    let water = settings
+        .as_ref()
+        .map_or_else(Default::default, |s| s.water.clone());
     let welcome_for = |socket: &std::path::Path| {
         let settings = settings.as_ref()?;
         let home = var("HOME").map(PathBuf::from)?;
@@ -83,6 +88,7 @@ pub fn start() -> Started {
             core: None,
             state,
             notifications,
+            water,
             welcome: None,
         };
     };
@@ -118,6 +124,7 @@ pub fn start() -> Started {
         core: Some((socket, font_size)),
         state,
         notifications,
+        water,
         welcome,
     }
 }

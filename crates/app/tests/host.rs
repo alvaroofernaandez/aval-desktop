@@ -37,6 +37,7 @@ mod cases {
 
     pub mod close;
     pub mod tabs;
+    pub mod water;
 
     struct NoAssets;
     impl AssetSource for NoAssets {
@@ -1990,7 +1991,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 73] = [
+        let cases: [(&str, fn()); 78] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2279,6 +2280,26 @@ fn main() {
             (
                 "a_terminal_tab_in_a_missing_folder_shows_no_card",
                 cases::close::a_terminal_tab_in_a_missing_folder_shows_no_card,
+            ),
+            (
+                "the_reminder_shows_the_card_then_the_toast_at_the_interval",
+                cases::water::the_reminder_shows_the_card_then_the_toast_at_the_interval,
+            ),
+            (
+                "a_disabled_reminder_never_shows",
+                cases::water::a_disabled_reminder_never_shows,
+            ),
+            (
+                "closing_the_toast_counts_the_interval_from_the_close",
+                cases::water::closing_the_toast_counts_the_interval_from_the_close,
+            ),
+            (
+                "snoozing_rearms_the_full_show_in_fifteen_minutes",
+                cases::water::snoozing_rearms_the_full_show_in_fifteen_minutes,
+            ),
+            (
+                "reduced_motion_renders_no_drops",
+                cases::water::reduced_motion_renders_no_drops,
             ),
         ];
         let mut failed = 0;
