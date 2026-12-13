@@ -18,6 +18,7 @@ use crate::features::onboarding::persist;
 use crate::features::onboarding::scan;
 use crate::features::onboarding::view::{OnboardingEvent, OnboardingView};
 use crate::features::workspace::commands::{Cmd, Reply};
+use crate::theme::motion::Prefs;
 
 /// How long the login shell may take to give its environment.
 const LOGIN_SHELL: Duration = Duration::from_secs(5);
@@ -68,6 +69,18 @@ impl FrameView {
         self.welcome.mount.is_some()
     }
 
+    /// "Ver la bienvenida" in the palette: the welcome again, intro included.
+    pub(super) fn reopen_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.welcome.mount.is_some() {
+            return;
+        }
+        if self.welcome.config.is_none() {
+            return;
+        }
+        self.welcome.wanted = true;
+        self.mount_welcome(window, cx);
+    }
+
     /// Mounts the welcome when it was asked for and is not on screen yet.
     pub(super) fn mount_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !std::mem::take(&mut self.welcome.wanted) || self.welcome.mount.is_some() {
@@ -76,7 +89,8 @@ impl FrameView {
         let Some(config) = &self.welcome.config else {
             return;
         };
-        let setup = Setup::new(self.theme, config.keys);
+        let intro = Prefs::get(cx).logo_animates();
+        let setup = Setup::new(self.theme, config.keys).with_intro(intro);
         let view = cx.new(|_| OnboardingView::new(setup));
         let events = cx.subscribe_in(
             &view,

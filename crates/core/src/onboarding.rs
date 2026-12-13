@@ -269,6 +269,8 @@ pub struct Setup {
     pub folder: usize,
     pub theme: Theme,
     pub keys: KeyStyle,
+    /// The animated intro is on screen, before step 1.
+    pub intro: bool,
 }
 
 impl Setup {
@@ -282,7 +284,18 @@ impl Setup {
             folder: 0,
             theme,
             keys,
+            intro: false,
         }
+    }
+
+    /// Starts on the intro (when motion allows it) instead of step 1.
+    pub fn with_intro(mut self, intro: bool) -> Self {
+        self.intro = intro;
+        self
+    }
+
+    pub fn end_intro(&mut self) {
+        self.intro = false;
     }
 
     pub fn can_continue(&self) -> bool {

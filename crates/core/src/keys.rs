@@ -229,6 +229,7 @@ pub const ACTIONS: &[Action] = &[
     a("git.open", Git, None, Some("g"), Pending),
     a("layout.toggle_right", Panes, None, Some("e"), Open),
     a("app.settings", Settings, Some("cmd-,"), Some(","), Open),
+    a("onboarding.open", Settings, Some("cmd-shift-o"), None, Open),
     a("app.help", Settings, Some("cmd-/"), Some("?"), Open),
     a("leader.open", Settings, Some("ctrl-space"), None, Open),
     a("app.quit", Settings, Some("cmd-q"), None, Open),
