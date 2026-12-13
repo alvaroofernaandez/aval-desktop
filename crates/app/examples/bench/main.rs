@@ -2,6 +2,7 @@
 //! scenario per run, its report written to `target/bench/<scenario>.json`.
 //! The view keeps the spike's colour literals: it is a harness, not product UI.
 
+mod diff;
 mod keys;
 mod palette;
 mod screen;
@@ -47,6 +48,8 @@ fn main() {
     match scenario {
         // The palette is local: no core.
         Scenario::Palette500 => palette::run(),
+        // The diff is in memory too: no core, no terminal.
+        Scenario::Diff2000 => diff::run(),
         Scenario::Launch => {
             connect();
             write(launch());
