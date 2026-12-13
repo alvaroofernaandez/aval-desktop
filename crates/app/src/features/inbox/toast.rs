@@ -2,8 +2,6 @@
 //! (Toasts board). A toast never takes the focus: it is drawn, hovered and
 //! clicked, but nothing in it is focusable.
 
-use std::time::Duration;
-
 use aval_desktop_core::i18n::t;
 use aval_desktop_core::inbox::{Toast, ToastIcon};
 use gpui::{

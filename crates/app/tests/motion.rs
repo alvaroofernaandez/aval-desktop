@@ -177,3 +177,50 @@ fn the_switches_turn_one_motion_off_each() {
 fn the_toast_fade_is_the_toasts_board_not_appear() {
     assert_eq!((FADE.ms, FADE_RISE), (120, 8.0));
 }
+
+/// `path:line: text` of every `Animation::new(` under `root` whose duration is
+/// not a token: a `Duration::from_*` or a bare number inside the call.
+fn duration_literals(root: &std::path::Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                for (n, line) in text.lines().enumerate() {
+                    let Some((_, call)) = line.split_once("Animation::new(") else {
+                        continue;
+                    };
+                    let literal = call.contains("Duration::from_")
+                        || call.chars().next().is_some_and(|c| c.is_ascii_digit());
+                    if literal {
+                        found.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
+                    }
+                }
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn a_duration_literal_in_an_animation_is_found() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("a.rs"),
+        "let a = Animation::new(Duration::from_millis(300));\nlet b = Animation::new(1000);\nlet ok = Animation::new(prefs.fade());\n",
+    )
+    .unwrap();
+    assert_eq!(duration_literals(dir.path()).len(), 2);
+}
+
+#[test]
+fn no_duration_literals() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let found = duration_literals(&src);
+    assert!(found.is_empty(), "{found:#?}");
+}
