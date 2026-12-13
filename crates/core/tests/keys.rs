@@ -591,14 +591,14 @@ fn shell_actions_are_real() {
         "window.minimize",
         "app.hide",
         "app.help",
+        "git.open",
     ] {
         let gate = action(id).unwrap().gate;
         assert_eq!(gate, Gate::Open, "{id} is a real action");
         assert!(action(id).unwrap().enabled(&NO_AGENT), "{id} is enabled");
     }
-    for id in ["agent.usage", "git.open"] {
-        assert_eq!(action(id).unwrap().gate, Gate::Pending, "{id} waits");
-    }
+    let id = "agent.usage";
+    assert_eq!(action(id).unwrap().gate, Gate::Pending, "{id} waits");
 }
 
 /// Copy, paste, find and the font zoom are real actions: each keeps its chord
@@ -653,4 +653,16 @@ fn tab_space_and_pane_focus_actions_are_real() {
         assert!(!row(&old, id).enabled, "{id} needs core's model");
         assert!(row(&model, id).enabled, "{id}");
     }
+}
+
+/// Pinning is an action, never a bare letter. Its chord is Cmd+Shift+P on
+/// macOS and Ctrl+Shift+P on Linux; Ctrl+P stays the shell's history key.
+#[test]
+fn the_pin_action_has_a_chord_that_leaves_the_shell_its_keys() {
+    let mac = Keymap::load("", true);
+    assert_eq!(mac.action_for(&chord("cmd-shift-p")), Some("panels.pin"));
+    assert!(row(&entries(&mac, &NO_AGENT), "panels.pin").enabled);
+    let linux = Keymap::load("", false);
+    assert_eq!(linux.action_for(&chord("ctrl-shift-p")), Some("panels.pin"));
+    assert_eq!(linux.action_for(&chord("ctrl-p")), None);
 }

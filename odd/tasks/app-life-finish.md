@@ -48,3 +48,15 @@ Issue #37. Board: `design/canvas/AppLife.dc.html`. Builds on
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo test --workspace`, `cargo test -p aval-desktop --test visual`,
 `scripts/check-docs.sh`.
+
+## Result
+
+- PR A (`feat/app-life-08-close`): items 1 and 2 done. `close_panes` is in core;
+  the closed pane is recorded from a stash in `Guard.closing` when core answers `Done`.
+- PR B (`feat/app-life-09-folder`): item 3 done. A new tab or split from a gone
+  folder starts in the workspace folder with the notice (6 s, bottom of the
+  window); an agent tab shown with a gone folder asks once (card as a dialog:
+  Reintentar, Nueva conversación en el espacio de trabajo, Cerrar pestaña).
+- Deviation: the card is the dialog host's card, not drawn inside the tab body.
+- Not verified: the visual match with the `AppLife` board for the notice and
+  card; real core; Linux (host cases run on macOS only).

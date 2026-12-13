@@ -21,6 +21,7 @@ pub struct Settings {
     pub onboarding: Onboarding,
     pub keys: Keys,
     pub core: Core,
+    pub editor: Editor,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -438,4 +439,58 @@ impl Debounce {
         }
         due
     }
+}
+
+/// The editor `path:line` links open in (#16).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Editor {
+    /// A template with `{path}`, `{line}` and `{col}`. Empty: `open {path}`.
+    pub command: String,
+}
+
+/// The arguments to run for `command`: split on blanks (single and double
+/// quotes group, nothing else is special), then `{path}`, `{line}` and `{col}`
+/// filled in (`col` is 1 when the link has none). No shell is involved. An
+/// empty template opens the path with no line.
+pub fn editor_argv(command: &str, path: &str, line: u32, col: Option<u32>) -> Vec<String> {
+    let words = split_words(if command.trim().is_empty() {
+        "open {path}"
+    } else {
+        command
+    });
+    let (line, col) = (line.to_string(), col.unwrap_or(1).to_string());
+    words
+        .into_iter()
+        .map(|w| {
+            w.replace("{path}", path)
+                .replace("{line}", &line)
+                .replace("{col}", &col)
+        })
+        .collect()
+}
+
+fn split_words(text: &str) -> Vec<String> {
+    let (mut words, mut word, mut quote, mut open) = (Vec::new(), String::new(), None, false);
+    for c in text.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => word.push(c),
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                open = true;
+            }
+            (None, c) if c.is_whitespace() => {
+                if open || !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+                open = false;
+            }
+            (None, c) => word.push(c),
+        }
+    }
+    if open || !word.is_empty() {
+        words.push(word);
+    }
+    words
 }

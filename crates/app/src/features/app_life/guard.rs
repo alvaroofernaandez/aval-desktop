@@ -1,7 +1,7 @@
 //! What the window needs to guard quitting and closing a working pane: where
 //! it learns what runs, how it stops a terminal, and which dialog is open.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -64,6 +64,12 @@ pub enum Pending {
     CloseTab {
         panes: Vec<String>,
     },
+    /// The "folder not found" card of an agent tab that was opened.
+    TabFolder {
+        tab: String,
+        workspace: String,
+        panes: Vec<String>,
+    },
     ClosePaneTree {
         pane: String,
         terminal: String,
@@ -102,6 +108,10 @@ pub struct Guard {
     pub pending: Option<Pending>,
     /// What each pane being closed leaves to reopen, until core answers.
     pub closing: HashMap<String, Closed>,
+    /// The notice about a terminal that opened in another folder, and which one.
+    /// Tabs whose missing folder was already asked about.
+    pub carded: HashSet<String>,
+    pub folder_notice: Option<(u64, String)>,
     /// How long to wait for the probe.
     pub timeout: Duration,
     /// A probe is running: another ask is ignored until it ends.
@@ -120,6 +130,8 @@ impl Default for Guard {
             caller: None,
             pending: None,
             closing: HashMap::new(),
+            carded: HashSet::new(),
+            folder_notice: None,
             timeout: Duration::from_secs(PROBE_SECS),
             probing: false,
         }

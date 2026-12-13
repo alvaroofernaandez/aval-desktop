@@ -492,20 +492,25 @@ mod capture {
     pub struct AgentsScene {
         pub roster: aval_desktop_core::agents::Roster,
         pub theme: Theme,
+        pub view: Option<Entity<PanelView>>,
     }
 
     impl Render for AgentsScene {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let (roster, theme) = (self.roster.clone(), self.theme);
-            let view = cx.new(|_| PanelView {
-                roster,
-                theme,
-                now: super::support::agents::NOW,
-                names: Box::new(|id| id.to_string()),
-                sounds: Some(false),
-                current: None,
+            let view = self.view.get_or_insert_with(|| {
+                cx.new(|cx| PanelView {
+                    roster,
+                    theme,
+                    now: super::support::agents::NOW,
+                    names: Box::new(|id| id.to_string()),
+                    sounds: Some(false),
+                    current: None,
+                    cursor: None,
+                    focus: cx.focus_handle(),
+                })
             });
-            div().size_full().child(view)
+            div().size_full().child(view.clone())
         }
     }
 
@@ -639,6 +644,18 @@ mod capture {
 
     /// The Led board's view: the `lg` LED on the white page the board is shot on.
     pub struct LedView(pub LedState, pub &'static Colors);
+
+    /// An LED on its own theme's panel, as the Motion board's cards show it.
+    pub struct LedCard(pub LedState, pub &'static Colors);
+
+    impl Render for LedCard {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .bg(self.1.panel)
+                .child(led(self.0, LedSize::Lg, self.1, true))
+        }
+    }
 
     impl Render for LedView {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1089,6 +1106,56 @@ fn settings_typing_searches() -> Outcome {
     Outcome::Pass
 }
 
+/// Down walks the rows from the first and enter shows that agent's terminal; esc gives the keys back.
+#[cfg(target_os = "macos")]
+fn agents_keys_show_the_row() -> Outcome {
+    use aval_desktop::features::agents::panel::PanelEvent;
+    use gpui::Focusable;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    let scene = capture::AgentsScene {
+        roster: support::agents::roster(),
+        theme: aval_desktop_core::settings::Theme::Dark,
+        view: None,
+    };
+    let (mut cx, window) = capture::open(260, 772, scene);
+    let view = window
+        .read_with(&cx, |scene, _| scene.view.clone().unwrap())
+        .unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let log = seen.clone();
+    cx.update(|cx| {
+        cx.subscribe(&view, move |_, ev: &PanelEvent, _| {
+            log.borrow_mut().push(ev.clone())
+        })
+        .detach()
+    });
+    cx.update_window(window.into(), |_, window, cx| {
+        window.focus(&view.focus_handle(cx), cx)
+    })
+    .unwrap();
+    cx.simulate_keystrokes(window.into(), "enter");
+    assert!(seen.borrow().is_empty(), "no row is under the keys yet");
+    cx.simulate_keystrokes(window.into(), "down down enter");
+    cx.simulate_keystrokes(window.into(), "up enter");
+    cx.simulate_keystrokes(window.into(), "escape");
+    assert_eq!(
+        *seen.borrow(),
+        [
+            PanelEvent::Show("core-link".into()),
+            PanelEvent::Show("light-theme".into()),
+            PanelEvent::Leave
+        ]
+    );
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn agents_keys_show_the_row() -> Outcome {
+    macos_only()
+}
+
 /// Typing in Programa aval saves `core.aval_path` at each key.
 #[cfg(target_os = "macos")]
 fn settings_aval_path_field_saves() -> Outcome {
@@ -1298,6 +1365,7 @@ fn agents_window(theme: aval_desktop_core::settings::Theme, down: i64) -> image:
     let panel = capture::shoot_tiled(260, 772, || capture::AgentsScene {
         roster: support::agents::roster(),
         theme,
+        view: None,
     });
     let mut window = image::RgbaImage::new(1280, 820);
     image::imageops::replace(&mut window, &panel, 1014, 42 + down);
@@ -1606,6 +1674,55 @@ fn led_light_done() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn led_light_error() -> Outcome {
+    macos_only()
+}
+
+/// The Motion board's two static LED cards, `done` at (1012, 216) and `error` at (1236, 216) of the
+/// 1440x1240 sheet. The four other LED cards, the token loops and the dot field move, so they are not shot.
+#[cfg(target_os = "macos")]
+fn motion_leds(view: &str, colors: &'static Colors, dx: u32) -> Outcome {
+    let (w, h) = LedSize::Lg.px();
+    let mut actual = image::RgbaImage::new(1440, 1240);
+    for (state, x) in [(LedState::Done, 1012), (LedState::Error, 1236)] {
+        let led = capture::shoot_view(w as u32, h as u32, capture::LedCard(state, colors));
+        image::imageops::replace(&mut actual, &led, i64::from(x + dx), 216);
+    }
+    // Masked: the board between the two cards.
+    let region = Region {
+        crop: Some((1012, 216, 312, h as u32)),
+        masks: &[(w as u32, 0, 136, h as u32)],
+    };
+    assert_matches_board_in("Motion", view, &actual, region, MAX_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn motion_dark() -> Outcome {
+    motion_leds("dark", &DARK, 0)
+}
+
+#[cfg(target_os = "macos")]
+fn motion_light() -> Outcome {
+    motion_leds("light", &LIGHT, 0)
+}
+
+/// The LEDs 8 px to the right do not pass.
+#[cfg(target_os = "macos")]
+fn motion_shift_fails() -> Outcome {
+    shifted_must_fail("motion leds 8 px off", || motion_leds("dark", &DARK, 8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn motion_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn motion_light() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn motion_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -1939,6 +2056,9 @@ const CASES: &[Case] = &[
     ("led::dark-error", led_dark_error),
     ("led::light-done", led_light_done),
     ("led::light-error", led_light_error),
+    ("motion::dark", motion_dark),
+    ("motion::light", motion_light),
+    ("motion::shift_fails", motion_shift_fails),
     ("titlebar::dark-ok", titlebar_dark_ok),
     ("titlebar::dark-connecting", titlebar_dark_connecting),
     ("titlebar::dark-reconnecting", titlebar_dark_reconnecting),
@@ -1992,6 +2112,7 @@ const CASES: &[Case] = &[
         settings_click_saves_and_esc_dismisses,
     ),
     ("settings::typing_searches", settings_typing_searches),
+    ("agents::keys_show_the_row", agents_keys_show_the_row),
     (
         "settings::aval_path_field_saves",
         settings_aval_path_field_saves,

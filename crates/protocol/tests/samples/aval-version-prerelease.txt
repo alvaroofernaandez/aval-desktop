@@ -1,0 +1,4 @@
+aval 0.7.0-rc.1 (darwin/arm64)
+  commit:  3c4d5e6
+  built:   2026-12-11T09:30:00Z
+  channel: prerelease
