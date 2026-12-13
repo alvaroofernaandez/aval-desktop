@@ -132,7 +132,7 @@ pub fn version_check(text: &str) -> Version {
 pub fn source(found: &Path, pinned: bool) -> Source {
     if pinned {
         Source::Chosen
-    } else if found.starts_with("/opt/homebrew") || found.starts_with("/home/linuxbrew") {
+    } else if found.starts_with("/opt/homebrew") {
         Source::Homebrew
     } else {
         Source::Path

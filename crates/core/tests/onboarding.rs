@@ -10,7 +10,7 @@ use std::path::Path;
 fn project(name: &str, days: u8) -> Project {
     Project {
         name: name.into(),
-        path: format!("/home/me/code/{name}"),
+        path: format!("/code/{name}"),
         days,
     }
 }
