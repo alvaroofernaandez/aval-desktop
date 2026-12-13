@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 
 use crate::i18n::{t, t_with};
 
+const CHANGED: &str = "checklist.stale.changed";
+
 /// Seconds without an answer after which the agent stopped waiting.
 pub const WAIT_SECS: u64 = 300;
 
@@ -35,6 +37,8 @@ pub enum Outcome {
     Gone,
     /// Core could not be reached.
     Offline,
+    /// The agent changed the question: the answer is dropped.
+    Stale,
 }
 
 /// What `ui.answer` carries.
@@ -171,7 +175,11 @@ impl Panel {
         self.base = items.iter().map(|i| i.ticked).collect();
         self.items = items;
         self.state = State::Open;
-        self.notice = draft.then_some("checklist.stale.changed");
+        self.notice = if draft {
+            Some(CHANGED)
+        } else {
+            self.notice.filter(|n| *n == CHANGED)
+        };
         self.since = now;
     }
 
@@ -182,6 +190,13 @@ impl Panel {
             Outcome::Taken => (State::Closed, Some("checklist.stale.elsewhere")),
             Outcome::Gone => (State::Closed, Some("checklist.stale.gone")),
             Outcome::Offline => (State::Open, Some("checklist.offline")),
+            Outcome::Stale => {
+                // The draft goes; the newer revision comes by `ui.shown`.
+                for (item, done) in self.items.iter_mut().zip(&self.base) {
+                    item.ticked = *done;
+                }
+                (State::Open, Some(CHANGED))
+            }
         };
         self.state = state;
         self.notice = notice;
@@ -222,6 +237,22 @@ impl Panels {
 
     pub fn iter(&self) -> impl Iterator<Item = &Panel> {
         self.list.iter()
+    }
+
+    /// A `ui.ls` entry: what `ui.shown` missed, with whether it has an answer.
+    pub fn listed(
+        &mut self,
+        id: &str,
+        rev: u64,
+        kind: &str,
+        payload: &Value,
+        answered: bool,
+        now: u64,
+    ) {
+        self.show(id, rev, kind, payload, now);
+        if answered && let Some(panel) = self.get_mut(id) {
+            panel.listed_answered();
+        }
     }
 
     pub fn get(&self, id: &str) -> Option<&Panel> {

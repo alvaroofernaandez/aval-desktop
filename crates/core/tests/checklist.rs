@@ -131,3 +131,29 @@ fn panels_keep_creation_order_and_replace_by_id() {
     assert_eq!(ids, ["u1", "u3"], "other kinds are not checklists");
     assert_eq!(set.get("u1").unwrap().rev(), 2);
 }
+
+#[test]
+fn a_stale_answer_is_dropped_and_the_newer_revision_shown() {
+    let mut p = panel(&[false, false]);
+    p.toggle("s0");
+    p.sent();
+    p.outcome(Outcome::Stale);
+    assert_eq!(p.state(), State::Open, "the newer question can be answered");
+    assert_eq!(
+        p.notice().as_deref(),
+        Some("El agente ha cambiado esta pregunta. Tu borrador anterior no se envió.")
+    );
+    let ticked: Vec<bool> = p.items().map(|i| i.ticked).collect();
+    assert_eq!(ticked, [false, false], "the draft is gone");
+}
+
+#[test]
+fn ui_ls_brings_the_panels_and_their_answered_flag() {
+    let mut set = Panels::default();
+    set.listed("u1", 3, "checklist", &payload(&[false]), false, 0);
+    set.listed("u2", 1, "checklist", &payload(&[true]), true, 0);
+    set.listed("u3", 1, "confirm", &payload(&[true]), false, 0);
+    assert_eq!(set.get("u1").unwrap().state(), State::Open);
+    assert_eq!(set.get("u2").unwrap().state(), State::Closed);
+    assert!(set.get("u3").is_none());
+}
