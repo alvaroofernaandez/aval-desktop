@@ -71,6 +71,37 @@ impl FrameView {
         }
     }
 
+    /// The id of tab `n` of the space shown.
+    fn tab_at(&self, n: usize) -> Option<&str> {
+        let space = self.model.space.as_deref()?;
+        let space = self.ws.tree.workspaces.iter().find(|w| w.id == space)?;
+        space.tabs.get(n).map(|t| t.id.as_str())
+    }
+
+    /// A click on tab `n` of the bar.
+    pub(super) fn pick_tab_at(&mut self, n: usize, cx: &mut Context<Self>) {
+        let id = self.tab_at(n).map(str::to_string);
+        self.show_tab(id, cx);
+    }
+
+    /// The close button of tab `n`: closes each of its panes, as `tab.close`
+    /// does for the one shown. Core drops the tab with its last pane.
+    pub(super) fn close_tab_at(&mut self, n: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.ws.tree.model {
+            return;
+        }
+        let tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
+        let id = self.tab_at(n);
+        let panes: Vec<String> = tabs
+            .filter(|t| Some(t.id.as_str()) == id)
+            .flat_map(|t| t.layout.panes())
+            .map(str::to_string)
+            .collect();
+        for pane in panes {
+            self.close_pane(&pane, false, window, cx);
+        }
+    }
+
     /// Shows tab `id`, on its first pane, with the focus in its terminal.
     fn show_tab(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         if let Some(id) = id {

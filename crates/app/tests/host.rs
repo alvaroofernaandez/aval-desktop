@@ -1989,7 +1989,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 55] = [
+        let cases: [(&str, fn()); 58] = [
             (
                 "an_empty_window_says_what_to_do",
                 cases::an_empty_window_says_what_to_do,
@@ -2206,6 +2206,18 @@ fn main() {
             (
                 "pane_go_moves_the_focus",
                 cases::tabs::pane_go_moves_the_focus,
+            ),
+            (
+                "a_tab_of_the_bar_is_shown_when_picked",
+                cases::tabs::a_tab_of_the_bar_is_shown_when_picked,
+            ),
+            (
+                "closing_a_tab_from_the_bar_closes_its_panes",
+                cases::tabs::closing_a_tab_from_the_bar_closes_its_panes,
+            ),
+            (
+                "a_tab_has_a_close_button_with_a_label",
+                cases::tabs::a_tab_has_a_close_button_with_a_label,
             ),
         ];
         let mut failed = 0;

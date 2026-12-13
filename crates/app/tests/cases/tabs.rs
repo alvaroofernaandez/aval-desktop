@@ -143,3 +143,59 @@ pub fn pane_go_moves_the_focus() {
     act(&mut cx, window, "pane.go_right");
     assert_eq!(focused_pane(&cx, &frame), "t1.top");
 }
+
+fn bar_event(
+    cx: &mut VisualTestAppContext,
+    frame: &Entity<FrameView>,
+    event: aval_desktop::features::workspace::titlebar::TitleBarEvent,
+) {
+    let bar = frame.read_with(cx, |v, _| v.titlebar_entity().unwrap());
+    cx.update(|cx| bar.update(cx, |_, cx| cx.emit(event)));
+    cx.run_until_parked();
+}
+
+/// A click on a tab of the bar shows that tab.
+pub fn a_tab_of_the_bar_is_shown_when_picked() {
+    use aval_desktop::features::workspace::titlebar::TitleBarEvent;
+    let (mut cx, _window, frame) = on_nav(Guard::default());
+    bar_event(&mut cx, &frame, TitleBarEvent::PickTab(2));
+    assert_eq!(shown(&cx, &frame).1, "t3");
+}
+
+/// The close button of a tab closes every pane of that tab, not of the one shown.
+pub fn closing_a_tab_from_the_bar_closes_its_panes() {
+    use aval_desktop::features::workspace::titlebar::TitleBarEvent;
+    let (guard, sent) = calling(vec![]);
+    let (mut cx, _window, frame) = on_nav(guard);
+    assert_eq!(shown(&cx, &frame).1, "t1");
+    bar_event(&mut cx, &frame, TitleBarEvent::CloseTab(2));
+    bar_event(&mut cx, &frame, TitleBarEvent::CloseTab(0));
+    let close = |pane: &str| Cmd::Close {
+        pane: pane.into(),
+        children: false,
+    };
+    // The calls run on the background executor: their order is not promised.
+    let mut sent: Vec<String> = sent
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|cmd| format!("{cmd:?}"))
+        .collect();
+    sent.sort();
+    let mut want: Vec<String> = ["t1.bottom", "t1.l", "t1.top", "t3.p"]
+        .iter()
+        .map(|p| format!("{:?}", close(p)))
+        .collect();
+    want.sort();
+    assert_eq!(sent, want);
+}
+
+/// The button is there with core's model, named by the tab, and absent before it.
+pub fn a_tab_has_a_close_button_with_a_label() {
+    use aval_desktop::features::workspace::titlebar::close_label;
+    let (cx, _window, frame) = on_nav(Guard::default());
+    assert!(frame.read_with(&cx, |v, _| v.model.titlebar.close_tab.enabled));
+    assert_eq!(close_label("t1"), "Cerrar pestaña t1");
+    let (cx, _window, frame) = open();
+    assert!(!frame.read_with(&cx, |v, _| v.model.titlebar.close_tab.enabled));
+}

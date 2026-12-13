@@ -313,6 +313,7 @@ impl FrameModel {
         // Only core's model can make a tab or a space (G1).
         if ws.tree.model {
             titlebar.new_tab = Control::available();
+            titlebar.close_tab = Control::available();
             sidebar.new_space = Control::available();
         }
         let mut panes: Vec<PaneBox> = tab
@@ -1578,6 +1579,8 @@ impl Render for FrameView {
                         TitleBarEvent::Bell => this.act("inbox.open", window, cx),
                         TitleBarEvent::Update => this.update_clicked(window, cx),
                         TitleBarEvent::NewTab => this.run("tab.new", window, cx),
+                        TitleBarEvent::PickTab(n) => this.pick_tab_at(*n, cx),
+                        TitleBarEvent::CloseTab(n) => this.close_tab_at(*n, window, cx),
                         TitleBarEvent::RightPanel => this.run("agent.list", window, cx),
                         TitleBarEvent::Sidebar => this.run("layout.toggle_sidebar", window, cx),
                     },

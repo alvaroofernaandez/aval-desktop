@@ -137,6 +137,8 @@ pub struct TitleBarModel {
     /// Decisions waiting (#10); the pill is hidden at 0.
     pub decisions: u32,
     pub new_tab: Control,
+    /// The close button of each tab: core closes a tab by closing its panes.
+    pub close_tab: Control,
     /// The update button (#37); none when there is nothing to do.
     pub update: Option<UpdatePill>,
 }
@@ -151,9 +153,15 @@ impl TitleBarModel {
             bell: 0,
             decisions: 0,
             new_tab: Control::unavailable(),
+            close_tab: Control::unavailable(),
             update: None,
         }
     }
+}
+
+/// The accessible name of the close button of the tab titled `title`.
+pub fn close_label(title: &str) -> String {
+    t_with("titlebar.close_tab", &[("name", title)])
 }
 
 /// The TitleBar board's decisions pill border: the warn colour at 40%.
@@ -169,6 +177,10 @@ pub enum TitleBarEvent {
     Update,
     /// The new tab button was clicked.
     NewTab,
+    /// Tab `n` of the shown space was clicked.
+    PickTab(usize),
+    /// The close button of tab `n` was clicked.
+    CloseTab(usize),
     /// The right panel button was clicked.
     RightPanel,
     /// The layout button was clicked: show or hide the sidebar.
@@ -211,7 +223,7 @@ impl Render for TitleBarView {
             )
             .child(space(&m.space, c))
             .child(div().w(px(1.)).h(px(16.)).flex_none().bg(c.border))
-            .child(tabs(&m.tabs, m.active, &m.new_tab, c, cx))
+            .child(tabs(&m.tabs, m.active, (&m.new_tab, &m.close_tab), c, cx))
             .child(div().flex_1())
             .children(m.chip.as_ref().map(|chip| core_chip(chip, c)))
             .when(m.decisions > 0, |d| {
@@ -336,7 +348,7 @@ fn space(space: &Space, c: &Colors) -> impl IntoElement {
 fn tabs(
     tabs: &[Tab],
     active: usize,
-    new_tab: &Control,
+    (new_tab, close_tab): (&Control, &Control),
     c: &'static Colors,
     cx: &mut Context<TitleBarView>,
 ) -> impl IntoElement {
@@ -349,10 +361,14 @@ fn tabs(
         .gap(px(4.))
         .children(tabs.iter().enumerate().map(|(i, tab)| {
             let on = i == active;
+            let group = SharedString::from(format!("tab-{i}"));
             div()
                 .id(("tab", i))
+                .group(group.clone())
+                .relative()
                 .role(Role::Tab)
                 .aria_selected(on)
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(TitleBarEvent::PickTab(i))))
                 .h(px(28.))
                 .max_w(px(200.))
                 .flex()
@@ -381,6 +397,9 @@ fn tabs(
                             .font_weight(FontWeight::SEMIBOLD),
                     )
                 })
+                .when(close_tab.enabled, |d| {
+                    d.child(close_button(i, &tab.title, group, c, cx))
+                })
         }))
         .child(
             unavailable(
@@ -392,6 +411,38 @@ fn tabs(
                 b.on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::NewTab)))
             }),
         )
+}
+
+/// The x over a tab's right edge. It takes no room, so the tab keeps the
+/// board's width, and it only shows while the pointer is over the tab.
+fn close_button(
+    i: usize,
+    title: &str,
+    group: SharedString,
+    c: &'static Colors,
+    cx: &mut Context<TitleBarView>,
+) -> impl IntoElement {
+    div()
+        .id(("close-tab", i))
+        .role(Role::Button)
+        .aria_label(SharedString::from(close_label(title)))
+        .absolute()
+        .right(px(4.))
+        .top(px(5.))
+        .size(px(16.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.))
+        .bg(c.raised)
+        .opacity(0.)
+        .group_hover(group, |s| s.opacity(1.))
+        .hover(|s| s.bg(c.hover))
+        .on_click(cx.listener(move |_, _, _, cx| {
+            cx.stop_propagation();
+            cx.emit(TitleBarEvent::CloseTab(i));
+        }))
+        .child(Icon::X.view(10.).text_color(c.muted))
 }
 
 fn core_chip((glyph, tone, text): &Chip, c: &Colors) -> impl IntoElement {
