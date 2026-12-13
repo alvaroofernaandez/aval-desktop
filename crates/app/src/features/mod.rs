@@ -9,4 +9,5 @@ pub mod onboarding;
 pub mod review;
 pub mod settings;
 pub mod terminal;
+pub mod usage;
 pub mod workspace;

@@ -76,13 +76,15 @@ pub struct View {
 
 pub fn view(billing: Billing, snapshot: &Snapshot, today: &str) -> View {
     let api = billing == Billing::Api;
-    let amount = |usd: Option<f64>| usd.map(money).unwrap_or_default();
+    // A day with no cost is a day with nothing priced; a provider with none
+    // gives no figure at all.
+    let day_amount = |usd: Option<f64>| money(usd.unwrap_or(0.0));
     let providers = snapshot.providers.iter().map(|p| ProviderView {
         name: capitalise(&p.name),
-        used: if api {
-            amount(p.spend_usd)
-        } else {
-            tokens(p.tokens)
+        used: match (api, p.spend_usd) {
+            (false, _) => tokens(p.tokens),
+            (true, Some(usd)) => money(usd),
+            (true, None) => t("usage.limit.na"),
         },
         limit: p
             .share_percent
@@ -97,11 +99,11 @@ pub fn view(billing: Billing, snapshot: &Snapshot, today: &str) -> View {
         .days
         .iter()
         .filter(|_| api)
-        .map(|d| (day_label(&d.day), amount(d.cost_usd)));
+        .map(|d| (day_label(&d.day), day_amount(d.cost_usd)));
     View {
         providers: providers.collect(),
         today: if api {
-            amount(today_row.and_then(|d| d.cost_usd))
+            day_amount(today_row.and_then(|d| d.cost_usd))
         } else {
             tokens(today_row.map_or(0, |d| d.tokens))
         },

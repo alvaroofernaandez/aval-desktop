@@ -16,7 +16,10 @@ fn snapshot() -> Snapshot {
         providers: vec![
             provider("claude", Some(62.0), LimitSource::StatusLine),
             provider("codex", Some(18.0), LimitSource::SessionFile),
-            provider("gemini", None, LimitSource::None),
+            Provider {
+                spend_usd: None,
+                ..provider("gemini", None, LimitSource::None)
+            },
         ],
         block: Some(Block {
             active: true,
@@ -63,7 +66,15 @@ fn api_view_has_amounts_and_per_day() {
     let v = view(Billing::Api, &snapshot(), "2026-12-08");
     assert_eq!(v.providers[0].used, "0,42 $");
     assert_eq!(v.today, "0,42 $");
-    assert_eq!(v.week, "1,26 $");
+    assert_eq!(v.week, "0,84 $");
+    assert_eq!(
+        v.providers[2].used, "No disponible",
+        "null spend is not zero"
+    );
+    let mut unpriced = snapshot();
+    unpriced.days[1].cost_usd = None;
+    let v2 = view(Billing::Api, &unpriced, "2026-12-08");
+    assert_eq!(v2.today, "0,00 $");
     assert_eq!(v.per_day[1], ("8 dic".to_string(), "0,42 $".to_string()));
 }
 
