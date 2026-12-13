@@ -13,9 +13,26 @@
 //! Kanagawa dark is `ANSI_DARK` (tokens.json). aval's `terminal` and `mono` families are not
 //! offered: they carry no colour of their own.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use aval_desktop_core::settings::Colors as Choice;
 
 use super::colors::{ANSI_DARK, ANSI_LIGHT, Ansi, hex};
+
+/// The palette the window paints with: the app sets it from `appearance.colors`.
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+pub fn set_active(choice: Choice) {
+    let at = Choice::ALL.iter().position(|c| *c == choice).unwrap_or(0);
+    ACTIVE.store(at, Ordering::Relaxed);
+}
+
+pub fn active() -> Choice {
+    Choice::ALL
+        .get(ACTIVE.load(Ordering::Relaxed))
+        .copied()
+        .unwrap_or_default()
+}
 
 /// A palette's two sets; `None` marks a family with no such variant.
 pub struct Variants {

@@ -10,7 +10,7 @@ pub mod palettes;
 use aval_desktop_core::settings::Theme;
 use gpui::WindowAppearance;
 
-use colors::{ANSI_DARK, ANSI_LIGHT, Ansi, Colors, DARK, LIGHT};
+use colors::{Ansi, Colors, DARK, LIGHT};
 
 /// The colours a window paints with.
 pub struct Palette {
@@ -34,15 +34,10 @@ pub fn palette(theme: Theme, appearance: WindowAppearance) -> Palette {
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         ),
     };
-    if dark {
-        Palette {
-            colors: &DARK,
-            ansi: &ANSI_DARK,
-        }
-    } else {
-        Palette {
-            colors: &LIGHT,
-            ansi: &ANSI_LIGHT,
-        }
+    // `appearance.colors` changes the terminal table only; the chrome stays Tinta.
+    let ansi = palettes::ansi(palettes::active(), !dark);
+    Palette {
+        colors: if dark { &DARK } else { &LIGHT },
+        ansi,
     }
 }

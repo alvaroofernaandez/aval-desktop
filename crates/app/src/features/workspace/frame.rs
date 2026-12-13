@@ -65,6 +65,7 @@ use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
 use crate::theme::motion::Prefs;
 use crate::theme::palette;
+use crate::theme::palettes;
 
 /// What had the focus when a guard dialog opened (the view restores real focus).
 const OPENER: &str = "frame";
@@ -1151,6 +1152,8 @@ impl FrameView {
                 match ev {
                     SettingsEvent::Changed(settings) => {
                         this.theme = settings.appearance.theme;
+                        palettes::set_active(settings.appearance.colors);
+                        cx.refresh_windows();
                         this.apply_font_size(settings.terminal.font_size.get(), cx);
                         Prefs::apply(&settings.motion, cx);
                         this.notices.settings = settings.notifications.clone();

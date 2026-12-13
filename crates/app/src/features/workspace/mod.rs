@@ -48,6 +48,9 @@ pub fn start() -> Started {
     let settings = config_path(var)
         .and_then(|path| Store::open(&path).ok())
         .map(|store| store.settings().clone());
+    if let Some(s) = &settings {
+        crate::theme::palettes::set_active(s.appearance.colors);
+    }
     let theme = settings
         .as_ref()
         .map_or_else(Theme::default, |s| s.appearance.theme);
