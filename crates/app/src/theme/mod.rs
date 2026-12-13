@@ -2,6 +2,7 @@
 
 pub mod ansi;
 pub mod colors;
+pub mod dots;
 pub mod led;
 pub mod motion;
 
