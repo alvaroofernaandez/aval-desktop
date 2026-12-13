@@ -27,8 +27,8 @@ use super::sidebar::{Pick, SidebarModel, SidebarView, space_name};
 use super::titlebar::{self, Control, TitleBarEvent, TitleBarModel, TitleBarView, Tone};
 use crate::assets::Icon;
 use crate::features::app_life::dialogs as guard_dialogs;
-use crate::features::app_life::feed;
 use crate::features::app_life::guard::{Done, Found, Guard, Pending};
+use crate::features::app_life::updater::{Updater, unix_now};
 use aval_desktop_core::app_life::{
     self, CLOSED_NOTICE_SECS, Close, Closed, ClosedStack, Folder, Kind, Quit, Summary, close_pane,
     reopen_plan, resolve_folder,
@@ -37,6 +37,7 @@ use aval_desktop_core::decisions::{CardView, Choice, Decision, Queue, SHOWN_FOR}
 use aval_desktop_core::dialogs::Request;
 use aval_desktop_core::inbox::{Inbox, Toasts, Watch};
 use aval_desktop_core::update::{Context as UpdateContext, Event as UpdateEvent, Update};
+use futures::channel::mpsc::UnboundedReceiver;
 use futures::future::Either;
 
 use crate::features::agents::focus::FocusReporter;
@@ -402,6 +403,7 @@ pub struct FrameView {
     update: Update,
     version: String,
     skipped: Option<String>,
+    updater: Updater,
     /// The open Settings dialog, to keep Ajustes > App current.
     settings: Option<WeakEntity<SettingsDialog>>,
     /// The agents panel (#5): shown on the right when toggled.
@@ -452,6 +454,7 @@ impl FrameView {
             update: Update::Idle,
             version: env!("CARGO_PKG_VERSION").to_string(),
             skipped: None,
+            updater: Updater::off(),
             settings: None,
             agents_open: false,
             panel: None,
@@ -693,10 +696,39 @@ impl FrameView {
         self
     }
 
-    /// Looks for a newer version (the stub feed: none yet).
+    /// Wires the live update flow and reads the skipped version it remembers.
+    pub fn with_updater(mut self, updater: Updater) -> Self {
+        self.skipped = updater.skipped();
+        self.updater = updater;
+        self
+    }
+
+    /// Looks for a newer version; a recent result is reused (6 h).
     pub fn check_update(&mut self, cx: &mut Context<Self>) {
-        let latest = feed::check(&self.version);
-        self.update_event(UpdateEvent::Checked(latest), cx);
+        self.run_updater(cx, |updater| updater.check(false, unix_now()));
+    }
+
+    /// Starts one of the updater's jobs and feeds its events to the machine
+    /// as they arrive.
+    fn run_updater(
+        &mut self,
+        cx: &mut Context<Self>,
+        job: impl FnOnce(&Updater) -> Option<UnboundedReceiver<UpdateEvent>>,
+    ) {
+        let Some(mut events) = job(&self.updater) else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            while let Some(event) = futures::StreamExt::next(&mut events).await {
+                if this
+                    .update(cx, |view, cx| view.update_event(event, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     /// Feeds the update machine one event and redraws the button.
@@ -763,11 +795,17 @@ impl FrameView {
         match action {
             UpdateAction::Check => {
                 self.update = Update::Idle;
-                self.check_update(cx);
+                self.run_updater(cx, |updater| updater.check(true, unix_now()));
             }
-            UpdateAction::Start => self.update_event(UpdateEvent::Start, cx),
+            UpdateAction::Start => {
+                self.update_event(UpdateEvent::Start, cx);
+                if let Update::Downloading { version, .. } = self.update.clone() {
+                    self.run_updater(cx, |updater| updater.download(&version));
+                }
+            }
             UpdateAction::Skip => {
                 if let Update::Available(version) = &self.update {
+                    self.updater.remember_skip(version);
                     self.skipped = Some(version.clone());
                     self.update = Update::Idle;
                     self.rebuild(cx);

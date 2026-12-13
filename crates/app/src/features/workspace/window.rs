@@ -11,6 +11,7 @@ use gpui::{
 use super::Started;
 use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
+use crate::features::app_life::updater::Updater;
 use crate::features::keys::state::Keys;
 use crate::theme::motion::{os_reduce_motion, should_reduce};
 
@@ -102,8 +103,10 @@ pub fn open(cx: &mut App, started: Started) {
     let opened = cx.open_window(options, move |window, cx| {
         let first = FrameModel::new(&Workspace::default(), None, None);
         let view = cx.new(|_| {
-            let view = FrameView::new(first, theme).with_keys(Keys::load());
-            let view = view.with_notifications(notifications);
+            let view = FrameView::new(first, theme)
+                .with_keys(Keys::load())
+                .with_updater(Updater::live(state.clone()))
+                .with_notifications(notifications);
             let view = match state {
                 Some(path) => view.with_state(path),
                 None => view,

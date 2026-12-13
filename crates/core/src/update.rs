@@ -155,3 +155,74 @@ pub fn verify(asset: &str, sha256: &str, sums: &str) -> bool {
             name.trim().trim_start_matches('*') == asset && hash.eq_ignore_ascii_case(sha256)
         })
 }
+
+/// The name of the checksums file of a release.
+pub const SUMS_ASSET: &str = "SHA256SUMS";
+
+/// The newest release and the size of its archive.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Latest {
+    pub version: String,
+    pub size: u64,
+}
+
+/// Reads `GET /repos/<slug>/releases/latest`. A release without the archive or
+/// the checksums of this platform, or with a tag that is not a version, cannot
+/// be installed and counts as a failed check.
+pub fn parse_latest(json: &str) -> Result<Latest, Failure> {
+    let bad = |why: &str| Failure::Check(why.to_string());
+    let release: serde_json::Value = serde_json::from_str(json).map_err(|_| bad("bad reply"))?;
+    let tag = release["tag_name"].as_str().ok_or_else(|| bad("no tag"))?;
+    parse_version(tag).ok_or_else(|| bad("bad tag"))?;
+    let version = tag.trim().trim_start_matches('v').to_string();
+    let assets = release["assets"].as_array().map_or(&[][..], Vec::as_slice);
+    let find = |name: &str| assets.iter().find(|a| a["name"].as_str() == Some(name));
+    find(SUMS_ASSET).ok_or_else(|| bad("no checksums"))?;
+    let archive = find(&asset_name(&version)).ok_or_else(|| bad("no archive"))?;
+    Ok(Latest {
+        size: archive["size"].as_u64().unwrap_or(0),
+        version,
+    })
+}
+
+/// The failure for a reply that was not a 200.
+pub fn failure_of_status(status: u16) -> Failure {
+    match status {
+        403 | 429 => Failure::RateLimited,
+        other => Failure::Check(format!("HTTP {other}")),
+    }
+}
+
+/// The archive of `version`, as `release.yml` names it.
+pub fn asset_name(version: &str) -> String {
+    format!("aval-desktop-{version}-macos-arm64.tar.gz")
+}
+
+/// Where a release attaches `asset`, under the repository page `repo`.
+pub fn download_url(repo: &str, version: &str, asset: &str) -> String {
+    format!("{repo}/releases/download/v{version}/{asset}")
+}
+
+/// `owner/name` of a GitHub repository URL.
+pub fn repo_slug(url: &str) -> Option<String> {
+    let path = url.trim().strip_prefix("https://github.com/")?;
+    let path = path.trim_end_matches('/').trim_end_matches(".git");
+    let (owner, name) = path.split_once('/')?;
+    let ok = |s: &str| !s.is_empty() && !s.contains('/');
+    (ok(owner) && ok(name)).then(|| path.to_string())
+}
+
+/// The `.app` folder of the running binary at `exe`. macOS runs an app
+/// downloaded from the web from a read-only copy under `AppTranslocation`;
+/// a binary outside any `.app` (cargo run) has nothing to replace.
+pub fn bundle_root(exe: &str) -> Result<String, Failure> {
+    if exe.contains("/AppTranslocation/") {
+        return Err(Failure::Translocated);
+    }
+    let end = exe
+        .match_indices(".app/")
+        .next()
+        .map(|(at, _)| at + ".app".len())
+        .ok_or(Failure::CannotReplace)?;
+    Ok(exe[..end].to_string())
+}

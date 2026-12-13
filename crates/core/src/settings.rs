@@ -290,6 +290,9 @@ pub struct State {
     pub last_check: Option<u64>,
     /// The bell's notices, so the list survives a restart (#10).
     pub inbox: Inbox,
+    /// The newest version the last check found, so the button shows again
+    /// within the cache window.
+    pub latest_version: Option<String>,
 }
 
 /// Wider or taller than any display: a corrupt value.

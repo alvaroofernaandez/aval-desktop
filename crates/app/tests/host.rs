@@ -3,6 +3,11 @@
 //! needs the main thread (see `visual.rs`).
 
 #[cfg(target_os = "macos")]
+mod support {
+    pub mod http;
+}
+
+#[cfg(target_os = "macos")]
 mod cases {
     use std::sync::Arc;
 
@@ -1155,13 +1160,96 @@ mod cases {
         );
     }
 
-    /// The stub feed names the running version: no button after a check.
-    pub fn the_stub_feed_finds_nothing_newer() {
+    /// With no updater wired a check asks nobody and shows nothing.
+    pub fn without_an_updater_a_check_changes_nothing() {
         let (mut cx, window, frame) = open();
         window
             .update(&mut cx, |view, _, cx| view.check_update(cx))
             .unwrap();
         assert_eq!(pill_label(&cx, &frame), None);
+    }
+
+    /// A window opened over a live updater and a local fake feed: the startup
+    /// check shows the button, Omitir hides it and writes `state.json`, and a
+    /// window opened again over the same file keeps it hidden.
+    pub fn a_live_updater_shows_the_pill_and_remembers_a_skip() {
+        use crate::support::http::{Reply, serve};
+        use aval_desktop::features::app_life::feed::Feed;
+        use aval_desktop::features::app_life::updater::Updater;
+        use aval_desktop::features::settings::store::load_state;
+
+        let release = r#"{"tag_name":"v0.6.0","assets":[
+          {"name":"SHA256SUMS","size":9},
+          {"name":"aval-desktop-0.6.0-macos-arm64.tar.gz","size":9}]}"#;
+        let api = serve(std::collections::HashMap::from([(
+            "/repos/o/r/releases/latest".to_string(),
+            Reply::Ok(release.as_bytes().to_vec()),
+        )]));
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().join("state.json");
+        let updater = || {
+            let feed = Feed {
+                api: api.clone(),
+                repo: "https://github.com/o/r".into(),
+                timeout_secs: 5,
+            };
+            Updater::new(feed, Some(state.clone()), None, false)
+        };
+        let open_over = |updater: Updater| {
+            let mut cx = VisualTestAppContext::with_asset_source(
+                gpui_platform::current_platform(false),
+                Arc::new(NoAssets),
+            );
+            cx.update(|cx| aval_desktop::fonts::load(cx).unwrap());
+            let mut entity = None;
+            let window = cx
+                .open_offscreen_window(size(px(1280.), px(820.)), |_, cx| {
+                    let model = FrameModel::new(&Workspace::default(), None, None);
+                    let view = cx.new(|_| {
+                        FrameView::new(model, Theme::Dark)
+                            .with_version("0.5.2")
+                            .with_updater(updater)
+                    });
+                    entity = Some(view.clone());
+                    view
+                })
+                .unwrap();
+            cx.run_until_parked();
+            (cx, window, entity.unwrap())
+        };
+
+        let (mut cx, window, frame) = open_over(updater());
+        window
+            .update(&mut cx, |view, _, cx| view.check_update(cx))
+            .unwrap();
+        // The check runs on its own thread: wait for its answer.
+        for _ in 0..100 {
+            cx.run_until_parked();
+            if pill_label(&cx, &frame).is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(pill_label(&cx, &frame).as_deref(), Some("Actualizar"));
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.update_action(UpdateAction::Skip, window, cx)
+            })
+            .unwrap();
+        assert_eq!(pill_label(&cx, &frame), None, "skipped");
+        assert_eq!(load_state(&state).skipped_version.as_deref(), Some("0.6.0"));
+
+        let (mut cx, window, frame) = open_over(updater());
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.update_event(UpdateEvent::Checked(Ok("0.6.0".into())), cx)
+            })
+            .unwrap();
+        assert_eq!(
+            pill_label(&cx, &frame),
+            None,
+            "still skipped after a restart"
+        );
     }
 
     /// Restarting asks like quitting does when work runs; the primary restarts.
@@ -1736,7 +1824,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 45] = [
+        let cases: [(&str, fn()); 46] = [
             (
                 "a_fourth_toast_drops_the_oldest",
                 cases::a_fourth_toast_drops_the_oldest,
@@ -1855,8 +1943,12 @@ fn main() {
                 cases::the_app_section_buttons_step_the_machine,
             ),
             (
-                "the_stub_feed_finds_nothing_newer",
-                cases::the_stub_feed_finds_nothing_newer,
+                "without_an_updater_a_check_changes_nothing",
+                cases::without_an_updater_a_check_changes_nothing,
+            ),
+            (
+                "a_live_updater_shows_the_pill_and_remembers_a_skip",
+                cases::a_live_updater_shows_the_pill_and_remembers_a_skip,
             ),
             (
                 "restarting_with_work_running_asks_first",

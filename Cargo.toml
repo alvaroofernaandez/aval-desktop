@@ -6,6 +6,7 @@ resolver = "3"
 version = "0.0.0"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/alvaroofernaandez/aval-desktop"
 publish = false
 
 # Pins from ADR 0003. runtime_shaders: shaders compile at startup, so builds need no Xcode.

@@ -256,7 +256,7 @@ token, no secrets, actions pinned by commit SHA, as in `docs.yml`.
 | --- | --- | --- |
 | `check` | `macos-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`. |
 | `linux` | `ubuntu-latest` | Installs the system packages below, then `cargo build --workspace`, `cargo test --workspace`, then `cargo build --release -p aval-desktop`, uploaded as the artefact `aval-desktop-linux-x86_64` (not released). |
-| `bundle` | `macos-latest` | `scripts/tests/bundle_macos.sh`, then `scripts/bundle-macos.sh`. Always unsigned (ad-hoc): `rust.yml` has no secrets, so fork PRs pass. Uploads the bundle as an artefact. |
+| `bundle` | `macos-latest` | `scripts/tests/bundle_macos.sh`, `scripts/bundle-macos.sh`, then `scripts/smoke-bundle.sh`. Always unsigned (ad-hoc): `rust.yml` has no secrets, so fork PRs pass. Uploads the bundle as an artefact. |
 | `conformance` | `ubuntu-latest` | Installs Go and aval v0.6.0, builds the adapter, runs the suite. |
 
 System packages for `linux`, verified by #30 on `ubuntu-latest` on 2026-12-10.
@@ -333,6 +333,11 @@ the layout, `plutil -lint`, the plist keys, the version, that every size of the
 icon comes out of the `.icns`, the ad-hoc signature, and that no secret reaches
 the log. The `bundle` job runs it.
 
+`scripts/smoke-bundle.sh [bundle]` launches the built bundle with its own
+config, state and runtime folders, checks the process is alive after 3 s, asks
+it to quit (Apple Events, then `SIGTERM` after 15 s) and exits 0 when it is
+gone. The `bundle` job runs it after the build.
+
 Environment of the script, all optional. The script never prints a value.
 
 | Variable | Does |
@@ -341,6 +346,25 @@ Environment of the script, all optional. The script never prints a value.
 | `AVAL_BUNDLE_OUT` | Output folder, default `target/bundle`. |
 | `APPLE_SIGNING_IDENTITY` | Developer ID Application identity in the keychain. Absent or `-`: ad-hoc signature and no notarisation. |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | `notarytool` credentials. With a real identity and all three set, the script notarises, staples and runs `stapler validate`. Otherwise it says `notarisation skipped`. A rejection exits 1 and prints the `notarytool log`. |
+
+### Updates
+
+Added for #37. The app checks the GitHub releases of the repository named in
+`[workspace.package] repository` (`Cargo.toml`), through `curl`: no crate of the
+workspace does HTTP, and a TLS client is a heavy dependency for two requests.
+
+| Step | Does |
+| --- | --- |
+| Check | `GET /repos/<slug>/releases/latest`, 15 s limit, on its own thread. A failure is logged and keeps the pill hidden; Ajustes > App shows its card. |
+| Cache | A result is kept 6 h in `state.json` (`last_check`, `latest_version`). "Buscar actualizaciones" ignores it. |
+| Skip | "Omitir esta versión" writes `skipped_version` to `state.json`, keeping its other keys. |
+| Download | `releases/download/v<version>/aval-desktop-<version>-macos-arm64.tar.gz` and `SHA256SUMS`, hashed while streaming. A mismatch shows "La descarga no coincide" and installs nothing. |
+| Install | Extract beside the running `.app`, `codesign --verify --deep --strict`, move the old bundle aside, move the new one in, delete the old; the old comes back if the move fails. Outside a `.app` or under `AppTranslocation` it fails with the board's cards. |
+
+The updater is off by default (`Updater::off()`); only the window turns the live
+feed on, so tests never reach the network. Tests use a local fake server
+(`crates/app/tests/support/http.rs`). unverified: an update against a real
+release and a signed bundle (needs a published release).
 
 ### Release
 
@@ -453,7 +477,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -572,6 +596,16 @@ and compares it with the board PNG.
   ranking does not give, so the middle rows are not compared; the scene keeps the
   board's seven actions, all enabled, and the Leader scene draws every cell enabled
   (`island_of`): the real gates grey the actions that wait for aval 0.7 or other issues.
+- **AppLife board** (2026-12-13, #37, the title-bar update button in its three
+  states, dark and light; crops of 108x30, 150x30 and 190x30 on the 1440x2532
+  sheet). The board draws the button inside a 326 px bar with other icons, so
+  the button alone is shot on the bar's background and slid over the board to
+  find its offset (best at 1 px steps: x 490, 796, 1110; y 235). Measured
+  10.3-13.2%, all of it text and ring edges on a small area, so
+  `PILL_DIFF_RATIO` = 15%. The "Actualizar" button against the restart crop
+  differs on 24.02% and fails. The dialogs of the board (quit 560 px, close and
+  restart 440 px) are not compared: `DialogView` is 520 px wide as the Modals
+  board draws it, so no crop matches.
 
 ## Dependencies
 
