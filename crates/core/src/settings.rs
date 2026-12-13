@@ -131,6 +131,16 @@ pub enum ReduceMotion {
     Never,
 }
 
+/// Whether motion is reduced: `always` is on, `never` is off, `system` follows
+/// the OS flag.
+pub fn reduce_motion(setting: ReduceMotion, os_flag: bool) -> bool {
+    match setting {
+        ReduceMotion::System => os_flag,
+        ReduceMotion::Always => true,
+        ReduceMotion::Never => false,
+    }
+}
+
 /// Terminal font size in px, 9 to 24.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]

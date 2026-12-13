@@ -3,8 +3,6 @@
 
 use std::time::Duration;
 
-use aval_desktop_core::settings::ReduceMotion;
-
 /// CSS timing functions used by the Motion board. A token without one gets CSS's default, `ease`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Easing {
@@ -79,15 +77,6 @@ pub fn os_reduce_motion() -> bool {
 #[cfg(not(target_os = "macos"))]
 pub fn os_reduce_motion() -> bool {
     false
-}
-
-/// Whether motion is reduced: `motion.reduce` decides, `system` follows the OS.
-pub fn should_reduce(setting: ReduceMotion, os: bool) -> bool {
-    match setting {
-        ReduceMotion::System => os,
-        ReduceMotion::Always => true,
-        ReduceMotion::Never => false,
-    }
 }
 
 pub struct Motion {

@@ -2,10 +2,7 @@
 
 use std::time::Duration;
 
-use aval_desktop::theme::motion::{
-    APPEAR_RISE, Easing, MOTION, POP_RISE, PULSE_FROM, PULSE_TO, should_reduce,
-};
-use aval_desktop_core::settings::ReduceMotion;
+use aval_desktop::theme::motion::{APPEAR_RISE, Easing, MOTION, POP_RISE, PULSE_FROM, PULSE_TO};
 use serde_json::Value;
 
 const TOKENS: &str = include_str!("../../../design/tokens.json");
@@ -71,14 +68,6 @@ fn reduced_motion_makes_every_token_zero() {
             "motion.{key}"
         );
     }
-}
-
-#[test]
-fn the_setting_decides_and_system_follows_the_os() {
-    assert!(should_reduce(ReduceMotion::System, true));
-    assert!(!should_reduce(ReduceMotion::System, false));
-    assert!(should_reduce(ReduceMotion::Always, false));
-    assert!(!should_reduce(ReduceMotion::Never, true));
 }
 
 fn near(a: f32, b: f32) -> bool {
