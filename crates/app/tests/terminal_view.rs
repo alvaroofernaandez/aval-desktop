@@ -12,8 +12,8 @@ mod cases {
     use aval_desktop::features::terminal::view::TerminalView;
     use aval_desktop::features::terminal::wire::Wired;
     use aval_desktop::theme::motion::{Clock, Prefs};
-    use aval_desktop_core::settings::Motion;
     use aval_desktop_core::settings::Theme;
+    use aval_desktop_core::settings::{Motion, ReduceMotion};
     use aval_desktop_protocol::events::Event;
     use aval_desktop_protocol::types::TerminalState;
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -258,6 +258,8 @@ mod cases {
         let running = |focused: bool, blink: bool| {
             let motion = Motion {
                 cursor_blink: blink,
+                // The OS reduce-motion flag differs between machines (CI runners set it); pin it.
+                reduce: ReduceMotion::Never,
                 ..Motion::default()
             };
             let (mut cx, window, _view, _input) = open_with(focused, motion);
