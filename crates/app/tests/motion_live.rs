@@ -1,3 +1,4 @@
+#![cfg(target_os = "macos")]
 //! The motion prefs and the shared clock inside a GPUI app: a change in the
 //! settings applies at once, and the tick loop lives only while drawn.
 
