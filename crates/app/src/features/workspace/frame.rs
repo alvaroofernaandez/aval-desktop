@@ -1436,6 +1436,8 @@ impl FrameView {
                 reporter.lost();
             }
         }
+        // Core cannot remove an exited terminal: the window does not list it.
+        ws.tree = ws.tree.live();
         self.ws = ws;
         // Core forgets the focus with a link; a retry after a failed send lands here too.
         self.report_focus();

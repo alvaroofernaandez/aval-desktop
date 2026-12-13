@@ -337,3 +337,38 @@ pub fn a_double_click_on_a_sidebar_row_renames_it() {
         }]
     );
 }
+
+/// Core cannot remove an exited terminal: its tab is out of the strip and the
+/// sidebar, and the bar's numbers count only what is drawn.
+pub fn an_exited_tab_is_not_listed() {
+    let (mut cx, window, frame) = open_with(Guard::default());
+    let mut tree = nav_tree();
+    tree.workspaces[0].tabs[1].panes.values_mut().for_each(|t| {
+        t.state = State::Exited;
+    });
+    let ws = Workspace {
+        tree,
+        ..Workspace::default()
+    };
+    window
+        .update(&mut cx, |view, _, cx| view.set_workspace(ws, cx))
+        .unwrap();
+    cx.run_until_parked();
+    let (bar, side) = frame.read_with(&cx, |v, _| {
+        let bar: Vec<_> = v
+            .model
+            .titlebar
+            .tabs
+            .iter()
+            .map(|t| t.title.clone())
+            .collect();
+        let side: Vec<_> = v.model.sidebar.spaces[0]
+            .tabs
+            .iter()
+            .map(|t| t.id.clone())
+            .collect();
+        (bar, side)
+    });
+    assert_eq!(bar, ["t1", "t3"]);
+    assert_eq!(side, ["t1", "t3"]);
+}
