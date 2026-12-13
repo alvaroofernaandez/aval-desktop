@@ -90,10 +90,10 @@ with `name = value`. Boards are in `design/canvas/`.
 | --- | --- | --- | --- | --- |
 | `appearance.layout` | `full`, `narrow`, `focus` | `full` | Settings | workspace |
 | `appearance.theme` | `dark`, `light`, `system` | `system` | Settings | settings |
-| `appearance.colors` | `ink`, `kanagawa` | `ink` | Settings | settings (#21 adds palettes) |
+| `appearance.colors` | `ink`, `kanagawa`, `catppuccin`, `tokyo-night`, `gruvbox`, `dracula`, `nord`, `rose-pine`, `solarized`, `one-dark`, `everforest` | `ink` | Settings | settings, #21. An unknown value loads as `ink`. |
 | `terminal.font_size` | integer, px | `13` | Settings | terminal |
-| `language.app` | `es`, `en` | `es` | Settings | settings (English issue) |
-| `language.formats` | string | `system` | Settings | settings. unverified: the board shows the row, not its choices. |
+| `language.app` | `es`, `en` | `es` | Settings | settings, #22. An unknown value loads as `es`. |
+| `language.formats` | `system`, `app`, `es-ES`, `en-US` | `system` | Settings | settings, #22. `app` follows `language.app` (the board draws it). An unknown value loads as `system`. |
 | `motion.reduce` | `system`, `always`, `never` | `system` | Settings | settings |
 | `motion.fades` | bool | `true` | Settings | settings |
 | `motion.cursor_blink` | bool | `true` | Settings | terminal |

@@ -115,28 +115,81 @@ pub enum Theme {
     System,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Colors {
-    #[default]
-    Ink,
-    Kanagawa,
+/// An enum stored as a string: an unknown value reads as the default, so one
+/// stale value never invalidates the file (and so is never saved over).
+macro_rules! named_enum {
+    ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident = $text:literal),+ $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub enum $name { $($(#[$vmeta])* $variant),+ }
+
+        impl $name {
+            /// Every value, in the order Ajustes lists them.
+            pub const ALL: &'static [$name] = &[$($name::$variant),+];
+
+            /// The value in `desktop.toml`.
+            pub fn name(self) -> &'static str {
+                match self { $($name::$variant => $text),+ }
+            }
+
+            /// `None` for a value this version does not know.
+            pub fn from_name(name: &str) -> Option<$name> {
+                match name { $($text => Some($name::$variant),)+ _ => None }
+            }
+        }
+
+        impl Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                s.serialize_str(self.name())
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                let text = String::deserialize(d)?;
+                Ok($name::from_name(&text).unwrap_or_default())
+            }
+        }
+    };
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AppLanguage {
-    #[default]
-    Es,
-    En,
+named_enum! {
+    /// The terminal palette (`appearance.colors`); the chrome stays Tinta.
+    Colors {
+        #[default]
+        Ink = "ink",
+        Kanagawa = "kanagawa",
+        Catppuccin = "catppuccin",
+        TokyoNight = "tokyo-night",
+        Gruvbox = "gruvbox",
+        Dracula = "dracula",
+        Nord = "nord",
+        RosePine = "rose-pine",
+        Solarized = "solarized",
+        OneDark = "one-dark",
+        Everforest = "everforest",
+    }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Formats {
-    App,
-    #[default]
-    System,
+named_enum! {
+    /// `language.app`: `es` or `en`; anything else is `es`.
+    AppLanguage {
+        #[default]
+        Es = "es",
+        En = "en",
+    }
+}
+
+named_enum! {
+    /// `language.formats`: how numbers, dates and times are written.
+    Formats {
+        /// Follows `language.app`.
+        App = "app",
+        #[default]
+        System = "system",
+        EsEs = "es-ES",
+        EnUs = "en-US",
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
