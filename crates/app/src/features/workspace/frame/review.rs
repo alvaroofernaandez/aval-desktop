@@ -2,34 +2,84 @@
 //! folder, kept current by `review.watch` (or a 2 s look against a core that
 //! refuses it) and closed by Esc or the key that opened it.
 
+use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures::StreamExt;
+use futures::channel::mpsc::UnboundedSender;
 use gpui::{AppContext, Context, Entity, Focusable, Subscription, Window};
 
 use super::FrameView;
 use crate::features::review::follow::{self, Change, Feed};
 use crate::features::review::link::{Link, agents};
-use crate::features::review::session::{Session, State};
+use crate::features::review::session::{Loaded, Plan, Session, State, load};
 use crate::features::review::view::{ReviewEvent, ReviewView};
+use aval_desktop_core::review::Agent;
 use aval_desktop_protocol::client::Connection;
 
 /// How often a core with no `review.watch` is asked again.
 const POLL: Duration = Duration::from_secs(2);
 
-/// The open review: its view, the watch (none when polling) and its owner's id.
+/// The open review: its view, the connection its reads use, the watch (none
+/// when polling) and its owner's id. Reads (open, refresh) go out on the
+/// background executor over `fetch`; the view's own connection is for the
+/// user's writes.
 pub(super) struct Mount {
     pub(super) view: Entity<ReviewView<Link>>,
     id: u64,
+    fetch: Arc<Mutex<Link>>,
+    /// A refresh is out; a change that comes meanwhile asks for one more.
+    busy: bool,
+    again: bool,
     _feed: Option<Feed>,
     _close: Subscription,
 }
 
+/// Everything the background half of `review.open` brings back.
+struct Opened {
+    fetch: Link,
+    writer: Link,
+    loaded: Loaded,
+    agents: Vec<Agent>,
+    feed: Option<Feed>,
+}
+
+/// Connects, reads the first diff and starts the watch: blocking calls, so
+/// only ever on the background executor. `None` when core cannot be reached.
+fn connect(socket: &Path, cwd: &str, changes: UnboundedSender<Change>) -> Option<Opened> {
+    let open = |what: &str| match Connection::open(socket) {
+        Ok(conn) => Some(Link::new(conn)),
+        Err(err) => {
+            tracing::warn!("review not opened ({what}): {err}");
+            None
+        }
+    };
+    let mut fetch = open("reads")?;
+    let loaded = load(&mut fetch, Plan::open(cwd));
+    let agents = agents(&mut fetch).unwrap_or_default();
+    let feed = follow::watch(socket, cwd, move |change| {
+        let _ = changes.unbounded_send(change);
+    });
+    let writer = open("writes")?;
+    Some(Opened {
+        fetch,
+        writer,
+        loaded,
+        agents,
+        feed,
+    })
+}
+
 impl FrameView {
-    /// `review.open`: opens the review of the focused pane's folder, or closes it.
+    /// `review.open`: opens the review of the focused pane's folder, or closes it
+    /// (or gives up opening it).
     pub(super) fn toggle_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.review.is_some() {
             self.close_review(cx);
+            return;
+        }
+        if self.review_opening.take().is_some() {
             return;
         }
         let (Some(socket), Some(pane)) = (self.review_socket.clone(), self.focused_box()) else {
@@ -37,39 +87,22 @@ impl FrameView {
             return;
         };
         let cwd = self.cwd_of(&pane.terminal);
-        let conn = match Connection::open(&socket) {
-            Ok(conn) => conn,
-            Err(err) => {
-                tracing::warn!("review not opened: {err}");
-                return;
-            }
-        };
-        let mut session = Session::new(Link::new(conn), cwd.clone());
-        session.open();
-        if let Ok(found) = agents(session.core_mut()) {
-            session.set_agents(found);
-        }
         self.review_gen += 1;
         let id = self.review_gen;
+        self.review_opening = Some(id);
         let (tx, mut changes) = futures::channel::mpsc::unbounded();
-        let feed = follow::watch(&socket, &cwd, move |change| {
-            let _ = tx.unbounded_send(change);
-        });
-        session.set_watching(feed.is_some());
-        let polling = feed.is_none();
-        let theme = self.theme;
-        let view = cx.new(|cx| ReviewView::new(session, theme, cx));
-        window.focus(&view.read(cx).focus_handle(cx), cx);
-        let close = cx.subscribe(&view, |this, _, ReviewEvent::Close, cx| {
-            this.close_review(cx)
-        });
-        self.review = Some(Mount {
-            view,
-            id,
-            _feed: feed,
-            _close: close,
-        });
-        cx.spawn(async move |this, cx| {
+        let task = {
+            let cwd = cwd.clone();
+            cx.background_spawn(async move { connect(&socket, &cwd, tx) })
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            let opened = task.await;
+            let shown = this.update_in(cx, |frame, window, cx| {
+                frame.review_opened(id, cwd, opened, window, cx)
+            });
+            if !shown.unwrap_or(false) {
+                return;
+            }
             while let Some(change) = changes.next().await {
                 if this
                     .update(cx, |frame, cx| frame.review_changed(id, change, cx))
@@ -80,10 +113,50 @@ impl FrameView {
             }
         })
         .detach();
+    }
+
+    /// The background half is done: shows the view, unless it was given up.
+    /// Dropping an unused `Opened` drops its watch, which tells core to stop it.
+    fn review_opened(
+        &mut self,
+        id: u64,
+        cwd: String,
+        opened: Option<Opened>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.review_opening != Some(id) {
+            return false;
+        }
+        self.review_opening = None;
+        let Some(opened) = opened else {
+            return false;
+        };
+        let mut session = Session::new(opened.writer, cwd);
+        session.apply(opened.loaded);
+        session.set_agents(opened.agents);
+        session.set_watching(opened.feed.is_some());
+        let polling = opened.feed.is_none();
+        let theme = self.theme;
+        let view = cx.new(|cx| ReviewView::new(session, theme, cx));
+        window.focus(&view.read(cx).focus_handle(cx), cx);
+        let close = cx.subscribe(&view, |this, _, ReviewEvent::Close, cx| {
+            this.close_review(cx)
+        });
+        self.review = Some(Mount {
+            view,
+            id,
+            fetch: Arc::new(Mutex::new(opened.fetch)),
+            busy: false,
+            again: false,
+            _feed: opened.feed,
+            _close: close,
+        });
         if polling {
             self.poll_review(id, cx);
         }
         cx.notify();
+        true
     }
 
     /// Drops the view; dropping the watch tells core to stop it.
@@ -97,16 +170,59 @@ impl FrameView {
         let Some(mount) = self.review.as_ref().filter(|m| m.id == id) else {
             return;
         };
-        let polling = change == Change::Ended;
-        mount.view.update(cx, |view, cx| {
-            match &change {
-                Change::Diff(root) => view.session_mut().changed(root),
-                Change::Ended => view.session_mut().set_watching(false),
+        match change {
+            Change::Diff(root) => {
+                if mount.view.read(cx).session().is_ours(&root) {
+                    self.refresh_review(id, cx);
+                }
             }
+            Change::Ended => {
+                mount.view.update(cx, |view, cx| {
+                    view.session_mut().set_watching(false);
+                    cx.notify();
+                });
+                self.poll_review(id, cx);
+            }
+        }
+    }
+
+    /// Reads the diff again on the background executor and puts it in the
+    /// view; one read at a time, a change that comes meanwhile asks for one more.
+    fn refresh_review(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(mount) = self.review.as_mut().filter(|m| m.id == id) else {
+            return;
+        };
+        if mount.busy {
+            mount.again = true;
+            return;
+        }
+        mount.busy = true;
+        let plan = mount.view.read(cx).session().refresh_plan();
+        let fetch = mount.fetch.clone();
+        cx.spawn(async move |this, cx| {
+            let loaded = cx
+                .background_executor()
+                .spawn(async move {
+                    let mut link = fetch.lock().unwrap_or_else(|e| e.into_inner());
+                    load(&mut *link, plan)
+                })
+                .await;
+            let _ = this.update(cx, |frame, cx| frame.review_loaded(id, loaded, cx));
+        })
+        .detach();
+    }
+
+    fn review_loaded(&mut self, id: u64, loaded: Loaded, cx: &mut Context<Self>) {
+        let Some(mount) = self.review.as_mut().filter(|m| m.id == id) else {
+            return;
+        };
+        mount.busy = false;
+        mount.view.update(cx, |view, cx| {
+            view.session_mut().apply(loaded);
             cx.notify();
         });
-        if polling {
-            self.poll_review(id, cx);
+        if std::mem::take(&mut mount.again) {
+            self.refresh_review(id, cx);
         }
     }
 
@@ -119,10 +235,9 @@ impl FrameView {
                     let Some(mount) = frame.review.as_ref().filter(|m| m.id == id) else {
                         return false;
                     };
-                    mount.view.update(cx, |view, cx| {
-                        view.session_mut().tick();
-                        cx.notify();
-                    });
+                    if mount.view.read(cx).session().polls() {
+                        frame.refresh_review(id, cx);
+                    }
                     true
                 });
                 if !open.unwrap_or(false) {

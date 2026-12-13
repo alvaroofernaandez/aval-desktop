@@ -40,6 +40,70 @@ pub enum State {
     Failed,
 }
 
+/// What a load starts from: the folder, the file and the line to come back to.
+#[derive(Clone, Debug)]
+pub struct Plan {
+    pub cwd: String,
+    keep: Option<String>,
+    /// A refresh: the user's file and line are kept.
+    restore: bool,
+    comments: bool,
+}
+
+impl Plan {
+    /// The first load: the diff, the comments core kept and the first file.
+    pub fn open(cwd: &str) -> Self {
+        Plan {
+            cwd: cwd.into(),
+            keep: None,
+            restore: false,
+            comments: true,
+        }
+    }
+}
+
+/// The answers of a load, ready to put in a session. Fetching them needs only
+/// a core, so it can run on any thread; `Session::apply` takes them.
+#[derive(Debug)]
+pub struct Loaded {
+    diff: Reply<Diff>,
+    comments: Option<Vec<Comment>>,
+    index: usize,
+    rows: Vec<Row>,
+    keep: Option<String>,
+    restore: bool,
+}
+
+/// The reads of `Session::open` and `Session::refresh`, with no session.
+pub fn load<C: ReviewCore>(core: &mut C, plan: Plan) -> Loaded {
+    let mut out = Loaded {
+        diff: core.diff(&plan.cwd),
+        comments: None,
+        index: 0,
+        rows: Vec::new(),
+        keep: plan.keep.clone(),
+        restore: plan.restore,
+    };
+    let Ok(diff) = &out.diff else { return out };
+    if diff.files.is_empty() {
+        return out;
+    }
+    if plan.comments {
+        out.comments = Some(
+            core.comments(&plan.cwd)
+                .map(sort_comments)
+                .unwrap_or_default(),
+        );
+    }
+    out.index = plan
+        .keep
+        .and_then(|p| diff.files.iter().position(|f| f.path == p))
+        .unwrap_or(0);
+    let path = diff.files[out.index].path.clone();
+    out.rows = core.rows(&plan.cwd, &path).unwrap_or_default();
+    out
+}
+
 pub struct Session<C: ReviewCore> {
     core: C,
     cwd: String,
@@ -89,14 +153,55 @@ impl<C: ReviewCore> Session<C> {
 
     /// Loads the files, the comments core kept and the first file.
     pub fn open(&mut self) {
-        if self.load_diff() {
-            self.comments = self
-                .core
-                .comments(&self.cwd)
-                .map(sort_comments)
-                .unwrap_or_default();
-            self.load_rows(0);
+        let plan = Plan::open(&self.cwd);
+        let loaded = load(&mut self.core, plan);
+        self.apply(loaded);
+    }
+
+    /// What a refresh would load: this folder, this file and this line.
+    pub fn refresh_plan(&self) -> Plan {
+        Plan {
+            cwd: self.cwd.clone(),
+            keep: self.selected().map(|f| f.path.clone()),
+            restore: true,
+            comments: false,
         }
+    }
+
+    /// Puts a load's answers in the session. A refresh keeps the user's file
+    /// and line as they are now, not as they were when it was asked for; if
+    /// the user went to another file meanwhile the rows are not theirs and
+    /// only the list is updated.
+    pub fn apply(&mut self, loaded: Loaded) {
+        let now = self.selected().map(|f| f.path.clone());
+        let at = self.cursor;
+        if !self.apply_diff(loaded.diff) {
+            return;
+        }
+        if loaded.restore && now != loaded.keep {
+            self.selected = Some(
+                now.and_then(|p| self.files.iter().position(|f| f.path == p))
+                    .unwrap_or(0),
+            );
+            return;
+        }
+        if let Some(comments) = loaded.comments {
+            self.comments = comments;
+        }
+        self.apply_rows(loaded.index, loaded.rows);
+        if loaded.restore {
+            self.set_cursor(at);
+        }
+    }
+
+    /// Whether `diff.changed` for `root` is about the repository shown.
+    pub fn is_ours(&self, root: &str) -> bool {
+        self.root.is_empty() || root.trim_end_matches('/') == self.root.trim_end_matches('/')
+    }
+
+    /// Whether the 2 s timer has work: only when there is no watch.
+    pub fn polls(&self) -> bool {
+        !self.watching
     }
 
     pub fn state(&self) -> State {
@@ -326,27 +431,20 @@ impl<C: ReviewCore> Session<C> {
 
     /// `diff.changed`: ours when `root` is the repository shown, as core prints it.
     pub fn changed(&mut self, root: &str) {
-        if self.root.is_empty() || root.trim_end_matches('/') == self.root.trim_end_matches('/') {
+        if self.is_ours(root) {
             self.refresh();
         }
     }
 
     /// Reloads the files and the open file, keeping the file, the line and the box.
     pub fn refresh(&mut self) {
-        let keep = self.selected().map(|f| f.path.clone());
-        let at = self.cursor;
-        if !self.load_diff() {
-            return;
-        }
-        let i = keep
-            .and_then(|p| self.files.iter().position(|f| f.path == p))
-            .unwrap_or(0);
-        self.load_rows(i);
-        self.set_cursor(at);
+        let plan = self.refresh_plan();
+        let loaded = load(&mut self.core, plan);
+        self.apply(loaded);
     }
 
-    fn load_diff(&mut self) -> bool {
-        match self.core.diff(&self.cwd) {
+    fn apply_diff(&mut self, diff: Reply<Diff>) -> bool {
+        match diff {
             Ok(d) => {
                 self.root = d.root;
                 self.files = d.files;
@@ -379,7 +477,13 @@ impl<C: ReviewCore> Session<C> {
     fn load_rows(&mut self, index: usize) {
         self.selected = Some(index);
         let path = self.path().to_string();
-        self.rows = self.core.rows(&self.cwd, &path).unwrap_or_default();
+        let rows = self.core.rows(&self.cwd, &path).unwrap_or_default();
+        self.apply_rows(index, rows);
+    }
+
+    fn apply_rows(&mut self, index: usize, rows: Vec<Row>) {
+        self.selected = Some(index);
+        self.rows = rows;
         self.blocks = blocks(&self.rows);
         self.cursor = self.first_code(0, self.rows.len()).unwrap_or(0);
     }

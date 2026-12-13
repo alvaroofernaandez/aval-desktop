@@ -1268,7 +1268,7 @@ mod cases {
     /// to stop watching (the script's last line) and the frame has the focus.
     pub fn a_watched_review_opens_without_polling_and_esc_closes_it() {
         let dir = tempfile::tempdir().unwrap();
-        let (core, mut cx, window, frame) = reviewing(dir.path(), &[REVIEW_OPEN, WATCH_OK]);
+        let (core, mut cx, window, frame) = reviewing(dir.path(), &[REVIEW_OPEN, WATCH_OK, WRITER]);
         assert_eq!(review_state(&cx, &frame), None);
         act(&mut cx, window, "review.open");
         assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 1)));
@@ -1292,13 +1292,41 @@ mod cases {
     pub fn a_review_over_an_older_core_polls_and_the_same_key_closes_it() {
         let dir = tempfile::tempdir().unwrap();
         let both = format!("{REVIEW_OPEN}{REVIEW_POLL}");
-        let (core, mut cx, window, frame) = reviewing(dir.path(), &[&both, WATCH_REFUSED]);
+        let (core, mut cx, window, frame) = reviewing(dir.path(), &[&both, WATCH_REFUSED, WRITER]);
         act(&mut cx, window, "review.open");
         assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 1)));
         cx.advance_clock(Duration::from_secs(3));
         assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 2)));
         act(&mut cx, window, "review.open");
         assert_eq!(review_state(&cx, &frame), None);
+        assert_eq!(core.finish(), Ok(()));
+    }
+
+    /// The review's own connection: it only says hello (nothing is written).
+    const WRITER: &str = r#"
+{"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+"#;
+
+    /// `review.open` returns before core has been asked anything: the calls go
+    /// out on the background executor, so a slow or hung core cannot freeze the
+    /// window. The view appears when they are answered.
+    pub fn a_review_opens_off_the_ui_thread() {
+        let dir = tempfile::tempdir().unwrap();
+        let (core, mut cx, window, frame) = reviewing(dir.path(), &[REVIEW_OPEN, WATCH_OK, WRITER]);
+        window
+            .update(&mut cx, |view, window, cx| {
+                view.act("review.open", window, cx)
+            })
+            .unwrap();
+        assert_eq!(
+            review_state(&cx, &frame),
+            None,
+            "nothing is on screen before core answered"
+        );
+        cx.run_until_parked();
+        assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 1)));
+        act(&mut cx, window, "review.open");
         assert_eq!(core.finish(), Ok(()));
     }
 
@@ -1402,7 +1430,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 33] = [
+        let cases: [(&str, fn()); 34] = [
             (
                 "settings_opens_over_the_window_and_esc_returns_the_focus",
                 cases::settings_opens_over_the_window_and_esc_returns_the_focus,
@@ -1534,6 +1562,10 @@ fn main() {
             (
                 "a_review_over_an_older_core_polls_and_the_same_key_closes_it",
                 cases::a_review_over_an_older_core_polls_and_the_same_key_closes_it,
+            ),
+            (
+                "a_review_opens_off_the_ui_thread",
+                cases::a_review_opens_off_the_ui_thread,
             ),
         ];
         let mut failed = 0;

@@ -414,6 +414,8 @@ pub struct FrameView {
     review_socket: Option<PathBuf>,
     review: Option<review::Mount>,
     review_gen: u64,
+    /// The review being opened: its calls are on the background executor.
+    review_opening: Option<u64>,
 }
 
 impl FrameView {
@@ -452,6 +454,7 @@ impl FrameView {
             review_socket: None,
             review: None,
             review_gen: 0,
+            review_opening: None,
         }
     }
 
