@@ -258,3 +258,18 @@ fn new_projects_reset_the_choice() {
     setup.set_projects(found(1));
     assert_eq!(setup.folder, 0);
 }
+
+#[test]
+fn a_welcome_with_the_intro_starts_on_it_and_leaves_it_once() {
+    let mut setup = Setup::new(Theme::Dark, KeyStyle::Standard).with_intro(true);
+    assert!(setup.intro);
+    setup.end_intro();
+    assert!(!setup.intro);
+    assert_eq!(setup.flow.step, Step::Connect);
+}
+
+#[test]
+fn a_welcome_without_the_intro_opens_on_the_setup() {
+    let setup = Setup::new(Theme::Dark, KeyStyle::Standard).with_intro(false);
+    assert!(!setup.intro);
+}

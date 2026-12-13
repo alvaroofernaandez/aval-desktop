@@ -280,6 +280,7 @@
 "keys.action.leader.open" = "Tecla líder"
 "keys.action.app.palette" = "Paleta de comandos"
 "keys.action.app.settings" = "Ajustes"
+"keys.action.onboarding.open" = "Ver la bienvenida"
 "keys.action.app.help" = "Todas las teclas"
 "keys.action.app.quit" = "Salir de aval"
 "keys.action.app.hide" = "Ocultar aval"
@@ -545,3 +546,9 @@
 "onboarding.space.projects" = "Proyectos en tu carpeta personal"
 "onboarding.space.days" = "Commits en {n} de los últimos 7 días"
 "onboarding.space.other" = "Elegir otra carpeta…"
+
+# Onboarding intro (#24)
+"onboarding.intro.badge" = "v0.5.0 · primer inicio"
+"onboarding.intro.headline" = "Los agentes trabajan. Tú das el visto bueno."
+"onboarding.intro.skip" = "Saltar intro"
+"onboarding.intro.take_control" = "Tomar el control"

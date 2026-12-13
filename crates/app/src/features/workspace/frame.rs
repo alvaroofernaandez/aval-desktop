@@ -1222,6 +1222,7 @@ impl FrameView {
             "review.open" => self.toggle_review(window, cx),
             "inbox.open" => self.show_inbox(window, cx),
             "app.settings" => self.open_settings(window, cx),
+            "onboarding.open" => self.reopen_welcome(window, cx),
             "app.quit" => {
                 if self.guard_quit(window, cx) {
                     cx.quit()

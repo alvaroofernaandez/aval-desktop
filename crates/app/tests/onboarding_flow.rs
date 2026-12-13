@@ -227,3 +227,46 @@ fn open_space_creates_the_space_and_a_tab_in_the_folder(cx: &mut TestAppContext)
     );
     assert!(seen(&file));
 }
+
+fn mounted_with(cx: &mut TestAppContext, reduce: bool) -> bool {
+    let dir = tempfile::tempdir().unwrap();
+    cx.update(|cx| {
+        let motion = aval_desktop_core::settings::Motion {
+            reduce: if reduce {
+                aval_desktop_core::settings::ReduceMotion::Always
+            } else {
+                aval_desktop_core::settings::ReduceMotion::Never
+            },
+            ..Default::default()
+        };
+        aval_desktop::theme::motion::Prefs::apply(&motion, cx);
+    });
+    let (view, vcx) = cx.add_window_view(|_, _| frame(Some(config(dir.path())), Guard::default()));
+    vcx.run_until_parked();
+    let welcome = view.read_with(vcx, |v, _| v.onboarding_view()).unwrap();
+    welcome.read_with(vcx, |w, _| w.setup.intro)
+}
+
+#[gpui::test]
+fn reduced_motion_skips_intro(cx: &mut TestAppContext) {
+    assert!(!mounted_with(cx, true), "reduce motion opens on the setup");
+}
+
+#[gpui::test]
+fn the_intro_plays_when_motion_is_allowed(cx: &mut TestAppContext) {
+    assert!(mounted_with(cx, false));
+}
+
+#[gpui::test]
+fn the_palette_action_reopens_the_welcome_after_it_was_seen(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (view, vcx) = cx.add_window_view(|_, _| frame(Some(config(dir.path())), Guard::default()));
+    vcx.run_until_parked();
+    let welcome = view.read_with(vcx, |v, _| v.onboarding_view()).unwrap();
+    welcome.update(vcx, |w, cx| w.skip(cx));
+    vcx.run_until_parked();
+    assert!(!view.read_with(vcx, |v, _| v.onboarding_open()));
+    view.update_in(vcx, |v, window, cx| v.act("onboarding.open", window, cx));
+    vcx.run_until_parked();
+    assert!(view.read_with(vcx, |v, _| v.onboarding_open()));
+}

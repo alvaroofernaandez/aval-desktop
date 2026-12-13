@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use crate::theme::colors::Colors;
+use crate::theme::dots::dots;
 use crate::theme::palette;
 
 pub const WIDTH: f32 = 720.;
@@ -49,6 +50,12 @@ impl OnboardingView {
 
     pub fn skip(&mut self, cx: &mut Context<Self>) {
         cx.emit(OnboardingEvent::Skip);
+    }
+
+    /// "Saltar intro" or "Tomar el control": on to step 1.
+    pub fn end_intro(&mut self, cx: &mut Context<Self>) {
+        self.setup.end_intro();
+        cx.notify();
     }
 
     pub fn back(&mut self, cx: &mut Context<Self>) {
@@ -180,6 +187,9 @@ fn link(id: &'static str, label: String, c: &'static Colors) -> gpui::Stateful<g
 impl Render for OnboardingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.setup.theme, window.appearance()).colors;
+        if self.setup.intro {
+            return self.intro(c, cx).into_any_element();
+        }
         let step = self.setup.flow.step;
         let body = match step {
             Step::Connect => self.connect(c, cx),
@@ -251,6 +261,61 @@ impl Render for OnboardingView {
                                 &[("n", &step.number().to_string())],
                             )))
                             .child(div().flex().gap(px(8.)).child(back).child(next)),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+impl OnboardingView {
+    /// The first scene: the dot field sweeping behind the promise. It plays
+    /// only when motion allows it; the window decides that when it mounts.
+    fn intro(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("onboarding-intro")
+            .role(Role::Dialog)
+            .aria_label(SharedString::from(t("onboarding.title")))
+            .absolute()
+            .inset_0()
+            .bg(c.win)
+            .text_color(c.fg)
+            .font_family("Inter")
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(24.))
+            .child(dots(c))
+            .child(
+                div()
+                    .font_family(MONO)
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(t("onboarding.intro.badge")),
+            )
+            .child(
+                div()
+                    .text_size(px(28.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(t("onboarding.intro.headline")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .child(
+                        button("ob-skip-intro", t("onboarding.intro.skip"), false, true, c)
+                            .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
+                    )
+                    .child(
+                        button(
+                            "ob-take-control",
+                            t("onboarding.intro.take_control"),
+                            true,
+                            true,
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.end_intro(cx))),
                     ),
             )
     }
