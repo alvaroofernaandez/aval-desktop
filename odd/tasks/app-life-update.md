@@ -61,4 +61,25 @@ warnings`, `cargo test --workspace`, `node design/tools/shoot.mjs AppLife` then
 
 ## Result
 
-Filled at the end.
+Done on `feat/app-life-update` (#37 update part, #38 packaging gaps).
+
+- Update check, download, SHA256 verify and install are real (`feed.rs`,
+  `download.rs`, `updater.rs`). HTTP goes through `curl` (no HTTP crate in the
+  workspace); the hash is computed in Rust. The stub `check` is gone.
+- Skipped version, last check and latest version persist in `state.json`.
+- `AppLife` visual case compares the title-bar button in three states, dark and
+  light (`PILL_DIFF_RATIO` 15%, measured 10-13%), plus a wrong-state negative.
+- `scripts/smoke-bundle.sh` runs in the `bundle` CI job.
+
+Not done, with the reason:
+
+- Dialog comparison against the AppLife board: `DialogView` is 520 px, the board
+  draws 440 and 560 px dialogs, so no crop matches.
+- Item 4 (missing-folder notice for a plain terminal): not reachable. Split and
+  new-tab inherit the cwd of a live pane reported by core, so no path opens a
+  plain terminal in a remembered folder; the notice surface is in `frame.rs`,
+  which another agent is editing. `resolve_folder(.., Kind::Terminal)` in core
+  is ready and tested.
+- Unverified: a real update against a real release, signing and notarisation,
+  `codesign --verify` on a Developer-ID-signed bundle.
+
