@@ -120,7 +120,8 @@ pub fn progress(items: &[Item]) -> (usize, usize) {
     (items.iter().filter(|i| i.done).count(), items.len())
 }
 
-fn names(run_file: &str, path: &str) -> bool {
+/// Whether a run's `file` (absolute or relative to the repo) is the plan at `path`.
+pub fn names(run_file: &str, path: &str) -> bool {
     run_file == path
         || path
             .strip_suffix(run_file)
