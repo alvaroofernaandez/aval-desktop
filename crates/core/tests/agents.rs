@@ -291,3 +291,47 @@ fn a_new_link_gets_the_focus_again() {
     gate.lost();
     assert!(gate.report(true), "core forgot the focus with the old link");
 }
+
+#[test]
+fn blocked_agents_become_decisions() {
+    use aval_desktop_core::decisions::Decision;
+    let mut asking = entry("t1", State::Blocked, 100);
+    asking.prompt = Some(Prompt {
+        kind: Some(Kind::Permission),
+        msg: Some("borrar datos".into()),
+        tool: Some("docker prune".into()),
+    });
+    let roster = Roster::from_snapshot(vec![
+        entry("t3", State::Working, 50),
+        asking,
+        entry("t2", State::Blocked, 300),
+        entry("lost", State::Blocked, 10),
+    ]);
+    let pane = |t: &str| (t != "lost").then(|| format!("pane-{t}"));
+    let got = roster.blocked(&pane, &name);
+    assert_eq!(
+        got,
+        vec![
+            Decision {
+                pane: "pane-t1".into(),
+                agent: "name-t1".into(),
+                kind: Some(Kind::Permission),
+                msg: Some("borrar datos".into()),
+                tool: Some("docker prune".into()),
+                why: None,
+                risk: None,
+                since: T0 - 100,
+            },
+            Decision {
+                pane: "pane-t2".into(),
+                agent: "name-t2".into(),
+                kind: None,
+                msg: None,
+                tool: None,
+                why: None,
+                risk: None,
+                since: T0 - 300,
+            },
+        ]
+    );
+}
