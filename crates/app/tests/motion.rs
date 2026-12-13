@@ -2,7 +2,11 @@
 
 use std::time::Duration;
 
-use aval_desktop::theme::motion::{APPEAR_RISE, Easing, MOTION, POP_RISE, PULSE_FROM, PULSE_TO};
+use aval_desktop::theme::motion::{
+    APPEAR_RISE, ClockState, Easing, FADE, FADE_RISE, MOTION, POP_RISE, PULSE_FROM, PULSE_TO,
+    Prefs, TICK_MS,
+};
+use aval_desktop_core::settings::{Motion, ReduceMotion};
 use serde_json::Value;
 
 const TOKENS: &str = include_str!("../../../design/tokens.json");
@@ -87,4 +91,89 @@ fn easings_match_css() {
     assert!(near(MOTION.appear.easing.apply(0.5), 0.9614));
     assert!(near(MOTION.pop.easing.apply(0.6), 1.0241), "pop overshoots");
     assert!(near(Easing::StepEnd.apply(0.99), 0.0));
+}
+
+fn started() -> ClockState {
+    let mut clock = ClockState::default();
+    assert!(clock.touch(0, false), "the first element starts the clock");
+    clock
+}
+
+#[test]
+fn clock_stops_when_idle() {
+    let mut clock = ClockState::default();
+    assert!(!clock.running(), "no timer with nothing to animate");
+    assert!(!clock.tick(TICK_MS), "a stopped clock does not tick on");
+    let mut clock = started();
+    assert!(clock.running());
+    assert!(!clock.touch(10, false), "already running: no second timer");
+    // An element drawn at every tick keeps it alive.
+    for n in 1..=10 {
+        assert!(clock.tick(n * TICK_MS), "tick {n}");
+        clock.touch(n * TICK_MS + 1, false);
+    }
+    // Nothing is drawn any more: two ticks later it stops.
+    let last = 10 * TICK_MS;
+    assert!(clock.tick(last + TICK_MS));
+    assert!(
+        !clock.tick(last + 3 * TICK_MS),
+        "idle for more than two ticks"
+    );
+    assert!(!clock.running());
+    // Drawn again, it starts again.
+    assert!(clock.touch(last + 500, false));
+    assert!(clock.running());
+}
+
+#[test]
+fn the_clock_reports_the_time_of_its_last_tick() {
+    let mut clock = started();
+    assert_eq!(clock.t_ms(), 0);
+    clock.touch(30, false);
+    clock.tick(33);
+    assert_eq!(clock.t_ms(), 33);
+}
+
+#[test]
+fn reduced_motion_yields_no_running_animation() {
+    let mut clock = ClockState::default();
+    assert!(
+        !clock.touch(0, true),
+        "reduced motion never starts the clock"
+    );
+    assert!(!clock.running());
+    let prefs = Prefs::from_settings(&Motion::default(), true);
+    assert!(prefs.reduce, "system follows the OS flag");
+    assert_eq!(prefs.fade(), Duration::ZERO);
+    assert!(!prefs.caret_blinks() && !prefs.logo_animates());
+    for (key, token) in MOTION.entries() {
+        assert_eq!(token.duration(prefs.reduce), Duration::ZERO, "motion.{key}");
+    }
+}
+
+#[test]
+fn the_switches_turn_one_motion_off_each() {
+    let on = Prefs::from_settings(&Motion::default(), false);
+    assert_eq!(on.fade(), Duration::from_millis(FADE.ms));
+    assert!(on.caret_blinks() && on.logo_animates());
+    let off = Motion {
+        fades: false,
+        cursor_blink: false,
+        logo_animation: false,
+        ..Motion::default()
+    };
+    let off = Prefs::from_settings(&off, false);
+    assert!(!off.reduce);
+    assert_eq!(off.fade(), Duration::ZERO);
+    assert!(!off.caret_blinks() && !off.logo_animates());
+    let never = Motion {
+        reduce: ReduceMotion::Never,
+        ..Motion::default()
+    };
+    assert!(!Prefs::from_settings(&never, true).reduce);
+}
+
+#[test]
+fn the_toast_fade_is_the_toasts_board_not_appear() {
+    assert_eq!((FADE.ms, FADE_RISE), (120, 8.0));
 }

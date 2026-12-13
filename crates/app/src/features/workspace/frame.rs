@@ -61,6 +61,7 @@ use crate::features::settings::sections::UpdateAction;
 use crate::features::settings::store::{Store, config_path};
 use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
+use crate::theme::motion::Prefs;
 use crate::theme::palette;
 
 /// What had the focus when a guard dialog opened (the view restores real focus).
@@ -1660,7 +1661,7 @@ impl Render for FrameView {
                 .unwrap_or_default();
             island(&self.keys.leader, &self.keys_context(), &lead, c)
         });
-        let reduce_toasts = cx.reduce_motion();
+        let reduce_toasts = Prefs::get(cx).fade().is_zero();
         let toast = self.notice().map(|title| {
             let chord = self.keys.keymap.chord_of("pane.reopen");
             let keys = chord.map(|k| k.glyphs(self.keys.keymap.mac));
