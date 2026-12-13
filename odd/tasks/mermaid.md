@@ -24,12 +24,12 @@ About 1100 changed lines, three chained PRs (aval-work-units):
 - **1 `feat/mermaid-01-parser`:** `crates/core/src/panels.rs`: `Graph` model,
   fenced `mermaid` block extraction from Markdown (with line range), flowchart
   parser (TD/TB/LR/RL; rectangle, rounded, decision; `-->`, `---`, `-.->`,
-  `==>`; optional labels), `Unsupported` and `Syntax` outcomes. Copy in `es.toml`.
+  `==>`; optional labels), `Unsupported` and `Syntax` outcomes.
 - **2 `feat/mermaid-02-layout`:** layered layout in `panels.rs`: rank by
   longest path (cycles broken), order within a rank, positions per direction.
 - **3 `feat/mermaid-03-view`:** `crates/app/src/features/panels/`: strokes
   drawing, `s` toggles code, `y` copies, reload when the file changes (mtime
-  poll), unsupported/syntax note with the code as text, visual case.
+  poll), copy in `es.toml`, unsupported/syntax note with the code as text, visual case.
 
 ## Decisions
 
@@ -38,7 +38,7 @@ About 1100 changed lines, three chained PRs (aval-work-units):
 | Own parser and layout, no crate | Issue rules out SVG renderers | `mermaid-rs-renderer`, `merman` |
 | Outcome enum, never `Err` to the UI | No error dialog, just a note | Propagating errors |
 | Longest-path ranks, cycles broken by DFS back edges | Small, deterministic | Full Sugiyama |
-| Reload by polling mtime | No watcher dependency | `notify` crate |
+| Reload by polling the file text each second | No watcher dependency | `notify` crate |
 | Bare keys handled in the view, pure map in core | Never steal terminal keys | New global chords |
 
 ## Steps

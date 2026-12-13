@@ -2,7 +2,7 @@
 //! rank by the mean position of the predecessors, then plain coordinates.
 //! Pure: sizes come from `Metrics`, not from a font.
 
-use super::{Direction, Graph, Node};
+use super::{Direction, Graph, Node, Shape};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
@@ -48,10 +48,15 @@ pub struct Metrics {
     pub node_gap: f32,
 }
 
-/// The box of a node: its label on one line plus the padding.
+/// The box of a node: its label on one line plus the padding; a decision is
+/// drawn as a diamond, which needs half as much again around the text.
 fn size(node: &Node, m: &Metrics) -> (f32, f32) {
     let chars = node.label.chars().count() as f32;
-    (chars * m.char_w + 2.0 * m.pad_x, m.line_h + 2.0 * m.pad_y)
+    let (w, h) = (chars * m.char_w + 2.0 * m.pad_x, m.line_h + 2.0 * m.pad_y);
+    match node.shape {
+        Shape::Decision => (w * 1.5, h * 1.5),
+        Shape::Rect | Shape::Round => (w, h),
+    }
 }
 
 /// The edges a rank can follow: no self-loop, no edge that closes a cycle.

@@ -99,3 +99,10 @@ fn the_size_holds_every_node() {
         assert!(n.x + n.w <= l.width && n.y + n.h <= l.height, "{n:?}");
     }
 }
+
+#[test]
+fn a_decision_box_is_roomier_than_a_rectangle_with_the_same_label() {
+    let l = laid("flowchart LR\nA[same] --> B{same}");
+    assert!(l.nodes[1].w > l.nodes[0].w, "{:?}", l.nodes);
+    assert!(l.nodes[1].h > l.nodes[0].h, "{:?}", l.nodes);
+}

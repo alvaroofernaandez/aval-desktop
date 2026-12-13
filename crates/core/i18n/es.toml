@@ -552,3 +552,14 @@
 "onboarding.intro.headline" = "Los agentes trabajan. Tú das el visto bueno."
 "onboarding.intro.skip" = "Saltar intro"
 "onboarding.intro.take_control" = "Tomar el control"
+
+# Mermaid diagrams (#18)
+"panels.mermaid.title" = "Diagrama Mermaid"
+"panels.mermaid.hide_code" = "Ocultar código"
+"panels.mermaid.show_code" = "Mostrar código"
+"panels.mermaid.copy_code" = "Copiar código"
+"panels.mermaid.note" = "Lo dibuja la propia app, con tu tema. No se carga nada de internet."
+"panels.mermaid.code_head" = "Código · líneas {first} a {last}"
+"panels.mermaid.footer" = "Aquí solo se lee. Edita {path} para cambiar el diagrama; se vuelve a dibujar al guardar."
+"panels.mermaid.unsupported" = "Este tipo de diagrama no se dibuja todavía"
+"panels.mermaid.syntax" = "No se pudo leer el diagrama"
