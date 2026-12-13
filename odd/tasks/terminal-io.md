@@ -85,3 +85,26 @@ never over an invalid file (`Store::save` refuses).
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
 warnings`, `cargo test --workspace`, `cargo test -p aval-desktop --test
 visual`, `scripts/check-docs.sh`, and the terminal bench.
+
+## Result
+
+Done, 2026-12-13.
+
+- Drag, double-click (word) and triple-click (line, wrapped lines as one)
+  select with a highlight; Cmd-C copies, with nothing selected it does nothing.
+- Cmd-V pastes through the input path, bracketed only after the program set
+  mode 2004; `ESC` is dropped from bracketed text.
+- Cmd-F opens a find bar over the pane (case-insensitive, history and screen,
+  Enter / Shift-Enter, Esc gives the keys back). The view now shows scrollback
+  (`paint::rows` follows `display_offset`, the wheel scrolls, typing returns to
+  the bottom).
+- Cmd-= / Cmd-- / Cmd-0 step `terminal.font_size` 9 to 24, re-layout every
+  terminal (the next paint sends core the grid) and write `desktop.toml` off
+  the UI thread. A change in the Settings dialog now applies to open terminals.
+- The `exit` then "Terminado" run: no encoder path turns typed text into ^D;
+  a regression test pins it (`typed_text_never_encodes_to_a_control_byte`).
+
+Gaps: a find match lies in one line (a wrapped word is not found as one match);
+no auto-scroll while dragging past the pane edge; the terminal bench needs a
+live core and was not run; no frame-level test of the zoom action (it needs a
+fake core that serves terminals).
