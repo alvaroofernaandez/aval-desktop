@@ -2,8 +2,8 @@
 //! version rule and the rows of step 1.
 
 use aval_desktop_core::onboarding::{
-    Check, CheckState, Failure, Project, Responds, Semver, Source, Value, Version, commit_days,
-    parse_semver, rank, responds, source, version_check,
+    Advance, Check, CheckState, Failure, Flow, Project, Responds, Semver, Source, Step, Value,
+    Version, commit_days, parse_semver, rank, responds, source, version_check, week_dots,
 };
 use std::path::Path;
 
@@ -124,4 +124,52 @@ fn a_skipped_row_is_not_connected() {
         rows: [ok.clone(), ok.clone(), CheckState::Skipped, ok],
     };
     assert!(!check.connected());
+}
+
+#[test]
+fn the_flow_walks_three_steps_and_finishes() {
+    let mut flow = Flow::default();
+    assert_eq!(flow.step, Step::Connect);
+    assert_eq!(flow.advance(), Advance::Moved);
+    assert_eq!(flow.step, Step::Theme);
+    assert_eq!(flow.advance(), Advance::Moved);
+    assert_eq!(flow.step, Step::Space);
+    assert_eq!(flow.advance(), Advance::Finished);
+    assert_eq!(flow.step, Step::Space);
+}
+
+#[test]
+fn back_stops_at_the_first_step() {
+    let mut flow = Flow::default();
+    flow.back();
+    assert_eq!(flow.step, Step::Connect);
+    flow.advance();
+    flow.back();
+    assert_eq!(flow.step, Step::Connect);
+    assert_eq!(Step::Space.number(), 3);
+}
+
+#[test]
+fn continue_waits_for_the_checks_only_on_step_one() {
+    let mut flow = Flow::default();
+    assert!(!flow.can_continue(false));
+    assert!(flow.can_continue(true));
+    flow.advance();
+    assert!(flow.can_continue(false));
+}
+
+#[test]
+fn week_dots_mark_the_days_with_commits_ending_today() {
+    let dots = week_dots(
+        "2026-12-13",
+        &["2026-12-13", "2026-12-11", "2026-12-07", "2026-12-06"],
+    );
+    // Index 6 is today; 2026-12-07 is six days back (index 0); 12-06 is out.
+    assert_eq!(dots, [true, false, false, false, true, false, true]);
+}
+
+#[test]
+fn week_dots_cross_a_month_and_a_year() {
+    let dots = week_dots("2027-01-02", &["2026-12-31", "2027-01-02"]);
+    assert_eq!(dots, [false, false, false, false, true, false, true]);
 }

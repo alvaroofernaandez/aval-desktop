@@ -159,3 +159,85 @@ pub fn rank(mut projects: Vec<Project>) -> Vec<Project> {
     projects.truncate(MAX_PROJECTS);
     projects
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Step {
+    #[default]
+    Connect,
+    Theme,
+    Space,
+}
+
+impl Step {
+    pub fn number(self) -> u8 {
+        match self {
+            Step::Connect => 1,
+            Step::Theme => 2,
+            Step::Space => 3,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Advance {
+    Moved,
+    Finished,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Flow {
+    pub step: Step,
+}
+
+impl Flow {
+    /// Moves on; on the last step it is the end ("Abrir espacio").
+    pub fn advance(&mut self) -> Advance {
+        self.step = match self.step {
+            Step::Connect => Step::Theme,
+            Step::Theme => Step::Space,
+            Step::Space => return Advance::Finished,
+        };
+        Advance::Moved
+    }
+
+    pub fn back(&mut self) {
+        self.step = match self.step {
+            Step::Space => Step::Theme,
+            _ => Step::Connect,
+        };
+    }
+
+    /// "Continuar" waits for the checks to end, pass or fail: a failure never
+    /// blocks it, so setup can finish offline.
+    pub fn can_continue(&self, checks_done: bool) -> bool {
+        self.step != Step::Connect || checks_done
+    }
+}
+
+/// Days since 1970-01-01 of a `YYYY-MM-DD` date.
+fn day_number(date: &str) -> Option<i64> {
+    let mut parts = date.splitn(3, '-').map(|p| p.parse::<i64>().ok());
+    let (y, m, d) = (parts.next()??, parts.next()??, parts.next()??);
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+/// The last 7 days, the last one being `today`: true where a commit landed.
+pub fn week_dots(today: &str, dates: &[&str]) -> [bool; 7] {
+    let mut dots = [false; 7];
+    let Some(today) = day_number(today) else {
+        return dots;
+    };
+    for date in dates {
+        if let Some(back) = day_number(date).map(|d| today - d)
+            && (0..7).contains(&back)
+        {
+            dots[(6 - back) as usize] = true;
+        }
+    }
+    dots
+}
