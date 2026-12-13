@@ -24,6 +24,7 @@ use super::screen::Size;
 use super::wire::{self, Wired};
 use crate::theme::ansi::{Resolver, TermColor};
 use crate::theme::colors::faded;
+use crate::theme::motion::{Clock, Prefs, caret_on};
 use crate::theme::palette;
 
 const MONO: &str = "JetBrains Mono";
@@ -436,7 +437,7 @@ impl TerminalView {
         marks
     }
 
-    fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window) -> Frame {
+    fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> Frame {
         let pal = palette(self.theme, window.appearance());
         let resolver = Resolver::new(&pal);
         let ts = window.text_system().clone();
@@ -497,6 +498,11 @@ impl TerminalView {
             row.bgs.clear();
         }
         drop(pane);
+        // Only a focused cursor blinks, and only while it is drawn: the clock stays stopped otherwise.
+        let lit =
+            !(cursor.is_some() && Prefs::get(cx).caret_blinks() && self.focus.is_focused(window))
+                || Clock::sample(cx).is_none_or(caret_on);
+        let cursor = cursor.filter(|_| lit);
         let origin = bounds.origin;
         frame.cursor = cursor.map(|c| {
             Bounds::new(
@@ -576,7 +582,7 @@ impl Render for TerminalView {
             .child(
                 canvas(
                     move |bounds, window, cx: &mut App| {
-                        this.update(cx, |view, _| view.prepaint(bounds, window))
+                        this.update(cx, |view, cx| view.prepaint(bounds, window, cx))
                     },
                     move |bounds, frame: Frame, window, cx: &mut App| {
                         for (b, c) in frame.bgs.iter().chain(&frame.marks) {

@@ -102,7 +102,33 @@ pub struct Check {
     pub rows: [CheckState; 4],
 }
 
+/// What the line under the rows says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// Nothing came back yet: "Buscando aval…".
+    Searching,
+    /// Some rows passed, others are on their way: "Comprobando aval…".
+    Checking,
+    /// All four passed: "Conectado a aval.".
+    Connected,
+    /// A row failed: the failing row speaks and the buttons offer a way out.
+    Failed,
+}
+
 impl Check {
+    pub fn status(&self) -> Status {
+        let any = |f: fn(&CheckState) -> bool| self.rows.iter().any(f);
+        if any(|r| matches!(r, CheckState::Fail(_))) {
+            Status::Failed
+        } else if self.connected() {
+            Status::Connected
+        } else if any(|r| matches!(r, CheckState::Ok(_))) {
+            Status::Checking
+        } else {
+            Status::Searching
+        }
+    }
+
     /// Every row passed: the line "Conectado a aval." shows.
     pub fn connected(&self) -> bool {
         self.rows.iter().all(|r| matches!(r, CheckState::Ok(_)))
@@ -124,10 +150,22 @@ pub fn parse_semver(text: &str) -> Option<Semver> {
         })
 }
 
+/// Whether `v`, as printed in `text`, carries a pre-release tag (`0.7.0-rc.1`).
+fn is_prerelease(text: &str, v: Semver) -> bool {
+    let printed = format!("{}.{}.{}", v.major, v.minor, v.patch);
+    text.find(&printed)
+        .and_then(|at| text[at + printed.len()..].strip_prefix('-'))
+        .is_some_and(|tag| tag.starts_with(|c: char| c.is_ascii_alphabetic()))
+}
+
+/// A build without a number is a dev build. A pre-release of the minimum
+/// comes before the minimum, as semver orders it.
 pub fn version_check(text: &str) -> Version {
     match parse_semver(text) {
         None => Version::Dev,
-        Some(v) if v >= MIN_VERSION => Version::Current,
+        Some(v) if v > MIN_VERSION || (v == MIN_VERSION && !is_prerelease(text, v)) => {
+            Version::Current
+        }
         Some(v) => Version::Old(v),
     }
 }

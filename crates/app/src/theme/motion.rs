@@ -134,6 +134,12 @@ pub const POP_RISE: f32 = 12.0;
 pub const PULSE_FROM: f32 = 0.35;
 pub const PULSE_TO: f32 = 1.0;
 
+/// Whether a blinking caret is lit at `t_ms`.
+/// The `caret` token's `steps(1, end)`: lit for the first half of each period.
+pub fn caret_on(t_ms: u64) -> bool {
+    t_ms % MOTION.caret.ms < MOTION.caret.ms / 2
+}
+
 /// The shared clock ticks about every 33 ms.
 pub const TICK_MS: u64 = 33;
 

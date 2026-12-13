@@ -1,6 +1,8 @@
 //! `aval version`: runs it and reads the lines. The format is not pinned
-//! yet (#3, #31); the samples in `tests/samples` are real output, and the
-//! number itself is read by `aval_desktop_core::onboarding::version_check`.
+//! yet (#3, #31). `tests/samples/aval-version-dev.txt` is the output of an
+//! installed binary; the release and pre-release samples follow aval's
+//! `cmd/aval/version.go` (`aval <version> (<os>/<arch>)`, no `v`). The number
+//! itself is read by `aval_desktop_core::onboarding::version_check`.
 
 use std::collections::HashMap;
 use std::io::{self, Read};
