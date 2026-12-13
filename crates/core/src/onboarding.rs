@@ -102,7 +102,33 @@ pub struct Check {
     pub rows: [CheckState; 4],
 }
 
+/// What the line under the rows says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// Nothing came back yet: "Buscando aval…".
+    Searching,
+    /// Some rows passed, others are on their way: "Comprobando aval…".
+    Checking,
+    /// All four passed: "Conectado a aval.".
+    Connected,
+    /// A row failed: the failing row speaks and the buttons offer a way out.
+    Failed,
+}
+
 impl Check {
+    pub fn status(&self) -> Status {
+        let any = |f: fn(&CheckState) -> bool| self.rows.iter().any(f);
+        if any(|r| matches!(r, CheckState::Fail(_))) {
+            Status::Failed
+        } else if self.connected() {
+            Status::Connected
+        } else if any(|r| matches!(r, CheckState::Ok(_))) {
+            Status::Checking
+        } else {
+            Status::Searching
+        }
+    }
+
     /// Every row passed: the line "Conectado a aval." shows.
     pub fn connected(&self) -> bool {
         self.rows.iter().all(|r| matches!(r, CheckState::Ok(_)))

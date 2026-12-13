@@ -4,7 +4,7 @@
 
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::onboarding::{
-    CheckState, Failure, Next, Project, Responds, Setup, Source, Step, Value,
+    CheckState, Failure, Next, Project, Responds, Setup, Source, Status, Step, Value,
 };
 use aval_desktop_core::settings::{KeyStyle, Theme};
 use gpui::{
@@ -111,12 +111,22 @@ pub fn value_text(value: &Value) -> String {
     match value {
         Value::Installed { source, path } => format!("{} · {path}", source_text(*source)),
         Value::Version(v) if v == "dev" => t("onboarding.value.dev"),
-        Value::Version(v) => format!("v{v}"),
+        Value::Version(v) => format!("aval {v}"),
         Value::Yes => t("onboarding.value.yes"),
         Value::Responds(Responds::Instant) => t("onboarding.value.instant"),
         Value::Responds(Responds::Ms(ms)) => {
             t_with("onboarding.value.ms", &[("ms", &ms.to_string())])
         }
+    }
+}
+
+/// The line under the rows; empty when a row failed (the row speaks).
+pub fn status_text(status: Status) -> String {
+    match status {
+        Status::Searching => t("onboarding.searching"),
+        Status::Checking => t("onboarding.checking"),
+        Status::Connected => t("onboarding.connected"),
+        Status::Failed => String::new(),
     }
 }
 
@@ -387,20 +397,21 @@ impl OnboardingView {
                     .child(div().flex_1().child(t(key)))
                     .child(div().text_color(c.muted).child(text))
             });
-        let failed = self
-            .setup
-            .check
-            .rows
-            .iter()
-            .any(|r| matches!(r, CheckState::Fail(_)));
+        let status = self.setup.check.status();
+        let failed = status == Status::Failed;
         div()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(heading(t("onboarding.connect.title")))
             .child(div().flex().flex_col().children(rows))
-            .when(self.setup.check.connected(), |d| {
-                d.child(div().text_color(c.ok).child(t("onboarding.connected")))
+            .when(status != Status::Failed, |d| {
+                let tone = if status == Status::Connected {
+                    c.ok
+                } else {
+                    c.muted
+                };
+                d.child(div().text_color(tone).child(status_text(status)))
             })
             .child(
                 div()
