@@ -102,3 +102,11 @@ pub fn save_inbox(path: &Path, inbox: &Inbox) -> io::Result<()> {
     state.inbox = inbox.clone();
     save_state(path, &state)
 }
+
+/// Replaces the panels' visibility in the file and keeps the rest of the
+/// state. Meant for the background executor, like `save_inbox`.
+pub fn save_chrome(path: &Path, chrome: aval_desktop_core::shell::Chrome) -> io::Result<()> {
+    let mut state = load_state(path);
+    state.chrome = chrome;
+    save_state(path, &state)
+}

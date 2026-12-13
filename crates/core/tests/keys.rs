@@ -566,3 +566,22 @@ fn inbox_open_is_a_real_action() {
     let keymap = Keymap::load("", true);
     assert!(row(&entries(&keymap, &NO_AGENT), "inbox.open").enabled);
 }
+
+#[test]
+fn shell_actions_are_real() {
+    use aval_desktop_core::keys::{Gate, action};
+    for id in [
+        "layout.toggle_sidebar",
+        "layout.toggle_right",
+        "window.minimize",
+        "app.hide",
+        "app.help",
+    ] {
+        let gate = action(id).unwrap().gate;
+        assert_eq!(gate, Gate::Open, "{id} is a real action");
+        assert!(action(id).unwrap().enabled(&NO_AGENT), "{id} is enabled");
+    }
+    for id in ["agent.usage", "git.open"] {
+        assert_eq!(action(id).unwrap().gate, Gate::Pending, "{id} waits");
+    }
+}

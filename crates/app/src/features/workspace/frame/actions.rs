@@ -129,15 +129,19 @@ impl FrameView {
     }
 
     fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // No space yet: make one; it gets its first tab from `settled`.
         let Some(workspace) = self.model.space.clone() else {
-            return;
+            return self.new_space(window, cx);
         };
         let focused = self.focused_box();
         let cmd = Cmd::NewTab {
             workspace,
-            cwd: focused
-                .as_ref()
-                .map_or_else(|| "/".to_string(), |p| self.cwd_of(&p.terminal)),
+            cwd: self.start_cwd(
+                focused
+                    .as_ref()
+                    .map(|p| self.cwd_of(&p.terminal))
+                    .as_deref(),
+            ),
             size: focused.and_then(|p| self.cells_of(&p.terminal, cx)),
         };
         self.command(cmd, window, cx);
@@ -229,7 +233,7 @@ impl FrameView {
                 self.model.space = Some(workspace.clone());
                 let cmd = Cmd::NewTab {
                     workspace,
-                    cwd: "/".into(),
+                    cwd: self.start_cwd(None),
                     size: None,
                 };
                 self.command(cmd, window, cx);

@@ -1580,6 +1580,169 @@ mod cases {
         );
     }
 
+    // Window shell: the empty state, the start folder, the panels and the help.
+
+    fn empty_workspace(spaces: Vec<Space>) -> Workspace {
+        use aval_desktop_protocol::link::LinkState;
+        Workspace {
+            link: LinkState::Ready,
+            tree: Tree::from_model(spaces),
+            agents: Roster::default(),
+        }
+    }
+
+    fn open_empty(
+        spaces: Vec<Space>,
+        guard: Guard,
+    ) -> (
+        VisualTestAppContext,
+        WindowHandle<FrameView>,
+        Entity<FrameView>,
+    ) {
+        let (mut cx, window, frame) = open_with(guard);
+        window
+            .update(&mut cx, |view, _, cx| {
+                view.set_workspace(empty_workspace(spaces), cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        (cx, window, frame)
+    }
+
+    fn bare_space(id: &str) -> Space {
+        Space {
+            id: id.into(),
+            name: id.into(),
+            tabs: vec![],
+        }
+    }
+
+    /// No space: the main area asks for one; a space with no tab asks for a
+    /// terminal; a tab draws its panes.
+    pub fn an_empty_window_says_what_to_do() {
+        use aval_desktop_core::shell::Empty;
+        let (cx, _, frame) = open_empty(vec![], Guard::default());
+        assert_eq!(
+            frame.read_with(&cx, |v, _| v.model.empty),
+            Some(Empty::NoSpace)
+        );
+        let (cx, _, frame) = open_empty(vec![bare_space("a")], Guard::default());
+        assert_eq!(
+            frame.read_with(&cx, |v, _| v.model.empty),
+            Some(Empty::NoTab)
+        );
+        assert_eq!(
+            frame.read_with(&cx, |v, _| v.model.space.clone()),
+            Some("a".into()),
+            "a new terminal has a space to go to"
+        );
+        let (cx, _, frame) = open_empty(model_tree().workspaces, Guard::default());
+        assert_eq!(frame.read_with(&cx, |v, _| v.model.empty), None);
+    }
+
+    /// Cmd-T with no space makes the space first, then its terminal, in HOME.
+    pub fn tab_new_with_no_space_makes_a_space_first() {
+        let (guard, sent) = calling(vec![Reply::Space("w1".into())]);
+        let (mut cx, window, _) = open_empty(vec![], guard);
+        window
+            .update(&mut cx, |view, _, _| {
+                // The window is built with `with_home`; this test sets it after.
+                view.set_home(Some("/srv/me".into()));
+            })
+            .unwrap();
+        act(&mut cx, window, "tab.new");
+        assert_eq!(
+            *sent.lock().unwrap(),
+            [
+                Cmd::NewSpace {
+                    name: "Espacio 1".into()
+                },
+                Cmd::NewTab {
+                    workspace: "w1".into(),
+                    cwd: "/srv/me".into(),
+                    size: None,
+                },
+            ]
+        );
+    }
+
+    /// A space with no tab gets its terminal from Cmd-T, in HOME.
+    pub fn a_space_without_a_tab_gets_a_terminal_in_home() {
+        let (guard, sent) = calling(vec![]);
+        let (mut cx, window, _) = open_empty(vec![bare_space("a")], guard);
+        window
+            .update(&mut cx, |view, _, _| {
+                view.set_home(Some("/srv/me".into()));
+            })
+            .unwrap();
+        act(&mut cx, window, "tab.new");
+        assert_eq!(
+            *sent.lock().unwrap(),
+            [Cmd::NewTab {
+                workspace: "a".into(),
+                cwd: "/srv/me".into(),
+                size: None,
+            }]
+        );
+    }
+
+    /// The sidebar and the right panel toggle from their keys, and a window
+    /// opened on the same state file shows them as they were left.
+    pub fn the_sidebar_and_right_panel_toggle_and_persist() {
+        use aval_desktop::features::settings::store::load_state;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("desktop/state.json");
+        let (mut cx, window, frame) = open_with_state(&path);
+        assert!(frame.read_with(&cx, |v, _| v.sidebar_shown()));
+        assert!(!frame.read_with(&cx, |v, _| v.right_panel_open()));
+        act(&mut cx, window, "layout.toggle_sidebar");
+        act(&mut cx, window, "layout.toggle_right");
+        assert!(!frame.read_with(&cx, |v, _| v.sidebar_shown()));
+        assert!(frame.read_with(&cx, |v, _| v.right_panel_open()));
+        cx.advance_clock(Duration::from_secs(3));
+        cx.run_until_parked();
+        let chrome = load_state(&path).chrome;
+        assert!(chrome.sidebar_hidden && chrome.right_open);
+        drop((cx, window, frame));
+        let (cx, _, frame) = open_with_state(&path);
+        assert!(!frame.read_with(&cx, |v, _| v.sidebar_shown()));
+        assert!(frame.read_with(&cx, |v, _| v.right_panel_open()));
+    }
+
+    /// Toggling twice shows the sidebar again.
+    pub fn the_sidebar_comes_back_with_a_second_toggle() {
+        let (mut cx, window, frame) = open();
+        act(&mut cx, window, "layout.toggle_sidebar");
+        act(&mut cx, window, "layout.toggle_sidebar");
+        assert!(frame.read_with(&cx, |v, _| v.sidebar_shown()));
+    }
+
+    /// Cmd-/ opens the shortcuts; Esc closes them and the frame has the focus.
+    pub fn help_opens_with_the_key_and_esc_returns_the_focus() {
+        let (mut cx, window, frame) = open();
+        window
+            .update(&mut cx, |view, window, cx| {
+                let focus = view.opener_focus(cx);
+                window.focus(&focus, cx);
+            })
+            .unwrap();
+        cx.simulate_keystrokes(window.into(), "cmd-/");
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.help_open()), "the help shows");
+        let on_frame = |cx: &mut VisualTestAppContext| {
+            window
+                .update(cx, |view, window, cx| {
+                    view.opener_focus(cx).is_focused(window)
+                })
+                .unwrap()
+        };
+        assert!(!on_frame(&mut cx), "the help holds the focus");
+        cx.simulate_keystrokes(window.into(), "escape");
+        cx.run_until_parked();
+        assert!(!frame.read_with(&cx, |v, _| v.help_open()), "Esc closes it");
+        assert!(on_frame(&mut cx), "the frame has the focus back");
+    }
+
     /// The calls the review view makes on its own connection, then the watch's.
     const REVIEW_OPEN: &str = r#"
 {"recv": {"id": "@hello", "method": "hello", "params": {"version": 1}}}
@@ -1824,7 +1987,31 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 46] = [
+        let cases: [(&str, fn()); 52] = [
+            (
+                "an_empty_window_says_what_to_do",
+                cases::an_empty_window_says_what_to_do,
+            ),
+            (
+                "tab_new_with_no_space_makes_a_space_first",
+                cases::tab_new_with_no_space_makes_a_space_first,
+            ),
+            (
+                "a_space_without_a_tab_gets_a_terminal_in_home",
+                cases::a_space_without_a_tab_gets_a_terminal_in_home,
+            ),
+            (
+                "the_sidebar_and_right_panel_toggle_and_persist",
+                cases::the_sidebar_and_right_panel_toggle_and_persist,
+            ),
+            (
+                "the_sidebar_comes_back_with_a_second_toggle",
+                cases::the_sidebar_comes_back_with_a_second_toggle,
+            ),
+            (
+                "help_opens_with_the_key_and_esc_returns_the_focus",
+                cases::help_opens_with_the_key_and_esc_returns_the_focus,
+            ),
             (
                 "a_fourth_toast_drops_the_oldest",
                 cases::a_fourth_toast_drops_the_oldest,

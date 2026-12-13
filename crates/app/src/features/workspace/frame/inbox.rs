@@ -55,6 +55,7 @@ impl FrameView {
     /// Keeps the inbox in the `state.json` at `path`, and reads it now.
     pub fn with_state(mut self, path: PathBuf) -> Self {
         self.inbox = crate::features::settings::store::load_state(&path).inbox;
+        self.keep_chrome_in(&path);
         self.notices.path = Some(path);
         self
     }

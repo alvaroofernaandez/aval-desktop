@@ -18,8 +18,10 @@ use gpui::{
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 mod actions;
+mod empty;
 mod inbox;
 mod review;
+mod shell;
 
 use super::link::Workspace;
 use super::panes;
@@ -42,7 +44,6 @@ use futures::future::Either;
 
 use crate::features::agents::focus::FocusReporter;
 use crate::features::agents::panel::{PanelEvent, PanelView};
-use crate::features::agents::sounds;
 use crate::features::decisions::card::{self, OnAnswer};
 use crate::features::decisions::queue::{self, QueueEvent, QueueView};
 use crate::features::dialogs::host::Host;
@@ -176,6 +177,8 @@ pub struct FrameModel {
     pub space: Option<String>,
     pub tab: Option<String>,
     pub banner: Option<Banner>,
+    /// What the main area asks for when it has nothing to draw.
+    pub empty: Option<aval_desktop_core::shell::Empty>,
 }
 
 /// Now in epoch seconds, the clock the agents' times are on.
@@ -279,6 +282,7 @@ impl FrameModel {
         });
         let (space, index) = found
             .or_else(|| spaces().find(|s| !s.tabs.is_empty()).map(|s| (s, 0)))
+            .or_else(|| spaces().next().map(|s| (s, 0)))
             .map_or((None, 0), |(s, i)| (Some(s), i));
         let tabs = space.map_or(&[][..], |s| &s.tabs[..]);
         let tab = tabs.get(index);
@@ -349,6 +353,8 @@ impl FrameModel {
             space: space.map(|s| s.id.clone()),
             tab: tab.map(|t| t.id.clone()),
             banner: banner(&ws.link),
+            empty: aval_desktop_core::shell::empty(&ws.tree)
+                .filter(|_| ws.tree.model && matches!(ws.link, LinkState::Ready)),
         }
     }
 }
@@ -426,6 +432,7 @@ pub struct FrameView {
     watch: Watch,
     toasts: Toasts,
     notices: inbox::Wiring,
+    shell: shell::Shell,
 }
 
 impl FrameView {
@@ -470,6 +477,7 @@ impl FrameView {
             watch: Watch::default(),
             toasts: Toasts::default(),
             notices: inbox::Wiring::default(),
+            shell: shell::Shell::default(),
         }
     }
 
@@ -1160,7 +1168,7 @@ impl FrameView {
 
     /// Every key reaches here before the terminal; what is not a binding goes on.
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.palette.is_some() || self.host.is_open() {
+        if self.palette.is_some() || self.host.is_open() || self.help_open() {
             return;
         }
         if ev.keystroke.key == "escape" && self.ws.agents.stop_view().is_some() {
@@ -1202,11 +1210,11 @@ impl FrameView {
                 }
             }
             "pane.reopen" => self.reopen(window, cx),
-            "agent.list" => {
-                self.agents_open = !self.agents_open;
-                // notify.toml is read when core starts: look again each time the panel opens.
-                self.sounds = self.agents_open.then(sounds::on_disk);
-            }
+            "agent.list" | "layout.toggle_right" => self.toggle_right(cx),
+            "layout.toggle_sidebar" => self.toggle_sidebar(cx),
+            "app.help" => self.open_help(window, cx),
+            "window.minimize" => window.minimize_window(),
+            "app.hide" => cx.hide(),
             "agent.stop" => self.ask_stop(),
             _ if self.model_action(id, window, cx) => {}
             "pane.close" => {
@@ -1566,6 +1574,7 @@ impl Render for FrameView {
                         TitleBarEvent::Update => this.update_clicked(window, cx),
                         TitleBarEvent::NewTab => this.run("tab.new", window, cx),
                         TitleBarEvent::RightPanel => this.run("agent.list", window, cx),
+                        TitleBarEvent::Sidebar => this.run("layout.toggle_sidebar", window, cx),
                     },
                 )
                 .detach();
@@ -1591,6 +1600,7 @@ impl Render for FrameView {
         let docked = self.docked_card();
         let reduce = cx.reduce_motion();
         let review = self.review.as_ref().map(|m| m.view.clone());
+        let empty = self.empty_view(c, cx);
         let columns: Vec<_> = match &model.layout {
             Some(layout) => vec![
                 split(
@@ -1654,7 +1664,10 @@ impl Render for FrameView {
                     .p(px(6.))
                     .flex()
                     .gap(px(6.))
-                    .child(div().w(px(260.)).h_full().flex_none().child(sidebar))
+                    .children(
+                        self.sidebar_shown()
+                            .then(|| div().w(px(260.)).h_full().flex_none().child(sidebar)),
+                    )
                     .child(
                         div()
                             .relative()
@@ -1662,9 +1675,10 @@ impl Render for FrameView {
                             .h_full()
                             .flex()
                             .gap(px(6.))
-                            .children(match review {
-                                Some(view) => vec![div().flex_1().h_full().child(view)],
-                                None => columns,
+                            .children(match (review, empty) {
+                                (Some(view), _) => vec![div().flex_1().h_full().child(view)],
+                                (None, Some(empty)) => vec![empty],
+                                (None, None) => columns,
                             })
                             .children(model.banner.as_ref().map(|b| {
                                 div()
@@ -1680,6 +1694,7 @@ impl Render for FrameView {
             .children(island)
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
+            .children(self.help_view())
             .children(toast)
             .children(toasts)
     }

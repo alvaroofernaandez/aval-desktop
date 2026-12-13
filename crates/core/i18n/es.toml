@@ -148,6 +148,14 @@
 # Window frame (design/canvas/Workspace.dc.html): a pane's accessible name.
 "frame.pane" = "Terminal: {name}"
 "workspace.default_name" = "Espacio {n}"
+"shell.empty.space.title" = "Aún no hay ningún espacio"
+"shell.empty.space.hint" = "Un espacio reúne las terminales y los agentes de un proyecto. Crea el primero para empezar."
+"shell.empty.space.action" = "Nuevo espacio"
+"shell.empty.tab.title" = "Este espacio no tiene terminales"
+"shell.empty.tab.hint" = "Abre una terminal para trabajar aquí."
+"shell.empty.tab.action" = "Nueva terminal"
+"shell.help.title" = "Todas las teclas"
+"shell.help.hint" = "Esc para cerrar"
 
 # Sidebar (design/canvas/Sidebar.dc.html)
 "sidebar.title" = "Espacios"

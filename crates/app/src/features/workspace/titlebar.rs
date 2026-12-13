@@ -171,6 +171,8 @@ pub enum TitleBarEvent {
     NewTab,
     /// The right panel button was clicked.
     RightPanel,
+    /// The layout button was clicked: show or hide the sidebar.
+    Sidebar,
 }
 
 impl EventEmitter<TitleBarEvent> for TitleBarView {}
@@ -220,12 +222,10 @@ impl Render for TitleBarView {
                 let open = cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::Update));
                 update_button(u, c).on_click(open)
             }))
-            .child(icon_button(
-                "layout",
-                t("titlebar.layout"),
-                Icon::Columns2,
-                c,
-            ))
+            .child(
+                icon_button("layout", t("titlebar.layout"), Icon::Columns2, c)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::Sidebar))),
+            )
             .child(
                 bell(m.bell, c).on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::Bell))),
             )
