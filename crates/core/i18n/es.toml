@@ -555,3 +555,15 @@
 "onboarding.intro.skip" = "Saltar intro"
 "onboarding.intro.take_control" = "Tomar el control"
 "onboarding.intro.replay" = "Repetir"
+
+# Git panel (#19)
+"git.title" = "Cambios"
+"git.header" = "Cambios · {files} · {branch}"
+"git.header.ahead" = "{header} · {n} por delante"
+"git.files.one" = "1 archivo"
+"git.files.many" = "{n} archivos"
+"git.detached" = "sin rama"
+"git.staged" = "Preparados ({n})"
+"git.unstaged" = "Sin preparar ({n})"
+"git.empty" = "Sin cambios"
+"git.close" = "Cerrar Git"
