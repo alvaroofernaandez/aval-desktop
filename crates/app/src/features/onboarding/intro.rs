@@ -188,8 +188,7 @@ pub struct Layout {
     pub column: (f32, f32),
 }
 
-/// Where the settled mark starts on the grid and where the column starts, in cells.
-const MARK_LEFT: f32 = 6.0;
+/// Where the column starts on the grid, in cells.
 const COLUMN_LEFT: f32 = 24.0;
 const COLUMN_MAX: f32 = 720.0;
 const MARGIN: f32 = 40.0;
@@ -211,14 +210,4 @@ pub fn layout(w: f32, h: f32) -> Layout {
 /// The left edge of the mark, in cells: the typed name starts under it.
 pub fn mark_left(cells: &[Dot; 24]) -> f32 {
     cells.iter().map(|d| d.x).fold(f32::MAX, f32::min)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_settled_mark_starts_where_the_layout_says() {
-        assert_eq!(mark_left(&final_frame()), MARK_LEFT);
-    }
 }

@@ -1,7 +1,7 @@
 //! Where the intro sits in a window: the grid is centred, and the column with the tagline and
 //! the buttons never touches the mark or the typed name.
 
-use aval_desktop::features::onboarding::intro::{CELL, GRID, layout};
+use aval_desktop::features::onboarding::intro::{CELL, GRID, final_frame, layout, mark_left};
 
 /// The settled mark and name, in grid cells: x 6..17 (11 cells), y 16..27 (the name is a line).
 const LOCKUP: (f32, f32, f32, f32) = (6.0, 16.0, 17.0, 28.0);
@@ -43,4 +43,9 @@ fn the_lockup_stays_inside_the_window() {
         assert!(l.origin.1 + LOCKUP.1 * CELL >= 0., "{w}x{h}");
         assert!(l.origin.1 + LOCKUP.3 * CELL <= h, "{w}x{h}");
     }
+}
+
+#[test]
+fn the_name_starts_under_the_settled_mark() {
+    assert_eq!(mark_left(&final_frame()), LOCKUP.0);
 }
