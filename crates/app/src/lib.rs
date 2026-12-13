@@ -5,5 +5,6 @@ pub mod bench;
 pub mod brand;
 pub mod features;
 pub mod fonts;
+pub mod i18n;
 pub mod logging;
 pub mod theme;

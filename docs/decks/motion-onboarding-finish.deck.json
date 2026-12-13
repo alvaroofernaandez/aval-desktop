@@ -1,0 +1,52 @@
+{
+  "title": "Finish motion and onboarding",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · motion and onboarding", "title": "The welcome and the motion are finished and checked", "lede": "Two issues are almost done. This plan closes the gaps: a blinking terminal cursor, a drawn intro, real checks and visual proof.", "note": "What changes for the person: a cursor that blinks, an intro that draws the logo, and boards that prove it."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A board is the design we must match", "lede": "A picture of a screen. A visual case shoots the board and the app and compares them."},
+    {"layout": "cards", "eyebrow": "The gaps", "title": "Five things were left open", "items": [
+      {"title": "The cursor never blinks", "text": "The setting exists; nothing draws the blink.", "tone": "warn"},
+      {"title": "No visual proof", "text": "Motion and Onboarding have no comparison cases.", "tone": "warn"},
+      {"title": "The intro is half there", "text": "Dots sweep, but no logo is drawn and no Repetir.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it gets done", "title": "Three small pull requests", "items": [
+      {"title": "Motion", "text": "Cursor blink, Motion visual case, idle baseline."},
+      {"title": "Checks and copy", "text": "Real aval version reader, board wording, Onboarding visual cases."},
+      {"title": "Intro", "text": "Logo drawn from dots, name typed, Repetir.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "An example", "title": "The first launch, second by second", "items": [
+      {"tag": "0.3 s", "title": "A cursor LED blinks", "text": "The screen wakes."},
+      {"tag": "3.6 s", "title": "24 dots form the mark", "text": "They gather from around the grid."},
+      {"tag": "4.5 s", "title": "aval desktop is typed", "text": "Then the promise line appears.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is kept", "title": "Nothing moves when it should not", "items": [
+      {"title": "Reduced motion", "text": "No blink, no intro."},
+      {"title": "Idle CPU", "text": "An unfocused terminal asks for no frames."},
+      {"title": "No surprise writes", "text": "No self-playing tour that changes your theme."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Pure functions first, then the views that paint them."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "From clock to pixels", "items": [
+      {"title": "Shared clock", "text": "One tick, only while something animates."},
+      {"title": "Pure frame functions", "text": "caret_on and intro_frame take a time and return a frame.", "tone": "good"},
+      {"title": "Views", "text": "Terminal and intro paint what the frame says."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["caret_on is pure", "A test needs no window", "A timer in the view"],
+      ["No autoplay tour", "It would write theme and open a space", "Copying the prototype"],
+      ["Unverified lines stay marked", "No board defines them", "Claiming they were checked"],
+      ["Idle baseline from the older commit", "It is the only before figure", "Leaving it unmeasured"]
+    ]},
+    {"layout": "table", "eyebrow": "Where it lives", "title": "Map of the change", "columns": ["Part", "Place"], "rows": [
+      ["Cursor blink", "crates/app/src/theme/motion.rs, terminal/view.rs"],
+      ["Version reader", "crates/protocol/src/aval_version.rs, core onboarding.rs"],
+      ["Intro", "core onboarding.rs, features/onboarding/view.rs"],
+      ["Visual cases", "crates/app/tests/visual.rs, rust.yml, docs/build.md"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Safety", "title": "Brakes", "items": [
+      {"title": "Gates before each push", "text": "fmt, clippy, tests, visual, docs."},
+      {"title": "No merge, no push to main", "text": "PRs only."},
+      {"title": "Unmeasured stays unmeasured", "text": "Reported as such."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the cursor blink test", "lede": "A failing test on caret_on comes first."}
+  ]
+}

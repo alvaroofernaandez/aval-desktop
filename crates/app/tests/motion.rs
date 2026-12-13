@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use aval_desktop::theme::motion::{
     APPEAR_RISE, ClockState, Easing, FADE, FADE_RISE, MOTION, POP_RISE, PULSE_FROM, PULSE_TO,
-    Prefs, TICK_MS,
+    Prefs, TICK_MS, caret_on,
 };
 use aval_desktop_core::settings::{Motion, ReduceMotion};
 use serde_json::Value;
@@ -223,4 +223,15 @@ fn no_duration_literals() {
     let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let found = duration_literals(&src);
     assert!(found.is_empty(), "{found:#?}");
+}
+
+/// The `caret` token: one second, `steps(1, end)`: lit for the first half, dark for the second.
+#[test]
+fn caret_steps_on_then_off_over_one_second() {
+    assert!(caret_on(0));
+    assert!(caret_on(499));
+    assert!(!caret_on(500));
+    assert!(!caret_on(999));
+    assert!(caret_on(1000), "the next period starts lit");
+    assert!(!caret_on(1500));
 }

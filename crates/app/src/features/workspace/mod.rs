@@ -36,6 +36,8 @@ pub struct Started {
     /// Where the inbox is kept, and the notification settings.
     pub state: Option<PathBuf>,
     pub notifications: Notifications,
+    /// The `water.*` settings (#26).
+    pub water: aval_desktop_core::settings::Water,
     /// The first-run welcome, when `onboarding.seen` is false (#24).
     pub welcome: Option<frame::onboarding::Config>,
 }
@@ -48,6 +50,10 @@ pub fn start() -> Started {
     let settings = config_path(var)
         .and_then(|path| Store::open(&path).ok())
         .map(|store| store.settings().clone());
+    if let Some(s) = &settings {
+        crate::theme::palettes::set_active(s.appearance.colors);
+        crate::i18n::apply(s, crate::i18n::os_locale().as_deref());
+    }
     let theme = settings
         .as_ref()
         .map_or_else(Theme::default, |s| s.appearance.theme);
@@ -59,6 +65,9 @@ pub fn start() -> Started {
         || Settings::default().notifications,
         |s| s.notifications.clone(),
     );
+    let water = settings
+        .as_ref()
+        .map_or_else(Default::default, |s| s.water.clone());
     let welcome_for = |socket: &std::path::Path| {
         let settings = settings.as_ref()?;
         let home = var("HOME").map(PathBuf::from)?;
@@ -83,6 +92,7 @@ pub fn start() -> Started {
             core: None,
             state,
             notifications,
+            water,
             welcome: None,
         };
     };
@@ -118,6 +128,7 @@ pub fn start() -> Started {
         core: Some((socket, font_size)),
         state,
         notifications,
+        water,
         welcome,
     }
 }

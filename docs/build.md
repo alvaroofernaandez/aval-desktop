@@ -44,7 +44,7 @@ and used as `dep.workspace = true`.
 | Path | Holds | Never |
 | --- | --- | --- |
 | `crates/core/src/<feature>.rs` | Pure logic: models, rules, layout trees. One file per feature. | GPUI, I/O, the clock. Time is passed in as an argument. |
-| `crates/core/i18n/` | `es.toml`, later `en.toml`. | |
+| `crates/core/i18n/` | `es.toml` and `en.toml`. | |
 | `crates/protocol/src/` | Socket path rule, starting core ([ADR 0002](adr/0002-core-over-its-unix-socket.md) owns the lifecycle; this page does not restate it), line framing, client, types, events, and the `fake` test server. | GPUI. |
 | `crates/protocol/tests/fixtures/` | JSON-line fixtures for the fake server. | |
 | `crates/app/src/features/<feature>/` | One folder per screen or flow: views and their effects. | A trait with one implementation. |
@@ -90,10 +90,10 @@ with `name = value`. Boards are in `design/canvas/`.
 | --- | --- | --- | --- | --- |
 | `appearance.layout` | `full`, `narrow`, `focus` | `full` | Settings | workspace |
 | `appearance.theme` | `dark`, `light`, `system` | `system` | Settings | settings |
-| `appearance.colors` | `ink`, `kanagawa` | `ink` | Settings | settings (#21 adds palettes) |
+| `appearance.colors` | `ink`, `kanagawa`, `catppuccin`, `tokyo-night`, `gruvbox`, `dracula`, `nord`, `rose-pine`, `solarized`, `one-dark`, `everforest` | `ink` | Settings | settings, #21. An unknown value loads as `ink`. |
 | `terminal.font_size` | integer, px | `13` | Settings | terminal |
-| `language.app` | `es`, `en` | `es` | Settings | settings (English issue) |
-| `language.formats` | string | `system` | Settings | settings. unverified: the board shows the row, not its choices. |
+| `language.app` | `es`, `en` | `es` | Settings | settings, #22. An unknown value loads as `es`. |
+| `language.formats` | `system`, `app`, `es-ES`, `en-US` | `system` | Settings | settings, #22. `app` follows `language.app` (the board draws it). An unknown value loads as `system`. |
 | `motion.reduce` | `system`, `always`, `never` | `system` | Settings | settings |
 | `motion.fades` | bool | `true` | Settings | settings |
 | `motion.cursor_blink` | bool | `true` | Settings | terminal |
@@ -106,6 +106,7 @@ with `name = value`. Boards are in `design/canvas/`.
 | `onboarding.seen` | bool | `false` | Onboarding | onboarding |
 | `keys.style` | `standard`, `vim` | `standard` | Onboarding | onboarding. unverified: both presets bind the same keys until #8 settles the Vim preset. |
 | `core.aval_path` | string | `""` | none | protocol. Empty means find `aval` on the `PATH` of the resolved login-shell environment ([ADR 0002](adr/0002-core-over-its-unix-socket.md)). |
+| `editor.command` | string, a template with `{path}`, `{line}`, `{col}` | `""` | none | terminal. Split into arguments without a shell and run in the resolved login environment. Empty means `open {path}` (no line); on Linux the app uses `xdg-open {path}`. |
 
 Notes:
 
@@ -119,8 +120,9 @@ Notes:
   `terminal.font_size` by 1 px inside its 9 to 24 range, apply it to every open
   terminal and write it to `desktop.toml` (the rest of the file is kept; an
   invalid file is left alone). They add no key.
-- The editor command (#16) and the agent mode (#17) have no board and no fixed
-  names yet. Their issue adds a row to this table in the same pull request.
+- The editor command (#16) has no Settings row (no board). The agent mode (#17)
+  has no board and no fixed name yet; its issue adds a row to this table in the
+  same pull request.
 - The Settings board shows a `Conexión` section and a `Teclado` section. They
   show state and the keymap file. They add no key.
 
@@ -158,6 +160,7 @@ invalid file means defaults. The app never shows an error for it.
 | --- | --- |
 | `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/desktop.log` | The app's own log. |
 | `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/core.log` | Stdout and stderr of a core the app spawned. The app only appends to it through the spawn ([ADR 0002](adr/0002-core-over-its-unix-socket.md)). It never rotates it. |
+| `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/pins.json` | The pins of the "Fijados" bar (#16), keyed by repo root. Written atomically (temp file, then rename). A file that is not valid pins loads as empty and is never written over. |
 
 - Library: `tracing` with `tracing-subscriber`, a `fmt` layer with ANSI off,
   writing to `desktop.log`.
@@ -175,19 +178,22 @@ invalid file means defaults. The app never shows an error for it.
 
 ## Strings and i18n
 
-- Catalogs: `crates/core/i18n/es.toml` is the default and the only one in the
-  MVP. `en.toml` is added by the English issue.
+- Catalogs: `crates/core/i18n/es.toml` is the default and the fallback;
+  `en.toml` has exactly the same keys and `{placeholders}`.
 - Keys are flat and dotted: `<feature>.<thing>`, for example
   `settings.theme.title`. A TOML file is one table of string values.
 - Catalogs are embedded with `include_str!`. No new dependency.
 - Lookup: `crates/core/src/i18n.rs` exposes `t(key)` and
   `t_with(key, &[("name", value)])`. A `{name}` in the text is replaced by the
-  value. A missing key returns the key itself and logs a warning.
+  value. `t` reads the active language (`set_language`). A key the active catalog
+  lacks shows the Spanish text and logs a warning; a key neither has returns the
+  key itself.
 - Keys are written as string literals in calls to `t(` and `t_with(`, so a
   test can find them.
 - Two tests live in `crates/core/tests/i18n.rs`:
   1. Every key used in the source of the three crates exists in `es.toml`.
-  2. When `en.toml` exists, its key set equals the key set of `es.toml`.
+  2. The key set of `en.toml` equals the key set of `es.toml`
+     (`crates/core/tests/i18n_en.rs` also checks the placeholders).
 - UI copy is the Spanish on the boards. [design/copy.md](../design/copy.md)
   has the rules. Where a board and a SPEC disagree, the board wins.
 - Core errors: the desktop maps each core error `code` to the key
@@ -484,7 +490,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -581,7 +587,7 @@ and compares it with the board PNG.
   and fails. Masked: the gap between the toasts (the board's terminal shows
   through), the word "builder" (the board sets it in mono inside the title), the
   copy toast's check mark and both close crosses (the board draws strokes, the app
-  glyphs). The water toast is not built (#26).
+  glyphs). The water toast is built (#26) but not compared: it has no render in this check.
 - **Review board** (2026-12-10, #6, the diff panel and the aside, 1002x772 at
   (272, 42), dark and light, shot in tiles; the board's sidebar is not drawn).
   Measured 4.15% dark and 4.50% light, so the limit is 6%. Masked: the aside from
@@ -613,6 +619,26 @@ and compares it with the board PNG.
   differs on 24.02% and fails. The dialogs of the board (quit 560 px, close and
   restart 440 px) are not compared: `DialogView` is 520 px wide as the Modals
   board draws it, so no crop matches.
+- **Motion board** (2026-12-13, #25, the two static LED cards, `done` and `error`, dark
+  and light; one crop of 312x72 at (1012, 216) of the 1440x1240 sheet, the gap between
+  the cards masked). Found by sliding the Led board's shot over the sheet; the LED sits
+  on the card's own panel colour, not on the Led board's white page. Both themes pass
+  at the 1.5% limit; the LEDs 8 px right differ on 24.24% and fail. Not shot: the four moving LED cards
+  (idle, thinking, tool, waiting), the token loops and the dot field, which are
+  mid-animation when the board is shot; they are covered by `led_frame_*` and
+  `dots` tests instead.
+
+- **Onboarding board** (2026-12-13, #24): not compared. A probe shot the app's panel
+  (720x580 at (480, 120) of the 1280x820 sheet) for `core`, `theme` and `space`, dark and
+  light: 6.3% to 7.7% of pixels differ on `core` and `space`, 15% to 17% on `theme`. The
+  board draws what the view does not yet: step dots joined by dotted links, a lead
+  paragraph under each title, boxed check rows with icons, theme preview cards, the leader
+  island and folder icons. A limit loose enough to pass would prove nothing, so there is no
+  case; `onboarding_flow`, `onboarding_checks` and `onboarding_copy` cover behaviour and text.
+  Copy checked against the boards: the version row, the status line, "aval necesita
+  actualizarse" and "No se puede conectar con aval." (CoreStates and `design/copy.md`).
+  Not drawn on any board, so unverified against one: the not-found, unreadable and refused
+  failure lines.
 
 ## Dependencies
 
