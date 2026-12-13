@@ -425,6 +425,7 @@ record the median run.
 | `launch` | Time to a usable window. | From process start to the end of the first frame that shows the workspace with core connected. 10 cold starts, report the median and the max. |
 | `palette-500` | One keystroke in the palette. | Load 500 actions, type a query one character at a time, and take the time from each key to the end of the frame that shows the filtered list. |
 | `diff-2000` | Opening a large diff. | Open a diff of 2000 lines. Report the time to the first frame, then the p95 frame time over a scripted scroll to the end. |
+| `idle` | CPU of a window with animation-capable parts and nothing animating. | Show a still LED and an idle dot field for 30 s. Once per second take the process CPU time (`ps -o time=`) and report the mean percent of one core. The shared motion clock must not be running. |
 
 Targets in the issues: the palette filters 500 actions in under 16 ms per
 keystroke (#8), and a window that is usable in under 1 s (#4, "usable" is the

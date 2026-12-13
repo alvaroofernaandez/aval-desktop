@@ -20,6 +20,7 @@ scenario to the table below for every recorded run.
 | `launch` | 10 launches: spawning the process to the first frame laid out with a `cat` terminal attached. Core is already running. | usable window under 1 s (#4) |
 | `palette-500` | The real palette over 500 actions (the registry repeated, numbered), the query `revisar` typed and erased 30 times: each of 420 keys from `dispatch_keystroke` to the end of the paint of the next frame. GPU present not included. No core needed. | p95 under 16 ms per key (#8) |
 | `diff-2000` | The review view over an in-memory diff of 2 000 rows (no core, no terminal). The open: before the window opens, while the session loads the rows, to the end of the first paint. The move: 400 `j` keys, each from `dispatch_keystroke` to the end of the paint of the next frame. GPU present not included. | open under 200 ms and p95 per move under 16 ms (#6) |
+| `idle` | 30 s of process CPU, one sample per second (`ps -o time=`, delta over the wall time), with an animation-capable window on screen (a still LED, an idle dot field) and nothing animating. The shared clock must not be running (`extra.clock_running` is `false`). No core, no terminal. | mean within +0.5 percentage points of the value before the motion work (#25) |
 
 ## How to run
 
