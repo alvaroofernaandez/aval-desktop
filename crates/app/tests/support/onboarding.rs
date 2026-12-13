@@ -9,7 +9,7 @@ pub fn projects(n: usize) -> Vec<Project> {
         .map(|i| Project {
             name: format!("project-{i}"),
             path: format!(
-                "/Users/someone/Projects/clients/2026/a-very-long-directory-name-{i}/packages/application/src"
+                "/srv/work/clients/2026/a-very-long-directory-name-{i}/packages/application/src"
             ),
             days: 7,
             dots: [true, false, true, true, false, true, true],
