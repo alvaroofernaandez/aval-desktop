@@ -341,3 +341,79 @@ mod watch {
         );
     }
 }
+
+mod toasts {
+    use aval_desktop_core::inbox::{TOAST_MS, Toast, ToastIcon, Toasts};
+
+    fn plain(title: &str) -> Toast {
+        Toast::new(ToastIcon::Info, title)
+    }
+
+    fn titles(toasts: &Toasts) -> Vec<&str> {
+        toasts.items().iter().map(|t| t.title.as_str()).collect()
+    }
+
+    #[test]
+    fn a_fourth_toast_drops_the_oldest_at_once() {
+        let mut toasts = Toasts::default();
+        for (i, title) in ["a", "b", "c"].into_iter().enumerate() {
+            toasts.push(plain(title), i as u64);
+        }
+        assert_eq!(titles(&toasts), ["a", "b", "c"]);
+        toasts.push(plain("d"), 3);
+        assert_eq!(
+            titles(&toasts),
+            ["b", "c", "d"],
+            "newest last, at the bottom"
+        );
+    }
+
+    #[test]
+    fn a_toast_ends_after_six_seconds() {
+        let mut toasts = Toasts::default();
+        toasts.push(plain("a"), 1_000);
+        assert_eq!(TOAST_MS, 6_000);
+        toasts.tick(1_000 + TOAST_MS - 1);
+        assert_eq!(toasts.items().len(), 1);
+        toasts.tick(1_000 + TOAST_MS);
+        assert!(toasts.items().is_empty());
+    }
+
+    #[test]
+    fn hover_pauses_the_timer_and_leaving_resumes_with_the_time_left() {
+        let mut toasts = Toasts::default();
+        let id = toasts.push(plain("a"), 0);
+        toasts.hover(id, true, 4_000);
+        toasts.tick(60_000);
+        assert_eq!(
+            toasts.items().len(),
+            1,
+            "paused for as long as the pointer is on it"
+        );
+        toasts.hover(id, false, 60_000);
+        assert_eq!(toasts.next_due(), Some(62_000), "2 s were left");
+        toasts.tick(61_999);
+        assert_eq!(toasts.items().len(), 1);
+        toasts.tick(62_000);
+        assert!(toasts.items().is_empty());
+    }
+
+    #[test]
+    fn a_sticky_toast_stays_until_it_is_dismissed() {
+        let mut toasts = Toasts::default();
+        let id = toasts.push(plain("a").sticky(), 0);
+        toasts.tick(1_000_000);
+        assert_eq!(toasts.items().len(), 1);
+        assert_eq!(toasts.next_due(), None);
+        toasts.dismiss(id);
+        assert!(toasts.items().is_empty());
+    }
+
+    #[test]
+    fn dismissing_an_unknown_toast_changes_nothing() {
+        let mut toasts = Toasts::default();
+        toasts.push(plain("a"), 0);
+        toasts.dismiss(99);
+        assert_eq!(toasts.items().len(), 1);
+    }
+}
