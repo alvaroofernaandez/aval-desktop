@@ -208,10 +208,7 @@ fn row(change: &Change, letter: Letter, counts: &HashMap<String, Count>) -> Row 
 
 /// "Cambios · 5 archivos · feat/review-pane · 2 por delante".
 pub fn header(status: &Status) -> String {
-    let files = match status.files.len() {
-        1 => t("git.files.one"),
-        n => t_with("git.files.many", &[("n", &n.to_string())]),
-    };
+    let files = files_text(status.files.len());
     let branch = status.branch.clone().unwrap_or_else(|| t("git.detached"));
     let header = t_with("git.header", &[("files", &files), ("branch", &branch)]);
     match status.ahead {
@@ -243,4 +240,135 @@ impl Sections {
 pub fn step(len: usize, at: usize, delta: i32) -> usize {
     let last = len.saturating_sub(1) as i64;
     (at as i64 + delta as i64).clamp(0, last) as usize
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Preview,
+    Run,
+    /// The short hash.
+    Done(String),
+    /// The last lines of git's output.
+    Failed(String),
+}
+
+/// A commit in its modal: preview, decide, run, result (#19).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Commit {
+    pub message: String,
+    pub branch: String,
+    pub totals: Totals,
+    /// Files left unstaged: they stay out.
+    pub left_out: usize,
+    pub phase: Phase,
+    /// Esc during the run hides the card; the commit goes on.
+    pub hidden: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Card {
+    pub title: String,
+    pub body: String,
+}
+
+impl Commit {
+    pub fn preview(message: &str, branch: &str, totals: Totals, left_out: usize) -> Commit {
+        Commit {
+            message: message.to_string(),
+            branch: branch.to_string(),
+            totals,
+            left_out,
+            phase: Phase::Preview,
+            hidden: false,
+        }
+    }
+
+    /// Decide: run the commit. Only a preview can start.
+    pub fn start(&mut self) -> bool {
+        let preview = self.phase == Phase::Preview;
+        if preview {
+            self.phase = Phase::Run;
+        }
+        preview
+    }
+
+    pub fn hide(&mut self) {
+        self.hidden = self.phase == Phase::Run;
+    }
+
+    /// The run ended: the short hash, or git's output. The result shows.
+    pub fn finish(&mut self, result: Result<String, String>) {
+        self.hidden = false;
+        self.phase = match result {
+            Ok(hash) => Phase::Done(hash),
+            Err(output) => Phase::Failed(last_lines(&output, FAILED_LINES)),
+        };
+    }
+
+    pub fn card(&self) -> Card {
+        let files = files_text(self.totals.files);
+        let Totals { add, del, .. } = self.totals;
+        let (title, body) = match &self.phase {
+            Phase::Preview => {
+                let title = t_with(
+                    "git.commit.preview.title",
+                    &[("files", &files), ("branch", &self.branch)],
+                );
+                let added = match add {
+                    1 => t("git.lines.added.one"),
+                    n => t_with("git.lines.added.many", &[("n", &n.to_string())]),
+                };
+                let removed = match del {
+                    1 => t("git.lines.removed.one"),
+                    n => t_with("git.lines.removed.many", &[("n", &n.to_string())]),
+                };
+                let mut body = t_with(
+                    "git.commit.preview.body",
+                    &[("files", &files), ("added", &added), ("removed", &removed)],
+                );
+                match self.left_out {
+                    0 => {}
+                    1 => body = format!("{body} {}", t("git.commit.left.one")),
+                    n => {
+                        let left = t_with("git.commit.left.many", &[("n", &n.to_string())]);
+                        body = format!("{body} {left}");
+                    }
+                }
+                (title, body)
+            }
+            Phase::Run => (
+                t_with("git.commit.run.title", &[("files", &files)]),
+                t("git.commit.run.body"),
+            ),
+            Phase::Done(_) => (
+                t("git.commit.done.title"),
+                t_with(
+                    "git.commit.done.body",
+                    &[
+                        ("files", &files),
+                        ("add", &add.to_string()),
+                        ("del", &del.to_string()),
+                    ],
+                ),
+            ),
+            Phase::Failed(output) => (t("git.commit.failed.title"), output.clone()),
+        };
+        Card { title, body }
+    }
+}
+
+/// How many lines of git's output the failure card keeps.
+const FAILED_LINES: usize = 4;
+
+fn files_text(n: usize) -> String {
+    match n {
+        1 => t("git.files.one"),
+        n => t_with("git.files.many", &[("n", &n.to_string())]),
+    }
+}
+
+/// The last `n` non-empty lines of git's output.
+pub fn last_lines(output: &str, n: usize) -> String {
+    let lines: Vec<&str> = output.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
 }
