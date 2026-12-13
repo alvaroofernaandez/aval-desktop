@@ -20,6 +20,7 @@ use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 mod actions;
 mod empty;
 mod inbox;
+pub mod onboarding;
 mod review;
 mod shell;
 mod tabs;
@@ -440,6 +441,8 @@ pub struct FrameView {
     shell: shell::Shell,
     /// The name typed over a tab or a space, if any.
     rename: Option<Rename>,
+    /// The first-run welcome (#24).
+    welcome: onboarding::Welcome,
 }
 
 impl FrameView {
@@ -486,6 +489,7 @@ impl FrameView {
             notices: inbox::Wiring::default(),
             shell: shell::Shell::default(),
             rename: None,
+            welcome: onboarding::Welcome::default(),
         }
     }
 
@@ -1584,6 +1588,7 @@ impl Render for FrameView {
                 None => window.focus(&focus, cx),
             }
         }
+        self.mount_welcome(window, cx);
         let agents = self.agents_open.then(|| self.agents_panel(window, cx));
         let (model, theme) = (&self.model, self.theme);
         let titlebar = match &self.titlebar {
@@ -1729,6 +1734,7 @@ impl Render for FrameView {
             .children(self.help_view())
             .children(toast)
             .children(toasts)
+            .children(self.welcome.mount.as_ref().map(|m| m.view.clone()))
     }
 }
 

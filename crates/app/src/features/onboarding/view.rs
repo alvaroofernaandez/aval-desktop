@@ -1,0 +1,514 @@
+//! The welcome panel (Onboarding board): a header with the three steps, one
+//! step's body and a footer. The rules live in `aval_desktop_core::onboarding`;
+//! this draws them and says what was chosen.
+
+use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_core::onboarding::{
+    CheckState, Failure, Next, Project, Responds, Setup, Source, Step, Value,
+};
+use aval_desktop_core::settings::{KeyStyle, Theme};
+use gpui::{
+    AnyElement, Context, EventEmitter, FontWeight, IntoElement, Render, Role, SharedString, Window,
+    div, prelude::*, px,
+};
+
+use crate::theme::colors::Colors;
+use crate::theme::palette;
+
+pub const WIDTH: f32 = 720.;
+pub const HEIGHT: f32 = 580.;
+const MONO: &str = "JetBrains Mono";
+
+/// What the welcome asks of the window.
+#[derive(Clone, Debug, PartialEq)]
+pub enum OnboardingEvent {
+    /// "Saltar configuración": close it, seen.
+    Skip,
+    /// "Abrir espacio": the chosen project, or none, as the first space.
+    Open(Option<Project>),
+    Retry,
+    ChooseAval,
+    /// "Elegir otra carpeta…".
+    ChooseFolder,
+    Theme(Theme),
+    Keys(KeyStyle),
+    /// "Probar": show the leader island.
+    TryLeader,
+}
+
+pub struct OnboardingView {
+    pub setup: Setup,
+}
+
+impl EventEmitter<OnboardingEvent> for OnboardingView {}
+
+impl OnboardingView {
+    pub fn new(setup: Setup) -> Self {
+        OnboardingView { setup }
+    }
+
+    pub fn skip(&mut self, cx: &mut Context<Self>) {
+        cx.emit(OnboardingEvent::Skip);
+    }
+
+    pub fn back(&mut self, cx: &mut Context<Self>) {
+        self.setup.flow.back();
+        cx.notify();
+    }
+
+    /// "Continuar" or, on the last step, "Abrir espacio".
+    pub fn proceed(&mut self, cx: &mut Context<Self>) {
+        if !self.setup.can_continue() {
+            return;
+        }
+        if let Next::Open(project) = self.setup.on_continue() {
+            cx.emit(OnboardingEvent::Open(project));
+        }
+        cx.notify();
+    }
+
+    pub fn pick_theme(&mut self, theme: Theme, cx: &mut Context<Self>) {
+        self.setup.theme = theme;
+        cx.emit(OnboardingEvent::Theme(theme));
+        cx.notify();
+    }
+
+    pub fn pick_keys(&mut self, style: KeyStyle, cx: &mut Context<Self>) {
+        self.setup.keys = style;
+        cx.emit(OnboardingEvent::Keys(style));
+        cx.notify();
+    }
+
+    pub fn pick_folder(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.setup.pick_folder(index);
+        cx.notify();
+    }
+
+    pub fn retry(&mut self, cx: &mut Context<Self>) {
+        self.setup.retry();
+        cx.emit(OnboardingEvent::Retry);
+        cx.notify();
+    }
+}
+
+fn source_text(source: Source) -> String {
+    t(match source {
+        Source::Homebrew => "onboarding.source.homebrew",
+        Source::Path => "onboarding.source.path",
+        Source::Chosen => "onboarding.source.chosen",
+    })
+}
+
+/// The value a passing row shows.
+pub fn value_text(value: &Value) -> String {
+    match value {
+        Value::Installed { source, path } => format!("{} · {path}", source_text(*source)),
+        Value::Version(v) if v == "dev" => t("onboarding.value.dev"),
+        Value::Version(v) => format!("v{v}"),
+        Value::Yes => t("onboarding.value.yes"),
+        Value::Responds(Responds::Instant) => t("onboarding.value.instant"),
+        Value::Responds(Responds::Ms(ms)) => {
+            t_with("onboarding.value.ms", &[("ms", &ms.to_string())])
+        }
+    }
+}
+
+/// The one plain line of a failing row.
+pub fn failure_text(failure: &Failure) -> String {
+    match failure {
+        Failure::NotFound => t("onboarding.fail.not_found"),
+        Failure::TooOld => aval_desktop_core::i18n::error_text("version"),
+        Failure::Unreadable => t("onboarding.fail.unreadable"),
+        Failure::Refused => t("onboarding.fail.refused"),
+        Failure::Unreachable => t("onboarding.fail.unreachable"),
+    }
+}
+
+const CHECK_KEYS: [&str; 4] = [
+    "onboarding.check.installed",
+    "onboarding.check.version",
+    "onboarding.check.compatible",
+    "onboarding.check.responds",
+];
+
+fn step_key(step: Step) -> &'static str {
+    match step {
+        Step::Connect => "onboarding.step.connect",
+        Step::Theme => "onboarding.step.theme",
+        Step::Space => "onboarding.step.space",
+    }
+}
+
+fn button(
+    id: &'static str,
+    label: String,
+    primary: bool,
+    enabled: bool,
+    c: &'static Colors,
+) -> gpui::Stateful<gpui::Div> {
+    let (bg, fg) = if !enabled {
+        (c.sel, c.muted)
+    } else if primary {
+        (c.fg, c.win)
+    } else {
+        (c.raised, c.fg)
+    };
+    div()
+        .id(id)
+        .role(Role::Button)
+        .h(px(32.))
+        .px(px(14.))
+        .flex()
+        .items_center()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(c.border)
+        .bg(bg)
+        .text_color(fg)
+        .child(label)
+}
+
+fn link(id: &'static str, label: String, c: &'static Colors) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .text_color(c.muted)
+        .underline()
+        .child(label)
+}
+
+impl Render for OnboardingView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = palette(self.setup.theme, window.appearance()).colors;
+        let step = self.setup.flow.step;
+        let body = match step {
+            Step::Connect => self.connect(c, cx),
+            Step::Theme => self.theme_step(c, cx),
+            Step::Space => self.space_step(c, cx),
+        };
+        let can = self.setup.can_continue();
+        let last = step == Step::Space;
+        let next = button(
+            "ob-next",
+            t(if last {
+                "onboarding.open_space"
+            } else {
+                "onboarding.next"
+            }),
+            true,
+            can,
+            c,
+        )
+        .when(can, |b| {
+            b.on_click(cx.listener(|this, _, _, cx| this.proceed(cx)))
+        });
+        let back = button(
+            "ob-back",
+            t("onboarding.back"),
+            false,
+            step != Step::Connect,
+            c,
+        )
+        .when(step != Step::Connect, |b| {
+            b.on_click(cx.listener(|this, _, _, cx| this.back(cx)))
+        });
+        div()
+            .absolute()
+            .inset_0()
+            .bg(c.win)
+            .text_color(c.fg)
+            .font_family("Inter")
+            .text_size(px(13.))
+            .flex()
+            .justify_center()
+            .pt(px(120.))
+            .child(
+                div()
+                    .id("onboarding")
+                    .role(Role::Dialog)
+                    .aria_label(SharedString::from(t("onboarding.title")))
+                    .w(px(WIDTH))
+                    .h(px(HEIGHT))
+                    .flex()
+                    .flex_col()
+                    .rounded(px(12.))
+                    .border_1()
+                    .border_color(c.border)
+                    .bg(c.raised)
+                    .child(self.header(c, cx))
+                    .child(div().flex_1().p(px(24.)).child(body))
+                    .child(
+                        div()
+                            .h(px(64.))
+                            .px(px(24.))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .border_t_1()
+                            .border_color(c.border)
+                            .child(div().text_color(c.muted).child(t_with(
+                                "onboarding.count",
+                                &[("n", &step.number().to_string())],
+                            )))
+                            .child(div().flex().gap(px(8.)).child(back).child(next)),
+                    ),
+            )
+    }
+}
+
+impl OnboardingView {
+    fn header(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+        let current = self.setup.flow.step;
+        let steps = [Step::Connect, Step::Theme, Step::Space];
+        div()
+            .h(px(56.))
+            .px(px(24.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .border_b_1()
+            .border_color(c.border)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(16.))
+                    .children(steps.map(|s| {
+                        let on = s == current;
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .text_color(if on { c.fg } else { c.muted })
+                            .child(div().size(px(8.)).rounded_full().bg(if on {
+                                c.fg
+                            } else {
+                                c.strong
+                            }))
+                            .child(t(step_key(s)))
+                    })),
+            )
+            .child(
+                link("ob-skip", t("onboarding.skip"), c)
+                    .on_click(cx.listener(|this, _, _, cx| this.skip(cx))),
+            )
+    }
+
+    fn connect(&self, c: &'static Colors, cx: &mut Context<Self>) -> AnyElement {
+        let rows = CHECK_KEYS
+            .iter()
+            .zip(&self.setup.check.rows)
+            .map(|(key, state)| {
+                let (glyph, tone, text) = match state {
+                    CheckState::Ok(value) => ("√", c.ok, value_text(value)),
+                    CheckState::Fail(failure) => ("×", c.fail, failure_text(failure)),
+                    CheckState::Pending | CheckState::Skipped => ("·", c.muted, String::new()),
+                };
+                div()
+                    .h(px(44.))
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .border_b_1()
+                    .border_color(c.border)
+                    .child(
+                        div()
+                            .w(px(14.))
+                            .font_family(MONO)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tone)
+                            .child(glyph),
+                    )
+                    .child(div().flex_1().child(t(key)))
+                    .child(div().text_color(c.muted).child(text))
+            });
+        let failed = self
+            .setup
+            .check
+            .rows
+            .iter()
+            .any(|r| matches!(r, CheckState::Fail(_)));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(heading(t("onboarding.connect.title")))
+            .child(div().flex().flex_col().children(rows))
+            .when(self.setup.check.connected(), |d| {
+                d.child(div().text_color(c.ok).child(t("onboarding.connected")))
+            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(16.))
+                    .when(failed, |d| {
+                        d.child(
+                            button("ob-retry", t("onboarding.retry"), false, true, c)
+                                .on_click(cx.listener(|this, _, _, cx| this.retry(cx))),
+                        )
+                    })
+                    .child(
+                        link("ob-choose-aval", t("onboarding.choose_aval"), c).on_click(
+                            cx.listener(|_, _, _, cx| cx.emit(OnboardingEvent::ChooseAval)),
+                        ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn theme_step(&self, c: &'static Colors, cx: &mut Context<Self>) -> AnyElement {
+        let themes = [
+            (Theme::Dark, "onboarding.theme.dark"),
+            (Theme::Light, "onboarding.theme.light"),
+            (Theme::System, "onboarding.theme.system"),
+        ];
+        let keys = [
+            (KeyStyle::Standard, "onboarding.keys.standard"),
+            (KeyStyle::Vim, "onboarding.keys.vim"),
+        ];
+        let theme = self.setup.theme;
+        let style = self.setup.keys;
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .child(heading(t("onboarding.theme.title")))
+            .child(div().text_color(c.muted).child(t("onboarding.theme.hint")))
+            .child(label(t("onboarding.theme.label"), c))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(12.))
+                    .children(themes.map(|(value, key)| {
+                        let on = value == theme;
+                        div()
+                            .id(("ob-theme", value as usize))
+                            .role(Role::RadioButton)
+                            .flex_1()
+                            .h(px(116.))
+                            .flex()
+                            .items_end()
+                            .p(px(12.))
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(if on { c.fg } else { c.border })
+                            .bg(if on { c.sel } else { c.panel })
+                            .child(t(key))
+                            .on_click(cx.listener(move |this, _, _, cx| this.pick_theme(value, cx)))
+                    })),
+            )
+            .child(label(t("onboarding.keys.label"), c))
+            .child(div().flex().gap(px(8.)).children(keys.map(|(value, key)| {
+                button(
+                    if value == KeyStyle::Standard {
+                        "ob-keys-standard"
+                    } else {
+                        "ob-keys-vim"
+                    },
+                    t(key),
+                    value == style,
+                    true,
+                    c,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.pick_keys(value, cx)))
+            })))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(label(t("onboarding.leader.label"), c))
+                    .child(
+                        div()
+                            .px(px(8.))
+                            .py(px(2.))
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(c.border)
+                            .font_family(MONO)
+                            .child(t("onboarding.leader.chord")),
+                    )
+                    .child(
+                        link("ob-try-leader", t("onboarding.leader.try"), c).on_click(
+                            cx.listener(|_, _, _, cx| cx.emit(OnboardingEvent::TryLeader)),
+                        ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn space_step(&self, c: &'static Colors, cx: &mut Context<Self>) -> AnyElement {
+        let rows = self.setup.projects.iter().enumerate().map(|(i, p)| {
+            let on = i == self.setup.folder;
+            div()
+                .id(("ob-folder", i))
+                .role(Role::RadioButton)
+                .h(px(52.))
+                .px(px(12.))
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .rounded(px(8.))
+                .bg(if on { c.sel } else { c.raised })
+                .child(
+                    div()
+                        .size(px(14.))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(if on { c.fg } else { c.strong }),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .child(div().font_weight(FontWeight::MEDIUM).child(p.name.clone()))
+                        .child(
+                            div()
+                                .text_color(c.muted)
+                                .font_family(MONO)
+                                .text_size(px(11.))
+                                .child(p.path.clone()),
+                        ),
+                )
+                .child(div().flex().gap(px(3.)).children(p.dots.map(|d| {
+                    div()
+                        .size(px(6.))
+                        .rounded(px(2.))
+                        .bg(if d { c.fg } else { c.strong })
+                })))
+                .child(div().text_color(c.muted).child(t_with(
+                    "onboarding.space.days",
+                    &[("n", &p.days.to_string())],
+                )))
+                .on_click(cx.listener(move |this, _, _, cx| this.pick_folder(i, cx)))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(heading(t("onboarding.space.title")))
+            .child(div().text_color(c.muted).child(t("onboarding.space.hint")))
+            .when(!self.setup.projects.is_empty(), |d| {
+                d.child(label(t("onboarding.space.projects"), c))
+                    .child(div().flex().flex_col().gap(px(4.)).children(rows))
+            })
+            .child(
+                link("ob-choose-folder", t("onboarding.space.other"), c)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(OnboardingEvent::ChooseFolder))),
+            )
+            .into_any_element()
+    }
+}
+
+fn heading(text: String) -> impl IntoElement {
+    div()
+        .text_size(px(18.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text)
+}
+
+fn label(text: String, c: &'static Colors) -> impl IntoElement {
+    div().text_color(c.muted).text_size(px(12.)).child(text)
+}
