@@ -1,0 +1,240 @@
+//! The kanban of agents (#13): GitHub issues and agent tasks in four columns.
+//! Pure: the issues come from `gh` as text, agent states from the `Roster`.
+
+use serde_json::Value;
+
+use crate::agents::{Roster, State, age};
+use crate::i18n::{t, t_with};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Column {
+    Todo,
+    Doing,
+    Review,
+    Done,
+}
+
+pub const COLUMNS: [Column; 4] = [Column::Todo, Column::Doing, Column::Review, Column::Done];
+
+/// An issue as `gh issue list` reports it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Issue {
+    pub number: u32,
+    pub title: String,
+    pub labels: Vec<String>,
+    pub closed: bool,
+    /// The first pull request that closes it.
+    pub pr: Option<u32>,
+}
+
+/// A pull request as `gh pr list` reports it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pr {
+    pub number: u32,
+    pub branch: String,
+    pub open: bool,
+}
+
+/// An agent task: a worktree of core, maybe with an agent in a terminal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Task {
+    pub name: String,
+    pub branch: String,
+    /// The terminal of its agent, from the run file.
+    pub terminal: Option<String>,
+    /// The issue it works on, when known.
+    pub issue: Option<u32>,
+    pub closed: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    Issues,
+    Tasks,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardView {
+    pub number: Option<u32>,
+    pub title: String,
+    /// "Trabajando · 12 min", "Te espera", "PR #35 abierto" or none.
+    pub status: Option<String>,
+    pub waiting: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ColumnView {
+    pub column: Column,
+    pub title: String,
+    pub cards: Vec<CardView>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Board {
+    pub issues: Vec<Issue>,
+    pub prs: Vec<Pr>,
+    pub tasks: Vec<Task>,
+}
+
+impl Column {
+    fn key(self) -> &'static str {
+        match self {
+            Column::Todo => "kanban.column.todo",
+            Column::Doing => "kanban.column.doing",
+            Column::Review => "kanban.column.review",
+            Column::Done => "kanban.column.done",
+        }
+    }
+}
+
+/// Closed is done; `status:in-progress` and `status:review` pick their column;
+/// any other open issue waits.
+pub fn issue_column(issue: &Issue) -> Column {
+    let has = |label: &str| issue.labels.iter().any(|l| l == label);
+    if issue.closed {
+        Column::Done
+    } else if has("status:in-progress") {
+        Column::Doing
+    } else if has("status:review") {
+        Column::Review
+    } else {
+        Column::Todo
+    }
+}
+
+/// A task follows its agent: working, blocked or failed is in progress, done
+/// with a pull request is in review, a closed issue is done. A task done
+/// without a pull request stays in progress (assumption: the issue names
+/// only the case with a PR).
+pub fn task_column(task: &Task, state: Option<State>, has_pr: bool) -> Column {
+    match state {
+        _ if task.closed => Column::Done,
+        Some(State::Working | State::Blocked | State::Error) => Column::Doing,
+        Some(State::Done) if has_pr => Column::Review,
+        Some(State::Done) => Column::Doing,
+        Some(State::Idle) | None => Column::Todo,
+    }
+}
+
+fn parse(json: &str) -> Result<Vec<Value>, String> {
+    match serde_json::from_str::<Value>(json) {
+        Ok(Value::Array(items)) => Ok(items),
+        Ok(_) => Err("expected a JSON array".into()),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+fn number(item: &Value) -> Option<u32> {
+    u32::try_from(item.get("number")?.as_u64()?).ok()
+}
+
+fn text(item: &Value, key: &str) -> Option<String> {
+    Some(item.get(key)?.as_str()?.to_string())
+}
+
+/// The output of `gh issue list --json number,title,labels,state,closedByPullRequestsReferences`.
+/// An entry without a number is skipped.
+pub fn parse_issues(json: &str) -> Result<Vec<Issue>, String> {
+    Ok(parse(json)?
+        .iter()
+        .filter_map(|item| {
+            let labels = item.get("labels")?.as_array()?;
+            Some(Issue {
+                number: number(item)?,
+                title: text(item, "title")?,
+                labels: labels.iter().filter_map(|l| text(l, "name")).collect(),
+                closed: text(item, "state")? == "CLOSED",
+                pr: item
+                    .get("closedByPullRequestsReferences")
+                    .and_then(Value::as_array)
+                    .and_then(|prs| prs.iter().find_map(number)),
+            })
+        })
+        .collect())
+}
+
+/// The output of `gh pr list --json number,headRefName,state,statusCheckRollup`.
+pub fn parse_prs(json: &str) -> Result<Vec<Pr>, String> {
+    Ok(parse(json)?
+        .iter()
+        .filter_map(|item| {
+            Some(Pr {
+                number: number(item)?,
+                branch: text(item, "headRefName")?,
+                open: text(item, "state")? == "OPEN",
+            })
+        })
+        .collect())
+}
+
+fn pr_text(number: u32) -> String {
+    t_with("kanban.card.pr", &[("n", &number.to_string())])
+}
+
+impl Board {
+    pub fn count(&self, tab: Tab) -> usize {
+        match tab {
+            Tab::Issues => self.issues.len(),
+            Tab::Tasks => self.tasks.len(),
+        }
+    }
+
+    /// The four columns of `tab`; agent tasks read their state from `roster`.
+    pub fn columns(&self, tab: Tab, roster: &Roster, now: u64) -> Vec<ColumnView> {
+        let mut cards: Vec<(Column, CardView)> = match tab {
+            Tab::Issues => self
+                .issues
+                .iter()
+                .map(|i| {
+                    let card = CardView {
+                        number: Some(i.number),
+                        title: i.title.clone(),
+                        status: i.pr.map(pr_text),
+                        waiting: false,
+                    };
+                    (issue_column(i), card)
+                })
+                .collect(),
+            Tab::Tasks => self
+                .tasks
+                .iter()
+                .map(|t| self.task_card(t, roster, now))
+                .collect(),
+        };
+        COLUMNS
+            .iter()
+            .map(|&column| ColumnView {
+                column,
+                title: t(column.key()),
+                cards: cards
+                    .extract_if(.., |(c, _)| *c == column)
+                    .map(|(_, card)| card)
+                    .collect(),
+            })
+            .collect()
+    }
+
+    fn task_card(&self, task: &Task, roster: &Roster, now: u64) -> (Column, CardView) {
+        let entry = task
+            .terminal
+            .as_deref()
+            .and_then(|id| roster.entries().iter().find(|e| e.terminal == id));
+        let pr = self.prs.iter().find(|p| p.open && p.branch == task.branch);
+        let column = task_column(task, entry.map(|e| e.state), pr.is_some());
+        let status = match entry.map(|e| (e.state, e)) {
+            Some((State::Working, e)) => {
+                Some(t_with("kanban.card.working", &[("age", &age(e, now))]))
+            }
+            Some((State::Blocked, _)) => Some(t("kanban.card.waits")),
+            Some((State::Error, _)) => Some(t("agents.failed")),
+            _ => pr.map(|p| pr_text(p.number)),
+        };
+        let card = CardView {
+            number: task.issue,
+            title: task.name.clone(),
+            status,
+            waiting: matches!(entry, Some(e) if e.state == State::Blocked),
+        };
+        (column, card)
+    }
+}

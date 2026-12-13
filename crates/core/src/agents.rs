@@ -396,7 +396,7 @@ fn row(e: &Entry, group: Group, now: u64, dim: bool, name: &dyn Fn(&str) -> Stri
 
 /// How long the agent has been in its state: a plain duration while it is
 /// active, "hace ..." once it is over.
-fn age(e: &Entry, now: u64) -> String {
+pub(crate) fn age(e: &Entry, now: u64) -> String {
     let secs = now.saturating_sub(e.since);
     let active = matches!(e.state, State::Working | State::Blocked);
     let (key, n) = match secs {

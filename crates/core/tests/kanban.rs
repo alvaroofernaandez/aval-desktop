@@ -1,0 +1,173 @@
+use aval_desktop_core::agents::{Entry, Roster, State};
+use aval_desktop_core::kanban::*;
+
+const T0: u64 = 1_000_000;
+
+fn issue(number: u32, labels: &[&str], closed: bool) -> Issue {
+    Issue {
+        number,
+        title: format!("issue {number}"),
+        labels: labels.iter().map(|l| l.to_string()).collect(),
+        closed,
+        pr: None,
+    }
+}
+
+fn task(name: &str, terminal: Option<&str>) -> Task {
+    Task {
+        name: name.into(),
+        branch: format!("task/{name}"),
+        terminal: terminal.map(str::to_string),
+        issue: None,
+        closed: false,
+    }
+}
+
+fn agent(terminal: &str, state: State, ago: u64) -> Entry {
+    Entry {
+        terminal: terminal.into(),
+        state,
+        since: T0 - ago,
+        spend_usd: None,
+        prompt: None,
+        exit_code: None,
+    }
+}
+
+fn pr(number: u32, branch: &str) -> Pr {
+    Pr {
+        number,
+        branch: branch.into(),
+        open: true,
+    }
+}
+
+fn column_of(board: &Board, tab: Tab, roster: &Roster, which: Column) -> Vec<String> {
+    let columns = board.columns(tab, roster, T0);
+    let view = columns.iter().find(|c| c.column == which).unwrap();
+    view.cards.iter().map(|c| c.title.clone()).collect()
+}
+
+#[test]
+fn open_issue_with_review_label_is_in_review() {
+    assert_eq!(
+        issue_column(&issue(12, &["status:review"], false)),
+        Column::Review
+    );
+}
+
+#[test]
+fn the_other_labels_follow_the_rule() {
+    assert_eq!(
+        issue_column(&issue(1, &["status:in-progress"], false)),
+        Column::Doing
+    );
+    assert_eq!(issue_column(&issue(2, &["bug"], false)), Column::Todo);
+    assert_eq!(issue_column(&issue(3, &[], false)), Column::Todo);
+}
+
+#[test]
+fn closed_issue_is_done() {
+    assert_eq!(
+        issue_column(&issue(4, &["status:review"], true)),
+        Column::Done
+    );
+}
+
+#[test]
+fn agent_state_moves_task_card() {
+    let board = Board {
+        tasks: vec![task("deck", Some("t1"))],
+        prs: vec![pr(35, "task/deck")],
+        ..Board::default()
+    };
+    let mut roster = Roster::from_snapshot(vec![agent("t1", State::Working, 720)]);
+    assert_eq!(
+        column_of(&board, Tab::Tasks, &roster, Column::Doing),
+        ["deck"]
+    );
+    roster.apply_state("t1", State::Blocked, T0, None, None);
+    let doing = board.columns(Tab::Tasks, &roster, T0);
+    assert_eq!(doing[1].cards[0].status.as_deref(), Some("Te espera"));
+    assert!(doing[1].cards[0].waiting);
+    roster.apply_state("t1", State::Done, T0, None, None);
+    assert_eq!(
+        column_of(&board, Tab::Tasks, &roster, Column::Review),
+        ["deck"]
+    );
+    assert!(column_of(&board, Tab::Tasks, &roster, Column::Doing).is_empty());
+}
+
+#[test]
+fn a_working_card_shows_state_and_age() {
+    let board = Board {
+        tasks: vec![task("deck", Some("t1"))],
+        ..Board::default()
+    };
+    let roster = Roster::from_snapshot(vec![agent("t1", State::Working, 720)]);
+    let columns = board.columns(Tab::Tasks, &roster, T0);
+    assert_eq!(
+        columns[1].cards[0].status.as_deref(),
+        Some("Trabajando · 12 min")
+    );
+}
+
+#[test]
+fn task_columns_for_the_other_states() {
+    let working = Some(State::Error);
+    assert_eq!(task_column(&task("a", None), None, false), Column::Todo);
+    assert_eq!(task_column(&task("a", None), working, false), Column::Doing);
+    assert_eq!(
+        task_column(&task("a", None), Some(State::Done), false),
+        Column::Doing
+    );
+    assert_eq!(
+        task_column(&task("a", None), Some(State::Idle), false),
+        Column::Todo
+    );
+    let mut closed = task("a", None);
+    closed.closed = true;
+    assert_eq!(task_column(&closed, Some(State::Done), true), Column::Done);
+}
+
+#[test]
+fn the_four_columns_come_titled_and_in_order() {
+    let board = Board {
+        issues: vec![issue(21, &[], false), issue(12, &["status:review"], false)],
+        ..Board::default()
+    };
+    let columns = board.columns(Tab::Issues, &Roster::default(), T0);
+    let titles: Vec<_> = columns.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(titles, ["Por hacer", "En curso", "Revisión", "Terminado"]);
+    assert_eq!(columns[0].cards[0].number, Some(21));
+    assert_eq!(columns[2].cards[0].number, Some(12));
+    assert_eq!(board.count(Tab::Issues), 2);
+    assert_eq!(board.count(Tab::Tasks), 0);
+}
+
+#[test]
+fn gh_issue_json_is_read() {
+    let json = r##"[
+      {"number": 12, "title": "Panel de decks", "state": "CLOSED",
+       "labels": [{"name": "status:review"}, {"name": "area:decks"}],
+       "closedByPullRequestsReferences": [{"number": 35}]},
+      {"number": 21, "title": "Paletas del terminal", "state": "OPEN",
+       "labels": [], "closedByPullRequestsReferences": []}
+    ]"##;
+    let issues = parse_issues(json).unwrap();
+    assert_eq!(issues.len(), 2);
+    assert_eq!(issues[0].number, 12);
+    assert!(issues[0].closed);
+    assert_eq!(issues[0].labels, ["status:review", "area:decks"]);
+    assert_eq!(issues[0].pr, Some(35));
+    assert!(!issues[1].closed);
+    assert_eq!(issues[1].pr, None);
+    assert!(parse_issues("not json").is_err());
+}
+
+#[test]
+fn gh_pr_json_is_read() {
+    let json =
+        r#"[{"number": 35, "headRefName": "task/deck", "state": "OPEN", "statusCheckRollup": []}]"#;
+    assert_eq!(parse_prs(json).unwrap(), [pr(35, "task/deck")]);
+}
