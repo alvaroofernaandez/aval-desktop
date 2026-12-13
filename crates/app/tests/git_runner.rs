@@ -31,6 +31,9 @@ fn git(dir: &Path, args: &[&str]) {
 fn repo() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     git(dir.path(), &["init", "-q", "-b", "main"]);
+    git(dir.path(), &["config", "user.name", "t"]);
+    git(dir.path(), &["config", "user.email", "t@t"]);
+    git(dir.path(), &["config", "commit.gpgsign", "false"]);
     std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
     git(dir.path(), &["add", "a.txt"]);
     git(dir.path(), &["commit", "-q", "-m", "first"]);
@@ -111,4 +114,66 @@ fn unstaging_works_before_the_first_commit() {
     let snap = read(cwd).unwrap();
     assert!(snap.sections.staged.is_empty());
     assert_eq!(snap.sections.unstaged.len(), 1, "back to untracked");
+}
+
+fn out(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+#[test]
+fn the_preview_counts_are_those_of_cached_numstat() {
+    use aval_desktop::features::git::runner::preview;
+    use aval_desktop_core::git::preview_totals;
+    let dir = repo();
+    std::fs::write(dir.path().join("a.txt"), "one\ntwo\nthree\n").unwrap();
+    std::fs::write(dir.path().join("b.txt"), "x\n").unwrap();
+    git(dir.path(), &["add", "a.txt", "b.txt"]);
+    let want = preview_totals(&out(dir.path(), &["diff", "--cached", "--numstat", "-z"]));
+    let got = preview(dir.path().to_str().unwrap()).unwrap();
+    assert_eq!(got, want);
+    assert_eq!((got.files, got.add, got.del), (2, 3, 0));
+}
+
+#[test]
+fn a_commit_takes_the_staged_files_and_leaves_the_unstaged_ones() {
+    use aval_desktop::features::git::runner::commit;
+    let dir = repo();
+    std::fs::write(dir.path().join("a.txt"), "one\ntwo\n").unwrap();
+    std::fs::write(dir.path().join("b.txt"), "x\n").unwrap();
+    git(dir.path(), &["add", "a.txt"]);
+    let cwd = dir.path().to_str().unwrap();
+    let hash = commit(cwd, "second").unwrap();
+    assert_eq!(hash, out(dir.path(), &["rev-parse", "--short", "HEAD"]));
+    assert_eq!(
+        out(dir.path(), &["show", "--name-only", "--format=%s", "HEAD"]),
+        "second\n\na.txt"
+    );
+    let snap = read(cwd).unwrap();
+    assert!(snap.sections.staged.is_empty());
+    assert_eq!(snap.sections.unstaged.len(), 1, "b.txt stays out");
+    assert_eq!(snap.status.ahead, 0, "nothing was pushed");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_commit_returns_the_hooks_output_and_keeps_the_lists() {
+    use aval_desktop::features::git::runner::commit;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = repo();
+    let hook = dir.path().join(".git/hooks/pre-commit");
+    std::fs::write(&hook, "#!/bin/sh\necho hook says no\nexit 1\n").unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(dir.path().join("a.txt"), "one\ntwo\n").unwrap();
+    git(dir.path(), &["add", "a.txt"]);
+    let cwd = dir.path().to_str().unwrap();
+    let before = read(cwd).unwrap();
+    let err = commit(cwd, "second").unwrap_err();
+    assert!(err.contains("hook says no"), "{err}");
+    assert_eq!(read(cwd).unwrap(), before);
 }

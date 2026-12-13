@@ -3,7 +3,9 @@
 
 use std::process::{Command, Stdio};
 
-use aval_desktop_core::git::{Sections, Status, parse_numstat, parse_status, sections};
+use aval_desktop_core::git::{
+    Sections, Status, Totals, parse_numstat, parse_status, preview_totals, sections,
+};
 
 /// What one look at the repository found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -22,17 +24,17 @@ pub fn read(cwd: &str) -> Result<Snapshot, String> {
     Ok(Snapshot { status, sections })
 }
 
+fn git(cwd: &str, args: &[&str]) -> Command {
+    let mut git = Command::new("git");
+    git.arg("-C").arg(cwd).args(args).env("LC_ALL", "C");
+    git.stdin(Stdio::null());
+    git
+}
+
 /// Git's stdout, or its last stderr line when it fails. `LC_ALL=C` keeps the
 /// message and the output format the same on every machine.
 fn run(cwd: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
-        .args(args)
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| e.to_string())?;
+    let out = git(cwd, args).output().map_err(|e| e.to_string())?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
@@ -52,4 +54,22 @@ pub fn unstage(cwd: &str, path: &str) -> Result<(), String> {
         return run(cwd, &["rm", "--cached", "-q", "--", path]).map(drop);
     }
     run(cwd, &["restore", "--staged", "--", path]).map(drop)
+}
+
+/// The totals of what `git commit` would take: `git diff --cached --numstat`.
+pub fn preview(cwd: &str) -> Result<Totals, String> {
+    run(cwd, &["diff", "--cached", "--numstat", "-z"]).map(|out| preview_totals(&out))
+}
+
+/// `git commit -m <message>`, hooks included. The short hash, or everything
+/// git (and a hook) printed.
+pub fn commit(cwd: &str, message: &str) -> Result<String, String> {
+    let out = git(cwd, &["commit", "-m", message])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        let both = [&out.stdout, &out.stderr].map(|b| String::from_utf8_lossy(b).into_owned());
+        return Err(both.join("\n"));
+    }
+    run(cwd, &["rev-parse", "--short", "HEAD"]).map(|hash| hash.trim().to_string())
 }
