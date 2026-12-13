@@ -49,7 +49,7 @@
       {"title": "1 · Escáner y editor", "text": "Core: detectar, resolver, expandir.", "tone": "good"},
       {"title": "2 · Clic para abrir", "text": "App: subrayado, ⌘ clic, aviso de error."},
       {"title": "3 · Modelo de fijados", "text": "Core: Pin y pins.json."},
-      {"title": "4 · Barra Fijados", "text": "App: p, Fijar línea, Quitar, guardado."}
+      {"title": "4 · Barra Fijados", "text": "App: atajo Fijar, Fijar línea, Quitar, guardado."}
     ]},
     {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por el escáner", "lede": "El primer test que falla es scanner_finds_path_line_col."}
   ]

@@ -8,6 +8,7 @@ use gpui::{
 };
 
 use crate::assets::Icon;
+use crate::features::terminal::view::pin_chord;
 use crate::theme::colors::Colors;
 
 pub const HEIGHT: f32 = 40.;
@@ -16,6 +17,8 @@ pub const HEIGHT: f32 = 40.;
 pub struct Handlers<V: 'static> {
     pub open: fn(&mut V, usize, &mut Context<V>),
     pub remove: fn(&mut V, usize, &mut Context<V>),
+    /// "Fijar línea": pins the focused terminal's selection.
+    pub pin_line: fn(&mut V, &mut Context<V>),
 }
 
 /// The bar, or nothing when the repo has no pins.
@@ -28,7 +31,7 @@ pub fn bar<V: 'static>(
     if pins.is_empty() {
         return None;
     }
-    let (open, remove) = (on.open, on.remove);
+    let (open, remove, pin_line) = (on.open, on.remove, on.pin_line);
     let chips: Vec<_> = pins
         .iter()
         .enumerate()
@@ -59,11 +62,16 @@ pub fn bar<V: 'static>(
             .children(chips)
             .child(
                 div()
+                    .id("pins-pin-line")
+                    .role(Role::Button)
+                    .aria_label(SharedString::from(t("pins.pin_line")))
                     .ml_auto()
                     .flex()
                     .items_center()
                     .gap(px(6.))
                     .text_color(c.muted)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |v, _, _, cx| pin_line(v, cx)))
                     .child(
                         div()
                             .font_family("JetBrains Mono")
@@ -72,7 +80,7 @@ pub fn bar<V: 'static>(
                             .rounded(px(6.))
                             .border_1()
                             .border_color(c.border)
-                            .child("p"),
+                            .child(pin_chord()),
                     )
                     .child(t("pins.pin_line")),
             ),

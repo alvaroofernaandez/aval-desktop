@@ -62,7 +62,7 @@ pub struct TerminalView {
 pub enum TerminalEvent {
     /// The editor of a clicked link did not start.
     OpenFailed,
-    /// `p` over a link or on a selected line: the person pins it.
+    /// The pin action over a link or on a selected line.
     Pin(Pin),
 }
 
@@ -179,6 +179,15 @@ impl TerminalView {
         self.hover.as_ref().map(|(hit, _)| hit)
     }
 
+    /// The pin action: the hovered link, else the selected line, goes to the bar.
+    pub fn pin(&mut self, cx: &mut Context<Self>) {
+        if let Some(pin) = self.pin_here() {
+            self.hover = None;
+            cx.emit(TerminalEvent::Pin(pin));
+            cx.notify();
+        }
+    }
+
     /// What `p` pins: the hovered link, else the selected line.
     fn pin_here(&self) -> Option<Pin> {
         if let Some((hit, _)) = &self.hover {
@@ -233,15 +242,6 @@ impl TerminalView {
     fn on_key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.find.is_some() {
             self.on_find_key(ev, cx);
-            return;
-        }
-        if is_pin_key(ev)
-            && let Some(pin) = self.pin_here()
-        {
-            self.hover = None;
-            cx.emit(TerminalEvent::Pin(pin));
-            cx.stop_propagation();
-            cx.notify();
             return;
         }
         self.hover = None;
@@ -793,8 +793,11 @@ fn opens_link(m: gpui::Modifiers) -> bool {
     }
 }
 
-/// A bare `p`: no modifier, so Ctrl-P and the like stay the shell's.
-fn is_pin_key(ev: &KeyDownEvent) -> bool {
-    let m = ev.keystroke.modifiers;
-    ev.keystroke.key == "p" && !(m.control || m.platform || m.alt || m.shift || m.function)
+/// The chord of `panels.pin`, as the tooltip and the bar show it.
+pub fn pin_chord() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "⌘⇧P"
+    } else {
+        "Ctrl+Shift+P"
+    }
 }

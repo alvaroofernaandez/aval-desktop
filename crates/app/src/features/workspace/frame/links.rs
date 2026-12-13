@@ -74,6 +74,7 @@ impl FrameView {
         let on = Handlers {
             open: FrameView::open_pin,
             remove: FrameView::remove_pin,
+            pin_line: FrameView::pin_line,
         };
         bar::bar(&self.focused_pins(), c, &on, cx)
     }
@@ -100,6 +101,13 @@ impl FrameView {
         let editor = links::editor_command();
         if links::open(&hit, &editor, &mut links::Process::new()) == Click::Failed {
             self.open_failed(cx);
+        }
+    }
+
+    /// The bar's "Fijar línea": the focused terminal pins its selection.
+    fn pin_line(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = self.focused_terminal() {
+            view.update(cx, |v, cx| v.pin(cx));
         }
     }
 

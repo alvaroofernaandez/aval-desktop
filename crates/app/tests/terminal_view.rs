@@ -261,8 +261,9 @@ mod cases {
         assert!(view.read_with(&cx, |v, _| v.selected_text()).is_some());
     }
 
-    /// `p` pins the hovered link or the selected line; anywhere else it is typed.
-    pub fn p_pins_a_link_or_a_selection_and_otherwise_types() {
+    /// A bare `p` is always the shell's. The pin action pins the hovered link,
+    /// else the selected line.
+    pub fn p_is_typed_and_the_pin_action_pins_a_link_or_a_selection() {
         use aval_desktop::features::terminal::links::Ctx;
         use aval_desktop::features::terminal::view::TerminalEvent;
         use aval_desktop_core::panels::{Pin, PinKind};
@@ -287,14 +288,16 @@ mod cases {
         let at = |col| view.read_with(&cx, |v, _| v.cell_point(0, col)).unwrap();
         let (p0, p5, p17, p25, p28) = (at(0), at(5), at(17), at(25), at(28));
         let none = gpui::Modifiers::default();
-        // Over a missing file `p` is the shell's.
-        cx.simulate_mouse_move(window.into(), p25, None, none);
-        cx.simulate_keystrokes(window.into(), "p");
-        assert!(pins.borrow().is_empty());
-        assert_eq!(input.try_iter().collect::<Vec<_>>(), [b"p".to_vec()]);
-        // Over a link it pins, and nothing is typed.
+        let pin = |cx: &mut VisualTestAppContext| view.update(cx, |v, cx| v.pin(cx));
+        let typed = || vec![b"p".to_vec()];
+        // Over a link, `p` is typed.
         cx.simulate_mouse_move(window.into(), p5, None, none);
         cx.simulate_keystrokes(window.into(), "p");
+        assert!(pins.borrow().is_empty());
+        assert_eq!(input.try_iter().collect::<Vec<_>>(), typed());
+        // The action pins the hovered link.
+        cx.simulate_mouse_move(window.into(), p5, None, none);
+        pin(&mut cx);
         {
             let got = pins.borrow();
             assert_eq!(got.len(), 1);
@@ -302,25 +305,28 @@ mod cases {
             assert_eq!(got[0].label, "/etc/hosts:1");
             assert_eq!(got[0].path.as_deref(), Some("/etc/hosts"));
         }
-        assert_eq!(input.try_iter().count(), 0);
-        // With no link and no selection it is typed.
+        // Over a missing file or nothing, the action does nothing.
+        cx.simulate_mouse_move(window.into(), p25, None, none);
+        pin(&mut cx);
         cx.simulate_mouse_move(window.into(), p17, None, none);
-        cx.simulate_keystrokes(window.into(), "p");
+        pin(&mut cx);
         assert_eq!(pins.borrow().len(), 1);
-        assert_eq!(input.try_iter().collect::<Vec<_>>(), [b"p".to_vec()]);
-        // With a selected line it pins the line.
+        // With a selection, `p` is typed (and drops the selection).
         cx.simulate_mouse_down(window.into(), p0, gpui::MouseButton::Left, none);
         cx.simulate_mouse_move(window.into(), p28, gpui::MouseButton::Left, none);
         cx.simulate_mouse_up(window.into(), p28, gpui::MouseButton::Left, none);
         cx.simulate_keystrokes(window.into(), "p");
+        assert_eq!(pins.borrow().len(), 1);
+        assert_eq!(input.try_iter().collect::<Vec<_>>(), typed());
+        // The action pins the selected line.
+        cx.simulate_mouse_down(window.into(), p0, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(window.into(), p28, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(window.into(), p28, gpui::MouseButton::Left, none);
+        pin(&mut cx);
         let got = pins.borrow();
         assert_eq!(got.len(), 2);
         assert_eq!(got[1].kind, PinKind::Line);
         assert!(got[1].label.starts_with("at /etc/hosts:1"));
-        // Ctrl-P is never taken.
-        drop(got);
-        cx.simulate_keystrokes(window.into(), "ctrl-p");
-        assert_eq!(pins.borrow().len(), 2);
     }
 
     /// A zoom changes the cells, and the next paint tells core the new grid.
@@ -372,8 +378,8 @@ fn main() {
                 cases::a_link_under_the_pointer_is_marked_found_or_missing,
             ),
             (
-                "p_pins_a_link_or_a_selection_and_otherwise_types",
-                cases::p_pins_a_link_or_a_selection_and_otherwise_types,
+                "p_is_typed_and_the_pin_action_pins_a_link_or_a_selection",
+                cases::p_is_typed_and_the_pin_action_pins_a_link_or_a_selection,
             ),
             (
                 "a_zoom_sends_the_new_grid",
