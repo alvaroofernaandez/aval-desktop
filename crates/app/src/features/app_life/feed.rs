@@ -36,12 +36,7 @@ pub fn fetch(feed: &Feed) -> Result<Latest, Failure> {
         .output()
         .map_err(|_| Failure::Check("curl".into()))?;
     if !out.status.success() {
-        return Err(match out.status.code() {
-            // Could not resolve the host, or connect.
-            Some(6 | 7) => Failure::Offline,
-            Some(28) => Failure::Check("timeout".into()),
-            other => Failure::Check(format!("curl {}", other.unwrap_or(-1))),
-        });
+        return Err(curl_failure(out.status.code()));
     }
     let text = String::from_utf8_lossy(&out.stdout);
     let (body, status) = text.rsplit_once('\n').unwrap_or(("", "0"));
@@ -55,4 +50,16 @@ pub fn fetch(feed: &Feed) -> Result<Latest, Failure> {
 /// The stub the frame calls until the live check is wired.
 pub fn check(current: &str) -> Result<String, Failure> {
     Ok(current.to_string())
+}
+
+/// What a curl exit code says about the network.
+pub(super) fn curl_failure(code: Option<i32>) -> Failure {
+    match code {
+        // Could not resolve the host, or connect.
+        Some(6 | 7) => Failure::Offline,
+        Some(28) => Failure::Check("timeout".into()),
+        // `-f`: the server answered with an error status.
+        Some(22) => Failure::Check("HTTP error".into()),
+        other => Failure::Check(format!("curl {}", other.unwrap_or(-1))),
+    }
 }

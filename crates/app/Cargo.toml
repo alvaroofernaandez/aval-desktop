@@ -16,6 +16,7 @@ serde_json.workspace = true
 tracing.workspace = true
 alacritty_terminal.workspace = true
 futures.workspace = true
+sha2.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -24,7 +25,6 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSW
 [dev-dependencies]
 tempfile.workspace = true
 image.workspace = true
-sha2.workspace = true
 
 # Capture needs test-support in both crates: gpui_platform turns on gpui_macos's render_to_image.
 [target.'cfg(target_os = "macos")'.dev-dependencies]

@@ -7,6 +7,7 @@ use std::net::TcpListener;
 use std::thread;
 
 /// What the server says for a path.
+#[allow(dead_code)] // each test binary uses some variants
 pub enum Reply {
     Ok(Vec<u8>),
     Status(u16),
