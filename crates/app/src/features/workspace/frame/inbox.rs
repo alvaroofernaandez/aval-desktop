@@ -318,7 +318,7 @@ impl FrameView {
 
     /// Picks the tab and the pane of `terminal`; one that no longer exists
     /// says so in a toast.
-    fn show_terminal(&mut self, terminal: &str, cx: &mut Context<Self>) {
+    pub(super) fn show_terminal(&mut self, terminal: &str, cx: &mut Context<Self>) {
         let found = self
             .tab_of(terminal)
             .map(|(tab, _, pane)| (tab.to_string(), pane.to_string()));

@@ -85,12 +85,28 @@ impl FrameView {
                 this.focus_pending = true;
                 cx.notify();
             }
+            SessionEvent::OpenTerminal(id) => {
+                this.conversation.open = None;
+                this.show_terminal(id, cx);
+            }
         });
         self.conversation.open = Some(Open {
             view,
             _events: events,
         });
+        self.feed_conversation(cx);
         cx.notify();
+    }
+
+    /// Tells the open conversation which core terminals the workspace can show.
+    pub(super) fn feed_conversation(&mut self, cx: &mut Context<Self>) {
+        let Some(view) = self.conversation_view() else {
+            return;
+        };
+        let tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
+        let ids = tabs.flat_map(|t| t.panes.values()).map(|t| t.id.clone());
+        let ids = ids.collect();
+        view.update(cx, |session, cx| session.set_openable(ids, cx));
     }
 
     /// The open conversation, none while closed.
