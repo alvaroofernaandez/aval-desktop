@@ -54,10 +54,10 @@ PR 1 `feat/hub-backups-01`: this plan, the deck, protocol `backups.ls` and `dev.
 
 PR 2 `feat/hub-backups-02`: `crates/core/src/hub_backups.rs`.
 
-- [ ] **T2** RED `origin_maps_to_plain_spanish`; GREEN `origin_key`.
-- [ ] **T3** RED row model: newest is "la última", warn chip for failed or pending, hide size and paths for a legacy row, size and "hace N" text; GREEN `Row`, `rows`, `size_text`.
-- [ ] **T4** RED `aval dev ls` saved sample, empty case, a root with a space; GREEN `parse_dev_ls`.
-- [ ] **T5** RED argument builders `restore`, `dev_reset`, `dev_rm`; GREEN builders.
+- [x] **T2** RED `origin_maps_to_plain_spanish`; GREEN `origin_key`.
+- [x] **T3** RED row model: newest is "la última", warn chip for failed or pending, hide size and paths for a legacy row, size and "hace N" text; GREEN `Row`, `rows`, `size_text`.
+- [x] **T4** RED `aval dev ls` saved sample, empty case, a root with a space; GREEN `parse_dev_ls`.
+- [x] **T5** RED argument builders `restore`, `dev_reset`, `dev_rm`; GREEN builders.
 
 PR 3 `feat/hub-backups-03`: the page and its states (`crates/app/src/features/hub/backups.rs`), nav row on.
 

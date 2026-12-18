@@ -939,3 +939,8 @@
 "hub.dokploy.names.one" = "{count} nombre, sin valor"
 "hub.dokploy.note" = "No se puede deshacer: se sustituyen los valores que hay en Dokploy. Las copias del Llavero no se tocan."
 "hub.dokploy.confirm" = "Enviar a {env}"
+"hub.backups.origin.doctor" = "Arreglo de doctor"
+"hub.backups.origin.sync" = "Sincronizar"
+"hub.backups.origin.update" = "Actualizar"
+"hub.backups.origin.secrets_import" = "Importar secretos"
+"hub.backups.origin.uninstall" = "Desinstalar"

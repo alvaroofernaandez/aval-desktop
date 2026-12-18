@@ -924,3 +924,8 @@
 "hub.dokploy.names.one" = "{count} name, no value"
 "hub.dokploy.note" = "This cannot be undone: the values in Dokploy are replaced. The Keychain copies are not touched."
 "hub.dokploy.confirm" = "Send to {env}"
+"hub.backups.origin.doctor" = "Doctor fix"
+"hub.backups.origin.sync" = "Sync"
+"hub.backups.origin.update" = "Update"
+"hub.backups.origin.secrets_import" = "Secrets import"
+"hub.backups.origin.uninstall" = "Uninstall"
