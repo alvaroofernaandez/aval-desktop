@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "notify.get", "notify.set"]}}}
+{"recv": {"id": "@g", "method": "notify.get", "params": {}}}
+{"send": {"id": "@g", "result": {"sound": {"enabled": false, "blocked": "Ping", "done": "Glass"}, "dnd": {"start": "22:00", "end": "07:30"}, "path": "/c/aval/notify.toml"}}}
+{"recv": {"id": "@s", "method": "notify.set", "params": {"sound": {"enabled": true, "blocked": "Ping", "done": "Glass"}, "dnd": null}}}
+{"send": {"id": "@s", "result": {"sound": {"enabled": true, "blocked": "Ping", "done": "Glass"}, "dnd": null, "path": "/c/aval/notify.toml"}}}

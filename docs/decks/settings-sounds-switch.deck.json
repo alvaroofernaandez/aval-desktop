@@ -1,0 +1,35 @@
+{
+  "title": "Settings sounds switch",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · settings sounds switch", "title": "The Sonidos switch finally works", "lede": "Today it is greyed out and only shows a file. After this plan you flip it and aval saves your choice."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The switch cannot be used", "items": [
+      {"title": "Disabled", "text": "Settings > Avisos draws the switch but ignores clicks.", "tone": "warn"},
+      {"title": "Reads a file", "text": "The value comes from notify.toml on disk, not from aval.", "tone": "warn"},
+      {"title": "Edit by hand", "text": "To change it you open the file yourself.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Ask aval, flip, save", "items": [
+      {"title": "Open Avisos", "text": "The app asks aval for the notify settings."},
+      {"title": "Show the value", "text": "The switch shows sound on or off."},
+      {"title": "Flip it", "text": "The app sends all settings back with only sound changed."},
+      {"title": "Show the answer", "text": "The switch and the agents footer follow what aval stored.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "When things go wrong", "title": "Failures say why and never lie", "items": [
+      {"title": "Old aval", "text": "Without the two methods the switch stays disabled, as today."},
+      {"title": "Invalid file", "text": "Switch disabled and the hint shows aval's message."},
+      {"title": "Save fails", "text": "Switch keeps its old value and the hint shows the message."},
+      {"title": "Other settings", "text": "Sound names and quiet hours are kept untouched."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions", "title": "What we chose and what we left", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Call methods like the others", "Same pattern as hub and review", "Helpers on the connection"],
+      ["Show the set result, no optimistic flip", "A failure needs no undo", "Flip locally then revert"],
+      ["Add only Hello.methods", "PR #223 is not merged", "Waiting or basing on it"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Two commits of code, tests first", "items": [
+      {"title": "Plan and deck", "text": "This deck unlocks the edits.", "tone": "good"},
+      {"title": "Protocol", "text": "Types, calls and methods, with a failing test first."},
+      {"title": "App", "text": "Host cases for toggle, old core, bad file and failed save."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next", "title": "Start with the protocol test", "lede": "Write the failing notify test, then the types. Not verified yet: core's real answers, only its documented shape."}
+  ]
+}
