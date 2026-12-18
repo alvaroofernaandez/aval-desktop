@@ -163,6 +163,25 @@ pub fn uptime(started: &str, now: u64) -> Option<String> {
     })
 }
 
+/// How long ago core last checked for an update, in its largest unit (`3 d`); none when it
+/// never did or `checked` does not read. A cache refreshed only by `aval install` goes
+/// stale, so the card shows this.
+pub fn checked_ago(checked: Option<&str>, now: u64) -> Option<String> {
+    let secs = now.saturating_sub(crate::agents::epoch(checked?)?);
+    Some(match secs {
+        0..60 => "<1 min".to_string(),
+        60..3600 => format!("{} min", secs / 60),
+        3600..86_400 => format!("{} h", secs / 3600),
+        _ => format!("{} d", secs / 86_400),
+    })
+}
+
+/// Whether core serves `method`: `methods` is what its `hello` listed, and a core that
+/// listed none (before aval#413) is tried.
+pub fn serves(methods: &[String], method: &str) -> bool {
+    methods.is_empty() || methods.iter().any(|m| m == method)
+}
+
 /// The hooks of each source (`user`, `project`, `local`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HookCounts {
@@ -198,6 +217,8 @@ pub enum Load<T> {
     Ready(T),
     /// Why it failed, as the reader said it.
     Failed(String),
+    /// Core does not serve the method this card reads: a newer one does, a retry does not.
+    Unsupported,
 }
 
 #[cfg(test)]
@@ -260,6 +281,27 @@ mod tests {
         );
         assert_eq!(uptime(start, at(start) - 1), None, "a start in the future");
         assert_eq!(uptime("yesterday", 10), None);
+    }
+
+    #[test]
+    fn checked_ago_names_one_unit_and_never_when_absent() {
+        let start = "2026-12-18T08:00:00Z";
+        let at = crate::agents::epoch(start).unwrap();
+        let ago = |secs| checked_ago(Some(start), at + secs);
+        assert_eq!(ago(30).as_deref(), Some("<1 min"));
+        assert_eq!(ago(5 * 60).as_deref(), Some("5 min"));
+        assert_eq!(ago(7 * 3600 + 59 * 60).as_deref(), Some("7 h"));
+        assert_eq!(ago(3 * 86_400 + 5 * 3600).as_deref(), Some("3 d"));
+        assert_eq!(checked_ago(None, at), None);
+        assert_eq!(checked_ago(Some("soon"), at), None);
+    }
+
+    #[test]
+    fn a_core_that_lists_no_methods_is_tried() {
+        let list = |m: &[&str]| m.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(serves(&list(&["hello", "hooks.ls"]), "hooks.ls"));
+        assert!(!serves(&list(&["hello"]), "hooks.ls"));
+        assert!(serves(&[], "hooks.ls"));
     }
 
     #[test]
