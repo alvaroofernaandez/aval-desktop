@@ -15,6 +15,7 @@ use gpui::{
 use super::backups::Backups;
 use super::decks::Decks;
 use super::maintenance::Dialog;
+use super::memory::Memory;
 use super::notes::NotesPage;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
@@ -49,6 +50,8 @@ pub struct HubView {
     pub notes: NotesPage,
     /// Decks: its reads and what they brought.
     pub decks: Decks,
+    /// Memoria: its search and what it brought.
+    pub memory: Memory,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
     /// What Relay reads; read when the page opens.
@@ -67,7 +70,7 @@ pub struct HubView {
     pub cancel_focused: bool,
     /// The space's folder: where Preparar runs `aval init`.
     pub folder: Option<std::path::PathBuf>,
-    focus: FocusHandle,
+    pub(super) focus: FocusHandle,
 }
 
 impl EventEmitter<HubEvent> for HubView {}
@@ -97,6 +100,7 @@ impl HubView {
             backups: Backups::unread(),
             notes: NotesPage::unread(cx.focus_handle(), cx.focus_handle()),
             decks: Decks::unread(),
+            memory: Memory::unread(),
             dialog: None,
             relay: Load::Loading,
             relay_error: None,
@@ -162,6 +166,9 @@ impl Render for HubView {
                         || this.notes.test_focus.is_focused(window);
                     if typing && ev.keystroke.key != "escape" {
                         this.notes_key(&ev.keystroke, window, cx);
+                    }
+                    if this.page == Page::Memory && this.dialog.is_none() {
+                        this.memory_key(ev, cx);
                     }
                     if ev.keystroke.key == "escape" {
                         // Esc closes the dialog first, the sheet after.
@@ -234,6 +241,7 @@ impl HubView {
                         Page::Guard => "hub.guard.desc",
                         Page::Secrets => "hub.secrets.desc",
                         Page::Decks => "hub.decks.desc",
+                        Page::Memory => "hub.memory.desc",
                         _ => "hub.overview.desc",
                     })),
             )
@@ -244,6 +252,7 @@ impl HubView {
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 Page::Decks => self.decks_page(c, cx).into_any_element(),
+                Page::Memory => self.memory_page(window, c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),
             })
     }

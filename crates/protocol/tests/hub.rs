@@ -4,8 +4,8 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, NotesLs, PlanLs,
-    RelayLog, RelayStatus, SecretsLs, UpdateCheck,
+    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch, NotesLs,
+    PlanLs, RelayLog, RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -238,6 +238,36 @@ fn decks_ls_and_plan_ls_decode_the_deck_state_of_each_plan() {
         ("stale", Some(7))
     );
     assert_eq!(plans[1].deck.slides, None);
+}
+
+#[test]
+fn memory_search_decodes_the_hits_with_and_without_a_date_and_an_empty_result() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-memory")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let hits = conn
+        .call(&MemorySearch {
+            query: "reconexión".into(),
+            kind: Some("decision".into()),
+            limit: Some(20),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].kind, "decision");
+    assert_eq!(hits[0].topic_key.as_deref(), Some("link/backoff"));
+    assert_eq!(hits[0].created_at.as_deref(), Some("2026-12-07T10:00:00Z"));
+    assert_eq!(
+        (hits[1].scope.as_str(), hits[1].created_at.as_deref()),
+        ("personal", None)
+    );
+    let none = conn
+        .call(&MemorySearch {
+            query: "nada".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(none.is_empty());
 }
 
 #[test]
