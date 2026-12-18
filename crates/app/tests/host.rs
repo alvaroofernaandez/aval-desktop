@@ -2462,6 +2462,14 @@ fn main() {
                 cases::hub_backups::a_failed_backups_read_keeps_the_sandboxes_and_retry_reads_it_again,
             ),
             (
+                "restaurar_asks_first_with_cancelar_focused_and_enter_cancels",
+                cases::hub_backups::restaurar_asks_first_with_cancelar_focused_and_enter_cancels,
+            ),
+            (
+                "restaurar_reads_the_list_again_on_success_and_says_fallo_on_failure",
+                cases::hub_backups::restaurar_reads_the_list_again_on_success_and_says_fallo_on_failure,
+            ),
+            (
                 "a_core_without_backups_ls_says_it_needs_a_newer_one",
                 cases::hub_backups::a_core_without_backups_ls_says_it_needs_a_newer_one,
             ),

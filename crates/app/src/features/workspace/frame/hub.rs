@@ -107,6 +107,26 @@ impl FrameView {
             .unwrap_or_default()
     }
 
+    /// Restaurar… on backup `id` of the open Copias page.
+    pub fn hub_restore(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_restore(id, cx));
+        }
+    }
+
+    /// A key sent to the open dialog.
+    pub fn hub_dialog_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.dialog_key(key, cx));
+        }
+    }
+
+    /// Whether the open dialog's confirm button has the focus (not Cancelar).
+    pub fn hub_confirm_focused(&self, cx: &gpui::App) -> Option<bool> {
+        let view = self.hub.as_ref()?.read(cx);
+        view.dialog.as_ref().map(|d| d.confirm_focused)
+    }
+
     /// The dialog's confirm button.
     pub fn hub_confirm(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

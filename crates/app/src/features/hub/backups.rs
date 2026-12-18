@@ -13,7 +13,9 @@ use aval_desktop_core::hub_backups::{
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::types::{BackupRow, BackupsLs, DevLs};
-use gpui::{Context, Div, FontWeight, Rgba, Role, SharedString, div, prelude::*, px};
+use gpui::{
+    Context, Div, ElementId, FontWeight, Rgba, Role, SharedString, Stateful, div, prelude::*, px,
+};
 
 use super::maintenance::counted;
 use super::overview::placeholder;
@@ -195,7 +197,9 @@ impl HubView {
                     .child(small(t("hub.backups.store"), c));
                 let rows = rows(list, unix_now())
                     .into_iter()
-                    .map(|r| backup_row(&r, c));
+                    .enumerate()
+                    .map(|(n, r)| backup_row(n, &r, c, cx))
+                    .collect::<Vec<_>>();
                 div().flex().flex_col().children(rows)
             }
         };
@@ -307,7 +311,7 @@ fn line(c: &'static Colors) -> Div {
         .border_color(c.border)
 }
 
-fn backup_row(row: &Row, c: &'static Colors) -> Div {
+fn backup_row(n: usize, row: &Row, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
     let when = match &row.ago {
         Some(ago) => t_with("hub.backups.ago", &[("time", ago)]),
         None => t("hub.backups.no_time"),
@@ -343,6 +347,28 @@ fn backup_row(row: &Row, c: &'static Colors) -> Div {
             chip(word, c.warn, c.warn_bg)
         }))
         .child(meta)
+        .children((row.warn != Some(Warn::Failed)).then(|| {
+            let id = row.id.clone();
+            action(("hub-restore", n), t("hub.restore.button"), c)
+                .on_click(cx.listener(move |this, _, _, cx| this.open_restore(&id, cx)))
+        }))
+}
+
+/// A small outline button of a row.
+fn action(id: impl Into<ElementId>, label: String, c: &'static Colors) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(SharedString::from(label.clone()))
+        .h(px(28.))
+        .px(px(10.))
+        .flex()
+        .items_center()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(c.border)
+        .hover(|s| s.bg(c.hover))
+        .child(label)
 }
 
 fn sandbox_row(s: &Sandbox, c: &'static Colors) -> Div {

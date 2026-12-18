@@ -14,6 +14,7 @@ use super::shell::HubView;
 use crate::theme::colors::Colors;
 
 mod project;
+mod restore;
 mod secrets;
 
 const MONO: &str = "JetBrains Mono";
@@ -37,6 +38,8 @@ pub enum Kind {
     Lessons,
     /// Enviar secretos a Dokploy: `aval secrets push dokploy`.
     Dokploy,
+    /// Restaurar…: `aval restore <id>`, destructive: Cancelar has the focus.
+    Restore,
 }
 
 impl Kind {
@@ -45,7 +48,7 @@ impl Kind {
         match self {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
-            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => &[],
+            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Restore => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -64,6 +67,10 @@ pub struct Dialog {
     extra: secrets::Extra,
     /// The job it was opened with, if not its kind's own.
     job: Option<Job>,
+    /// What Restaurar names it will overwrite.
+    restore: Option<restore::Info>,
+    /// A destructive dialog: the confirm button has the focus, not Cancelar.
+    pub confirm_focused: bool,
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
@@ -96,6 +103,8 @@ impl HubView {
             plan: Load::Loading,
             extra: secrets::Extra::default(),
             job: None,
+            restore: None,
+            confirm_focused: false,
         });
         if kind == Kind::Init {
             self.preview_init(cx);
@@ -164,7 +173,9 @@ impl HubView {
             }
             Kind::Sync => Job::plain(hub_run::sync()),
             // These carry the job they were opened with.
-            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => Job::plain(Vec::new()),
+            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Restore => {
+                Job::plain(Vec::new())
+            }
         }
     }
 
@@ -198,10 +209,14 @@ impl HubView {
             return;
         };
         dialog.phase = std::mem::replace(&mut dialog.phase, Phase::Preview).finish(out);
-        if dialog.phase.rereads() {
+        let (kind, rereads) = (dialog.kind, dialog.phase.rereads());
+        if rereads {
             let reads = self.reads.clone();
-            for &card in dialog.kind.rereads() {
+            for &card in kind.rereads() {
                 self.read(card, &reads, cx);
+            }
+            if kind == Kind::Restore {
+                self.read_backups(cx);
             }
         }
         cx.notify();
@@ -252,6 +267,8 @@ impl HubView {
             (Phase::Done(_), Kind::ImportEnv | Kind::Lessons | Kind::Dokploy) => {
                 self.secrets_done(body, c, cx)
             }
+            (Phase::Preview, Kind::Restore) => self.restore_preview(body, d, c, cx),
+            (Phase::Done(_), Kind::Restore) => self.restore_done(body, &d.phase, c, cx),
             (Phase::Preview, Kind::Repair) => {
                 let (fix, total) = (d.fixes.to_string(), self.checks_len());
                 let lede = t_with("hub.repair.lede", &[("fixable", &fix), ("total", &total)]);
@@ -483,24 +500,37 @@ fn button(id: &'static str, label: String, primary: bool, c: &'static Colors) ->
 
 /// esc, Cancelar and the confirm button, right-aligned.
 fn buttons(confirm: String, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
+    ringed(confirm, None, c, cx)
+}
+
+/// `buttons` with a focus ring: `Some(true)` on the confirm, `Some(false)` on Cancelar.
+fn ringed(
+    confirm: String,
+    focus: Option<bool>,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Div {
     let esc = div()
         .text_size(px(12.))
         .text_color(c.muted)
         .child(t("hub.run.esc"));
+    let ring = |b: Stateful<Div>, on: bool| b.when(on, |b| b.border_color(c.fg).border_2());
     div()
         .flex()
         .gap(px(8.))
         .items_center()
         .justify_end()
         .child(esc)
-        .child(
+        .child(ring(
             button("hub-run-cancel", t("hub.run.cancel"), false, c)
                 .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
-        )
-        .child(
+            focus == Some(false),
+        ))
+        .child(ring(
             button("hub-run-confirm", confirm, true, c)
                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
-        )
+            focus == Some(true),
+        ))
 }
 
 /// Cerrar, and before it a button that runs `then` (Volver a, Reintentar).

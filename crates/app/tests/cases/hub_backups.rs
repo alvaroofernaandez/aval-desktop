@@ -1,11 +1,15 @@
 //! Host cases for Copias de seguridad (#48): the lists it reads when it opens, its
 //! empty, error and "needs a newer core" states, and Reintentar.
 
-use super::hub::reads;
+use super::hub::{reads, runner};
 use super::*;
 use aval_desktop::features::hub::backups::BackupReads;
+use aval_desktop::features::hub::maintenance::Kind;
+use aval_desktop::features::hub::runner::Job;
 use aval_desktop_core::hub::{Load, Page};
+use aval_desktop_core::hub_backups::restore;
 use aval_desktop_core::hub_backups::{Backup, Sandbox};
+use aval_desktop_core::hub_run::Phase;
 
 pub(super) fn backup(id: &str) -> Backup {
     Backup {
@@ -119,4 +123,82 @@ pub fn a_core_without_backups_ls_says_it_needs_a_newer_one() {
     backup_reads.backups = Arc::new(|| Ok(None));
     let (cx, _, frame) = open_page(backup_reads);
     assert_eq!(shown(&frame, &cx).unwrap().0, Load::Unsupported);
+}
+
+type RestorePage = (
+    VisualTestAppContext,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<Job>>>,
+    Arc<Mutex<usize>>,
+);
+
+fn restore_page(code: i32) -> RestorePage {
+    let (backup_reads, calls) = fake(vec![backup("b2"), backup("b1")], vec![], 0);
+    let (run, jobs) = runner(code, "restored /h/.zshrc\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads(0).0);
+        v.set_hub_backup_reads(backup_reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_backups");
+    cx.run_until_parked();
+    (cx, frame, jobs, calls)
+}
+
+fn dialog(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<(Kind, Phase)> {
+    frame.read_with(cx, |v, cx| v.hub_dialog(cx))
+}
+
+/// Restaurar… opens a dialog that names what it overwrites; Cancelar has the focus, so
+/// Enter closes it and nothing runs. Tab moves to Restaurar and Enter then runs.
+pub fn restaurar_asks_first_with_cancelar_focused_and_enter_cancels() {
+    let (mut cx, frame, jobs, _) = restore_page(0);
+    frame.update(&mut cx, |v, cx| v.hub_restore("b1", cx));
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Restore, Phase::Preview)));
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_confirm_focused(cx)),
+        Some(false)
+    );
+    frame.update(&mut cx, |v, cx| v.hub_dialog_key("enter", cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), None, "Enter on Cancelar closes");
+    assert!(jobs.lock().unwrap().is_empty(), "nothing ran");
+    frame.update(&mut cx, |v, cx| v.hub_restore("b1", cx));
+    frame.update(&mut cx, |v, cx| v.hub_dialog_key("tab", cx));
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_confirm_focused(cx)),
+        Some(true)
+    );
+    frame.update(&mut cx, |v, cx| v.hub_dialog_key("enter", cx));
+    cx.run_until_parked();
+    assert_eq!(*jobs.lock().unwrap(), [Job::tty(restore("b1"))]);
+}
+
+/// Exit 0 reads the list again and shows the result; a failure says Falló and leaves it.
+pub fn restaurar_reads_the_list_again_on_success_and_says_fallo_on_failure() {
+    let (mut cx, frame, jobs, calls) = restore_page(0);
+    frame.update(&mut cx, |v, cx| v.hub_restore("b2", cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Restore, Phase::Done(_)))
+    ));
+    assert_eq!(*calls.lock().unwrap(), 2, "backups.ls read again");
+    assert_eq!(*jobs.lock().unwrap(), [Job::tty(restore("b2"))]);
+
+    let (mut cx, frame, _, calls) = restore_page(2);
+    frame.update(&mut cx, |v, cx| v.hub_restore("b2", cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Restore, Phase::Failed(_)))
+    ));
+    assert_eq!(
+        *calls.lock().unwrap(),
+        1,
+        "a failed restore changes nothing to read"
+    );
 }

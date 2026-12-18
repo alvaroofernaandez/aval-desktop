@@ -101,6 +101,7 @@ impl Render for HubView {
                             false => cx.emit(HubEvent::Close),
                         }
                     }
+                    this.dialog_key(&ev.keystroke.key, cx);
                     cx.stop_propagation();
                 }))
                 .role(Role::Dialog)

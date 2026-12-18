@@ -65,7 +65,7 @@ PR 3 `feat/hub-backups-03`: the page and its states (`crates/app/src/features/hu
 
 PR 4 `feat/hub-backups-04`: Restaurar.
 
-- [ ] **T7** RED host cases: the dialog opens with Cancelar focused and Enter cancels without running; Restaurar runs `restore <id>` and re-reads `backups.ls`; a failure shows Falló. GREEN dialog.
+- [x] **T7** RED host cases: the dialog opens with Cancelar focused and Enter cancels without running; Restaurar runs `restore <id>` and re-reads `backups.ls`; a failure shows Falló. GREEN dialog.
 
 PR 5 `feat/hub-backups-05`: Reiniciar and Eliminar.
 
