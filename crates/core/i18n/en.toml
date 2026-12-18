@@ -827,3 +827,7 @@
 "conversation.notice.closed.retry" = "Retry"
 "conversation.notice.timeout" = "It took too long to answer. Retry or start a new conversation."
 "conversation.notice.not_installed" = "This agent is not installed"
+"conversation.footer.changed.one" = "Changed {n} file"
+"conversation.footer.changed.other" = "Changed {n} files"
+"conversation.footer.none" = "Changed no files"
+"conversation.footer.review" = "Review"

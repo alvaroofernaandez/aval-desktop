@@ -2,6 +2,90 @@ use aval_desktop_core::conversation::turn::{duration, stop_reason};
 use aval_desktop_core::conversation::*;
 use serde_json::json;
 
+fn edit(id: &str, path: &str, old: &str, new: &str) -> Update {
+    Update::Call(ToolCall {
+        id: id.into(),
+        title: id.into(),
+        kind: StepKind::Edit,
+        state: StepState::Done,
+        diff: Some(Diff {
+            path: path.into(),
+            old: old.into(),
+            new: new.into(),
+        }),
+        parent: None,
+    })
+}
+
+fn footer(t: &Transcript) -> Option<&Footer> {
+    t.items().iter().find_map(|i| match i {
+        Item::Footer(f) => Some(f),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_footer_exists_only_after_end_turn_and_counts_changed_files() {
+    let mut t = Transcript::default();
+    t.submit("haz".into(), 0);
+    t.apply(edit("a", "a.rs", "x\ny", "x\nz\nw"), 10);
+    t.apply(edit("b", "a.rs", "w", "v"), 20);
+    t.apply(edit("c", "b.rs", "", "n"), 30);
+    assert!(footer(&t).is_none());
+    t.finish(StopReason::EndTurn, 108_000);
+    let f = footer(&t).unwrap();
+    assert_eq!((f.files, f.elapsed_ms), (2, 108_000));
+    assert_eq!(f.title(), "Cambió 2 archivos");
+    assert_eq!((f.added, f.removed), (4, 2));
+}
+
+#[test]
+fn no_edit_step_says_no_file_changed() {
+    let mut t = Transcript::default();
+    t.submit("hola".into(), 0);
+    t.finish(StopReason::EndTurn, 1000);
+    assert_eq!(footer(&t).unwrap().title(), "No cambió ningún archivo");
+}
+
+#[test]
+fn a_new_turn_counts_only_its_own_edits() {
+    let mut t = Transcript::default();
+    t.submit("1".into(), 0);
+    t.apply(edit("a", "a.rs", "", "x"), 1);
+    t.finish(StopReason::EndTurn, 2);
+    t.submit("2".into(), 3);
+    t.finish(StopReason::EndTurn, 4);
+    let last = t.items().iter().rev().find_map(|i| match i {
+        Item::Footer(f) => Some(f.files),
+        _ => None,
+    });
+    assert_eq!(last, Some(0));
+}
+
+#[test]
+fn stop_reasons_other_than_end_turn_leave_a_notice_and_no_footer() {
+    let run = |reason| {
+        let mut t = Transcript::default();
+        t.submit("x".into(), 1000);
+        t.finish(reason, 43_000);
+        t
+    };
+    let t = run(StopReason::Cancelled);
+    assert_eq!(
+        t.items().last(),
+        Some(&Item::Notice(Notice::Stopped { secs: 42 }))
+    );
+    assert!(footer(&t).is_none());
+    assert_eq!(
+        run(StopReason::MaxTokens).items().last(),
+        Some(&Item::Notice(Notice::MaxTokens))
+    );
+    assert_eq!(
+        run(StopReason::Refusal).items().last(),
+        Some(&Item::Notice(Notice::Refused))
+    );
+}
+
 #[test]
 fn the_notices_use_the_strings_of_the_boards() {
     assert_eq!(
@@ -25,6 +109,37 @@ fn the_notices_use_the_strings_of_the_boards() {
     assert_eq!(
         Notice::Timeout.text(),
         "Tardó demasiado en responder. Reintenta o empieza una conversación nueva."
+    );
+}
+
+#[test]
+fn the_light_follows_the_traffic() {
+    let mut t = Transcript::default();
+    assert_eq!(t.led(), Led::Idle);
+    t.submit("x".into(), 0);
+    t.apply(Update::Thought("h".into()), 1);
+    assert_eq!(t.led(), Led::Thinking);
+    t.apply(
+        Update::Call(ToolCall {
+            id: "a".into(),
+            title: "a".into(),
+            kind: StepKind::Read,
+            state: StepState::Working,
+            diff: None,
+            parent: None,
+        }),
+        2,
+    );
+    assert_eq!(t.led(), Led::Tool);
+    t.finish(StopReason::EndTurn, 3);
+    assert_eq!(t.led(), Led::Done);
+    t.exited("Claude Code");
+    assert_eq!(t.led(), Led::Error);
+    assert_eq!(
+        t.items().last(),
+        Some(&Item::Notice(Notice::AgentClosed {
+            agent: "Claude Code".into()
+        }))
     );
 }
 

@@ -1,7 +1,10 @@
-//! What a turn leaves behind: notices and the stop reason.
+//! What a turn leaves behind: the footer, the notices and the state light.
+
+use std::collections::BTreeSet;
 
 use serde_json::Value;
 
+use super::{Item, StepKind, StepState, Transcript, Update};
 use crate::i18n::{t, t_with};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,6 +14,40 @@ pub enum StopReason {
     MaxTurnRequests,
     Refusal,
     Cancelled,
+}
+
+/// The state light of a conversation, derived from ACP traffic.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Led {
+    #[default]
+    Idle,
+    Thinking,
+    Tool,
+    Waiting,
+    Done,
+    Error,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Footer {
+    pub files: usize,
+    pub added: usize,
+    pub removed: usize,
+    pub elapsed_ms: u64,
+}
+
+fn plural(base: &str, n: usize) -> String {
+    let key = format!("{base}.{}", if n == 1 { "one" } else { "other" });
+    t_with(&key, &[("n", &n.to_string())])
+}
+
+impl Footer {
+    pub fn title(&self) -> String {
+        match self.files {
+            0 => t("conversation.footer.none"),
+            n => plural("conversation.footer.changed", n),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +108,79 @@ pub fn duration(ms: u64) -> String {
     t_with("conversation.duration.min", &[("m", &m), ("s", &s)])
 }
 
+fn lines_of(text: &str) -> BTreeSet<&str> {
+    text.lines().collect()
+}
+
+impl Transcript {
+    /// The person sends a message: a turn starts.
+    pub fn submit(&mut self, text: String, now: u64) {
+        self.items.push(Item::User(text));
+        self.turn_from = self.items.len();
+        self.turn_start = Some(now);
+        self.led = Led::Thinking;
+    }
+
+    /// `session/prompt` answered with `reason`.
+    pub fn finish(&mut self, reason: StopReason, now: u64) {
+        let elapsed = now.saturating_sub(self.turn_start.unwrap_or(now));
+        match reason {
+            StopReason::EndTurn => {
+                let footer = self.footer(elapsed);
+                self.items.push(Item::Footer(footer));
+                self.led = Led::Done;
+            }
+            StopReason::Cancelled => self.end_with(Notice::Stopped {
+                secs: elapsed / 1000,
+            }),
+            StopReason::MaxTokens => self.end_with(Notice::MaxTokens),
+            StopReason::Refusal => self.end_with(Notice::Refused),
+            StopReason::MaxTurnRequests => self.led = Led::Done,
+        }
+        self.turn_start = None;
+    }
+
+    fn end_with(&mut self, notice: Notice) {
+        self.items.push(Item::Notice(notice));
+        self.led = Led::Done;
+    }
+
+    fn footer(&self, elapsed_ms: u64) -> Footer {
+        let mut paths = BTreeSet::new();
+        let (mut added, mut removed) = (0, 0);
+        let edits = self.items[self.turn_from.min(self.items.len())..]
+            .iter()
+            .filter_map(|i| match i {
+                Item::Step(s) if s.call.kind == StepKind::Edit => s.call.diff.as_ref(),
+                _ => None,
+            });
+        for d in edits {
+            paths.insert(d.path.as_str());
+            let (old, new) = (lines_of(&d.old), lines_of(&d.new));
+            added += new.difference(&old).count();
+            removed += old.difference(&new).count();
+        }
+        Footer {
+            files: paths.len(),
+            added,
+            removed,
+            elapsed_ms,
+        }
+    }
+
+    /// The `aval acp` child ended.
+    pub fn exited(&mut self, agent: &str) {
+        self.items.push(Item::Notice(Notice::AgentClosed {
+            agent: agent.into(),
+        }));
+        self.led = Led::Error;
+    }
+
+    pub fn led(&self) -> Led {
+        self.led
+    }
+}
+
 /// Hypothesis: the `stopReason` of a `session/prompt` result (profile, Client to agent).
 pub fn stop_reason(result: &Value) -> Option<StopReason> {
     Some(match result["stopReason"].as_str()? {
@@ -81,4 +191,14 @@ pub fn stop_reason(result: &Value) -> Option<StopReason> {
         "cancelled" => StopReason::Cancelled,
         _ => return None,
     })
+}
+
+/// Thinking on thought chunks, tool on a step in progress; nothing else moves it.
+pub(super) fn led_after(update: &Update, current: Led) -> Led {
+    match update {
+        Update::Thought(_) => Led::Thinking,
+        Update::Call(c) if c.state == StepState::Working => Led::Tool,
+        Update::Patch(p) if p.state == Some(StepState::Working) => Led::Tool,
+        _ => current,
+    }
 }

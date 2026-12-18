@@ -4,7 +4,7 @@
 pub mod turn;
 pub mod wire;
 
-pub use turn::{Notice, StopReason};
+pub use turn::{Footer, Led, Notice, StopReason};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepKind {
@@ -91,6 +91,8 @@ pub enum Item {
     },
     Step(Step),
     Answer(String),
+    /// Drawn when `session/prompt` returned `end_turn`.
+    Footer(Footer),
     Notice(Notice),
 }
 
@@ -108,6 +110,9 @@ pub struct Transcript {
     pub commands: Vec<String>,
     pub mode: Option<String>,
     pub usage: Option<(u64, u64)>,
+    pub(crate) led: Led,
+    pub(crate) turn_from: usize,
+    pub(crate) turn_start: Option<u64>,
 }
 
 fn finished(state: StepState) -> bool {
@@ -116,6 +121,7 @@ fn finished(state: StepState) -> bool {
 
 impl Transcript {
     pub fn apply(&mut self, update: Update, now: u64) {
+        self.led = turn::led_after(&update, self.led);
         match update {
             Update::User(t) => match self.items.last_mut() {
                 Some(Item::User(prev)) => prev.push_str(&t),

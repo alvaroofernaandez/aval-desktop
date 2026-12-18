@@ -842,3 +842,7 @@
 "conversation.notice.closed.retry" = "Reintentar"
 "conversation.notice.timeout" = "Tardó demasiado en responder. Reintenta o empieza una conversación nueva."
 "conversation.notice.not_installed" = "Este agente no está instalado"
+"conversation.footer.changed.one" = "Cambió {n} archivo"
+"conversation.footer.changed.other" = "Cambió {n} archivos"
+"conversation.footer.none" = "No cambió ningún archivo"
+"conversation.footer.review" = "Revisar"
