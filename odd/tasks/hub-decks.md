@@ -59,8 +59,8 @@ PR 2 `feat/hub-decks-02`: reads, the page, Abrir PDF, empty and error states.
 
 PR 3 `feat/hub-decks-03`: Rehacer, Crear el deck and Revisar through the runner.
 
-- [ ] **T8** RED host case: Rehacer runs `deck build` with `--plan` in a Tty job, exit 0 reads again; GREEN.
-- [ ] **T9** RED Crear disabled without a spec; Revisar shows the raw output; GREEN.
+- [x] **T8** RED host case: Rehacer runs `deck build` with `--plan` in a Tty job, exit 0 reads again; GREEN.
+- [x] **T9** RED Crear disabled without a spec; Revisar shows the raw output; GREEN.
 
 ## Not built
 

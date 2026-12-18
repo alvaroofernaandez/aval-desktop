@@ -2495,6 +2495,22 @@ fn main() {
                 cases::hub_decks::abrir_pdf_opens_the_picked_pdf_and_a_plan_without_one_opens_nothing,
             ),
             (
+                "rehacer_builds_the_deck_in_the_runner_and_reads_again_on_exit_0",
+                cases::hub_decks::rehacer_builds_the_deck_in_the_runner_and_reads_again_on_exit_0,
+            ),
+            (
+                "a_failed_build_shows_falló_and_reads_nothing_again",
+                cases::hub_decks::a_failed_build_shows_falló_and_reads_nothing_again,
+            ),
+            (
+                "crear_without_a_spec_runs_nothing",
+                cases::hub_decks::crear_without_a_spec_runs_nothing,
+            ),
+            (
+                "revisar_runs_deck_check_and_keeps_its_raw_output",
+                cases::hub_decks::revisar_runs_deck_check_and_keeps_its_raw_output,
+            ),
+            (
                 "esc_gives_the_focus_back_after_the_hub_closes",
                 cases::hub::esc_gives_the_focus_back_after_the_hub_closes,
             ),

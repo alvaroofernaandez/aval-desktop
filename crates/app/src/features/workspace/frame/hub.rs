@@ -64,6 +64,20 @@ impl FrameView {
         }
     }
 
+    /// Rehacer / Crear el deck of the picked plan.
+    pub fn hub_build_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.build_deck(cx));
+        }
+    }
+
+    /// Revisar the spec of the picked plan.
+    pub fn hub_check_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.check_deck(cx));
+        }
+    }
+
     /// Reintentar on the Decks read.
     pub fn hub_retry_decks(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

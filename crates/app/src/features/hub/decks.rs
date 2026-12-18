@@ -15,6 +15,7 @@ use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::types::{DecksLs, PlanLs};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 
+use super::maintenance::Kind;
 use super::shell::HubView;
 use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
@@ -215,7 +216,14 @@ impl HubView {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(t_with("hub.decks.none.title", &[("file", &name)])),
                 )
-                .child(div().text_color(c.muted).child(t("hub.decks.none.lede"))),
+                .child(div().text_color(c.muted).child(t("hub.decks.none.lede")))
+                .child(self.deck_button(
+                    "hub-decks-create",
+                    "hub.decks.create",
+                    row.deck.is_some(),
+                    c,
+                    cx,
+                )),
         };
         div()
             .flex_1()
@@ -224,6 +232,26 @@ impl HubView {
             .flex_col()
             .child(head)
             .child(body)
+    }
+
+    /// Rehacer / Crear (`build`) or Revisar; off while the plan has no spec.
+    fn deck_button(
+        &self,
+        id: &'static str,
+        label: &str,
+        build: bool,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let enabled = self.picked_deck().is_some();
+        let button = action(id, t(label), c);
+        if !enabled {
+            return button.opacity(0.5).cursor_not_allowed();
+        }
+        button.on_click(cx.listener(move |this, _, _, cx| match build {
+            true => this.build_deck(cx),
+            false => this.check_deck(cx),
+        }))
     }
 
     /// Where the PDF is, when it was made, what it comes from, and Abrir PDF.
@@ -278,6 +306,8 @@ impl HubView {
             .bg(c.raised)
             .child(facts)
             .child(open)
+            .child(self.deck_button("hub-decks-rebuild", "hub.decks.rebuild", true, c, cx))
+            .child(self.deck_button("hub-decks-review", "hub.decks.review", false, c, cx))
     }
 }
 
@@ -395,4 +425,31 @@ fn action(id: impl Into<SharedString>, label: String, c: &'static Colors) -> Sta
         .font_weight(FontWeight::MEDIUM)
         .hover(|s| s.bg(c.hover))
         .child(label)
+}
+
+impl HubView {
+    /// The spec, PDF and plan of the picked row; none when the plan has no spec.
+    fn picked_deck(&self) -> Option<(String, Option<String>, String)> {
+        let Load::Ready(rows) = &self.decks.rows else {
+            return None;
+        };
+        let row = rows.get(self.decks.picked)?;
+        let deck = row.deck.as_ref()?;
+        Some((deck.spec.clone(), deck.pdf.clone(), row.file.clone()))
+    }
+
+    /// Rehacer / Crear el deck of the picked plan; a plan without a spec runs nothing.
+    pub fn build_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some((spec, pdf, plan)) = self.picked_deck() {
+            let args = hub_decks::build_args(&spec, pdf.as_deref(), &plan);
+            self.run_deck_job(Kind::DeckBuild, args, cx);
+        }
+    }
+
+    /// Revisar the spec of the picked plan.
+    pub fn check_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some((spec, ..)) = self.picked_deck() {
+            self.run_deck_job(Kind::DeckCheck, hub_decks::check_args(&spec), cx);
+        }
+    }
 }

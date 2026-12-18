@@ -1,11 +1,15 @@
 //! Host cases for Decks (#12): the plans it reads when it opens, its empty, error and
 //! "needs a newer core" states, Reintentar, and Abrir PDF.
 
-use super::hub::reads;
+use super::hub::{reads, runner};
 use super::*;
 use aval_desktop::features::hub::decks::DeckReads;
+use aval_desktop::features::hub::maintenance::Kind;
+use aval_desktop::features::hub::runner::Job;
 use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_decks::{Chip, Deck, Row};
+use aval_desktop_core::hub_decks::{build_args, check_args};
+use aval_desktop_core::hub_run::Phase;
 
 fn row(stem: &str, chip: Chip) -> Row {
     let pdf = (chip != Chip::Missing).then(|| format!("/r/docs/decks/{stem}.pdf"));
@@ -118,4 +122,91 @@ pub fn abrir_pdf_opens_the_picked_pdf_and_a_plan_without_one_opens_nothing() {
     frame.update(&mut cx, |v, cx| v.hub_open_pdf(cx));
     cx.run_until_parked();
     assert_eq!(opened.lock().unwrap().len(), 1, "no PDF, nothing opened");
+}
+
+fn dialog(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<(Kind, Phase)> {
+    frame.read_with(cx, |v, cx| v.hub_dialog(cx))
+}
+
+type Opened3 = (
+    VisualTestAppContext,
+    Entity<FrameView>,
+    Arc<Mutex<usize>>,
+    Arc<Mutex<Vec<Job>>>,
+);
+
+fn page_with_runner(rows: Vec<Row>, code: i32, out: &'static str) -> Opened3 {
+    let (deck_reads, calls, _) = fake(rows, 0);
+    let (run, jobs) = runner(code, out);
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads(0).0);
+        v.set_hub_deck_reads(deck_reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_decks");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| {
+        v.hub_set_folder(std::path::Path::new("/r"), cx)
+    });
+    (cx, frame, calls, jobs)
+}
+
+/// Rehacer runs `aval deck build` with `--plan` in a Tty job in the folder; exit 0 reads again.
+pub fn rehacer_builds_the_deck_in_the_runner_and_reads_again_on_exit_0() {
+    let (mut cx, frame, calls, jobs) = page_with_runner(vec![row("a", Chip::Stale)], 0, "deck: 7");
+    frame.update(&mut cx, |v, cx| v.hub_build_deck(cx));
+    cx.run_until_parked();
+    let args = build_args(
+        "/r/docs/decks/a.deck.json",
+        Some("/r/docs/decks/a.pdf"),
+        "odd/tasks/a.md",
+    );
+    assert_eq!(*jobs.lock().unwrap(), [Job::tty(args).cwd("/r")]);
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::DeckBuild, Phase::Done(_)))
+    ));
+    assert_eq!(*calls.lock().unwrap(), 2, "read again after exit 0");
+}
+
+/// A failed build says so and reads nothing again.
+pub fn a_failed_build_shows_falló_and_reads_nothing_again() {
+    let (mut cx, frame, calls, _) = page_with_runner(vec![row("a", Chip::Stale)], 1, "overflow");
+    frame.update(&mut cx, |v, cx| v.hub_build_deck(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::DeckBuild, Phase::Failed(_)))
+    ));
+    assert_eq!(*calls.lock().unwrap(), 1);
+}
+
+/// Crear el deck is disabled when the plan has no spec: nothing runs.
+pub fn crear_without_a_spec_runs_nothing() {
+    let mut none = row("a", Chip::Missing);
+    none.deck = None;
+    let (mut cx, frame, _, jobs) = page_with_runner(vec![none], 0, "");
+    frame.update(&mut cx, |v, cx| {
+        v.hub_build_deck(cx);
+        v.hub_check_deck(cx);
+    });
+    cx.run_until_parked();
+    assert!(jobs.lock().unwrap().is_empty());
+    assert_eq!(dialog(&frame, &cx), None);
+}
+
+/// Revisar runs `aval deck check` and shows its raw output; it reads nothing again.
+pub fn revisar_runs_deck_check_and_keeps_its_raw_output() {
+    let (mut cx, frame, calls, jobs) =
+        page_with_runner(vec![row("a", Chip::Fresh)], 0, "deck: spec is valid");
+    frame.update(&mut cx, |v, cx| v.hub_check_deck(cx));
+    cx.run_until_parked();
+    let args = check_args("/r/docs/decks/a.deck.json");
+    assert_eq!(*jobs.lock().unwrap(), [Job::tty(args).cwd("/r")]);
+    let Some((Kind::DeckCheck, Phase::Done(out))) = dialog(&frame, &cx) else {
+        panic!("expected a finished DeckCheck");
+    };
+    assert_eq!(out.stdout, "deck: spec is valid");
+    assert_eq!(*calls.lock().unwrap(), 1);
 }

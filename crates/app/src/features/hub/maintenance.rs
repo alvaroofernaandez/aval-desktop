@@ -51,6 +51,10 @@ pub enum Kind {
     Destroy,
     /// Quitar una copia de trabajo: `task.rm` over the socket.
     TaskRm,
+    /// Rehacer / Crear el deck: `aval deck build`, rereads the decks on exit 0.
+    DeckBuild,
+    /// Revisar: `aval deck check`; its output is shown as it is.
+    DeckCheck,
 }
 
 impl Kind {
@@ -66,7 +70,9 @@ impl Kind {
             | Kind::Guard
             | Kind::Secret
             | Kind::Destroy
-            | Kind::TaskRm => &[],
+            | Kind::TaskRm
+            | Kind::DeckBuild
+            | Kind::DeckCheck => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -150,6 +156,17 @@ impl HubView {
         }
     }
 
+    /// Runs `args` in the space folder at once, as a Tty job (Rehacer, Crear, Revisar).
+    pub(super) fn run_deck_job(&mut self, kind: Kind, args: Vec<String>, cx: &mut Context<Self>) {
+        let job = Job::tty(args);
+        let job = match &self.folder {
+            Some(folder) => job.cwd(folder),
+            None => job,
+        };
+        self.open_with(kind, secrets::Extra::default(), job, cx);
+        self.confirm(cx);
+    }
+
     /// Opens `kind` and runs it at once (Volver a, Reintentar).
     fn run_now(&mut self, kind: Kind, cx: &mut Context<Self>) {
         self.open_dialog(kind, cx);
@@ -209,7 +226,9 @@ impl HubView {
             | Kind::Guard
             | Kind::Secret
             | Kind::Destroy
-            | Kind::TaskRm => Job::plain(Vec::new()),
+            | Kind::TaskRm
+            | Kind::DeckBuild
+            | Kind::DeckCheck => Job::plain(Vec::new()),
         }
     }
 
@@ -253,6 +272,9 @@ impl HubView {
             return self.guard_done(cx);
         }
         let (kind, rereads) = (dialog.kind, dialog.phase.rereads());
+        if rereads && kind == Kind::DeckBuild {
+            self.read_decks(cx);
+        }
         let deleted = self.deleted_secret();
         let keeps = self
             .dialog
@@ -329,6 +351,16 @@ impl HubView {
             (Phase::Done(_), Kind::Destroy) if d.destroy.as_ref().is_some_and(keeps_result) => {
                 self.destroy_done(body, d, c, cx)
             }
+            (Phase::Running, Kind::DeckBuild | Kind::DeckCheck) => {
+                body.child(title(t("hub.decks.running")))
+            }
+            (Phase::Done(out), Kind::DeckBuild | Kind::DeckCheck) => body
+                .child(title(t(match d.kind {
+                    Kind::DeckBuild => "hub.decks.built_title",
+                    _ => "hub.decks.review_title",
+                })))
+                .child(mono(out.output(), c))
+                .child(close_row(None, c, cx)),
             (Phase::Running, Kind::Secret) => body.child(title(t("hub.secrets.generating"))),
             (Phase::Running, Kind::Guard) => body.child(title(t("hub.guard.saving"))),
             (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
