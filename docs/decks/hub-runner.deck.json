@@ -1,0 +1,29 @@
+{
+  "title": "Hub runner y diálogos de mantenimiento",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "hub · #46", "title": "Reparar y actualizar aval sin abrir una terminal", "lede": "Los diálogos del hub lanzan aval en una terminal propia de la app y vuelven a leer al terminar.", "note": "Lo que cambia para la persona: un botón en Resumen en vez de un comando."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Resumen avisa pero no arregla", "items": [
+      {"title": "Arreglar 2", "text": "Doctor ve problemas; hoy hay que ir a una terminal.", "tone": "warn"},
+      {"title": "Actualizar", "text": "Hay versión nueva y no hay botón.", "tone": "warn"},
+      {"title": "Secretos", "text": "Un valor no puede pasar por el socket ni el log.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Tres fases en cada diálogo", "items": [
+      {"title": "Vista previa", "text": "Qué va a pasar, antes de tocar nada."},
+      {"title": "En curso", "text": "El comando corre en una terminal de la app."},
+      {"title": "Resultado", "text": "Exit 0 vuelve a leer; otro código muestra Falló y la salida.", "tone": "good"}
+    ]},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Puro en core, proceso en la app", "items": [
+      {"title": "hub_run.rs", "text": "Argumentos, parsers y fases. Puro."},
+      {"title": "runner.rs", "text": "Plain (lee) y Tty (escribe, pregunta).", "tone": "good"},
+      {"title": "maintenance.rs", "text": "Los diálogos del tablero."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["PTY local con alacritty_terminal", "Ya está fijado en ADR 0003", "Un crate nuevo"],
+      ["Nunca core run/send", "El secreto no cruza el socket", "Terminal de core"],
+      ["LC_ALL=C", "Los parsers leen inglés", "Parsear prosa traducida"],
+      ["Log sin bytes", "Un test lee el log", "Confiar"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Cuatro PR encadenados", "lede": "core, runner, Reparar/Actualizar/Preparar, y el resto."}
+  ]
+}

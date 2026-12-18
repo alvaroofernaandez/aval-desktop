@@ -35,6 +35,7 @@ mod cases {
     use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
+    pub mod asks;
     pub mod checklist;
     pub mod close;
     pub mod diagram;
@@ -2240,6 +2241,42 @@ fn main() {
                 cases::a_review_opens_off_the_ui_thread,
             ),
             (
+                "an_unknown_ask_docks_with_the_focus_on_no_permitir",
+                cases::asks::an_unknown_ask_docks_with_the_focus_on_no_permitir,
+            ),
+            (
+                "esc_denies_an_ask_and_sends_nothing",
+                cases::asks::esc_denies_an_ask_and_sends_nothing,
+            ),
+            (
+                "a_form_answers_what_was_typed_through_ui_answer",
+                cases::asks::a_form_answers_what_was_typed_through_ui_answer,
+            ),
+            (
+                "a_newer_revision_says_the_question_changed_and_keeps_the_text",
+                cases::asks::a_newer_revision_says_the_question_changed_and_keeps_the_text,
+            ),
+            (
+                "two_asks_show_the_oldest_and_count_both",
+                cases::asks::two_asks_show_the_oldest_and_count_both,
+            ),
+            (
+                "save_runs_aval_secrets_set_and_answers_saved_without_a_value",
+                cases::asks::save_runs_aval_secrets_set_and_answers_saved_without_a_value,
+            ),
+            (
+                "a_secret_terminal_that_fails_answers_not_saved",
+                cases::asks::a_secret_terminal_that_fails_answers_not_saved,
+            ),
+            (
+                "generate_runs_aval_secrets_gen",
+                cases::asks::generate_runs_aval_secrets_gen,
+            ),
+            (
+                "a_checklist_is_not_an_ask",
+                cases::asks::a_checklist_is_not_an_ask,
+            ),
+            (
                 "a_shown_checklist_is_drawn_and_a_tick_counts",
                 cases::checklist::a_shown_checklist_is_drawn_and_a_tick_counts,
             ),
@@ -2474,6 +2511,78 @@ fn main() {
             (
                 "only_the_resumen_entry_opens_a_page",
                 cases::hub::only_the_resumen_entry_opens_a_page,
+            ),
+            (
+                "reparar_runs_doctor_fix_and_reads_the_doctor_again",
+                cases::hub::reparar_runs_doctor_fix_and_reads_the_doctor_again,
+            ),
+            (
+                "a_failed_run_shows_its_output_and_reads_nothing_again",
+                cases::hub::a_failed_run_shows_its_output_and_reads_nothing_again,
+            ),
+            (
+                "actualizar_installs_on_the_channel_and_offers_the_way_back",
+                cases::hub::actualizar_installs_on_the_channel_and_offers_the_way_back,
+            ),
+            (
+                "preparar_previews_with_a_dry_run_and_writes_with_the_answer",
+                cases::hub::preparar_previews_with_a_dry_run_and_writes_with_the_answer,
+            ),
+            (
+                "aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again",
+                cases::hub::aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again,
+            ),
+            (
+                "pasar_un_env_shows_names_only_and_imports_the_file",
+                cases::hub::pasar_un_env_shows_names_only_and_imports_the_file,
+            ),
+            (
+                "lecciones_and_dokploy_run_what_they_were_opened_with",
+                cases::hub::lecciones_and_dokploy_run_what_they_were_opened_with,
+            ),
+            (
+                "loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again",
+                cases::hub::loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again,
+            ),
+            (
+                "tightening_a_guard_rule_applies_at_once",
+                cases::hub::tightening_a_guard_rule_applies_at_once,
+            ),
+            (
+                "a_project_locked_rule_opens_with_the_primary_disabled",
+                cases::hub::a_project_locked_rule_opens_with_the_primary_disabled,
+            ),
+            (
+                "a_floor_rule_cannot_be_loosened",
+                cases::hub::a_floor_rule_cannot_be_loosened,
+            ),
+            (
+                "secretos_lists_names_and_generar_reads_again_after_exit_zero",
+                cases::hub::secretos_lists_names_and_generar_reads_again_after_exit_zero,
+            ),
+            (
+                "a_failed_generar_shows_falló_and_reads_nothing_again",
+                cases::hub::a_failed_generar_shows_falló_and_reads_nothing_again,
+            ),
+            (
+                "a_dot_env_import_reads_the_secrets_again",
+                cases::hub::a_dot_env_import_reads_the_secrets_again,
+            ),
+            (
+                "each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm",
+                cases::hub::each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm,
+            ),
+            (
+                "deleting_a_secret_reads_the_names_again",
+                cases::hub::deleting_a_secret_reads_the_names_again,
+            ),
+            (
+                "removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed",
+                cases::hub::removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed,
+            ),
+            (
+                "a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog",
+                cases::hub::a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog,
             ),
             (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",

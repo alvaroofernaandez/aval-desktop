@@ -8,15 +8,35 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aval_desktop_core::hub::{Check, HookCounts, Load, Status, serves};
+use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
+use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
+use aval_desktop_protocol::client::ClientError;
 use aval_desktop_protocol::client::Connection;
+use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::spawn::find_aval;
-use aval_desktop_protocol::types::{DoctorRun, HooksLs, UpdateCheck};
+use aval_desktop_protocol::types::{
+    DoctorRun, GuardLevels, HooksLs, SecretsLs, TaskRm, UpdateCheck,
+};
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 
+/// Why `task.rm` refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TaskRmError {
+    /// The copy has changes nobody saved.
+    Dirty,
+    /// Terminals of the copy are still running.
+    HasChildren,
+    Other(String),
+}
+
+/// `task.rm` of a copy by name: whether its branch was kept.
+pub type TaskRmRead = Arc<dyn Fn(&str) -> Result<bool, TaskRmError> + Send + Sync>;
+
 /// The reads of Resumen.
+///
 #[derive(Clone)]
 pub struct Reads {
     /// The installed `aval` and the build core says in `hello`.
@@ -28,6 +48,12 @@ pub struct Reads {
     pub hooks: Read<Option<HookCounts>>,
     /// When core started (RFC 3339); none for a core that does not say.
     pub started: Read<Option<String>>,
+    /// Core's `guard.levels`; none when core does not serve it.
+    pub guard: Read<Option<Policy>>,
+    /// Core's `secrets.ls`: names and states, never a value; none when core lacks it.
+    pub secrets: Read<Option<Secrets>>,
+    /// Core's `task.rm` of a copy by name: whether its branch was kept.
+    pub task_rm: TaskRmRead,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,16 +86,20 @@ pub struct VersionCard {
     pub update: Update,
 }
 
+/// `aval` from `PATH` and the usual install folders, since an app started from the
+/// Dock has a short `PATH`.
+pub fn aval_path() -> Result<PathBuf, String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let path = std::env::var("PATH").unwrap_or_default();
+    let path = format!("{path}:{home}/.local/bin:/opt/homebrew/bin:/usr/local/bin");
+    find_aval(None, &path).ok_or_else(|| "aval not found".to_string())
+}
+
 /// The real reads: core at `socket`, `aval` from `PATH` (and the usual install folders,
 /// since an app started from the Dock has a short one). `cwd` is the folder of the
 /// active workspace, for the project hooks.
 pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
-    let aval = Arc::new(|| -> Result<PathBuf, String> {
-        let home = std::env::var("HOME").unwrap_or_default();
-        let path = std::env::var("PATH").unwrap_or_default();
-        let path = format!("{path}:{home}/.local/bin:/opt/homebrew/bin:/usr/local/bin");
-        find_aval(None, &path).ok_or_else(|| "aval not found".to_string())
-    });
+    let aval = Arc::new(aval_path);
     let env: HashMap<String, String> = std::env::vars().collect();
     let socket = Arc::new(socket);
     let open = {
@@ -133,6 +163,74 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
             }
         }
     });
+    let (o, guard_cwd) = (open.clone(), cwd.clone());
+    let guard = Arc::new(move || {
+        let mut conn = o()?;
+        if !serves(&conn.hello().methods, "guard.levels") {
+            return Ok(None);
+        }
+        let got = conn
+            .call(&GuardLevels {
+                cwd: guard_cwd.clone(),
+            })
+            .map_err(|e| e.to_string())?;
+        // A rule or level this client does not know is left out, never guessed.
+        let rows = got.rules.iter().filter_map(|r| {
+            Some(Row {
+                id: r.rule.clone(),
+                level: Level::parse(&r.level)?,
+                layer: Layer::parse(&r.layer)?,
+            })
+        });
+        let mut policy = Policy::new(rows.collect());
+        policy.preset = got.preset;
+        policy.protected = got.protected.into_iter().map(|p| p.glob).collect();
+        policy.allowed = got.allowed;
+        policy.last = got.last.map(|l| Last {
+            time: l.time,
+            command: l.command,
+            rule: l.rule,
+        });
+        Ok(Some(policy))
+    });
+    let (o, secrets_cwd) = (open.clone(), cwd.clone());
+    let secrets = Arc::new(move || {
+        let mut conn = o()?;
+        if !serves(&conn.hello().methods, "secrets.ls") {
+            return Ok(None);
+        }
+        let got = conn
+            .call(&SecretsLs {
+                cwd: secrets_cwd.clone(),
+            })
+            .map_err(|e| e.to_string())?;
+        // A state this client does not know is left out, never guessed.
+        let entries = got.entries.into_iter().filter_map(|e| {
+            Some(Entry {
+                name: e.name,
+                state: State::parse(&e.state)?,
+                reason: e.reason,
+            })
+        });
+        Ok(Some(Secrets::new(got.names, entries.collect())))
+    });
+    let (o, rm_cwd) = (open.clone(), cwd.clone());
+    let task_rm = Arc::new(move |name: &str| {
+        let other = |e: &dyn std::fmt::Display| TaskRmError::Other(e.to_string());
+        let mut conn = o().map_err(TaskRmError::Other)?;
+        let call = TaskRm {
+            cwd: rm_cwd.clone().unwrap_or_default(),
+            name: name.to_string(),
+        };
+        match conn.call(&call) {
+            Ok(done) => Ok(done.branch_kept),
+            Err(ClientError::Core(e)) if e.code == ErrorCode::Dirty => Err(TaskRmError::Dirty),
+            Err(ClientError::Core(e)) if e.code == ErrorCode::HasChildren => {
+                Err(TaskRmError::HasChildren)
+            }
+            Err(e) => Err(other(&e)),
+        }
+    });
     let o = open.clone();
     let hooks = Arc::new(move || {
         let mut conn = o()?;
@@ -153,6 +251,9 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         update,
         hooks,
         started,
+        guard,
+        secrets,
+        task_rm,
     }
 }
 
@@ -194,6 +295,30 @@ pub fn hooks(reads: &Reads) -> Load<HookCounts> {
     }
 }
 
+/// The Guard page.
+pub fn guard(reads: &Reads) -> Load<Policy> {
+    match (reads.guard)() {
+        Ok(Some(policy)) => Load::Ready(policy),
+        Ok(None) => Load::Unsupported,
+        Err(err) => {
+            tracing::warn!("hub: guard not read: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
+/// The Secretos page.
+pub fn secrets(reads: &Reads) -> Load<Secrets> {
+    match (reads.secrets)() {
+        Ok(Some(list)) => Load::Ready(list),
+        Ok(None) => Load::Unsupported,
+        Err(err) => {
+            tracing::warn!("hub: secrets not read: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
 /// The Conexión card: when core started.
 pub fn conn(reads: &Reads) -> Load<Option<String>> {
     match (reads.started)() {
@@ -216,6 +341,9 @@ mod tests {
             update: Arc::new(|| Update::Hidden),
             hooks: Arc::new(move || Err(why.into())),
             started: Arc::new(move || Err(why.into())),
+            guard: Arc::new(move || Err(why.into())),
+            secrets: Arc::new(move || Err(why.into())),
+            task_rm: Arc::new(|_| Err(TaskRmError::Dirty)),
         }
     }
 
@@ -226,5 +354,6 @@ mod tests {
         assert_eq!(version(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(hooks(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(conn(&reads), Load::Failed("no-aval-repo".into()));
+        assert_eq!(guard(&reads), Load::Failed("no-aval-repo".into()));
     }
 }

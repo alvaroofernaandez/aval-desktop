@@ -30,6 +30,17 @@ pub fn dock(
     c: &'static Colors,
     press: impl Fn(Choice) -> OnAnswer,
 ) -> Div {
+    dock_with(view, None, reduce, c, press)
+}
+
+/// The card in its dock with `body` (an agent form's fields) over the buttons.
+pub fn dock_with(
+    view: &CardView,
+    body: Option<AnyElement>,
+    reduce: bool,
+    c: &'static Colors,
+    press: impl Fn(Choice) -> OnAnswer,
+) -> Div {
     div()
         .absolute()
         .left(px(MARGIN))
@@ -41,7 +52,7 @@ pub fn dock(
             div()
                 .w_full()
                 .max_w(px(MAX_WIDTH))
-                .child(card(view, reduce, c, press)),
+                .child(card_with(view, body, reduce, c, press)),
         )
 }
 
@@ -51,8 +62,18 @@ pub fn card(
     c: &'static Colors,
     press: impl Fn(Choice) -> OnAnswer,
 ) -> AnyElement {
+    card_with(view, None, reduce, c, press)
+}
+
+fn card_with(
+    view: &CardView,
+    body: Option<AnyElement>,
+    reduce: bool,
+    c: &'static Colors,
+    press: impl Fn(Choice) -> OnAnswer,
+) -> AnyElement {
     match view.face {
-        Face::Pending => pending(view, reduce, c, press).into_any_element(),
+        Face::Pending => pending(view, body, reduce, c, press).into_any_element(),
         Face::Receipt { ok } => receipt(view, ok, c).into_any_element(),
         Face::Stale => receipt_row(view, Icon::TriangleAlert, c.warn, c).into_any_element(),
     }
@@ -60,6 +81,7 @@ pub fn card(
 
 fn pending(
     view: &CardView,
+    body: Option<AnyElement>,
     reduce: bool,
     c: &'static Colors,
     press: impl Fn(Choice) -> OnAnswer,
@@ -130,6 +152,13 @@ fn pending(
                 .text_color(c.muted)
                 .child(why)
         }))
+        .children(view.tool_label.clone().map(|text| {
+            div()
+                .text_size(px(12.))
+                .line_height(px(16.))
+                .text_color(c.muted)
+                .child(text)
+        }))
         .children(view.tool.clone().map(|tool| {
             div()
                 .py(px(8.))
@@ -160,6 +189,14 @@ fn pending(
                 .child(Icon::TriangleAlert.view(14.).mt(px(3.)).text_color(c.warn))
                 .child(risk)
         }))
+        .children(body)
+        .children(view.note.clone().map(|note| {
+            div()
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .text_color(c.muted)
+                .child(note)
+        }))
         .child(
             div()
                 .pt(px(4.))
@@ -167,16 +204,21 @@ fn pending(
                 .items_center()
                 .justify_end()
                 .gap(px(8.))
-                .children(
-                    view.buttons
-                        .iter()
-                        .enumerate()
-                        .map(|(i, b)| button(i, b, press(b.choice), c)),
-                ),
+                .children(view.buttons.iter().enumerate().map(|(i, b)| {
+                    let ring = view.focus == Some(b.choice);
+                    button(i, b, ring, press(b.choice), c)
+                })),
         )
 }
 
-fn button(i: usize, b: &AnswerButton, on: OnAnswer, c: &'static Colors) -> impl IntoElement {
+/// `ring`: the button has the focus, drawn as the board's 2 px outline 2 px out.
+fn button(
+    i: usize,
+    b: &AnswerButton,
+    ring: bool,
+    on: OnAnswer,
+    c: &'static Colors,
+) -> impl IntoElement {
     let primary = b.choice == Choice::Once;
     let outlined = b.choice == Choice::Deny;
     let base = div()
@@ -195,6 +237,19 @@ fn button(i: usize, b: &AnswerButton, on: OnAnswer, c: &'static Colors) -> impl 
         .when(primary, |d| d.bg(c.fg).text_color(c.panel))
         .when(outlined, |d| d.border_1().border_color(c.border))
         .when(b.enabled, |d| d.on_click(on))
+        .when(ring, |d| {
+            d.relative().child(
+                div()
+                    .absolute()
+                    .top(px(-4.))
+                    .bottom(px(-4.))
+                    .left(px(-4.))
+                    .right(px(-4.))
+                    .rounded(px(12.))
+                    .border_2()
+                    .border_color(c.fg),
+            )
+        })
         .child(label(b.label.clone()));
     let control = Control {
         enabled: b.enabled,

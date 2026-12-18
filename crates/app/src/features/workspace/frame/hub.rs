@@ -5,9 +5,12 @@ use aval_desktop_core::hub::Page;
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 
 use super::FrameView;
+use crate::features::hub::maintenance::Kind;
 use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
+use crate::features::hub::runner::{self, Runner};
 use crate::features::hub::shell::{HubEvent, HubView};
+use aval_desktop_core::hub_run::Phase;
 
 impl FrameView {
     /// The page of the open sheet; none while it is closed.
@@ -23,6 +26,137 @@ impl FrameView {
     /// Replaces the reads the sheet reads with (tests fake it).
     pub fn set_hub_reads(&mut self, reads: Reads) {
         self.hub_reads = Some(reads);
+    }
+
+    /// Replaces the runner the dialogs run with (tests fake it).
+    pub fn set_hub_runner(&mut self, runner: Runner) {
+        self.hub_runner = Some(runner);
+    }
+
+    /// The open maintenance dialog and its phase.
+    pub fn hub_dialog(&self, cx: &gpui::App) -> Option<(Kind, Phase)> {
+        let view = self.hub.as_ref()?.read(cx);
+        view.dialog.as_ref().map(|d| (d.kind, d.phase.clone()))
+    }
+
+    pub fn hub_open_dialog(&mut self, kind: Kind, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_dialog(kind, cx));
+        }
+    }
+
+    /// Pasar un .env al Llavero on `file` (the Secretos page is #47).
+    pub fn hub_import_env(&mut self, file: &std::path::Path, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_import_env(file, cx));
+        }
+    }
+
+    /// A level button of Guard (tests press it; the page does too).
+    pub fn hub_pick_level(
+        &mut self,
+        rule: &str,
+        to: aval_desktop_core::hub_guard::Level,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.pick_level(rule, to, cx));
+        }
+    }
+
+    /// What Guard shows now and the receipt of its last write.
+    pub fn hub_guard(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(
+        aval_desktop_core::hub::Load<aval_desktop_core::hub_guard::Policy>,
+        Option<aval_desktop_core::hub_guard::Level>,
+    )> {
+        let v = self.hub.as_ref()?.read(cx);
+        Some((v.guard.clone(), v.guard_receipt))
+    }
+
+    /// What Secretos shows now.
+    pub fn hub_secrets(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<aval_desktop_core::hub::Load<aval_desktop_core::hub_secrets::Secrets>> {
+        Some(self.hub.as_ref()?.read(cx).secrets.clone())
+    }
+
+    /// Generar on `name` (the button of its row).
+    pub fn hub_gen(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_gen(name, cx));
+        }
+    }
+
+    /// A no-undo dialog (delete a secret, reset or remove a sandbox, uninstall, restore).
+    pub fn hub_destroy(
+        &mut self,
+        what: aval_desktop_core::hub_destroy::Destroy,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_destroy(what, cx));
+        }
+    }
+
+    /// Quitar the copy `name` (the copies page opens it).
+    pub fn hub_task_rm(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_task_rm(name, cx));
+        }
+    }
+
+    /// What `task.rm` answered to the open dialog, and whether the branch was kept.
+    pub fn hub_task_result(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(Option<crate::features::hub::reads::TaskRmError>, bool)> {
+        self.hub.as_ref()?.read(cx).task_result()
+    }
+
+    /// Whether the safe button of the open dialog holds the focus.
+    pub fn hub_cancel_focused(&self, window: &Window, cx: &gpui::App) -> bool {
+        let view = self.hub.as_ref().map(|v| v.read(cx));
+        view.is_some_and(|v| v.cancel.is_focused(window))
+    }
+
+    /// Aplicar `count` lecciones (the Notes y lecciones page is #51).
+    pub fn hub_lessons(&mut self, count: usize, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_lessons(count, cx));
+        }
+    }
+
+    /// Enviar `names` a Dokploy (the Secretos page is #47).
+    pub fn hub_dokploy(
+        &mut self,
+        url: &str,
+        app: &str,
+        env: aval_desktop_core::hub_run::Env,
+        names: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_dokploy(url, app, env, names, cx));
+        }
+    }
+
+    /// The names the open dialog shows.
+    pub fn hub_dialog_names(&self, cx: &gpui::App) -> Vec<String> {
+        self.hub
+            .as_ref()
+            .map(|v| v.read(cx).dialog_names())
+            .unwrap_or_default()
+    }
+
+    /// The dialog's confirm button.
+    pub fn hub_confirm(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.confirm(cx));
+        }
     }
 
     pub fn hub_retry(&mut self, card: Card, cx: &mut Context<Self>) {
@@ -44,10 +178,7 @@ impl FrameView {
             return;
         }
         if let Some(view) = &self.hub {
-            view.update(cx, |v, cx| {
-                v.page = page;
-                cx.notify();
-            });
+            view.update(cx, |v, cx| v.show(page, cx));
             return;
         }
         let theme = self.theme;
@@ -57,8 +188,13 @@ impl FrameView {
         let reads = self
             .hub_reads
             .clone()
-            .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder));
-        let view = cx.new(|cx| HubView::new(page, theme, reads, cx));
+            .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder.clone()));
+        let runner = self.hub_runner.clone().unwrap_or_else(runner::real);
+        let view = cx.new(|cx| {
+            let mut view = HubView::new(page, theme, reads, runner, cx);
+            view.folder = folder.map(Into::into);
+            view
+        });
         window.focus(&view.read(cx).focus_handle(cx), cx);
         cx.subscribe_in(&view, window, |this, _, _: &HubEvent, _, cx| {
             this.hub = None;
