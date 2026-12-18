@@ -2471,6 +2471,14 @@ fn main() {
                 cases::hub_notes::a_refused_note_shows_the_cli_message_and_keeps_the_text,
             ),
             (
+                "lecciones_lists_the_lessons_and_a_click_opens_one",
+                cases::hub_notes::lecciones_lists_the_lessons_and_a_click_opens_one,
+            ),
+            (
+                "a_failed_lessons_read_leaves_the_notes_alone",
+                cases::hub_notes::a_failed_lessons_read_leaves_the_notes_alone,
+            ),
+            (
                 "a_failed_notes_read_says_so_and_retry_reads_it_again",
                 cases::hub_notes::a_failed_notes_read_says_so_and_retry_reads_it_again,
             ),

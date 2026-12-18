@@ -6,8 +6,17 @@ use super::*;
 use aval_desktop::features::hub::notes::NotesReads;
 use aval_desktop::features::hub::runner::{Job, Mode, Runner};
 use aval_desktop_core::hub::{Load, Page};
-use aval_desktop_core::hub_notes::{Kind, Note, Notes};
+use aval_desktop_core::hub_notes::{Kind, Lesson, Note, Notes};
 use aval_desktop_core::hub_run::Outcome;
+
+pub(super) fn lesson(name: &str) -> Lesson {
+    Lesson {
+        name: name.into(),
+        paths: vec![],
+        commands: vec!["git push".into()],
+        body: "Never push to main.".into(),
+    }
+}
 
 pub(super) fn note(date: &str, kind: Kind, text: &str) -> Note {
     Note {
@@ -34,6 +43,7 @@ pub(super) fn fake(notes: Vec<Note>, fail: usize) -> (NotesReads, Arc<Mutex<usiz
                 notes: notes.clone(),
             }))
         }),
+        lessons: Arc::new(|| Ok(Some(vec![lesson("git-push"), lesson("lock")]))),
     };
     (reads, calls)
 }
@@ -166,4 +176,34 @@ pub fn a_refused_note_shows_the_cli_message_and_keeps_the_text() {
         frame.read_with(&cx, |v, cx| v.hub_notes_error(cx)),
         Some("error: nope".to_string())
     );
+}
+
+/// The lessons are read with the notes; one click opens a lesson and another closes it.
+pub fn lecciones_lists_the_lessons_and_a_click_opens_one() {
+    let (notes_reads, _) = fake(vec![], 0);
+    let (mut cx, _, frame) = open_page(notes_reads);
+    let names =
+        |cx: &VisualTestAppContext| match frame.read_with(cx, |v, cx| v.hub_notes_lessons(cx)) {
+            Some(Load::Ready(l)) => l.into_iter().map(|l| l.name).collect::<Vec<_>>(),
+            other => panic!("{other:?}"),
+        };
+    assert_eq!(names(&cx), ["git-push", "lock"]);
+    let open = |cx: &VisualTestAppContext| frame.read_with(cx, |v, cx| v.hub_open_lesson(cx));
+    assert_eq!(open(&cx), None);
+    frame.update(&mut cx, |v, cx| v.hub_toggle_lesson("lock", cx));
+    assert_eq!(open(&cx), Some("lock".to_string()));
+    frame.update(&mut cx, |v, cx| v.hub_toggle_lesson("lock", cx));
+    assert_eq!(open(&cx), None);
+}
+
+/// A lessons read that fails shows in the lessons only; the notes stay.
+pub fn a_failed_lessons_read_leaves_the_notes_alone() {
+    let (mut notes_reads, _) = fake(vec![], 0);
+    notes_reads.lessons = Arc::new(|| Err("boom".into()));
+    let (cx, _, frame) = open_page(notes_reads);
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_notes_lessons(cx)),
+        Some(Load::Failed("boom".into()))
+    );
+    assert_eq!(shown(&frame, &cx), Some(Load::Ready(Notes::default())));
 }

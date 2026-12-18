@@ -15,7 +15,7 @@ use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
 use crate::features::hub::runner::{self, Runner};
 use crate::features::hub::shell::{HubEvent, HubView};
-use aval_desktop_core::hub_notes::Kind as NoteKind;
+use aval_desktop_core::hub_notes::{Kind as NoteKind, Lesson};
 use aval_desktop_core::hub_run::Phase;
 
 impl FrameView {
@@ -47,6 +47,23 @@ impl FrameView {
     /// What Notes y lecciones shows now: the notes.
     pub fn hub_notes(&self, cx: &gpui::App) -> Option<Load<aval_desktop_core::hub_notes::Notes>> {
         Some(self.hub.as_ref()?.read(cx).notes.list.clone())
+    }
+
+    /// The lessons Notes y lecciones shows now.
+    pub fn hub_notes_lessons(&self, cx: &gpui::App) -> Option<Load<Vec<Lesson>>> {
+        Some(self.hub.as_ref()?.read(cx).notes.lessons.clone())
+    }
+
+    /// The lesson opened, by name.
+    pub fn hub_open_lesson(&self, cx: &gpui::App) -> Option<String> {
+        self.hub.as_ref()?.read(cx).notes.open.clone()
+    }
+
+    /// Clicks the lesson `name`.
+    pub fn hub_toggle_lesson(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.toggle_lesson(name, cx));
+        }
     }
 
     /// Types `text` in the form as `kind` and presses Añadir.

@@ -6,11 +6,11 @@ use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, serves};
 use aval_desktop_core::hub_notes::{
-    Kind, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, add_args, days, looks_secret,
+    Kind, Lesson, MAX_BODY, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, add_args, days, looks_secret,
 };
 use aval_desktop_core::i18n::{active_locale, format_date, format_number, t, t_with};
 use aval_desktop_protocol::client::Connection;
-use aval_desktop_protocol::types::NotesLs;
+use aval_desktop_protocol::types::{LessonsLs, NotesLs};
 use gpui::{
     Context, Div, FocusHandle, FontWeight, Keystroke, Role, SharedString, Window, div, prelude::*,
     px, relative,
@@ -32,12 +32,17 @@ type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 pub struct NotesReads {
     /// None when core does not serve `notes.ls`.
     pub notes: Read<Option<Notes>>,
+    /// None when core does not serve `lessons.ls`.
+    pub lessons: Read<Option<Vec<Lesson>>>,
 }
 
 /// What the page has read so far.
 pub struct NotesPage {
     pub reads: NotesReads,
     pub list: Load<Notes>,
+    pub lessons: Load<Vec<Lesson>>,
+    /// The lesson opened, by name.
+    pub open: Option<String>,
     /// The form: the kind picked, what is typed and why the last Añadir did not save.
     pub kind: Kind,
     pub text: String,
@@ -55,14 +60,18 @@ impl NotesPage {
             focus,
             reads: NotesReads {
                 notes: Arc::new(|| Err("no reads".to_string())),
+                lessons: Arc::new(|| Err("no reads".to_string())),
             },
             list: Load::Loading,
+            lessons: Load::Loading,
+            open: None,
         }
     }
 }
 
 /// The real reads: core at `socket`, for the repository holding `cwd`.
 pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> NotesReads {
+    let lessons_socket = socket.clone();
     let notes = Arc::new(move || {
         let sock = socket.as_deref().ok_or("no-socket")?;
         let cwd = cwd.clone().ok_or("no folder")?;
@@ -76,12 +85,31 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> NotesReads {
                 .map(|r| (r.date, r.kind, r.text, r.evidence)),
         )))
     });
-    NotesReads { notes }
+    let lessons = Arc::new(move || {
+        let sock = lessons_socket.as_deref().ok_or("no-socket")?;
+        let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
+        if !serves(&conn.hello().methods, "lessons.ls") {
+            return Ok(None);
+        }
+        let rows = conn.call(&LessonsLs {}).map_err(|e| e.to_string())?;
+        Ok(Some(
+            rows.into_iter()
+                .map(|r| Lesson {
+                    name: r.name,
+                    paths: r.paths,
+                    commands: r.commands,
+                    body: r.body,
+                })
+                .collect(),
+        ))
+    });
+    NotesReads { notes, lessons }
 }
 
 impl HubView {
     /// Reads `notes.ls` in the background; the page shows a placeholder meanwhile.
     pub fn read_notes(&mut self, cx: &mut Context<Self>) {
+        self.read_lessons(cx);
         self.notes.list = Load::Loading;
         let read = self.notes.reads.notes.clone();
         let task = cx.background_spawn(async move { read() });
@@ -101,6 +129,165 @@ impl HubView {
         })
         .detach();
         cx.notify();
+    }
+
+    /// Reads `lessons.ls`; a failure here leaves the notes as they are.
+    pub fn read_lessons(&mut self, cx: &mut Context<Self>) {
+        self.notes.lessons = Load::Loading;
+        let read = self.notes.reads.lessons.clone();
+        let task = cx.background_spawn(async move { read() });
+        cx.spawn(async move |this, cx| {
+            let read = task.await;
+            let _ = this.update(cx, |view, cx| {
+                view.notes.lessons = match read {
+                    Ok(Some(list)) => Load::Ready(list),
+                    Ok(None) => Load::Unsupported,
+                    Err(why) => {
+                        tracing::warn!("hub: lessons not read: {why}");
+                        Load::Failed(why)
+                    }
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Opens the lesson `name`, or closes it when it is the open one.
+    pub fn toggle_lesson(&mut self, name: &str, cx: &mut Context<Self>) {
+        let same = self.notes.open.as_deref() == Some(name);
+        self.notes.open = (!same).then(|| name.to_string());
+        cx.notify();
+    }
+
+    /// The card of the lessons of `~/.claude/lessons`, each with how full its body is.
+    fn lessons_card(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let body = match &self.notes.lessons {
+            Load::Loading => placeholder(c),
+            Load::Failed(why) => {
+                self.read_failed(why, "hub-retry-lessons", Self::read_lessons, c, cx)
+            }
+            Load::Unsupported => div().text_color(c.muted).child(t("hub.needs_newer")),
+            Load::Ready(list) if list.is_empty() => {
+                div().text_color(c.muted).child(t("hub.lessons.empty"))
+            }
+            Load::Ready(list) => div().flex().flex_col().gap(px(2.)).children(
+                list.iter()
+                    .map(|l| self.lesson_row(l, c, cx))
+                    .collect::<Vec<_>>(),
+            ),
+        };
+        div()
+            .w(px(400.))
+            .p(px(16.))
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(c.border)
+            .bg(c.raised)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(t("hub.lessons.card")),
+                    )
+                    .child(mono("~/.claude/lessons", c)),
+            )
+            .child(body)
+    }
+
+    /// One lesson: its name, how full its body is, what triggers it; opened, its body.
+    fn lesson_row(&self, l: &Lesson, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let open = self.notes.open.as_deref() == Some(l.name.as_str());
+        let name = l.name.clone();
+        let locale = active_locale();
+        let full = l.chars() as f32 / MAX_BODY as f32;
+        let fill = if full > 1. {
+            c.fail
+        } else if full >= 2. / 3. {
+            c.warn
+        } else {
+            c.fg
+        };
+        let chips = l
+            .commands
+            .iter()
+            .map(|p| format!("/{p}/"))
+            .chain(l.paths.iter().cloned())
+            .map(|text| {
+                mono(&text, c)
+                    .px(px(6.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(c.border)
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .py(px(4.))
+            .child(
+                div()
+                    .id(SharedString::from(format!("lesson-{}", l.name)))
+                    .role(Role::Button)
+                    .aria_label(SharedString::from(l.name.clone()))
+                    .h(px(24.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_lesson(&name, cx)))
+                    .child(div().w(px(12.)).text_color(c.muted).child(if open {
+                        "▾"
+                    } else {
+                        "▸"
+                    }))
+                    .child(div().flex_1().min_w_0().truncate().child(l.name.clone()))
+                    .child(
+                        div()
+                            .w(px(48.))
+                            .h(px(4.))
+                            .rounded(px(2.))
+                            .bg(c.border)
+                            .overflow_hidden()
+                            .child(div().h(px(4.)).w(relative(full.min(1.))).bg(fill)),
+                    )
+                    .child(small(
+                        format!(
+                            "{}/{}",
+                            format_number(locale, l.chars() as f64, 0),
+                            format_number(locale, MAX_BODY as f64, 0)
+                        ),
+                        c,
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(4.))
+                    .pl(px(20.))
+                    .children(chips),
+            )
+            .when(open, |d| {
+                d.child(
+                    div()
+                        .ml(px(20.))
+                        .pl(px(8.))
+                        .border_l_2()
+                        .border_color(c.border)
+                        .text_size(px(12.))
+                        .text_color(c.muted)
+                        .child(l.body.clone()),
+                )
+            })
     }
 
     /// Añadir: saves the typed note with `aval notes add`, unless it looks like a secret.
@@ -266,35 +453,40 @@ impl HubView {
                 .children(Kind::ALL.map(|kind| group(list, kind, c)))
                 .child(limits(list, c)),
         };
-        div().flex().child(
-            div()
-                .w(px(500.))
-                .p(px(16.))
-                .flex()
-                .flex_col()
-                .gap(px(8.))
-                .rounded(px(10.))
-                .border_1()
-                .border_color(c.border)
-                .bg(c.raised)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .text_size(px(14.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(t("hub.notes.title")),
-                        )
-                        .child(mono(".aval/notes.md", c))
-                        .child(small(t("hub.notes.ignored"), c)),
-                )
-                .child(small(t("hub.notes.lede"), c))
-                .child(body)
-                .child(self.notes_form(window, c, cx)),
-        )
+        div()
+            .flex()
+            .gap(px(16.))
+            .items_start()
+            .child(
+                div()
+                    .w(px(500.))
+                    .p(px(16.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(c.border)
+                    .bg(c.raised)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(t("hub.notes.title")),
+                            )
+                            .child(mono(".aval/notes.md", c))
+                            .child(small(t("hub.notes.ignored"), c)),
+                    )
+                    .child(small(t("hub.notes.lede"), c))
+                    .child(body)
+                    .child(self.notes_form(window, c, cx)),
+            )
+            .child(self.lessons_card(c, cx))
     }
 }
 

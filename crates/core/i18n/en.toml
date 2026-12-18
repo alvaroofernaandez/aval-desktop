@@ -1148,3 +1148,5 @@
 "hub.notes.add" = "Add"
 "hub.notes.add_title" = "Add a note"
 "hub.notes.placeholder" = "What the next conversation should know"
+"hub.lessons.card" = "Lessons"
+"hub.lessons.empty" = "No lessons yet."
