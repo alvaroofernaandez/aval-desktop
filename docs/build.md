@@ -492,7 +492,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills Transcript` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -616,6 +616,12 @@ and compares it with the board PNG.
   5.83%, all text edges and the unread rows' title baseline, so the limit is 7%.
   Masked: the close button the board draws on its first row. Shifted 8 px it
   differs on 14.89% and fails.
+- **Transcript board, edit card** (2026-12-18, #39, 680x291 at (728, 216), dark
+  only). Measured 5.03%, all text edges (the board colours the syntax, the app
+  draws plain text), so the limit is 6.5%. Shifted 8 px it differs on 9.71% and
+  fails. Masked: the board's "−4" (the scene has two lines out), its row 12
+  (context where the reducer has an added line) and the "Plegar" chevron, which
+  is not built. "10 líneas más" is a label, not a button, until the card folds.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,

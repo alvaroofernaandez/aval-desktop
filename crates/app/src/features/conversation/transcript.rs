@@ -7,7 +7,7 @@ use aval_desktop_core::conversation::{Footer, Item, Line, Step, StepKind, StepSt
 use aval_desktop_core::i18n::t;
 use gpui::{AnyElement, Div, IntoElement, Role, SharedString, Stateful, div, prelude::*, px};
 
-use super::{command_card, notice};
+use super::{command_card, edit_card, notice};
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
@@ -58,8 +58,10 @@ pub fn view(
             }
             Line::Item(item) => item_view(item, reduce, c),
             Line::Group(steps) => group(&steps, c),
-            // The card is drawn by the next slice; until then it reads as a step line.
-            Line::Edit(step) => step_row(step, c),
+            Line::Edit(step) => match &step.edit {
+                Some(card) => edit_card::view(card, c),
+                None => step_row(step, c),
+            },
         }))
 }
 
