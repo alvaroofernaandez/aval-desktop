@@ -362,7 +362,7 @@ fn state_card(relay: &Relay, write: Div, c: &'static Colors) -> Div {
                 .child(fill_bar(
                     tr("before"),
                     fill_pct(last.tokens_before, st.window),
-                    c.warn,
+                    c.fg,
                     c,
                 ))
                 .child(fill_bar(
