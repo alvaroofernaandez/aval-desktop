@@ -2479,6 +2479,14 @@ fn main() {
                 cases::hub_notes::a_failed_lessons_read_leaves_the_notes_alone,
             ),
             (
+                "probar_gives_the_cli_a_payload_and_shows_its_verdict",
+                cases::hub_notes::probar_gives_the_cli_a_payload_and_shows_its_verdict,
+            ),
+            (
+                "revisar_opens_insights_with_the_lessons_it_proposed",
+                cases::hub_notes::revisar_opens_insights_with_the_lessons_it_proposed,
+            ),
+            (
                 "a_failed_notes_read_says_so_and_retry_reads_it_again",
                 cases::hub_notes::a_failed_notes_read_says_so_and_retry_reads_it_again,
             ),

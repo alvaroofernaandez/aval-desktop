@@ -56,7 +56,7 @@ PR 3 `feat/hub-notes-03`: the page with the notes, limits, empty and error state
 PR 4 `feat/hub-notes-04`: add form, lessons list, test action, Revisar.
 
 - [x] **T7** RED host case: Añadir runs `notes add` and re-reads on exit 0; a secret runs nothing.
-- [ ] **T8** RED host case: lessons list; the test shows the CLI verdict; Revisar opens Insights.
+- [x] **T8** RED host case: lessons list; the test shows the CLI verdict; Revisar opens Insights.
 
 Gates per push: fmt, clippy `-D warnings`, `cargo test --workspace`, `scripts/check-docs.sh`,
 `node design/tools/shoot.mjs HubNotes`.

@@ -15,7 +15,7 @@ use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
 use crate::features::hub::runner::{self, Runner};
 use crate::features::hub::shell::{HubEvent, HubView};
-use aval_desktop_core::hub_notes::{Kind as NoteKind, Lesson};
+use aval_desktop_core::hub_notes::{Kind as NoteKind, Lesson, Verdict};
 use aval_desktop_core::hub_run::Phase;
 
 impl FrameView {
@@ -63,6 +63,33 @@ impl FrameView {
     pub fn hub_toggle_lesson(&mut self, name: &str, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
             view.update(cx, |v, cx| v.toggle_lesson(name, cx));
+        }
+    }
+
+    /// Types `command` in the test of lesson `name` and presses Probar.
+    pub fn hub_test_lesson(&mut self, name: &str, command: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| {
+                (v.notes.open, v.notes.test_text) = (Some(name.to_string()), command.to_string());
+                v.test_lesson(cx);
+            });
+        }
+    }
+
+    /// What the last test said.
+    pub fn hub_lesson_verdict(&self, cx: &gpui::App) -> Option<Verdict> {
+        self.hub.as_ref()?.read(cx).notes.verdict.clone()
+    }
+
+    /// How many lessons Insights proposed; none until it answered.
+    pub fn hub_proposed(&self, cx: &gpui::App) -> Option<usize> {
+        self.hub.as_ref()?.read(cx).notes.proposed
+    }
+
+    /// Revisar on the Insights banner.
+    pub fn hub_review_lessons(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.review_lessons(cx));
         }
     }
 

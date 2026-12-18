@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, serves};
 use aval_desktop_core::hub_notes::{
-    Kind, Lesson, MAX_BODY, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, add_args, days, looks_secret,
+    Kind, Lesson, MAX_BODY, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, Verdict, add_args, days,
+    looks_secret, propose_args, proposed, test_args, test_payload, verdict,
 };
+use aval_desktop_core::hub_run::Outcome;
 use aval_desktop_core::i18n::{active_locale, format_date, format_number, t, t_with};
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::types::{LessonsLs, NotesLs};
@@ -43,6 +45,11 @@ pub struct NotesPage {
     pub lessons: Load<Vec<Lesson>>,
     /// The lesson opened, by name.
     pub open: Option<String>,
+    /// The command typed to test it, what the CLI said and the lessons Insights proposed.
+    pub test_text: String,
+    pub verdict: Option<Verdict>,
+    pub proposed: Option<usize>,
+    pub test_focus: FocusHandle,
     /// The form: the kind picked, what is typed and why the last Añadir did not save.
     pub kind: Kind,
     pub text: String,
@@ -52,8 +59,12 @@ pub struct NotesPage {
 
 impl NotesPage {
     /// Nothing read yet; `open_hub` swaps in the real reads before the page shows.
-    pub fn unread(focus: FocusHandle) -> NotesPage {
+    pub fn unread(focus: FocusHandle, test_focus: FocusHandle) -> NotesPage {
         NotesPage {
+            test_text: String::new(),
+            verdict: None,
+            proposed: None,
+            test_focus,
             kind: Kind::Next,
             text: String::new(),
             error: None,
@@ -74,7 +85,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> NotesReads {
     let lessons_socket = socket.clone();
     let notes = Arc::new(move || {
         let sock = socket.as_deref().ok_or("no-socket")?;
-        let cwd = cwd.clone().ok_or("no folder")?;
+        let cwd = cwd.clone().ok_or("no-folder")?;
         let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
         if !serves(&conn.hello().methods, "notes.ls") {
             return Ok(None);
@@ -110,6 +121,7 @@ impl HubView {
     /// Reads `notes.ls` in the background; the page shows a placeholder meanwhile.
     pub fn read_notes(&mut self, cx: &mut Context<Self>) {
         self.read_lessons(cx);
+        self.read_proposed(cx);
         self.notes.list = Load::Loading;
         let read = self.notes.reads.notes.clone();
         let task = cx.background_spawn(async move { read() });
@@ -154,6 +166,65 @@ impl HubView {
         cx.notify();
     }
 
+    /// Probar: runs the typed command through `aval lesson test`.
+    pub fn test_lesson(&mut self, cx: &mut Context<Self>) {
+        let (Some(name), command) = (self.notes.open.clone(), self.notes.test_text.trim()) else {
+            return;
+        };
+        if command.is_empty() {
+            return;
+        }
+        // The CLI reads the payload from a file: it has no flag for the command.
+        let payload = test_payload(command);
+        let file =
+            std::env::temp_dir().join(format!("aval-lesson-{}-{name}.json", std::process::id()));
+        let job = Job::plain(test_args(&name, &file.to_string_lossy()));
+        let runner = self.runner.clone();
+        let task = cx.background_spawn(async move {
+            let out = match std::fs::write(&file, payload) {
+                Ok(()) => runner(&job),
+                Err(e) => Outcome {
+                    code: None,
+                    stdout: String::new(),
+                    stderr: e.to_string(),
+                },
+            };
+            let _ = std::fs::remove_file(&file);
+            out
+        });
+        cx.spawn(async move |this, cx| {
+            let out = task.await;
+            let _ = this.update(cx, |view, cx| {
+                view.notes.verdict = Some(verdict(&out));
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Asks Insights how many lessons it would propose; the banner shows when it is some.
+    fn read_proposed(&mut self, cx: &mut Context<Self>) {
+        let mut job = Job::plain(propose_args());
+        job.cwd = self.folder.clone();
+        let runner = self.runner.clone();
+        let task = cx.background_spawn(async move { runner(&job) });
+        cx.spawn(async move |this, cx| {
+            let out = task.await;
+            let _ = this.update(cx, |view, cx| {
+                view.notes.proposed = Some(proposed(&out));
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Revisar: the Insights dialog for the lessons it proposed.
+    pub fn review_lessons(&mut self, cx: &mut Context<Self>) {
+        if let Some(count) = self.notes.proposed.filter(|n| *n > 0) {
+            self.open_lessons(count, cx);
+        }
+    }
+
     /// Opens the lesson `name`, or closes it when it is the open one.
     pub fn toggle_lesson(&mut self, name: &str, cx: &mut Context<Self>) {
         let same = self.notes.open.as_deref() == Some(name);
@@ -162,7 +233,7 @@ impl HubView {
     }
 
     /// The card of the lessons of `~/.claude/lessons`, each with how full its body is.
-    fn lessons_card(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+    fn lessons_card(&self, window: &Window, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let body = match &self.notes.lessons {
             Load::Loading => placeholder(c),
             Load::Failed(why) => {
@@ -174,7 +245,7 @@ impl HubView {
             }
             Load::Ready(list) => div().flex().flex_col().gap(px(2.)).children(
                 list.iter()
-                    .map(|l| self.lesson_row(l, c, cx))
+                    .map(|l| self.lesson_row(l, window, c, cx))
                     .collect::<Vec<_>>(),
             ),
         };
@@ -201,11 +272,135 @@ impl HubView {
                     )
                     .child(mono("~/.claude/lessons", c)),
             )
+            .children(self.insights_banner(c, cx))
             .child(body)
     }
 
+    /// "Probar con un comando": a field, Probar and what the CLI said.
+    fn lesson_test(&self, window: &Window, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let n = &self.notes;
+        let verdict = n.verdict.as_ref().map(|v| match v {
+            Verdict::Fires => (c.ok, t("hub.lessons.fires")),
+            Verdict::Quiet => (c.muted, t("hub.lessons.quiet")),
+            Verdict::Error(why) => (c.fail, why.clone()),
+        });
+        div()
+            .ml(px(20.))
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(small(t("hub.lessons.try"), c))
+                    .child(mono("aval lesson test", c)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .id("lesson-field")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                window.focus(&this.notes.test_focus, cx)
+                            }))
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(28.))
+                            .px(px(8.))
+                            .flex()
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(c.border)
+                            .child(line(
+                                "lesson-text",
+                                &n.test_text,
+                                "git push origin main",
+                                &n.test_focus,
+                                window,
+                                c,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .id("lesson-test")
+                            .role(Role::Button)
+                            .aria_label(SharedString::from(t("hub.lessons.test")))
+                            .h(px(28.))
+                            .px(px(10.))
+                            .flex()
+                            .items_center()
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(c.border)
+                            .hover(|s| s.bg(c.hover))
+                            .on_click(cx.listener(|this, _, _, cx| this.test_lesson(cx)))
+                            .child(t("hub.lessons.test")),
+                    ),
+            )
+            .children(
+                verdict.map(|(color, text)| div().text_size(px(12.)).text_color(color).child(text)),
+            )
+    }
+
+    /// The Insights banner: how many lessons it proposed, and Revisar.
+    fn insights_banner(&self, c: &'static Colors, cx: &mut Context<Self>) -> Option<Div> {
+        let count = self.notes.proposed.filter(|n| *n > 0)?;
+        let key = if count == 1 {
+            "hub.lessons.proposed.one"
+        } else {
+            "hub.lessons.proposed"
+        };
+        Some(
+            div()
+                .p(px(10.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(c.border)
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(t_with(key, &[("count", &count.to_string())])),
+                        )
+                        .child(small(t("hub.lessons.insights"), c)),
+                )
+                .child(
+                    div()
+                        .id("lessons-review")
+                        .role(Role::Button)
+                        .aria_label(SharedString::from(t("hub.lessons.review")))
+                        .h(px(28.))
+                        .px(px(10.))
+                        .flex()
+                        .items_center()
+                        .rounded(px(6.))
+                        .bg(c.fg)
+                        .text_color(c.panel)
+                        .on_click(cx.listener(|this, _, _, cx| this.review_lessons(cx)))
+                        .child(t("hub.lessons.review")),
+                ),
+        )
+    }
+
     /// One lesson: its name, how full its body is, what triggers it; opened, its body.
-    fn lesson_row(&self, l: &Lesson, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+    fn lesson_row(
+        &self,
+        l: &Lesson,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let open = self.notes.open.as_deref() == Some(l.name.as_str());
         let name = l.name.clone();
         let locale = active_locale();
@@ -287,6 +482,7 @@ impl HubView {
                         .text_color(c.muted)
                         .child(l.body.clone()),
                 )
+                .child(self.lesson_test(window, c, cx))
             })
     }
 
@@ -328,7 +524,17 @@ impl HubView {
     }
 
     /// A key in the form: Enter adds, Backspace and characters edit the text.
-    pub fn notes_key(&mut self, ks: &Keystroke, cx: &mut Context<Self>) {
+    pub fn notes_key(&mut self, ks: &Keystroke, window: &Window, cx: &mut Context<Self>) {
+        if self.notes.test_focus.is_focused(window) {
+            if ks.key == "enter" {
+                return self.test_lesson(cx);
+            }
+            if edit(&mut self.notes.test_text, ks) {
+                self.notes.verdict = None;
+                cx.notify();
+            }
+            return;
+        }
         if ks.key == "enter" {
             return self.notes_submit(cx);
         }
@@ -486,7 +692,7 @@ impl HubView {
                     .child(body)
                     .child(self.notes_form(window, c, cx)),
             )
-            .child(self.lessons_card(c, cx))
+            .child(self.lessons_card(window, c, cx))
     }
 }
 

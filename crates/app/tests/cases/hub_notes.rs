@@ -6,7 +6,7 @@ use super::*;
 use aval_desktop::features::hub::notes::NotesReads;
 use aval_desktop::features::hub::runner::{Job, Mode, Runner};
 use aval_desktop_core::hub::{Load, Page};
-use aval_desktop_core::hub_notes::{Kind, Lesson, Note, Notes};
+use aval_desktop_core::hub_notes::{Kind, Lesson, Note, Notes, Verdict};
 use aval_desktop_core::hub_run::Outcome;
 
 pub(super) fn lesson(name: &str) -> Lesson {
@@ -106,16 +106,40 @@ pub fn a_core_without_notes_ls_says_it_needs_a_newer_one() {
     assert_eq!(shown(&frame, &cx), Some(Load::Unsupported));
 }
 
-fn with_runner(code: i32, err: &'static str) -> (Jobs, Arc<Mutex<usize>>, Fx) {
-    let (notes_reads, calls) = fake(vec![], 0);
-    let jobs = Arc::new(Mutex::new(Vec::new()));
-    let seen = jobs.clone();
+/// The page with a fake runner: `notes add` ends with `code` and `err`, `lesson test`
+/// says it fires, `insights --propose` proposes two.
+struct Rig {
+    cx: VisualTestAppContext,
+    frame: Entity<FrameView>,
+    /// Every job but the insights proposal.
+    jobs: Arc<Mutex<Vec<Job>>>,
+    /// The payload file `lesson test` was given, read as the job ran.
+    payloads: Arc<Mutex<Vec<String>>>,
+    reads: Arc<Mutex<usize>>,
+}
+
+fn with_runner(code: i32, err: &'static str) -> Rig {
+    let (notes_reads, reads_seen) = fake(vec![], 0);
+    let jobs = Arc::<Mutex<Vec<Job>>>::default();
+    let payloads = Arc::<Mutex<Vec<String>>>::default();
+    let (seen, files) = (Arc::clone(&jobs), payloads.clone());
     let run: Runner = Arc::new(move |job| {
-        seen.lock().unwrap().push(job.clone());
+        let (code, stdout, stderr) = match job.args[0].as_str() {
+            "insights" => (0, "proposed 2 lesson(s) in /x\n", ""),
+            "lesson" => (1, "fires  git push\n1 fire, 0 quiet\n", ""),
+            _ => (code, "", err),
+        };
+        if job.args[0] != "insights" {
+            seen.lock().unwrap().push(job.clone());
+        }
+        if job.args[0] == "lesson" {
+            let file = std::fs::read_to_string(&job.args[4]).unwrap_or_default();
+            files.lock().unwrap().push(file);
+        }
         Outcome {
             code: Some(code),
-            stdout: String::new(),
-            stderr: err.into(),
+            stdout: stdout.into(),
+            stderr: stderr.into(),
         }
     });
     let (mut cx, window, frame) = open();
@@ -126,15 +150,67 @@ fn with_runner(code: i32, err: &'static str) -> (Jobs, Arc<Mutex<usize>>, Fx) {
     });
     act(&mut cx, window, "hub.open_notes");
     cx.run_until_parked();
-    (jobs, calls, (cx, frame))
+    Rig {
+        cx,
+        frame,
+        jobs,
+        payloads,
+        reads: reads_seen,
+    }
 }
 
-type Jobs = Arc<Mutex<Vec<Job>>>;
-type Fx = (VisualTestAppContext, Entity<FrameView>);
+/// Probar writes the typed command as a PreToolUse payload and shows the CLI's verdict.
+pub fn probar_gives_the_cli_a_payload_and_shows_its_verdict() {
+    let Rig {
+        mut cx,
+        frame,
+        jobs,
+        payloads,
+        ..
+    } = with_runner(0, "");
+    frame.update(&mut cx, |v, cx| {
+        v.hub_test_lesson("git-push", "git push origin main", cx)
+    });
+    cx.run_until_parked();
+    let jobs = jobs.lock().unwrap();
+    assert_eq!(
+        jobs[0].args[..4],
+        ["lesson", "test", "git-push", "--payload"]
+    );
+    let payload: serde_json::Value = serde_json::from_str(&payloads.lock().unwrap()[0]).unwrap();
+    assert_eq!(
+        payload,
+        serde_json::json!({"tool_name": "Bash", "tool_input": {"command": "git push origin main"}})
+    );
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_lesson_verdict(cx)),
+        Some(Verdict::Fires)
+    );
+}
+
+/// The proposal count shows once, and Revisar opens the Insights dialog with it.
+pub fn revisar_opens_insights_with_the_lessons_it_proposed() {
+    let Rig { mut cx, frame, .. } = with_runner(0, "");
+    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_proposed(cx)), Some(2));
+    frame.update(&mut cx, |v, cx| v.hub_review_lessons(cx));
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_dialog(cx)),
+        Some((
+            aval_desktop::features::hub::maintenance::Kind::Lessons,
+            aval_desktop_core::hub_run::Phase::Preview
+        ))
+    );
+}
 
 /// Añadir runs `aval notes add KIND TEXT` in the Plain runner; exit 0 reads the notes again.
 pub fn anadir_runs_notes_add_in_the_folder_and_reads_the_notes_again() {
-    let (jobs, calls, (mut cx, frame)) = with_runner(0, "");
+    let Rig {
+        mut cx,
+        frame,
+        jobs,
+        reads: calls,
+        ..
+    } = with_runner(0, "");
     frame.update(&mut cx, |v, cx| {
         v.hub_notes_add(Kind::Gotcha, "  the lock is per-user  ", cx)
     });
@@ -152,7 +228,13 @@ pub fn anadir_runs_notes_add_in_the_folder_and_reads_the_notes_again() {
 
 /// Text that looks like a credential never reaches the CLI.
 pub fn a_secret_looking_note_runs_nothing_and_says_why() {
-    let (jobs, calls, (mut cx, frame)) = with_runner(0, "");
+    let Rig {
+        mut cx,
+        frame,
+        jobs,
+        reads: calls,
+        ..
+    } = with_runner(0, "");
     frame.update(&mut cx, |v, cx| {
         v.hub_notes_add(Kind::Next, "password=hunter2hunter2", cx)
     });
@@ -167,7 +249,13 @@ pub fn a_secret_looking_note_runs_nothing_and_says_why() {
 
 /// When the CLI refuses, its message shows and the read is not repeated.
 pub fn a_refused_note_shows_the_cli_message_and_keeps_the_text() {
-    let (jobs, calls, (mut cx, frame)) = with_runner(1, "error: nope\n");
+    let Rig {
+        mut cx,
+        frame,
+        jobs,
+        reads: calls,
+        ..
+    } = with_runner(1, "error: nope\n");
     frame.update(&mut cx, |v, cx| v.hub_notes_add(Kind::Next, "go on", cx));
     cx.run_until_parked();
     assert_eq!(jobs.lock().unwrap().len(), 1);
