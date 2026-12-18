@@ -64,6 +64,40 @@ fn plan_commands_mode_and_usage_parse() {
     );
     assert_eq!(
         u(json!({"sessionUpdate": "usage_update", "used": 5, "size": 100})),
-        Some(Update::Usage { used: 5, size: 100 })
+        Some(Update::Usage {
+            used: 5,
+            size: 100,
+            cost_cents: None
+        })
     );
+}
+
+#[test]
+fn a_usage_update_in_dollars_carries_its_cost_in_cents() {
+    let usd = json!({"sessionUpdate": "usage_update", "used": 5, "size": 100, "cost": {"amount": 0.42, "currency": "USD"}});
+    let eur = json!({"sessionUpdate": "usage_update", "used": 5, "size": 100, "cost": {"amount": 0.42, "currency": "EUR"}});
+    let cost = |v| match wire::update(&json!({"update": v})) {
+        Some(Update::Usage { cost_cents, .. }) => cost_cents,
+        other => panic!("not usage: {other:?}"),
+    };
+    assert_eq!(cost(usd), Some(42));
+    assert_eq!(cost(eur), None);
+}
+
+#[test]
+fn session_new_modes_become_an_update() {
+    let result = json!({"sessionId": "s1", "modes": {"currentModeId": "default", "availableModes": [
+        {"id": "default", "name": "Preguntar antes"}, {"id": "plan", "name": "Plan", "description": "x"}]}});
+    let mode = |id: &str, name: &str| Mode {
+        id: id.into(),
+        name: name.into(),
+    };
+    assert_eq!(
+        wire::modes(&result),
+        Some(Update::Modes {
+            available: vec![mode("default", "Preguntar antes"), mode("plan", "Plan")],
+            current: Some("default".into()),
+        })
+    );
+    assert_eq!(wire::modes(&json!({"sessionId": "s1"})), None);
 }

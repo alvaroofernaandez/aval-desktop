@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use super::{Diff, PlanEntry, StepKind, StepState, ToolCall, ToolPatch, Update};
+use super::{Diff, Mode, PlanEntry, StepKind, StepState, ToolCall, ToolPatch, Update};
 
 fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key)?.as_str().map(str::to_string)
@@ -104,7 +104,33 @@ pub fn update(params: &Value) -> Option<Update> {
         "usage_update" => Update::Usage {
             used: u["used"].as_u64()?,
             size: u["size"].as_u64()?,
+            cost_cents: cost_cents(&u["cost"]),
         },
         _ => return None,
     })
+}
+
+/// The modes of a `session/new` result; `None` when the agent lists none.
+pub fn modes(result: &Value) -> Option<Update> {
+    let m = &result["modes"];
+    let available: Vec<Mode> = m["availableModes"]
+        .as_array()?
+        .iter()
+        .filter_map(|e| {
+            Some(Mode {
+                id: text(e, "id")?,
+                name: text(e, "name")?,
+            })
+        })
+        .collect();
+    (!available.is_empty()).then(|| Update::Modes {
+        available,
+        current: text(m, "currentModeId"),
+    })
+}
+
+/// The spend of a `usage_update`, in cents; only dollars are shown.
+fn cost_cents(cost: &Value) -> Option<u64> {
+    let amount = cost["amount"].as_f64().filter(|a| *a >= 0.0)?;
+    (cost["currency"] == "USD").then(|| (amount * 100.0).round() as u64)
 }

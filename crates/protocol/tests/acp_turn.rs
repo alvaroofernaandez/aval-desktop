@@ -107,3 +107,15 @@ fn a_file_link_escapes_what_a_uri_cannot_hold() {
     assert_eq!(link.name, "ñ%.rs");
     assert_eq!(link.uri, "file:///work/a%20b/%C3%B1%25.rs");
 }
+
+#[test]
+fn set_mode_asks_the_agent_for_the_mode_by_id() {
+    let (mut c, done) = over("acp-set-mode");
+    let id = c.set_mode("s1", "plan").unwrap();
+    let line = c.recv_timeout(WAIT);
+    assert!(
+        matches!(&line, Some(Incoming::Response { id: got, outcome: Ok(_) }) if *got == id),
+        "got {line:?}"
+    );
+    done();
+}
