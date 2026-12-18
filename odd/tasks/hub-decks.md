@@ -46,10 +46,10 @@ Chained PRs, each under 400 changed lines, each based on the previous.
 
 PR 1 `feat/hub-decks-01`: plan, deck, protocol types and `hub_decks.rs`.
 
-- [ ] **T1** RED `hub_decks::tests::stale_deck_gets_the_desfasado_chip`; GREEN `join` and `Chip`.
-- [ ] **T2** RED a plan without a PDF is `sin deck`, a deck without a plan is not listed; GREEN.
-- [ ] **T3** RED argument builders of check and build; GREEN `check_args`, `build_args`.
-- [ ] **T4** RED protocol decodes `decks.ls` and `plan.ls` samples; GREEN `DecksLs`, `PlanLs`.
+- [x] **T1** RED `hub_decks::tests::stale_deck_gets_the_desfasado_chip`; GREEN `join` and `Chip`.
+- [x] **T2** RED a plan without a PDF is `sin deck`, a deck without a plan is not listed; GREEN.
+- [x] **T3** RED argument builders of check and build; GREEN `check_args`, `build_args`.
+- [x] **T4** RED protocol decodes `decks.ls` and `plan.ls` samples; GREEN `DecksLs`, `PlanLs`.
 
 PR 2 `feat/hub-decks-02`: reads, the page, Abrir PDF, empty and error states.
 
