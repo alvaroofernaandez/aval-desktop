@@ -128,3 +128,20 @@ fn cell_text_is_compact_json_and_truncates() {
     assert_eq!(cell_text(&json!({"a": [1, 2]}), 40), r#"{"a":[1,2]}"#);
     assert_eq!(cell_text(&json!({"a": [1, 2]}), 5), "{\"a\"…");
 }
+
+#[test]
+fn row_label_joins_the_first_cells_and_cuts() {
+    let t = Table::from_payload(
+        "t",
+        1,
+        &payload(
+            &["a", "b", "c"],
+            json!([["x::y", "0,64 s", null, 9], ["z"]]),
+        ),
+    )
+    .unwrap();
+    assert_eq!(t.row_label(0, 60), "x::y · 0,64 s");
+    assert_eq!(t.row_label(0, 8), "x::y · …");
+    assert_eq!(t.row_label(1, 60), "z");
+    assert_eq!(t.row_label(5, 60), "");
+}

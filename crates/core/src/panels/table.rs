@@ -193,6 +193,19 @@ impl Table {
             .and_then(|(c, dir)| Some((self.columns.get(c)?.clone(), dir)));
     }
 
+    /// What a pinned row is called: its first two filled cells joined by
+    /// " · ", cut to `max` characters. Empty for a row that does not exist.
+    pub fn row_label(&self, row: usize, max: usize) -> String {
+        let cells = self.rows.get(row).map(Vec::as_slice).unwrap_or_default();
+        let texts: Vec<String> = cells
+            .iter()
+            .map(|c| cell_text(c, usize::MAX))
+            .filter(|t| !t.is_empty())
+            .take(2)
+            .collect();
+        cell_text(&Value::String(texts.join(" · ")), max)
+    }
+
     /// Row indexes in display order.
     pub fn order(&self) -> Vec<usize> {
         match self.sorted() {

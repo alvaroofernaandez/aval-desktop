@@ -53,7 +53,7 @@ impl FrameView {
         self.push_toast(toast, cx);
     }
 
-    fn focused_root(&self) -> Option<String> {
+    pub(super) fn focused_root(&self) -> Option<String> {
         let panes = self.model.columns.iter().flat_map(|c| &c.panes);
         let focused = panes.into_iter().find(|p| p.focused)?;
         self.pins.roots.get(&focused.terminal).cloned()

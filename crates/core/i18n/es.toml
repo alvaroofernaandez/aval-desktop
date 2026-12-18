@@ -605,6 +605,10 @@
 "table.readonly" = "solo lectura · no hay nada que responder"
 "table.close" = "Cerrar"
 "table.sort" = "Ordenar por {name}"
+"table.pin" = "Fijar"
+"table.pin_row" = "Fijar la fila {name}"
+"table.pin_table" = "Fijar la tabla"
+"pins.table" = "tabla · {rows} filas"
 # Kanban of agents (#13)
 "kanban.title" = "Tablero"
 "kanban.tab.issues" = "Issues"

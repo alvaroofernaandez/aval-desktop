@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_core::panels::Pin;
 use aval_desktop_core::panels::table::{Dir, Table, cell_text};
 use aval_desktop_protocol::types::UiListed;
 use gpui::{
@@ -24,6 +25,8 @@ const ROW: f32 = 26.;
 const VISIBLE: usize = 10;
 /// A cell longer than this is cut, and its tooltip holds the whole text.
 const CUT: usize = 40;
+/// A pinned row's label is cut here.
+const PIN_LABEL: usize = 60;
 const MONO: &str = "JetBrains Mono";
 
 #[derive(Default)]
@@ -69,6 +72,32 @@ impl FrameView {
             },
         }
         cx.notify();
+    }
+
+    /// The pin of the row shown at position `at`, in the sorted order.
+    pub fn table_row_pin(&self, at: usize) -> Option<Pin> {
+        let table = self.table.shown()?;
+        let row = *table.order().get(at)?;
+        Some(Pin::row(&table.row_label(row, PIN_LABEL)))
+    }
+
+    /// The pin of the whole table.
+    pub fn table_pin(&self) -> Option<Pin> {
+        let table = self.table.shown()?;
+        let rows = table.rows.len().to_string();
+        let label = table
+            .title
+            .clone()
+            .unwrap_or_else(|| t_with("pins.table", &[("rows", &rows)]));
+        Some(Pin::table(&label))
+    }
+
+    /// "Fijar": keeps the pin under the repo of the focused terminal.
+    fn table_pinned(&mut self, pin: Option<Pin>, cx: &mut Context<Self>) {
+        if let (Some(pin), Some(root)) = (pin, self.focused_root()) {
+            self.pins.held.add(&root, pin);
+            cx.notify();
+        }
     }
 
     /// The table drawn now.
@@ -187,14 +216,14 @@ impl FrameView {
             uniform_list(
                 "table-rows",
                 n,
-                cx.processor(move |this, range: Range<usize>, _, _| {
+                cx.processor(move |this, range: Range<usize>, _, cx| {
                     let Some(table) = this.table.shown() else {
                         return Vec::new();
                     };
                     let order = table.order();
                     range
                         .filter_map(|at| order.get(at).map(|&row| (at, row)))
-                        .map(|(at, row)| data_row(table, at, row, c))
+                        .map(|(at, row)| data_row(table, at, row, c, cx))
                         .collect()
                 }),
             )
@@ -262,6 +291,26 @@ impl FrameView {
                         .child(div().flex_1())
                         .child(
                             div()
+                                .id("table-pin")
+                                .role(Role::Button)
+                                .aria_label(SharedString::from(t("table.pin_table")))
+                                .h(px(32.))
+                                .px(px(14.))
+                                .rounded(px(8.))
+                                .flex()
+                                .items_center()
+                                .cursor_pointer()
+                                .font_weight(FontWeight::MEDIUM)
+                                .border_1()
+                                .border_color(c.border)
+                                .child(t("table.pin"))
+                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                    let pin = this.table_pin();
+                                    this.table_pinned(pin, cx);
+                                })),
+                        )
+                        .child(
+                            div()
                                 .id("table-close")
                                 .role(Role::Button)
                                 .h(px(32.))
@@ -284,7 +333,13 @@ impl FrameView {
 }
 
 /// One visible row: cells as text, long ones cut with the whole text on hover.
-fn data_row(table: &Table, at: usize, row: usize, c: &'static Colors) -> Stateful<Div> {
+fn data_row(
+    table: &Table,
+    at: usize,
+    row: usize,
+    c: &'static Colors,
+    cx: &mut Context<FrameView>,
+) -> Stateful<Div> {
     let cells = table.columns.iter().enumerate().map(|(i, _)| {
         let value = table.rows[row].get(i).cloned().unwrap_or_default();
         let full = cell_text(&value, usize::MAX);
@@ -312,5 +367,33 @@ fn data_row(table: &Table, at: usize, row: usize, c: &'static Colors) -> Statefu
         .flex()
         .items_center()
         .gap(px(12.))
+        .group("table-row")
         .children(cells)
+        .child(
+            div()
+                .id(SharedString::from(format!("table-pin-{at}")))
+                .role(Role::Button)
+                .aria_label(SharedString::from(t_with(
+                    "table.pin_row",
+                    &[("name", &table.row_label(row, PIN_LABEL))],
+                )))
+                .h(px(22.))
+                .px(px(6.))
+                .flex()
+                .items_center()
+                .flex_none()
+                .rounded(px(6.))
+                .border_1()
+                .border_color(c.border)
+                .bg(c.raised)
+                .text_size(px(12.))
+                .cursor_pointer()
+                .opacity(0.)
+                .group_hover("table-row", |s| s.opacity(1.))
+                .child(t("table.pin"))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    let pin = this.table_row_pin(at);
+                    this.table_pinned(pin, cx);
+                })),
+        )
 }

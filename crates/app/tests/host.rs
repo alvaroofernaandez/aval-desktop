@@ -2291,6 +2291,10 @@ fn main() {
                 cases::table::ten_thousand_rows_draw_and_sort_without_building_them_all,
             ),
             (
+                "a_row_and_the_table_pin_with_their_kinds",
+                cases::table::a_row_and_the_table_pin_with_their_kinds,
+            ),
+            (
                 "a_panel_listed_as_answered_says_so",
                 cases::checklist::a_panel_listed_as_answered_says_so,
             ),

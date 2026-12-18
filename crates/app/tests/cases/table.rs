@@ -2,6 +2,7 @@
 //! sorted by header with the mouse or the keys, read-only, closed locally.
 
 use super::*;
+use aval_desktop_core::panels::Pin;
 use aval_desktop_protocol::types::UiListed;
 use serde_json::json;
 
@@ -118,4 +119,17 @@ pub fn ten_thousand_rows_draw_and_sort_without_building_them_all() {
     });
     cx.run_until_parked();
     assert_eq!(view(&cx, &frame).unwrap().0[0], 9_999);
+}
+
+pub fn a_row_and_the_table_pin_with_their_kinds() {
+    let (mut cx, _window, frame) = open();
+    frame.update(&mut cx, |v, cx| {
+        v.on_ui_shown(cases(1), cx);
+        v.table_sort(1, cx);
+    });
+    let (row, table) = frame.read_with(&cx, |v, _| (v.table_row_pin(0), v.table_pin()));
+    // Sorted by time, the first row shown is "a · 900 ms".
+    assert_eq!(row, Some(Pin::row("a · 900 ms")));
+    assert_eq!(table, Some(Pin::table("Casos")));
+    assert_eq!(frame.read_with(&cx, |v, _| v.table_row_pin(9)), None);
 }
