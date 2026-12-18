@@ -1,13 +1,13 @@
 //! The transcript as Transcript.dc.html draws it: 680 px column, the user's
 //! bubble on the right, thought, step and group lines, the answer, the turn
-//! footer, notices, receipts and command cards. Markdown and edit cards come later.
+//! footer, notices, receipts, command and edit cards, and markdown answers.
 
 use aval_desktop_core::conversation::turn::{duration, group_elapsed, group_summary, kind_key};
 use aval_desktop_core::conversation::{Footer, Item, Line, Step, StepKind, StepState, Transcript};
 use aval_desktop_core::i18n::t;
 use gpui::{AnyElement, Div, IntoElement, Role, SharedString, Stateful, div, prelude::*, px};
 
-use super::{command_card, edit_card, notice};
+use super::{command_card, edit_card, markdown, notice};
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
@@ -113,12 +113,7 @@ fn item_view(item: &Item, reduce: bool, c: &'static Colors) -> AnyElement {
         Item::Step(step) => step_row(step, c),
         // `view` draws it: the card needs the clock and the workspace.
         Item::Command(_) => div().into_any_element(),
-        Item::Answer(answer) => div()
-            .text_size(px(14.))
-            .line_height(px(22.))
-            .text_color(c.fg)
-            .child(answer.text.clone())
-            .into_any_element(),
+        Item::Answer(answer) => markdown::view(&answer.blocks, c),
         Item::Footer(f) => footer(f, c),
         Item::Notice(n) => notice::view(n, c).into_any_element(),
         Item::Receipt(choice) => row(c)

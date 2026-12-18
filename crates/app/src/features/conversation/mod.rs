@@ -1,10 +1,11 @@
 //! The native conversation over `aval acp` (issue #39): views over
 //! `aval_desktop_core::conversation`, and the driver that runs the agent. Not
-//! built yet: the shell view, helpers, markdown.
+//! built yet: the shell view, helpers.
 
 pub mod command_card;
 pub mod driver;
 pub mod edit_card;
+pub mod markdown;
 pub mod new_session;
 pub mod notice;
 pub mod permission;

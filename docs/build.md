@@ -622,6 +622,14 @@ and compares it with the board PNG.
   fails. Masked: the board's "−4" (the scene has two lines out), its row 12
   (context where the reducer has an added line) and the "Plegar" chevron, which
   is not built. "10 líneas más" is a label, not a button, until the card folds.
+- **Transcript board, answers** (2026-12-18, #39, "llegando" 680x98 at (32, 1728)
+  and "terminada" 680x313 at (32, 1864), dark only). Measured 2.93% and 4.56%
+  (text edges; the board colours the Rust syntax), so the limit is 5.5%.
+  Shifted 8 px the finished answer differs on 7.40% and fails. Masked: the
+  paragraphs with inline code (a text run cannot change the size, so the app sets
+  the code at 14 px where the board has 13 and the line breaks elsewhere), the
+  caret, and in the finished answer the code header (language mark, path, copy)
+  and the hover actions, none of which are built.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,

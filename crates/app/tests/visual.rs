@@ -71,6 +71,9 @@ const REVIEW_DIFF_RATIO: f64 = 0.06;
 const REVIEW_MASKS: [(u32, u32, u32, u32); 2] = [(682, 36, 320, 570), (96, 528, 566, 32)];
 /// Calibrated on the Transcript edit card (2026-12-18): 5.03%, all text edges (the board colours the
 /// syntax, the app draws plain text); an 8 px shift differs on 9.71%; see docs/build.md.
+/// Calibrated on the Transcript answers (2026-12-18): "llegando" 2.93% and "terminada" 4.56%, text
+/// edges and the board's syntax colours; an 8 px shift differs on 7.40%; see docs/build.md.
+const ANSWER_DIFF_RATIO: f64 = 0.055;
 const TRANSCRIPT_DIFF_RATIO: f64 = 0.065;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
@@ -604,6 +607,27 @@ mod capture {
         }
     }
 
+    /// A Transcript board answer, on the board's panel.
+    pub struct AnswerScene(pub bool);
+
+    impl Render for AnswerScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let t = match self.0 {
+                true => super::support::conversation::finished_answer(),
+                false => super::support::conversation::streaming_answer(),
+            };
+            div().size_full().bg(DARK.panel).child(
+                aval_desktop::features::conversation::transcript::view(
+                    &t,
+                    0,
+                    |_| None,
+                    true,
+                    &DARK,
+                ),
+            )
+        }
+    }
+
     /// The Toasts board's top two toasts, with the stack's 20 px margin around.
     pub struct ToastsScene;
 
@@ -963,6 +987,65 @@ fn transcript_edit_card_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn transcript_edit_card_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The Transcript board's answers: "llegando" 680x98 at (32, 1728), "terminada" 680x313 at
+/// (32, 1864) of the 1440x2585 sheet.
+#[cfg(target_os = "macos")]
+fn answer_case(finished: bool, dx: u32) -> Outcome {
+    let (y, h) = if finished { (1864, 313) } else { (1728, 98) };
+    let scene = capture::shoot_view(680, h, capture::AnswerScene(finished));
+    let mut actual = image::RgbaImage::new(1440, 2585);
+    image::imageops::replace(&mut actual, &scene, 32 + i64::from(dx), i64::from(y));
+    // Masked: the paragraphs with inline code (the app sets it at 14 px, the board at 13, so the line
+    // breaks elsewhere), the caret the board ends the paragraph with, and in the finished
+    // answer the code header (language mark, path, copy) and the row of hover actions.
+    let masks: &[(u32, u32, u32, u32)] = if finished {
+        &[
+            (0, 0, 680, 22),
+            (0, 54, 680, 33),
+            (0, 259, 680, 22),
+            (0, 289, 680, 24),
+        ]
+    } else {
+        &[(0, 0, 680, 44), (560, 66, 120, 22)]
+    };
+    let region = Region {
+        crop: Some((32, y, 680, h)),
+        masks,
+    };
+    assert_matches_board_in("Transcript", "dark", &actual, region, ANSWER_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn transcript_answer_streaming_dark() -> Outcome {
+    answer_case(false, 0)
+}
+
+#[cfg(target_os = "macos")]
+fn transcript_answer_finished_dark() -> Outcome {
+    answer_case(true, 0)
+}
+
+/// The answer 8 px to the right does not pass.
+#[cfg(target_os = "macos")]
+fn transcript_answer_shift_fails() -> Outcome {
+    shifted_must_fail("an answer 8 px off", || answer_case(true, 8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn transcript_answer_streaming_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn transcript_answer_finished_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn transcript_answer_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -2416,6 +2499,18 @@ const CASES: &[Case] = &[
     (
         "transcript::edit_card_shift_fails",
         transcript_edit_card_shift_fails,
+    ),
+    (
+        "transcript::answer_streaming_dark",
+        transcript_answer_streaming_dark,
+    ),
+    (
+        "transcript::answer_finished_dark",
+        transcript_answer_finished_dark,
+    ),
+    (
+        "transcript::answer_shift_fails",
+        transcript_answer_shift_fails,
     ),
     ("toasts::dark", toasts_dark),
     ("toasts::shift_fails", toasts_shift_fails),
