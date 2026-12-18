@@ -1,0 +1,25 @@
+{
+ "title": "Decks page: slide preview",
+ "lang": "en",
+ "slides": [
+  {"layout": "cover", "eyebrow": "plan · hub decks preview", "title": "See the slides before opening the PDF", "lede": "The Decks page draws the current slide large, with a strip of thumbnails to move between them."},
+  {"layout": "cards", "eyebrow": "The problem", "title": "The page only lists files", "items": [
+   {"title": "No slide view", "text": "To read a deck you open the PDF.", "tone": "warn"},
+   {"title": "Hidden mistakes", "text": "A broken spec shows nothing until you build.", "tone": "warn"},
+   {"title": "Board gap", "text": "The board draws a preview and thumbnails.", "tone": "warn"}]},
+  {"layout": "steps", "eyebrow": "How it works", "title": "Core sends the slides, the app draws them", "items": [
+   {"title": "Pick a plan", "text": "A plan with a built deck is selected.", "tone": "good"},
+   {"title": "Ask core", "text": "The app calls decks.get with the deck name.", "tone": "good"},
+   {"title": "Draw", "text": "Large slide plus thumbnails.", "tone": "good"},
+   {"title": "Invalid spec", "text": "Core's message and a link to Revisar.", "tone": "warn"}]},
+  {"layout": "table", "eyebrow": "Decisions", "title": "What we chose and why", "columns": ["We decided", "Because", "Instead of"], "rows": [
+   ["Ask core for slides", "The client never reads deck files", "Parsing the spec here"],
+   ["Old core keeps today's page", "decks.get may be missing", "Showing an error"],
+   ["Drop late answers", "Plans change quickly", "One shared slot"]]},
+  {"layout": "checklist", "eyebrow": "Kept", "title": "What stays true", "items": [
+   {"title": "No file reads", "text": "Only the socket.", "tone": "good"},
+   {"title": "Old cores work", "text": "Nothing new is shown.", "tone": "good"},
+   {"title": "Visual limits", "text": "Only tighten.", "tone": "good"}]},
+  {"layout": "closing", "eyebrow": "Next", "title": "Write the failing protocol test first", "lede": "Then types, view and board shot."}
+ ]
+}

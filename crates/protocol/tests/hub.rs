@@ -4,7 +4,7 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch,
+    BackupsLs, DecksGet, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch,
     MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs, UpdateCheck,
 };
 
@@ -257,6 +257,48 @@ fn decks_ls_and_plan_ls_decode_the_deck_state_of_each_plan() {
         ("stale", Some(7))
     );
     assert_eq!(plans[1].deck.slides, None);
+}
+
+#[test]
+fn decks_get_decodes_the_slides_with_absent_fields_and_a_bad_spec_is_bad_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-decks-get")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let cwd = "/work/repo".to_string();
+    let deck = conn
+        .call(&DecksGet {
+            cwd: cwd.clone(),
+            name: "a".into(),
+        })
+        .unwrap();
+    assert_eq!(deck.name, "a");
+    assert_eq!(deck.slides.len(), 2);
+    let cover = &deck.slides[0];
+    assert_eq!(
+        (cover.layout.as_str(), cover.lede.as_deref()),
+        ("cover", Some("One line"))
+    );
+    assert!(cover.eyebrow.is_none() && cover.items.is_empty());
+    let item = &deck.slides[1].items[1];
+    assert_eq!(
+        (
+            item.text.as_deref(),
+            item.tag.as_deref(),
+            item.tone.as_deref()
+        ),
+        (None, Some("t"), None)
+    );
+    let err = conn
+        .call(&DecksGet {
+            cwd,
+            name: "bad".into(),
+        })
+        .unwrap_err();
+    let ClientError::Core(e) = err else {
+        panic!("expected a core error");
+    };
+    assert_eq!(e.code, ErrorCode::BadRequest);
+    assert_eq!(e.message, "slide 1 must be a cover");
 }
 
 #[test]
