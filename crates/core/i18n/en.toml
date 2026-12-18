@@ -592,6 +592,8 @@
 "checklist.stale.already" = "Already answered"
 "checklist.stale.gone" = "The agent no longer waits for this answer"
 "checklist.offline" = "Cannot connect to aval"
+# Agent table panel (design/canvas/Panels.dc.html, "Tabla")
+"table.empty" = "No rows"
 "kanban.title" = "Board"
 "kanban.tab.issues" = "Issues"
 "kanban.tab.tasks" = "Agent tasks"

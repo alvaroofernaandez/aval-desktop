@@ -31,6 +31,7 @@ pub mod onboarding;
 mod plan;
 mod review;
 mod shell;
+mod table;
 mod tabs;
 mod terminal;
 mod usage;
@@ -454,6 +455,8 @@ pub struct FrameView {
     plan: plan::Slot,
     /// The agents' checklist panels (#11, view B).
     checklist: checklist::Slot,
+    /// The agents' table panels (#15).
+    table: table::Slot,
     /// The kanban of agents (#13).
     kanban: kanban::Wiring,
     /// The hub sheet (#46) while it is open.
@@ -518,6 +521,7 @@ impl FrameView {
             review_opening: None,
             plan: Default::default(),
             checklist: Default::default(),
+            table: Default::default(),
             kanban: kanban::Wiring::default(),
             hub: None,
             hub_reads: None,

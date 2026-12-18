@@ -43,6 +43,7 @@ mod cases {
     pub mod overlays;
     pub mod plan;
     pub mod sounds;
+    pub mod table;
     pub mod tabs;
     pub mod water;
 
@@ -2260,6 +2261,30 @@ fn main() {
             (
                 "a_newer_revision_replaces_the_rows_live",
                 cases::checklist::a_newer_revision_replaces_the_rows_live,
+            ),
+            (
+                "header_click_and_arrow_enter_sort",
+                cases::table::header_click_and_arrow_enter_sort,
+            ),
+            (
+                "rev_bump_keeps_sort_column",
+                cases::table::rev_bump_keeps_sort_column,
+            ),
+            (
+                "cells_are_not_editable",
+                cases::table::cells_are_not_editable,
+            ),
+            (
+                "an_empty_table_says_sin_filas",
+                cases::table::an_empty_table_says_sin_filas,
+            ),
+            (
+                "closing_hides_it_here_until_a_newer_revision",
+                cases::table::closing_hides_it_here_until_a_newer_revision,
+            ),
+            (
+                "a_table_is_not_a_checklist",
+                cases::table::a_table_is_not_a_checklist,
             ),
             (
                 "a_panel_listed_as_answered_says_so",

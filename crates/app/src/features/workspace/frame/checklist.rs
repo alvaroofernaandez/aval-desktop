@@ -57,6 +57,9 @@ impl Slot {
 impl FrameView {
     /// A panel from `ui.shown` or `ui.ls`; other kinds are not drawn here.
     pub fn on_ui_shown(&mut self, ui: UiListed, cx: &mut Context<Self>) {
+        if ui.kind == "table" {
+            return self.on_table(&ui, cx);
+        }
         let now = wall_now();
         let slot = &mut self.checklist;
         let before = slot.panels.get(&ui.id).map(Panel::rev);
