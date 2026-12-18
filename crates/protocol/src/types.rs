@@ -356,6 +356,16 @@ pub struct SecretEntry {
     pub state: String,
     #[serde(default)]
     pub reason: Option<String>,
+    /// RFC 3339, absent when never logged.
+    #[serde(default)]
+    pub last_used: Option<String>,
+}
+
+/// Where `aval secrets push dokploy` last pushed the repository; never a token.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DokployTarget {
+    pub url: String,
+    pub app: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -363,6 +373,8 @@ pub struct SecretsList {
     pub names: Vec<String>,
     #[serde(default)]
     pub entries: Vec<SecretEntry>,
+    #[serde(default)]
+    pub dokploy: Option<DokployTarget>,
 }
 request!(SecretsLs, "secrets.ls", SecretsList);
 

@@ -23,5 +23,6 @@ Guard and Secretos match their boards for everything core already serves. Two ch
 
 ## Tasks
 
-1. [ ] PR 1: core preset args + preset change classification (RED first), i18n, control in Guard, lock icons, visual.
-2. [ ] PR 2: core env filter, set args, Dokploy target model (RED first), tabs, Definir, Enviar card, visual.
+1. [x] PR 1: core preset args + preset change classification (RED first), i18n, control in Guard, lock icons, visual.
+2. [x] PR 2: core env filter and push names, Dokploy target and last use decoded, dev/prod tabs, Entorno and Ultimo uso columns, Enviar al servidor card.
+3. [ ] Definir...: needs a masked value field typed into a PTY (or the core terminal of the ask card); not in this plan.

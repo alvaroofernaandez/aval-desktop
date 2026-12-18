@@ -1,6 +1,8 @@
 //! The Secretos page of the hub (#47): the names core knows, in which state, and the `aval`
 //! arguments of its writes. Pure; a value never reaches this module.
 
+use crate::hub_run::Env;
+
 /// Where a secret stands for the project's manifest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -28,12 +30,24 @@ pub struct Entry {
     pub state: State,
     /// Why it was asked for, when core says.
     pub reason: Option<String>,
+    /// The environment it is for; none is every one.
+    pub env: Option<Env>,
+    /// RFC 3339: the newest `aval secrets exec` that injected it.
+    pub last_used: Option<String>,
+}
+
+/// Where `aval secrets push dokploy` last pushed the repository.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    pub url: String,
+    pub app: String,
 }
 
 /// What `secrets.ls` knows: the rows, asked-for ones first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Secrets {
     pub entries: Vec<Entry>,
+    pub dokploy: Option<Target>,
 }
 
 impl Secrets {
@@ -46,12 +60,35 @@ impl Secrets {
                     name,
                     state: State::Stored,
                     reason: None,
+                    env: None,
+                    last_used: None,
                 })
                 .collect(),
             false => entries,
         };
         entries.sort_by_key(|e| e.state == State::Stored);
-        Secrets { entries }
+        Secrets {
+            entries,
+            dokploy: None,
+        }
+    }
+
+    /// What the `env` tab lists: the entries for it and the ones for every environment.
+    pub fn in_env(&self, env: Env) -> Secrets {
+        let entries = self
+            .entries
+            .iter()
+            .filter(|e| e.env.is_none_or(|e| e == env));
+        Secrets {
+            entries: entries.cloned().collect(),
+            dokploy: self.dokploy.clone(),
+        }
+    }
+
+    /// The stored names `aval secrets push dokploy` sends for `env`.
+    pub fn push_names(&self, env: Env) -> Vec<String> {
+        let stored = self.in_env(env);
+        stored.stored().map(|e| e.name.clone()).collect()
     }
 
     /// The ones somebody asks for: pending or missing.
@@ -78,7 +115,46 @@ mod tests {
             name: name.into(),
             state,
             reason: None,
+            env: None,
+            last_used: None,
         }
+    }
+
+    fn for_env(name: &str, state: State, env: Env) -> Entry {
+        Entry {
+            env: Some(env),
+            ..entry(name, state)
+        }
+    }
+
+    #[test]
+    fn a_tab_lists_its_environment_and_the_shared_names() {
+        let s = Secrets::new(
+            vec![],
+            vec![
+                for_env("DEV_ONLY", State::Stored, Env::Dev),
+                for_env("PROD_ONLY", State::Stored, Env::Prod),
+                entry("BOTH", State::Stored),
+            ],
+        );
+        let names =
+            |env| -> Vec<String> { s.in_env(env).entries.into_iter().map(|e| e.name).collect() };
+        assert_eq!(names(Env::Dev), ["DEV_ONLY", "BOTH"]);
+        assert_eq!(names(Env::Prod), ["PROD_ONLY", "BOTH"]);
+    }
+
+    #[test]
+    fn a_push_sends_the_stored_names_of_its_environment_only() {
+        let s = Secrets::new(
+            vec![],
+            vec![
+                for_env("DEV_KEY", State::Stored, Env::Dev),
+                for_env("DEV_MISSING", State::Missing, Env::Dev),
+                for_env("PROD_KEY", State::Stored, Env::Prod),
+            ],
+        );
+        assert_eq!(s.push_names(Env::Dev), ["DEV_KEY"]);
+        assert_eq!(s.push_names(Env::Prod), ["PROD_KEY"]);
     }
 
     #[test]

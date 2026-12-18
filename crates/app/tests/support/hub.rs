@@ -11,7 +11,7 @@ use aval_desktop::features::hub::shell::HubView;
 use aval_desktop_core::hub::Page;
 use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
 use aval_desktop_core::hub_run::Outcome;
-use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
+use aval_desktop_core::hub_secrets::{Entry, Secrets, State, Target};
 use aval_desktop_core::settings::Theme;
 use gpui::{Context, Entity, IntoElement, Render, Window, div, prelude::*};
 use image::{GenericImageView, RgbaImage};
@@ -217,8 +217,10 @@ pub fn secrets(view: &mut HubView, _: &mut Context<HubView>) {
         name: name.into(),
         state,
         reason: None,
+        env: None,
+        last_used: Some(ago(240)),
     };
-    view.secrets = aval_desktop_core::hub::Load::Ready(Secrets::new(
+    let mut secrets = Secrets::new(
         vec![],
         vec![
             entry("STRIPE_SECRET_KEY", State::Pending),
@@ -233,7 +235,12 @@ pub fn secrets(view: &mut HubView, _: &mut Context<HubView>) {
             entry("S3_ACCESS_KEY", State::Stored),
             entry("SENTRY_DSN", State::Stored),
         ],
-    ));
+    );
+    secrets.dokploy = Some(Target {
+        url: "https://dokploy.example.com".into(),
+        app: "app-1".into(),
+    });
+    view.secrets = aval_desktop_core::hub::Load::Ready(secrets);
 }
 
 /// The HubBackups board: six backups and two test environments.

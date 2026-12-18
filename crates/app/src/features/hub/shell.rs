@@ -4,6 +4,7 @@
 use aval_desktop_core::hub::{Load, NAV, Page};
 use aval_desktop_core::hub_guard::{Level, Policy};
 use aval_desktop_core::hub_relay::Relay;
+use aval_desktop_core::hub_run::Env;
 use aval_desktop_core::hub_secrets::Secrets;
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
@@ -67,6 +68,8 @@ pub struct HubView {
     pub guard_receipt: Option<Level>,
     /// What Secretos reads; read when the page opens.
     pub secrets: Load<Secrets>,
+    /// The environment tab of Secretos.
+    pub secrets_env: Env,
     /// The safe button of a destructive dialog; it takes the focus as the dialog opens.
     pub cancel: FocusHandle,
     pub focus_cancel: bool,
@@ -114,6 +117,7 @@ impl HubView {
             relay_error: None,
             guard: Load::Loading,
             guard_receipt: None,
+            secrets_env: Env::Dev,
             secrets: Load::Loading,
             cancel: cx.focus_handle(),
             focus_cancel: false,

@@ -689,6 +689,8 @@ fn on_secrets(code: i32) -> OnGuard {
             name: name.into(),
             state,
             reason: None,
+            env: None,
+            last_used: None,
         };
         let entries = vec![
             entry("STRIPE_KEY", State::Stored),

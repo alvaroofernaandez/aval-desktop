@@ -233,6 +233,15 @@ fn secrets_ls_decodes_entries_and_names_without_a_manifest() {
     assert_eq!(s.entries.len(), 2);
     assert_eq!(s.entries[0].env.as_deref(), Some("prod"));
     assert_eq!(s.entries[1].reason.as_deref(), Some("agent asked"));
+    assert_eq!(
+        s.entries[0].last_used.as_deref(),
+        Some("2026-12-17T10:00:00Z")
+    );
+    let target = s.dokploy.unwrap();
+    assert_eq!(
+        (target.url.as_str(), target.app.as_str()),
+        ("https://dokploy.example.com", "app-1")
+    );
     let bare = conn.call(&SecretsLs::default()).unwrap();
     assert_eq!(
         (bare.names.as_slice(), bare.entries.len()),
