@@ -17,9 +17,9 @@ use crate::features::hub::reads::aval_path;
 /// The agent the conversation talks to: its command.
 const AGENT: &str = "claude";
 
-/// Starts the driver for a folder, with core's socket for the agent's terminals.
+/// Starts the driver of an agent for a folder, with core's socket for the agent's terminals.
 pub type Spawn =
-    Box<dyn FnMut(&Path, Option<&Path>) -> (Sender<Command>, UnboundedReceiver<Event>)>;
+    Box<dyn FnMut(&Path, Option<&Path>, &str) -> (Sender<Command>, UnboundedReceiver<Event>)>;
 
 pub(super) struct Wiring {
     spawn: Spawn,
@@ -35,8 +35,8 @@ struct Open {
 impl Default for Wiring {
     fn default() -> Self {
         Wiring {
-            spawn: Box::new(|cwd, socket| match aval_path() {
-                Ok(aval) => driver::spawn(&aval, AGENT, cwd, socket),
+            spawn: Box::new(|cwd, socket, agent| match aval_path() {
+                Ok(aval) => driver::spawn(&aval, agent, cwd, socket),
                 // No `aval`: the conversation opens and says the agent is gone.
                 Err(_) => {
                     let (events, rx) = unbounded();
@@ -72,34 +72,48 @@ impl FrameView {
             cx.notify();
             return;
         }
+        self.start_conversation(AGENT, window, cx);
+    }
+
+    /// A fresh conversation with `agent` in the focused pane's folder.
+    fn start_conversation(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) {
         let cwd = match self.focused_box() {
             Some(pane) => self.cwd_of(&pane.terminal),
             None => self.start_cwd(None),
         };
         let (commands, events) =
-            (self.conversation.spawn)(Path::new(&cwd), self.review_socket.as_deref());
+            (self.conversation.spawn)(Path::new(&cwd), self.review_socket.as_deref(), agent);
         let theme = self.theme;
         let view = cx.new(|cx| {
-            let mut session = Session::new(theme, AGENT, &cwd, cx);
+            let mut session = Session::new(theme, agent, &cwd, cx);
             session.connect(commands, events, cx);
             session
         });
         window.focus(&view.read(cx).focus_handle(cx), cx);
-        let events = cx.subscribe(&view, |this, _, ev: &SessionEvent, cx| match ev {
-            SessionEvent::Close => {
-                this.conversation.open = None;
-                this.focus_pending = true;
-                cx.notify();
-            }
-            // Wired in the next PR.
-            SessionEvent::SwitchAgent(_) | SessionEvent::OpenSettings => {}
-            SessionEvent::OpenTerminal(id) => {
-                if let Some(open) = this.conversation.open.as_mut() {
-                    open.hidden = true;
-                }
-                this.show_terminal(id, cx);
-            }
-        });
+        let events =
+            cx.subscribe_in(
+                &view,
+                window,
+                |this, _, ev: &SessionEvent, window, cx| match ev {
+                    SessionEvent::Close => {
+                        this.conversation.open = None;
+                        this.focus_pending = true;
+                        cx.notify();
+                    }
+                    // Another agent is another process: the old conversation ends, a new one starts.
+                    SessionEvent::SwitchAgent(id) => {
+                        this.conversation.open = None;
+                        this.start_conversation(id, window, cx);
+                    }
+                    SessionEvent::OpenSettings => this.open_settings(window, cx),
+                    SessionEvent::OpenTerminal(id) => {
+                        if let Some(open) = this.conversation.open.as_mut() {
+                            open.hidden = true;
+                        }
+                        this.show_terminal(id, cx);
+                    }
+                },
+            );
         self.conversation.open = Some(Open {
             view,
             hidden: false,

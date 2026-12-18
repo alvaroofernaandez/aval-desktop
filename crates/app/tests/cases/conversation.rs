@@ -16,7 +16,7 @@ type Opened = (
     Entity<FrameView>,
     Receiver<Command>,
     UnboundedSender<Event>,
-    Arc<Mutex<usize>>,
+    Arc<Mutex<Vec<String>>>,
 );
 
 fn opened() -> Opened {
@@ -24,11 +24,11 @@ fn opened() -> Opened {
     let (tx, commands) = mpsc::channel();
     let (events, rx) = unbounded();
     let mut pair: Option<Pair> = Some((tx, rx));
-    let spawns = Arc::new(Mutex::new(0));
+    let spawns = Arc::new(Mutex::new(Vec::new()));
     let counted = spawns.clone();
     frame.update(&mut cx, |v, _| {
-        v.set_conversation_spawn(Box::new(move |_: &Path, _: Option<&Path>| {
-            *counted.lock().unwrap() += 1;
+        v.set_conversation_spawn(Box::new(move |_: &Path, _: Option<&Path>, agent: &str| {
+            counted.lock().unwrap().push(agent.to_string());
             pair.take().expect("one conversation")
         }));
     });
@@ -42,7 +42,7 @@ pub fn the_conversation_opens_talks_and_closing_drops_the_driver() {
     assert!(!frame.read_with(&cx, |v, _| v.conversation_open()));
     act(&mut cx, window, "conversation.open");
     assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
-    assert_eq!(*spawns.lock().unwrap(), 1);
+    assert_eq!(*spawns.lock().unwrap(), ["claude"]);
     cx.simulate_keystrokes(window.into(), "h o l a enter");
     cx.run_until_parked();
     assert!(matches!(commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "hola"));
@@ -93,5 +93,43 @@ pub fn opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent
     // The action brings the same conversation back: no second agent.
     act(&mut cx, window, "conversation.open");
     assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
-    assert_eq!(*spawns.lock().unwrap(), 1);
+    assert_eq!(*spawns.lock().unwrap(), ["claude"]);
+}
+
+/// Picking another agent in the box ends the conversation and starts a new one with it.
+pub fn picking_another_agent_starts_a_new_conversation_with_it() {
+    let (mut cx, window, frame) = open();
+    let spawns = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let (counted, held) = (spawns.clone(), kept.clone());
+    frame.update(&mut cx, |v, _| {
+        v.set_conversation_spawn(Box::new(move |_: &Path, _: Option<&Path>, agent: &str| {
+            counted.lock().unwrap().push(agent.to_string());
+            let (tx, commands) = mpsc::channel();
+            let (events, rx) = unbounded();
+            held.lock().unwrap().push((commands, events));
+            (tx, rx)
+        }));
+    });
+    act(&mut cx, window, "conversation.open");
+    cx.simulate_keystrokes(window.into(), "ctrl-k down enter");
+    cx.run_until_parked();
+    assert_eq!(*spawns.lock().unwrap(), ["claude", "codex"]);
+    assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
+    let held = kept.lock().unwrap();
+    assert_eq!(
+        held[0].0.try_recv().err(),
+        Some(TryRecvError::Disconnected),
+        "the first agent ends"
+    );
+}
+
+/// The picker's footer opens Settings.
+pub fn the_picker_footer_opens_settings() {
+    let (mut cx, window, frame, _commands, _events, _) = opened();
+    act(&mut cx, window, "conversation.open");
+    assert!(!frame.read_with(&cx, |v, _| v.dialog_open()));
+    cx.simulate_keystrokes(window.into(), "ctrl-k up enter");
+    cx.run_until_parked();
+    assert!(frame.read_with(&cx, |v, _| v.dialog_open()));
 }
