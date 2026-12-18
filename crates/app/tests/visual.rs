@@ -1892,6 +1892,21 @@ fn hub_wrong_theme_fails() -> Outcome {
     macos_only()
 }
 
+/// The scene without its dialog is not a pass: the board's preview dims and covers the page.
+#[cfg(target_os = "macos")]
+fn hub_preview_missing_fails() -> Outcome {
+    use aval_desktop_core::hub::Page;
+    shifted_must_fail("a preview scene with no dialog", || {
+        let app = support::hub::shoot(true, Page::Skills, support::hub::skills);
+        support::hub::check("HubSkills", "light-preview-used", &app, &[], 0.167)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn hub_preview_missing_fails() -> Outcome {
+    macos_only()
+}
+
 hub_cases!(
     hub_guard_dark => ("HubGuard", "dark-table", false, Guard, guard, 0.17),
     hub_guard_light => ("HubGuard", "light-table", true, Guard, guard, 0.17),
@@ -1911,6 +1926,10 @@ hub_cases!(
     hub_tools_light => ("HubSkills", "light-mcp", true, Skills, tools, 0.122),
     hub_probed_dark => ("HubSkills", "dark-probed", false, Skills, tools_probed, 0.127),
     hub_probed_light => ("HubSkills", "light-probed", true, Skills, tools_probed, 0.123),
+    hub_preview_dark => ("HubSkills", "dark-preview", false, Skills, preview, 0.101),
+    hub_preview_light => ("HubSkills", "light-preview", true, Skills, preview, 0.148),
+    hub_preview_used_dark => ("HubSkills", "dark-preview-used", false, Skills, preview_used, 0.134),
+    hub_preview_used_light => ("HubSkills", "light-preview-used", true, Skills, preview_used, 0.167),
 );
 
 #[cfg(not(target_os = "macos"))]
@@ -2183,6 +2202,11 @@ const CASES: &[Case] = &[
     ("hub::tools_light", hub_tools_light),
     ("hub::probed_dark", hub_probed_dark),
     ("hub::probed_light", hub_probed_light),
+    ("hub::preview_dark", hub_preview_dark),
+    ("hub::preview_light", hub_preview_light),
+    ("hub::preview_used_dark", hub_preview_used_dark),
+    ("hub::preview_used_light", hub_preview_used_light),
+    ("hub::preview_missing_fails", hub_preview_missing_fails),
     ("applife::pills_dark", applife_pills_dark),
     ("applife::pills_light", applife_pills_light),
     ("applife::wrong_state_fails", applife_wrong_state_fails),

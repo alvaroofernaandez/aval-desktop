@@ -747,6 +747,22 @@ pub fn tools_probed(view: &mut HubView, cx: &mut Context<HubView>) {
     view.skills.probe = Probe::Done;
 }
 
+/// The HubSkills board, `preview`: Desactivar playwright open over the probed Herramientas tab.
+pub fn preview(view: &mut HubView, cx: &mut Context<HubView>) {
+    tools_probed(view, cx);
+    view.skills.pending = Some(aval_desktop_core::hub_skills::Target::Tool(
+        "playwright".into(),
+    ));
+}
+
+/// The HubSkills board, `preview-used`: Desactivar aval-tdd, a skill the agents used 63 times.
+pub fn preview_used(view: &mut HubView, cx: &mut Context<HubView>) {
+    skills(view, cx);
+    view.skills.pending = Some(aval_desktop_core::hub_skills::Target::Skill(
+        "aval-tdd".into(),
+    ));
+}
+
 /// A view with no board to set it against: the app image goes to `target/visual/<board>/<view>.app.png`
 /// so a person can look at it, and the case passes.
 pub fn observe(board: &str, view: &str, app: &RgbaImage) -> Case {
