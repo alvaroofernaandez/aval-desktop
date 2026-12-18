@@ -33,7 +33,7 @@ pub fn the_hub_opens_on_its_action_and_esc_closes_it() {
 /// A palette entry of a page that is not built does nothing; Resumen's opens.
 pub fn only_the_resumen_entry_opens_a_page() {
     let (mut cx, window, frame) = open();
-    act(&mut cx, window, "hub.open_notes");
+    act(&mut cx, window, "hub.open_memory");
     assert_eq!(page(&frame, &cx), None);
     act(&mut cx, window, "hub.open_overview");
     assert_eq!(page(&frame, &cx), Some(Page::Overview));

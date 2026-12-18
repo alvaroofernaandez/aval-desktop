@@ -4,8 +4,8 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, PlanLs, RelayLog, RelayStatus,
-    SecretsLs, UpdateCheck,
+    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, NotesLs, PlanLs,
+    RelayLog, RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -238,4 +238,43 @@ fn decks_ls_and_plan_ls_decode_the_deck_state_of_each_plan() {
         ("stale", Some(7))
     );
     assert_eq!(plans[1].deck.slides, None);
+}
+
+#[test]
+fn notes_ls_and_lessons_ls_decode_what_core_sends() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-notes")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let notes = conn
+        .call(&NotesLs {
+            cwd: "/work/repo".into(),
+        })
+        .unwrap();
+    assert_eq!(notes.len(), 2);
+    assert_eq!(
+        (notes[0].date.as_str(), notes[0].kind.as_str()),
+        ("2026-12-07", "next")
+    );
+    assert_eq!(
+        notes[0].evidence.as_deref(),
+        Some("odd/tasks/decisions-ui.md")
+    );
+    assert_eq!(notes[1].evidence, None);
+    let lessons = conn.call(&LessonsLs {}).unwrap();
+    assert_eq!(lessons[0].name, "git-push-guard");
+    assert_eq!(lessons[0].commands, ["git push"]);
+    assert!(lessons[0].paths.is_empty());
+}
+
+#[test]
+fn an_older_core_refuses_notes_ls() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-notes-old")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    match conn.call(&NotesLs {
+        cwd: "/work/repo".into(),
+    }) {
+        Err(ClientError::Core(e)) => assert_eq!(e.code, ErrorCode::BadRequest),
+        other => panic!("{other:?}"),
+    }
 }

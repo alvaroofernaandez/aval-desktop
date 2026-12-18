@@ -2,6 +2,7 @@ pub mod backups;
 pub mod decks;
 pub mod guard;
 pub mod maintenance;
+pub mod notes;
 pub mod overview;
 pub mod reads;
 pub mod relay;

@@ -238,7 +238,7 @@ pub const ACTIONS: &[Action] = &[
     a("hub.open_guard", Settings, None, None, Open),
     a("hub.open_secrets", Settings, None, None, Open),
     a("hub.open_relay", Settings, None, None, Open),
-    a("hub.open_notes", Settings, None, None, Pending),
+    a("hub.open_notes", Settings, None, None, Open),
     a("hub.open_memory", Settings, None, None, Pending),
     a("hub.open_skills", Settings, None, None, Pending),
     a("hub.open_decks", Settings, None, None, Open),

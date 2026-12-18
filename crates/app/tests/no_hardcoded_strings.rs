@@ -14,6 +14,9 @@ const ALLOWED_FILES: &[&str] = &["brand.rs"];
 /// the internal reasons of an `Err(String)` that are logged and never drawn.
 const ALLOWED_LITERALS: &[&str] = &[
     "JetBrains Mono",
+    // A command as the CLI is typed, not copy.
+    "aval lesson test",
+    "git push origin main",
     "aval desktop.app",
     "aval desktop",
     "aval not found",

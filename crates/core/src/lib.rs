@@ -12,6 +12,7 @@ pub mod hub_backups;
 pub mod hub_decks;
 pub mod hub_destroy;
 pub mod hub_guard;
+pub mod hub_notes;
 pub mod hub_relay;
 pub mod hub_run;
 pub mod hub_secrets;

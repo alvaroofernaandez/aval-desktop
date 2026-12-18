@@ -1,0 +1,30 @@
+{
+  "title": "Notes y lecciones del hub",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "hub · #50", "title": "Lo que la próxima conversación debe saber, a la vista", "lede": "Una página lista las notas del proyecto, añade una nueva y prueba las lecciones sin abrir una terminal.", "note": "Lo que cambia: notes y lessons dejan de vivir solo en la CLI."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Las notas y lecciones no se ven", "items": [
+      {"title": "Notas escondidas", "text": "Viven en .aval/notes.md, fuera de git.", "tone": "warn"},
+      {"title": "Lecciones a ciegas", "text": "No hay forma fácil de saber cuándo se activan.", "tone": "warn"},
+      {"title": "Propuestas sin ver", "text": "Insights propone lecciones que nadie revisa.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Leer, escribir con la CLI, volver a leer", "items": [
+      {"title": "Leer", "text": "El core lista notas y lecciones."},
+      {"title": "Comprobar", "text": "Un texto que parece una clave se rechaza antes de ejecutar nada."},
+      {"title": "Ejecutar", "text": "aval notes add corre en la terminal de la app."},
+      {"title": "Volver a leer", "text": "Con exit 0 la lista se actualiza.", "tone": "good"}
+    ]},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Puro en core, pantalla en la app", "items": [
+      {"title": "hub_notes.rs", "text": "Tipos, límites, comprobación de claves y argumentos. Puro."},
+      {"title": "notes.ls y lessons.ls", "text": "Dos lecturas del core.", "tone": "good"},
+      {"title": "notes.rs", "text": "La página, el formulario y el veredicto."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Leer el veredicto de la salida", "lesson test sale con error si solo hay un caso", "Fiarse del exit code"],
+      ["El comando va en un archivo temporal", "La CLI pide un payload, no un comando", "Cambiar el core"],
+      ["El número de propuestas sale de insights --propose", "notes.ls no lo trae", "Inventar un campo"],
+      ["Sin tarjeta de lección nueva", "aval lesson add no está en el alcance", "Un editor a medias"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Cuatro PR encadenados", "lede": "protocolo, core, página con las notas, y formulario con lecciones."}
+  ]
+}

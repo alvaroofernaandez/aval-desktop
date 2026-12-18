@@ -393,6 +393,39 @@ pub struct PlanFile {
 }
 request!(PlanLs, "plan.ls", Vec<PlanFile>);
 
+/// `notes.ls` (aval#415): the notes of the repository holding `cwd`, oldest first. A relative
+/// `cwd` or one in no repository is `bad_request`.
+#[derive(Clone, Debug, Serialize)]
+pub struct NotesLs {
+    pub cwd: String,
+}
+
+/// `date` is `YYYY-MM-DD`; `kind` is `next`, `gotcha` or `decision`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct NoteRow {
+    pub date: String,
+    pub kind: String,
+    pub text: String,
+    #[serde(default)]
+    pub evidence: Option<String>,
+}
+request!(NotesLs, "notes.ls", Vec<NoteRow>);
+
+/// `lessons.ls` (aval#415): the lessons of the lessons folder, sorted by name.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct LessonsLs {}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct LessonRow {
+    pub name: String,
+    #[serde(default)]
+    pub paths: Vec<String>,
+    #[serde(default)]
+    pub commands: Vec<String>,
+    pub body: String,
+}
+request!(LessonsLs, "lessons.ls", Vec<LessonRow>);
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Ls {}
 request!(Ls, "ls", Vec<TerminalInfo>);

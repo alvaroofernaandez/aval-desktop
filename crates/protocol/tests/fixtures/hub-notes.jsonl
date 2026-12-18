@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "lessons.ls", "notes.ls"]}}}
+{"recv": {"id": "@n", "method": "notes.ls", "params": {"cwd": "/work/repo"}}}
+{"send": {"id": "@n", "result": [{"date": "2026-12-07", "kind": "next", "text": "Rehacer el deck", "evidence": "odd/tasks/decisions-ui.md"}, {"date": "2026-12-08", "kind": "gotcha", "text": "Solo tu usuario conecta"}]}}
+{"recv": {"id": "@l", "method": "lessons.ls", "params": {}}}
+{"send": {"id": "@l", "result": [{"name": "git-push-guard", "paths": [], "commands": ["git push"], "body": "Lee las reglas de la rama."}]}}
