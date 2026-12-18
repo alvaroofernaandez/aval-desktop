@@ -1,0 +1,33 @@
+{
+  "title": "Conversation commands",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · conversation commands", "title": "Commands the agent runs stop getting in the way", "lede": "Cancel works while a command runs, nothing is left running when you close, and each command shows as a live card."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Two bugs and a missing card", "items": [
+      {"title": "Cancel waits", "text": "While a command runs, cancel and permission answers queue behind it.", "tone": "warn"},
+      {"title": "Leftovers", "text": "Commands the agent left running survive closing the conversation.", "tone": "warn"},
+      {"title": "No card", "text": "The command shows only as a line, with no output.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Park the wait, answer on exit", "items": [
+      {"title": "Agent asks to wait", "text": "The request is parked, not blocked on."},
+      {"title": "Everything else flows", "text": "Cancel and permissions are served meanwhile."},
+      {"title": "The command ends", "text": "Core reports the exit and the parked request is answered.", "tone": "good"},
+      {"title": "Closing kills the rest", "text": "Every command not released is killed."}
+    ]},
+    {"layout": "timeline", "eyebrow": "An example", "title": "A test run that fails", "items": [
+      {"tag": "0 s", "title": "Card appears", "text": "Trabajando, output scrolls live."},
+      {"tag": "2,3 s", "title": "Command exits with 101", "text": "Falló 2,3 s, with the exit code dimmed on the right.", "tone": "warn"},
+      {"tag": "any time", "title": "Abrir en la terminal", "text": "Shown only if the workspace holds that terminal."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Park the wait in the Host", "Cancel must not queue", "A thread per wait"],
+      ["Kill unreleased commands on drop", "No process left behind", "Trusting the agent"],
+      ["Time is an argument of the model", "No clock in core", "Instant inside the model"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Two chained pull requests", "items": [
+      {"title": "PR 1 · fixes", "text": "Non-blocking wait and kill on close, with tests.", "tone": "good"},
+      {"title": "PR 2 · card", "text": "Pure model, live view, open in terminal."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the failing cancel test", "lede": "Unverified: the real pane link needs a workspace that holds the run terminal."}
+  ]
+}

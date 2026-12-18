@@ -173,3 +173,51 @@ fn the_agent_requests_are_answered_and_the_unknown_ones_refused() {
     assert_eq!(host.core().calls, ["run ls @ /work"]);
     assert_eq!(agent.join().unwrap(), Ok(()));
 }
+
+/// A core whose `wait` really blocks, as core's does until the command ends.
+struct Slow;
+
+impl aval_desktop_protocol::acp::terminals::CoreTerminals for Slow {
+    fn run(&mut self, _: Vec<String>, _: &str) -> Result<String, String> {
+        Ok("core-1".into())
+    }
+    fn wait(&mut self, _: &str) -> Result<i32, String> {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        Ok(0)
+    }
+    fn kill(&mut self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_cancel_is_delivered_while_a_wait_for_exit_is_pending() {
+    let script = Script::parse(
+        "wait-cancel",
+        r#"{"recv":{"id":1,"method":"session/prompt"}}
+{"send":{"jsonrpc":"2.0","id":200,"method":"terminal/create","params":{"sessionId":"s1","command":"sleep"}}}
+{"recv":{"id":200,"result":{"terminalId":"core-1"}}}
+{"send":{"jsonrpc":"2.0","id":201,"method":"terminal/wait_for_exit","params":{"sessionId":"s1","terminalId":"core-1"}}}
+{"recv":{"method":"session/cancel","params":{"sessionId":"s1"}}}
+{"send":{"jsonrpc":"2.0","id":1,"result":{"stopReason":"cancelled"}}}
+{"close":true}"#,
+    )
+    .unwrap();
+    let (stream, agent) = serve(script);
+    let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
+    let (tx, rx) = mpsc::channel();
+    tx.send(Command::Prompt("hola".into())).unwrap();
+    let canceller = tx.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let _ = canceller.send(Command::Cancel);
+    });
+    let mut tx = Some(tx);
+    let mut host = Host::new(Slow, std::path::Path::new("/work"), 1024);
+    run(&mut client, "s1", rx, &mut host, |e| {
+        if matches!(e, Event::Finished(_)) {
+            drop(tx.take());
+        }
+    });
+    assert_eq!(agent.join().unwrap(), Ok(()));
+}

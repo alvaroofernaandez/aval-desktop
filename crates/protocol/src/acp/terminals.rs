@@ -35,6 +35,8 @@ pub struct Terminals<C: CoreTerminals> {
     core: C,
     cap: usize,
     live: HashMap<String, Term>,
+    /// `wait_for_exit` requests (their JSON-RPC ids) waiting for a terminal to end.
+    waiting: Vec<(Value, String)>,
 }
 
 impl<C: CoreTerminals> Terminals<C> {
@@ -44,6 +46,7 @@ impl<C: CoreTerminals> Terminals<C> {
             core,
             cap,
             live: HashMap::new(),
+            waiting: Vec::new(),
         }
     }
 
@@ -77,6 +80,39 @@ impl<C: CoreTerminals> Terminals<C> {
     pub fn exited(&mut self, id: &str, code: i32) {
         if let Some(t) = self.live.get_mut(id) {
             t.exit = Some(code);
+        }
+    }
+
+    /// Parks request `request` to wait for the terminal in `params` if it has not
+    /// ended; false when it is unknown or already ended (answer it with `handle`).
+    pub fn park(&mut self, request: &Value, params: &Value) -> bool {
+        let Ok(id) = self.known(params) else {
+            return false;
+        };
+        if self.live[&id].exit.is_some() {
+            return false;
+        }
+        self.waiting.push((request.clone(), id));
+        true
+    }
+
+    /// The parked waits whose terminal has ended, with their answers.
+    pub fn answered(&mut self) -> Vec<(Value, Value)> {
+        let live = &self.live;
+        let (done, still): (Vec<_>, Vec<_>) = std::mem::take(&mut self.waiting)
+            .into_iter()
+            .partition(|(_, id)| live.get(id).is_none_or(|t| t.exit.is_some()));
+        self.waiting = still;
+        done.into_iter()
+            .filter_map(|(req, id)| Some((req, json!({"exitCode": live.get(&id)?.exit?}))))
+            .collect()
+    }
+
+    /// Kills every terminal not released: the agent is gone.
+    pub fn kill_all(&mut self) {
+        self.waiting.clear();
+        for (id, _) in std::mem::take(&mut self.live) {
+            let _ = self.core.kill(&id);
         }
     }
 
@@ -148,5 +184,11 @@ impl<C: CoreTerminals> Terminals<C> {
                 Ok(json!({}))
             }
         }
+    }
+}
+
+impl<C: CoreTerminals> Drop for Terminals<C> {
+    fn drop(&mut self) {
+        self.kill_all();
     }
 }

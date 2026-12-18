@@ -135,3 +135,95 @@ fn what_core_printed_reaches_the_output_before_it_is_answered() {
     assert_eq!(out["output"], "ok\n");
     assert_eq!(out["exitStatus"], json!({"exitCode": 0}));
 }
+
+#[test]
+fn a_wait_on_a_running_terminal_is_parked_and_answered_when_it_ends() {
+    use aval_desktop_protocol::acp::terminals::Seen;
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = host(dir.path());
+    h.handle("terminal/create", &json!({"command": "ls"}));
+    let wait = json!({"terminalId": "core-1"});
+    assert!(h.defer(&json!(7), "terminal/wait_for_exit", &wait));
+    assert!(h.ready().is_empty());
+    assert!(!h.core().calls.iter().any(|c| c.starts_with("wait")));
+    h.core_mut().seen = vec![("core-1".into(), Seen::Exit(3))];
+    assert_eq!(h.ready(), vec![(json!(7), json!({"exitCode": 3}))]);
+    assert!(h.ready().is_empty());
+}
+
+#[test]
+fn only_a_wait_on_a_terminal_that_has_not_ended_is_parked() {
+    use aval_desktop_protocol::acp::terminals::Seen;
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = host(dir.path());
+    let wait = json!({"terminalId": "core-1"});
+    assert!(!h.defer(&json!(1), "terminal/output", &wait));
+    assert!(
+        !h.defer(&json!(1), "terminal/wait_for_exit", &wait),
+        "unknown"
+    );
+    h.handle("terminal/create", &json!({"command": "ls"}));
+    h.core_mut().seen = vec![("core-1".into(), Seen::Exit(0))];
+    h.ready();
+    assert!(
+        !h.defer(&json!(2), "terminal/wait_for_exit", &wait),
+        "ended"
+    );
+}
+
+#[test]
+fn closing_kills_the_terminals_the_agent_left_running() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = host(dir.path());
+    h.handle("terminal/create", &json!({"command": "sleep"}));
+    h.close();
+    assert_eq!(
+        h.core().calls.last().map(String::as_str),
+        Some("kill core-1")
+    );
+    h.close();
+    assert_eq!(
+        h.core()
+            .calls
+            .iter()
+            .filter(|c| c.starts_with("kill"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn dropping_the_host_kills_them_too_but_not_the_released_ones() {
+    let dir = tempfile::tempdir().unwrap();
+    let mirror = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let core = RecordingCore {
+        mirror: Some(mirror.clone()),
+        ..Default::default()
+    };
+    let mut h = Host::new(core, dir.path(), 1024);
+    h.handle("terminal/create", &json!({"command": "sleep"}));
+    drop(h);
+    assert_eq!(
+        mirror.lock().unwrap().last().map(String::as_str),
+        Some("kill core-1")
+    );
+
+    let core = RecordingCore {
+        mirror: Some(mirror.clone()),
+        ..Default::default()
+    };
+    mirror.lock().unwrap().clear();
+    let mut h = Host::new(core, dir.path(), 1024);
+    h.handle("terminal/create", &json!({"command": "sleep"}));
+    h.handle("terminal/release", &json!({"terminalId": "core-1"}));
+    drop(h);
+    assert_eq!(
+        mirror
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|c| c.starts_with("kill"))
+            .count(),
+        1
+    );
+}
