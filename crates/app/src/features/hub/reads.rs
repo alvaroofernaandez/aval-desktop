@@ -86,13 +86,8 @@ pub fn real(socket: Option<PathBuf>) -> Reads {
             .collect())
     });
     let update = Arc::new(move || {
-        let aval = aval().ok()?;
-        let out = std::process::Command::new(aval)
-            .args(["update", "--check", "--channel", "stable"])
-            .stdin(std::process::Stdio::null())
-            .output()
-            .ok()?;
-        parse_update(&String::from_utf8_lossy(&out.stdout))
+        let text = aval_version::update_check(&aval().ok()?, &env).ok()?;
+        parse_update(&text)
     });
     Reads {
         version,
