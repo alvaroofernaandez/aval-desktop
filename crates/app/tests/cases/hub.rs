@@ -3,9 +3,12 @@
 //! reach the window again afterwards.
 
 use super::*;
+use aval_desktop::features::hub::maintenance::Kind;
 use aval_desktop::features::hub::overview::{Card, Overview};
 use aval_desktop::features::hub::reads::{Installed, Reads, Update, VersionCard};
+use aval_desktop::features::hub::runner::{Job, Runner};
 use aval_desktop_core::hub::{Check, HookCounts, Load, Page, Status};
+use aval_desktop_core::hub_run::{Outcome, Phase, repair};
 use gpui::{Modifiers, point, px};
 
 fn page(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Page> {
@@ -271,4 +274,248 @@ pub fn a_core_without_the_methods_says_it_needs_a_newer_one() {
         panic!("the version did not load");
     };
     assert_eq!(card.update, Update::NeedsNewerCore);
+}
+
+/// A fake runner: records each job and ends it with `code` and `out`.
+fn runner(code: i32, out: &'static str) -> (Runner, Arc<Mutex<Vec<Job>>>) {
+    let jobs = Arc::new(Mutex::new(Vec::new()));
+    let seen = jobs.clone();
+    let run: Runner = Arc::new(move |job| {
+        seen.lock().unwrap().push(job.clone());
+        Outcome {
+            code: Some(code),
+            stdout: out.into(),
+            stderr: String::new(),
+        }
+    });
+    (run, jobs)
+}
+
+fn doctors(calls: &Arc<Mutex<Vec<&'static str>>>) -> usize {
+    calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|c| **c == "doctor")
+        .count()
+}
+
+fn dialog(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<(Kind, Phase)> {
+    frame.read_with(cx, |v, cx| v.hub_dialog(cx))
+}
+
+/// Reparar runs `aval doctor --fix` in the Tty runner; exit 0 reads the doctor again.
+pub fn reparar_runs_doctor_fix_and_reads_the_doctor_again() {
+    let (reads, calls) = reads(0);
+    let (run, jobs) = runner(0, "removed broken link /x\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Repair, cx));
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Repair, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(*jobs.lock().unwrap(), [Job::tty(repair())]);
+    let done = Outcome {
+        code: Some(0),
+        stdout: "removed broken link /x\n".into(),
+        stderr: String::new(),
+    };
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Repair, Phase::Done(done))));
+    assert_eq!(doctors(&calls), 2, "exit 0 reads the doctor again");
+}
+
+/// A non-zero exit shows Falló with the output and reads nothing; Esc closes the
+/// dialog and leaves the sheet open.
+pub fn a_failed_run_shows_its_output_and_reads_nothing_again() {
+    let (reads, calls) = reads(0);
+    let (run, _) = runner(1, "error: cannot fix\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Repair, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    let Some((Kind::Repair, Phase::Failed(out))) = dialog(&frame, &cx) else {
+        panic!("not failed: {:?}", dialog(&frame, &cx));
+    };
+    assert_eq!(out.output(), "error: cannot fix\n");
+    assert_eq!(doctors(&calls), 1, "a failure reads nothing again");
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), None);
+    assert_eq!(page(&frame, &cx), Some(Page::Overview), "the sheet stays");
+}
+
+/// Actualizar installs on the card's channel and reads Versión and Salud again;
+/// «Volver a 0.4.2» then runs `aval update --rollback`.
+pub fn actualizar_installs_on_the_channel_and_offers_the_way_back() {
+    use aval_desktop_core::hub_run::{UpdateOp, update};
+    let (reads, calls) = reads(0);
+    let (run, jobs) = runner(
+        0,
+        "Updated 0.4.2 \u{2192} 0.4.3. Undo with: aval update --rollback\n",
+    );
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Update, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Update, Phase::Done(_)))
+    ));
+    let count = |name| calls.lock().unwrap().iter().filter(|c| **c == name).count();
+    assert_eq!(
+        (count("version"), count("doctor")),
+        (2, 2),
+        "both read again"
+    );
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Rollback, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [
+            Job::tty(update(UpdateOp::Install, "stable")),
+            Job::tty(update(UpdateOp::Rollback, "stable")),
+        ]
+    );
+}
+
+/// Preparar previews with a plain `aval init --dry-run` as it opens, then writes
+/// with `aval init` in a terminal that answers its `[y/N]` with the confirm.
+pub fn preparar_previews_with_a_dry_run_and_writes_with_the_answer() {
+    use aval_desktop::features::hub::runner::Mode;
+    use aval_desktop_core::hub_run::init;
+    let (reads, _) = reads(0);
+    let (run, jobs) = runner(0, "--- /dev/null\n+++ b/CLAUDE.md\n@@ -0,0 +1 @@\n+# x\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Init, cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Init, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Init, Phase::Done(_)))
+    ));
+    let jobs = jobs.lock().unwrap();
+    let seen: Vec<_> = jobs
+        .iter()
+        .map(|j| (j.args.clone(), j.mode, j.input.clone()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (init(true), Mode::Plain, vec![]),
+            (init(false), Mode::Tty, b"y\n".to_vec()),
+        ]
+    );
+}
+
+/// Aplicar ajustes runs `aval sync` and reads Salud and Hooks again.
+pub fn aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again() {
+    use aval_desktop_core::hub_run::sync;
+    let (reads, calls) = reads(0);
+    let (run, jobs) = runner(0, "ok\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Sync, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(*jobs.lock().unwrap(), [Job::plain(sync())]);
+    let count = |name| calls.lock().unwrap().iter().filter(|c| **c == name).count();
+    assert_eq!((count("doctor"), count("hooks")), (2, 2), "both read again");
+}
+
+/// Pasar un .env previews the names only and imports the file it read.
+pub fn pasar_un_env_shows_names_only_and_imports_the_file() {
+    use aval_desktop_core::hub_run::import_env;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(".env");
+    std::fs::write(
+        &file,
+        "API_KEY=supersecret-value\nexport DB_URL=postgres://u:p@h\n",
+    )
+    .unwrap();
+    let (reads, _) = reads(0);
+    let (run, jobs) = runner(0, "imported 2\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_import_env(&file, cx));
+    assert_eq!(dialog(&frame, &cx), Some((Kind::ImportEnv, Phase::Preview)));
+    let names = frame.read_with(&cx, |v, cx| v.hub_dialog_names(cx));
+    assert_eq!(names, ["API_KEY", "DB_URL"], "names, never values");
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    let path = file.to_string_lossy().into_owned();
+    assert_eq!(*jobs.lock().unwrap(), [Job::plain(import_env(Some(&path)))]);
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::ImportEnv, Phase::Done(_)))
+    ));
+}
+
+/// Aplicar lecciones answers the `[y/N]` of `aval insights --apply`; Dokploy
+/// pushes to the url, app and environment it was opened with.
+pub fn lecciones_and_dokploy_run_what_they_were_opened_with() {
+    use aval_desktop_core::hub_run::{Env, apply_lessons, dokploy};
+    let (reads, _) = reads(0);
+    let (run, jobs) = runner(0, "ok\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_lessons(2, cx));
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Lessons, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    let names = vec!["DATABASE_URL".to_string()];
+    let url = "https://dokploy.example.dev";
+    frame.update(&mut cx, |v, cx| {
+        v.hub_dokploy(url, "app1", Env::Prod, names, cx)
+    });
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Dokploy, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [
+            Job::tty(apply_lessons()).answer("y\n"),
+            Job::plain(dokploy(url, "app1", Some(Env::Prod))),
+        ]
+    );
 }

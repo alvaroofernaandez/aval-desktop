@@ -2513,6 +2513,34 @@ fn main() {
                 cases::hub::only_the_resumen_entry_opens_a_page,
             ),
             (
+                "reparar_runs_doctor_fix_and_reads_the_doctor_again",
+                cases::hub::reparar_runs_doctor_fix_and_reads_the_doctor_again,
+            ),
+            (
+                "a_failed_run_shows_its_output_and_reads_nothing_again",
+                cases::hub::a_failed_run_shows_its_output_and_reads_nothing_again,
+            ),
+            (
+                "actualizar_installs_on_the_channel_and_offers_the_way_back",
+                cases::hub::actualizar_installs_on_the_channel_and_offers_the_way_back,
+            ),
+            (
+                "preparar_previews_with_a_dry_run_and_writes_with_the_answer",
+                cases::hub::preparar_previews_with_a_dry_run_and_writes_with_the_answer,
+            ),
+            (
+                "aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again",
+                cases::hub::aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again,
+            ),
+            (
+                "pasar_un_env_shows_names_only_and_imports_the_file",
+                cases::hub::pasar_un_env_shows_names_only_and_imports_the_file,
+            ),
+            (
+                "lecciones_and_dokploy_run_what_they_were_opened_with",
+                cases::hub::lecciones_and_dokploy_run_what_they_were_opened_with,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

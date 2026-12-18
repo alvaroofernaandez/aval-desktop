@@ -9,8 +9,10 @@ use gpui::{
     Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
 
+use super::maintenance::Dialog;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
+use super::runner::Runner;
 use crate::assets::Icon;
 use crate::features::scrim::scrim;
 use crate::theme::colors::Colors;
@@ -34,6 +36,11 @@ pub struct HubView {
     pub theme: Theme,
     pub overview: Overview,
     pub reads: Reads,
+    pub runner: Runner,
+    /// The maintenance dialog over the sheet, if one is open.
+    pub dialog: Option<Dialog>,
+    /// The space's folder: where Preparar runs `aval init`.
+    pub folder: Option<std::path::PathBuf>,
     focus: FocusHandle,
 }
 
@@ -46,13 +53,23 @@ impl Focusable for HubView {
 }
 
 impl HubView {
-    /// Opens on `page` and starts reading what Resumen shows with `reads`.
-    pub fn new(page: Page, theme: Theme, reads: Reads, cx: &mut Context<Self>) -> Self {
+    /// Opens on `page` and starts reading what Resumen shows with `reads`; the
+    /// dialogs run their commands with `runner`.
+    pub fn new(
+        page: Page,
+        theme: Theme,
+        reads: Reads,
+        runner: Runner,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut view = HubView {
             page,
             theme,
             overview: Overview::loading(),
             reads: reads.clone(),
+            runner,
+            dialog: None,
+            folder: None,
             focus: cx.focus_handle(),
         };
         view.read(Card::Version, &reads, cx);
@@ -72,9 +89,13 @@ impl Render for HubView {
                 .id("hub")
                 .occlude()
                 .track_focus(&focus)
-                .on_key_down(cx.listener(|_, ev: &KeyDownEvent, _, cx| {
+                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
                     if ev.keystroke.key == "escape" {
-                        cx.emit(HubEvent::Close);
+                        // Esc closes the dialog first, the sheet after.
+                        match this.dialog.is_some() {
+                            true => this.close_dialog(cx),
+                            false => cx.emit(HubEvent::Close),
+                        }
                     }
                     cx.stop_propagation();
                 }))
@@ -102,7 +123,8 @@ impl Render for HubView {
                         .flex()
                         .child(nav(self.page, c, cx))
                         .child(self.main(c, cx)),
-                ),
+                )
+                .children(self.dialog_layer(c, cx)),
         )
     }
 }
