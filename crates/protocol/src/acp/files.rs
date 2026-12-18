@@ -15,7 +15,8 @@ fn confine(cwd: &Path, params: &Value) -> Result<PathBuf, String> {
     let root = cwd.canonicalize().map_err(|e| e.to_string())?;
     let mut base = path;
     let mut rest = Vec::new();
-    while !base.exists() {
+    // symlink_metadata, not exists: a dangling link must be canonicalized (and fail), not written through.
+    while fs::symlink_metadata(base).is_err() {
         let name = base.file_name().ok_or("path has no existing folder")?;
         rest.push(name);
         base = base.parent().ok_or("path has no existing folder")?;
