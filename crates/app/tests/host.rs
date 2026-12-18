@@ -41,6 +41,7 @@ mod cases {
     pub mod diagram;
     pub mod git;
     pub mod hub;
+    pub mod hub_backups;
     pub mod kanban;
     pub mod overlays;
     pub mod plan;
@@ -2451,6 +2452,34 @@ fn main() {
             (
                 "the_aval_chip_opens_the_hub",
                 cases::hub::the_aval_chip_opens_the_hub,
+            ),
+            (
+                "copias_reads_the_backups_and_the_sandboxes_each_time_it_opens",
+                cases::hub_backups::copias_reads_the_backups_and_the_sandboxes_each_time_it_opens,
+            ),
+            (
+                "a_failed_backups_read_keeps_the_sandboxes_and_retry_reads_it_again",
+                cases::hub_backups::a_failed_backups_read_keeps_the_sandboxes_and_retry_reads_it_again,
+            ),
+            (
+                "restaurar_asks_first_with_cancelar_focused_and_enter_cancels",
+                cases::hub_backups::restaurar_asks_first_with_cancelar_focused_and_enter_cancels,
+            ),
+            (
+                "restaurar_reads_the_list_again_on_success_and_says_fallo_on_failure",
+                cases::hub_backups::restaurar_reads_the_list_again_on_success_and_says_fallo_on_failure,
+            ),
+            (
+                "reiniciar_and_eliminar_ask_first_and_run_in_the_space_folder",
+                cases::hub_backups::reiniciar_and_eliminar_ask_first_and_run_in_the_space_folder,
+            ),
+            (
+                "a_sandbox_write_reads_dev_ls_again_only_when_it_worked",
+                cases::hub_backups::a_sandbox_write_reads_dev_ls_again_only_when_it_worked,
+            ),
+            (
+                "a_core_without_backups_ls_says_it_needs_a_newer_one",
+                cases::hub_backups::a_core_without_backups_ls_says_it_needs_a_newer_one,
             ),
             (
                 "esc_gives_the_focus_back_after_the_hub_closes",

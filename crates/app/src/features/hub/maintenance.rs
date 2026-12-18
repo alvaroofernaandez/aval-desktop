@@ -18,6 +18,7 @@ use crate::theme::colors::Colors;
 mod destroy;
 mod guard;
 mod project;
+mod restore;
 mod secrets;
 mod task;
 
@@ -46,7 +47,7 @@ pub enum Kind {
     Guard,
     /// Generar: `aval secrets gen NAME`, run at once.
     Secret,
-    /// A no-undo action of `hub_destroy`.
+    /// A no-undo action of `hub_destroy`: Cancelar has the focus.
     Destroy,
     /// Quitar una copia de trabajo: `task.rm` over the socket.
     TaskRm,
@@ -84,6 +85,8 @@ pub struct Dialog {
     extra: secrets::Extra,
     /// The job it was opened with, if not its kind's own.
     job: Option<Job>,
+    /// What Restaurar names it will overwrite.
+    restore: Option<restore::Info>,
     /// The Guard level change this dialog confirms.
     guard: Option<hub_guard::Plan>,
     /// The destruction a Destroy dialog confirms.
@@ -92,8 +95,14 @@ pub struct Dialog {
     task: Option<task::Copy>,
 }
 
+/// A Destroy whose result stays on screen: Restaurar and the environments say what they did;
+/// the others close at exit 0.
+fn keeps_result(what: &Destroy) -> bool {
+    !matches!(what, Destroy::Secret(_) | Destroy::Uninstall)
+}
+
 /// `key` with `{count}`, or its `.one` form for one.
-fn counted(key: &str, n: usize) -> String {
+pub(super) fn counted(key: &str, n: usize) -> String {
     let n_text = n.to_string();
     match n {
         1 => t_with(&format!("{key}.one"), &[("count", &n_text)]),
@@ -122,6 +131,7 @@ impl HubView {
             plan: Load::Loading,
             extra: secrets::Extra::default(),
             job: None,
+            restore: None,
             guard: None,
             destroy: None,
             task: None,
@@ -244,7 +254,12 @@ impl HubView {
         }
         let (kind, rereads) = (dialog.kind, dialog.phase.rereads());
         let deleted = self.deleted_secret();
-        if rereads && matches!(kind, Kind::Secret | Kind::Destroy) {
+        let keeps = self
+            .dialog
+            .as_ref()
+            .and_then(|d| d.destroy.as_ref())
+            .is_some_and(keeps_result);
+        if rereads && (kind == Kind::Secret || (kind == Kind::Destroy && !keeps)) {
             self.dialog = None;
         }
         if rereads && (deleted || matches!(kind, Kind::Secret | Kind::ImportEnv | Kind::Dokploy)) {
@@ -255,9 +270,10 @@ impl HubView {
         };
         if dialog.phase.rereads() {
             let reads = self.reads.clone();
-            for &card in dialog.kind.rereads() {
+            for &card in kind.rereads() {
                 self.read(card, &reads, cx);
             }
+            self.reread_destroyed(cx);
         }
         cx.notify();
     }
@@ -307,9 +323,12 @@ impl HubView {
             },
             (_, Kind::TaskRm) if d.task.is_some() => self.task_body(body, d, c, cx),
             (Phase::Preview, Kind::Destroy) => match &d.destroy {
-                Some(what) => self.destroy_preview(body, what, c, cx),
+                Some(what) => self.destroy_preview(body, d, what, c, cx),
                 None => body,
             },
+            (Phase::Done(_), Kind::Destroy) if d.destroy.as_ref().is_some_and(keeps_result) => {
+                self.destroy_done(body, d, c, cx)
+            }
             (Phase::Running, Kind::Secret) => body.child(title(t("hub.secrets.generating"))),
             (Phase::Running, Kind::Guard) => body.child(title(t("hub.guard.saving"))),
             (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
@@ -552,24 +571,37 @@ fn button(id: &'static str, label: String, primary: bool, c: &'static Colors) ->
 
 /// esc, Cancelar and the confirm button, right-aligned.
 fn buttons(confirm: String, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
+    ringed(confirm, None, c, cx)
+}
+
+/// `buttons` with a focus ring: `Some(true)` on the confirm, `Some(false)` on Cancelar.
+fn ringed(
+    confirm: String,
+    focus: Option<bool>,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Div {
     let esc = div()
         .text_size(px(12.))
         .text_color(c.muted)
         .child(t("hub.run.esc"));
+    let ring = |b: Stateful<Div>, on: bool| b.when(on, |b| b.border_color(c.fg).border_2());
     div()
         .flex()
         .gap(px(8.))
         .items_center()
         .justify_end()
         .child(esc)
-        .child(
+        .child(ring(
             button("hub-run-cancel", t("hub.run.cancel"), false, c)
                 .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
-        )
-        .child(
+            focus == Some(false),
+        ))
+        .child(ring(
             button("hub-run-confirm", confirm, true, c)
                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
-        )
+            focus == Some(true),
+        ))
 }
 
 /// Cerrar, and before it a button that runs `then` (Volver a, Reintentar).

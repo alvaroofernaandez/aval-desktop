@@ -144,6 +144,49 @@ pub struct HookRow {
 }
 request!(HooksLs, "hooks.ls", Vec<HookRow>);
 
+/// `backups.ls` (aval#473): the runs of `~/.aval-backup`, newest first.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct BackupsLs {}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct BackupRow {
+    pub id: String,
+    /// RFC 3339; a `legacy` run has the zero time.
+    pub time: String,
+    pub entries: u32,
+    pub pinned: bool,
+    pub failed: bool,
+    pub pending: bool,
+    /// A run without a readable manifest.
+    pub legacy: bool,
+    /// Why a run failed.
+    #[serde(default)]
+    pub reason: Option<String>,
+    /// The command that made it (`sync`, `doctor --fix`, ...).
+    #[serde(default)]
+    pub origin: Option<String>,
+    /// Bytes of the saved copies; absent for a `legacy` run or when nothing was saved.
+    #[serde(default)]
+    pub size: Option<u64>,
+    /// The paths the run touched, in manifest order; absent for a `legacy` run.
+    #[serde(default)]
+    pub paths: Vec<String>,
+}
+request!(BackupsLs, "backups.ls", Vec<BackupRow>);
+
+/// `dev.ls` (aval#465): the sandboxes of `aval dev`, by name.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DevLs {}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Sandbox {
+    pub name: String,
+    pub root: String,
+    /// False until the first install finished.
+    pub ready: bool,
+}
+request!(DevLs, "dev.ls", Vec<Sandbox>);
+
 /// One check of `doctor.run` (aval#452); `status` is `ok`, `warn` or `fail`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct DoctorCheck {

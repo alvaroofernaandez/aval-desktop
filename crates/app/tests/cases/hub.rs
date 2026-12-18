@@ -86,7 +86,7 @@ pub fn esc_closes_the_hub_after_a_click_on_the_scrim() {
 }
 
 /// Fake reads: the doctor fails `doctor_fails` times first. Counts each read.
-fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
+pub(super) fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let left = Arc::new(Mutex::new(doctor_fails));
     let (c1, c2, c3, c4, c5) = (
@@ -280,7 +280,7 @@ pub fn a_core_without_the_methods_says_it_needs_a_newer_one() {
 }
 
 /// A fake runner: records each job and ends it with `code` and `out`.
-fn runner(code: i32, out: &'static str) -> (Runner, Arc<Mutex<Vec<Job>>>) {
+pub(super) fn runner(code: i32, out: &'static str) -> (Runner, Arc<Mutex<Vec<Job>>>) {
     let jobs = Arc::new(Mutex::new(Vec::new()));
     let seen = jobs.clone();
     let run: Runner = Arc::new(move |job| {

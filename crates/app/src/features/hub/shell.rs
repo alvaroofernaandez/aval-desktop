@@ -11,6 +11,7 @@ use gpui::{
     Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
 
+use super::backups::Backups;
 use super::maintenance::Dialog;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
@@ -39,6 +40,8 @@ pub struct HubView {
     pub overview: Overview,
     pub reads: Reads,
     pub runner: Runner,
+    /// Copias de seguridad: its reads and what they brought.
+    pub backups: Backups,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
     /// What Guard reads; read when the page opens.
@@ -80,6 +83,7 @@ impl HubView {
             overview: Overview::loading(),
             reads: reads.clone(),
             runner,
+            backups: Backups::unread(),
             dialog: None,
             guard: Load::Loading,
             guard_receipt: None,
@@ -100,7 +104,7 @@ impl HubView {
 }
 
 impl HubView {
-    /// Shows `page`; Guard reads its rules afresh each time.
+    /// Shows `page`; Guard and Copias de seguridad read afresh each time.
     pub fn show(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
         if page == Page::Guard {
@@ -109,6 +113,10 @@ impl HubView {
         }
         if page == Page::Secrets {
             self.read_secrets(cx);
+        }
+        if page == Page::Backups {
+            self.read_backups(cx);
+            self.read_sandboxes(cx);
         }
         cx.notify();
     }
@@ -188,12 +196,14 @@ impl HubView {
                     .text_color(c.muted)
                     .line_height(px(20.))
                     .child(t(match self.page {
+                        Page::Backups => "hub.backups.desc",
                         Page::Guard => "hub.guard.desc",
                         Page::Secrets => "hub.secrets.desc",
                         _ => "hub.overview.desc",
                     })),
             )
             .child(match self.page {
+                Page::Backups => self.backups_view(c, cx).into_any_element(),
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),

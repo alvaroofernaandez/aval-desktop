@@ -1,3 +1,4 @@
+pub mod backups;
 pub mod guard;
 pub mod maintenance;
 pub mod overview;

@@ -19,14 +19,19 @@ impl Destroy {
     /// The arguments of `aval` the confirm runs. The sandbox is `aval dev`: the board's
     /// footnote says `aval sandbox`, which the CLI does not have.
     pub fn args(&self) -> Vec<String> {
-        let words: Vec<&str> = match self {
-            Destroy::Secret(name) => vec!["secrets", "rm", name],
-            Destroy::SandboxReset(name) => vec!["dev", "reset", "--name", name],
-            Destroy::SandboxRemove(name) => vec!["dev", "rm", "--name", name],
-            Destroy::Uninstall => vec!["uninstall", "--yes"],
-            Destroy::Restore(id) => vec!["restore", id],
+        // `--name=N` as one word: a name that starts with a dash stays a value.
+        let words: Vec<String> = match self {
+            Destroy::Secret(name) => ["secrets", "rm", name].map(String::from).into(),
+            Destroy::SandboxReset(name) => ["dev", "reset", &format!("--name={name}")]
+                .map(String::from)
+                .into(),
+            Destroy::SandboxRemove(name) => ["dev", "rm", &format!("--name={name}")]
+                .map(String::from)
+                .into(),
+            Destroy::Uninstall => ["uninstall", "--yes"].map(String::from).into(),
+            Destroy::Restore(id) => ["restore", id].map(String::from).into(),
         };
-        words.into_iter().map(String::from).collect()
+        words
     }
 
     /// The stem of its i18n keys.
@@ -60,16 +65,24 @@ mod tests {
         assert_eq!(args(Destroy::Secret("JWT".into())), "secrets rm JWT");
         assert_eq!(
             args(Destroy::SandboxReset("t1".into())),
-            "dev reset --name t1"
+            "dev reset --name=t1"
         );
         assert_eq!(
             args(Destroy::SandboxRemove("t1".into())),
-            "dev rm --name t1"
+            "dev rm --name=t1"
         );
         assert_eq!(args(Destroy::Uninstall), "uninstall --yes");
         assert_eq!(
             args(Destroy::Restore("20261218".into())),
             "restore 20261218"
+        );
+    }
+
+    #[test]
+    fn a_sandbox_name_that_starts_with_a_dash_stays_a_value() {
+        assert_eq!(
+            Destroy::SandboxRemove("-x".into()).args(),
+            ["dev", "rm", "--name=-x"]
         );
     }
 

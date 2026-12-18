@@ -1,10 +1,14 @@
 //! The hub sheet (`hub.open`, `hub.open_<page>`): opens over the window, Esc closes
 //! it and the focus goes back to the pane.
 
-use aval_desktop_core::hub::Page;
+use aval_desktop_core::hub::{Load, Page};
+use aval_desktop_core::hub_backups::{Backup, Sandbox};
+use std::sync::Arc;
+
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 
 use super::FrameView;
+use crate::features::hub::backups::{self, BackupReads};
 use crate::features::hub::maintenance::Kind;
 use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
@@ -26,6 +30,28 @@ impl FrameView {
     /// Replaces the reads the sheet reads with (tests fake it).
     pub fn set_hub_reads(&mut self, reads: Reads) {
         self.hub_reads = Some(reads);
+    }
+
+    /// Replaces the reads of Copias de seguridad (tests fake it).
+    pub fn set_hub_backup_reads(&mut self, reads: BackupReads) {
+        self.hub_backup_reads = Some(reads);
+    }
+
+    /// What Copias de seguridad shows now: the backups and the sandboxes.
+    #[allow(clippy::type_complexity)]
+    pub fn hub_backups(&self, cx: &gpui::App) -> Option<(Load<Vec<Backup>>, Load<Vec<Sandbox>>)> {
+        let view = self.hub.as_ref()?.read(cx);
+        Some((view.backups.list.clone(), view.backups.sandboxes.clone()))
+    }
+
+    /// Reintentar on the backups list (`sandboxes` for the other section).
+    pub fn hub_retry_backups(&mut self, sandboxes: bool, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| match sandboxes {
+                true => v.read_sandboxes(cx),
+                false => v.read_backups(cx),
+            });
+        }
     }
 
     /// Replaces the runner the dialogs run with (tests fake it).
@@ -152,6 +178,33 @@ impl FrameView {
             .unwrap_or_default()
     }
 
+    /// Reiniciar… (`reset`) or Eliminar… the environment at `index` of the open page.
+    pub fn hub_sandbox(&mut self, index: usize, reset: bool, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| {
+                if let Load::Ready(list) = v.backups.sandboxes.clone()
+                    && let Some(s) = list.get(index)
+                {
+                    v.open_sandbox(s, reset, cx);
+                }
+            });
+        }
+    }
+
+    /// The space folder the open sheet runs `dev reset` in.
+    pub fn hub_set_folder(&mut self, folder: &std::path::Path, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, _| v.folder = Some(folder.into()));
+        }
+    }
+
+    /// Restaurar… on backup `id` of the open Copias page.
+    pub fn hub_restore(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_restore(id, cx));
+        }
+    }
+
     /// The dialog's confirm button.
     pub fn hub_confirm(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
@@ -190,9 +243,18 @@ impl FrameView {
             .clone()
             .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder.clone()));
         let runner = self.hub_runner.clone().unwrap_or_else(runner::real);
+        let backup_reads = (self.hub_backup_reads.clone()).unwrap_or_else(|| {
+            backups::real(self.review_socket.clone(), Arc::new(backups::dev_ls_cli))
+        });
         let view = cx.new(|cx| {
             let mut view = HubView::new(page, theme, reads, runner, cx);
             view.folder = folder.map(Into::into);
+            view.backups.reads = backup_reads;
+            // `new` read before these reads were set: Copias reads its lists again.
+            if page == Page::Backups {
+                view.read_backups(cx);
+                view.read_sandboxes(cx);
+            }
             view
         });
         window.focus(&view.read(cx).focus_handle(cx), cx);

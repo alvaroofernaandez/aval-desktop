@@ -8,6 +8,7 @@ pub mod decisions;
 pub mod dialogs;
 pub mod git;
 pub mod hub;
+pub mod hub_backups;
 pub mod hub_destroy;
 pub mod hub_guard;
 pub mod hub_run;
