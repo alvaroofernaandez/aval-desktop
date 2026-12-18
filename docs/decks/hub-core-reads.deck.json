@@ -1,0 +1,24 @@
+{
+  "title": "Hub core reads",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub slice 2", "title": "The hub asks aval itself, not a command", "lede": "Version updates, hooks and uptime come from the running aval core, so the hub shows the real channel and the real state."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Today the hub guesses", "items": [
+      {"title": "Wrong channel", "text": "The update check is fixed to stable, even on another channel.", "tone": "warn"},
+      {"title": "Hooks card is empty text", "text": "It explains hooks but lists none.", "tone": "warn"},
+      {"title": "No uptime", "text": "The connection card cannot say how long aval has run.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Three reads, each with its own card", "items": [
+      {"title": "update.check", "text": "Latest version and channel, from core's cache."},
+      {"title": "hooks.ls", "text": "Hooks counted by user, project and local."},
+      {"title": "hello.started", "text": "Start time; the app computes uptime."},
+      {"title": "Failure stays visible", "text": "An older core shows Retry, never a blank card.", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["A failed update read only hides the banner", "The version comes from the CLI", "Failing the Version card"],
+      ["Uptime formatted in core crate", "Pure and unit tested", "Formatting in the view"],
+      ["cwd only if absolute", "A relative cwd is bad_request", "Always sending it"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Protocol types first", "lede": "Then the core helpers, then the cards. Unverified: behaviour against a real core."}
+  ]
+}
