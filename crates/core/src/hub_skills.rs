@@ -286,6 +286,8 @@ pub fn toggle_args(target: &Target, off: bool) -> Vec<String> {
 pub struct Preview {
     /// Tokens freed in every conversation; none for a tool nobody measured.
     pub saves: Option<u32>,
+    /// What the item takes by itself, on or off; none for a tool nobody measured.
+    pub costs: Option<u32>,
     /// What the family costs now, the base of the percentages.
     pub before: u32,
     /// Uses in the last days.
@@ -304,6 +306,7 @@ pub fn skill_preview(skills: &Skills, name: &str) -> Option<Preview> {
     let loads = |s: &Skill| s.state != SkillState::Off;
     Some(Preview {
         saves: Some(if loads(skill) { skill.tokens } else { 0 }),
+        costs: Some(skill.tokens),
         before: skills
             .skills
             .iter()
@@ -323,6 +326,10 @@ pub fn tool_preview(tools: &Tools, name: &str) -> Option<Preview> {
     Some(Preview {
         saves: match tool.cost {
             Cost::Known { .. } => Some(tokens(tool)),
+            Cost::NoData { .. } => None,
+        },
+        costs: match tool.cost {
+            Cost::Known { tokens, .. } => Some(tokens),
             Cost::NoData { .. } => None,
         },
         before: tools.servers.iter().map(tokens).sum(),
@@ -452,10 +459,10 @@ mod tests {
         assert!(p.used());
         assert!(skill_preview(&skills, "nope").is_none());
         // A skill that is already off saves nothing.
-        assert_eq!(
-            skill_preview(&skills, "accessibility").unwrap().saves,
-            Some(0)
-        );
+        let off = skill_preview(&skills, "accessibility").unwrap();
+        assert_eq!(off.saves, Some(0));
+        // Switching it on would take its own tokens, whatever its state is now.
+        assert_eq!(off.costs, Some(96));
     }
 
     #[test]
@@ -464,7 +471,9 @@ mod tests {
         let p = tool_preview(&tools, "playwright").unwrap();
         assert_eq!((p.saves, p.before, p.uses), (Some(4960), 3890 + 4960, 0));
         assert!(!p.used());
-        assert_eq!(tool_preview(&tools, "claude.ai Gmail").unwrap().saves, None);
+        assert_eq!(p.costs, Some(4960));
+        let gmail = tool_preview(&tools, "claude.ai Gmail").unwrap();
+        assert_eq!((gmail.saves, gmail.costs), (None, None));
         assert_eq!(
             unmeasured(&tools),
             1,

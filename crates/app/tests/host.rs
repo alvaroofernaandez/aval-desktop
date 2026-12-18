@@ -2571,8 +2571,8 @@ fn main() {
                 cases::hub_skills::a_toggle_previews_then_runs_the_cli_after_confirm_and_reads_again,
             ),
             (
-                "a_tool_asks_for_a_restart_a_skill_off_turns_on_at_once_and_a_connector_is_locked",
-                cases::hub_skills::a_tool_asks_for_a_restart_a_skill_off_turns_on_at_once_and_a_connector_is_locked,
+                "a_tool_asks_for_a_restart_a_skill_off_previews_before_turning_on_and_a_connector_is_locked",
+                cases::hub_skills::a_tool_asks_for_a_restart_a_skill_off_previews_before_turning_on_and_a_connector_is_locked,
             ),
             (
                 "a_failed_write_says_so_and_reads_nothing_again",

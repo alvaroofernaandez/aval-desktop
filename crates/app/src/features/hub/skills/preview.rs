@@ -27,10 +27,10 @@ impl HubView {
         self.read_skills(cx);
     }
 
-    /// A switch was pressed: off asks first, on writes at once, a connector and a skill that
-    /// loads only its name do nothing to the CLI.
-    pub fn toggle_skill(&mut self, target: Target, cx: &mut Context<Self>) {
-        let on = match &target {
+    /// Whether the row is on: none for an unknown row, `Some(None)` for one that is locked or
+    /// read-only text (a connector, a skill that loads only its name).
+    fn is_on(&self, target: &Target) -> Option<Option<bool>> {
+        match target {
             Target::Skill(name) => match &self.skills.skills {
                 Load::Ready(s) => {
                     s.skills
@@ -52,28 +52,33 @@ impl HubView {
                     .map(|k| (k.scope != ToolScope::Connector).then_some(k.enabled)),
                 _ => None,
             },
-        };
-        match on {
-            // Unknown row, or one that is read-only text.
+        }
+    }
+
+    /// A switch was pressed: either way asks first; a connector and a skill that loads only
+    /// its name do nothing to the CLI.
+    pub fn toggle_skill(&mut self, target: Target, cx: &mut Context<Self>) {
+        match self.is_on(&target) {
+            // Unknown row.
             None => {}
             Some(None) => {
                 let text = t_with("hub.skills.locked", &[("name", target.name())]);
                 self.skills.receipt = Some(Receipt { text, ok: false });
                 cx.notify();
             }
-            Some(Some(true)) => {
-                self.skills.pending = Some(target.clone());
-                // A used item opens with Cancelar focused, as a destructive dialog does.
-                self.focus_cancel = self.pending_preview().is_some_and(|p| p.used());
+            Some(Some(on)) => {
+                self.skills.pending = Some(target);
+                // Switching a used item off opens with Cancelar focused, as a destructive dialog does.
+                self.focus_cancel = on && self.pending_preview().is_some_and(|p| p.used());
                 cx.notify();
             }
-            Some(Some(false)) => self.write_toggle(target, false, cx),
         }
     }
 
     pub fn confirm_skill(&mut self, cx: &mut Context<Self>) {
         if let Some(target) = self.skills.pending.take() {
-            self.write_toggle(target, true, cx);
+            let off = self.is_on(&target) == Some(Some(true));
+            self.write_toggle(target, off, cx);
         }
     }
 
@@ -266,7 +271,8 @@ impl HubView {
         let target = self.skills.pending.as_ref()?;
         let preview = self.pending_preview()?;
         let locale = active_locale();
-        let used = preview.used();
+        let turning_off = self.is_on(target) == Some(Some(true));
+        let used = turning_off && preview.used();
         let (sub, here, applies) = match target {
             Target::Skill(name) => {
                 let here = match &self.skills.skills {
@@ -301,12 +307,19 @@ impl HubView {
                 )
             }
         };
-        let saves = preview.saves.unwrap_or(0);
+        // Off frees the item's tokens; on takes them.
+        let (moved, after) = match turning_off {
+            true => {
+                let saves = preview.saves.unwrap_or(0);
+                (preview.saves, preview.before.saturating_sub(saves))
+            }
+            false => (preview.costs, preview.before + preview.costs.unwrap_or(0)),
+        };
         let ctx = match target {
             Target::Skill(_) => t("hub.skills.ctx.skills"),
             Target::Tool(_) => t("hub.skills.ctx.mcp"),
         };
-        let saved = match preview.saves {
+        let saved = match moved {
             Some(n) => t_with("hub.skills.fact.saves", &[("pct", &percent(locale, n))]),
             None => t("hub.skills.unmeasured.cell"),
         };
@@ -319,9 +332,16 @@ impl HubView {
         } else {
             "hub.skills.scope.all_projects"
         });
-        let cmd = format!("aval {}", toggle_args(target, true).join(" "));
+        let cmd = format!("aval {}", toggle_args(target, turning_off).join(" "));
         let mut facts = vec![
-            fact("hub.skills.fact.saves.label", saved, c),
+            fact(
+                match turning_off {
+                    true => "hub.skills.fact.saves.label",
+                    false => "hub.skills.fact.costs.label",
+                },
+                saved,
+                c,
+            ),
             fact("hub.skills.fact.uses.label", uses, c),
             fact("hub.skills.fact.scope.label", reach, c),
         ];
@@ -335,10 +355,14 @@ impl HubView {
         let caution = if used {
             let n = preview.uses.to_string();
             Some((c.warn, t_with("hub.skills.used", &[("count", &n)])))
-        } else if preview.saves.is_none() {
+        } else if turning_off && preview.saves.is_none() {
             Some((c.muted, t("hub.skills.unknown_saving")))
         } else {
             None
+        };
+        let title_key = match turning_off {
+            true => "hub.skills.off.title",
+            false => "hub.skills.on.title",
         };
         let card = div()
             .id("hub-skills-preview")
@@ -349,7 +373,7 @@ impl HubView {
                 Role::Dialog
             })
             .aria_label(SharedString::from(t_with(
-                "hub.skills.off.title",
+                title_key,
                 &[("name", target.name())],
             )))
             .w(px(520.))
@@ -366,7 +390,7 @@ impl HubView {
                     .text_size(px(17.))
                     .line_height(px(24.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(t_with("hub.skills.off.title", &[("name", target.name())])),
+                    .child(t_with(title_key, &[("name", target.name())])),
             )
             .child(div().text_color(c.muted).child(sub))
             .child(
@@ -378,12 +402,15 @@ impl HubView {
                     .child(format!(
                         "{} → {}",
                         percent(locale, preview.before),
-                        percent(locale, preview.before.saturating_sub(saves))
+                        percent(locale, after)
                     )),
             )
             .children(facts)
             .children(caution.map(|(fg, text)| div().text_color(fg).child(text)))
-            .child(div().text_color(c.muted).child(t("hub.skills.undo")))
+            .child(div().text_color(c.muted).child(t(match turning_off {
+                true => "hub.skills.undo",
+                false => "hub.skills.undo.on",
+            })))
             .child(
                 div()
                     .p(px(10.))
@@ -394,7 +421,7 @@ impl HubView {
                     .text_color(c.muted)
                     .child(cmd),
             )
-            .child(self.preview_buttons(used, c, cx));
+            .child(self.preview_buttons(turning_off, used, c, cx));
         Some(
             div()
                 .absolute()
@@ -408,7 +435,13 @@ impl HubView {
     }
 
     /// esc, Cancelar and Desactivar; a used item has Cancelar focused and the red action.
-    fn preview_buttons(&self, used: bool, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+    fn preview_buttons(
+        &self,
+        turning_off: bool,
+        used: bool,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let cancel = button("hub-skills-cancel", t("hub.run.cancel"), c)
             .track_focus(&self.cancel)
             .when(self.cancel_focused, |b| b.border_2().border_color(c.fg))
@@ -419,8 +452,15 @@ impl HubView {
                 }
             }))
             .on_click(cx.listener(|this, _, _, cx| this.cancel_skill(cx)));
-        let ok = button("hub-skills-confirm", t("hub.skills.off"), c)
-            .on_click(cx.listener(|this, _, _, cx| this.confirm_skill(cx)));
+        let ok = button(
+            "hub-skills-confirm",
+            t(match turning_off {
+                true => "hub.skills.off",
+                false => "hub.skills.on",
+            }),
+            c,
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.confirm_skill(cx)));
         let ok = match used {
             true => ok.bg(c.fail).text_color(c.on_fail),
             false => ok.bg(c.fg).text_color(c.panel),
