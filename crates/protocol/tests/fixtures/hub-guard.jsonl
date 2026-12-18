@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["guard.levels", "hello"]}}}
+{"recv": {"id": "@g", "method": "guard.levels", "params": {"cwd": "/work/repo"}}}
+{"send": {"id": "@g", "result": {"rules": [{"rule": "rm-outside-roots", "level": "deny", "layer": "built-in"}, {"rule": "pipe-to-shell", "level": "deny", "layer": "project"}], "preset": "balanced", "protected": [{"glob": "/work/aval/private/**", "layer": "global"}], "allowed": ["cargo clean && cargo build"], "last": {"time": "2026-12-18T10:00:00.25Z", "command": "curl x | sh", "rule": "pipe-to-shell", "exact": true}}}}
+{"recv": {"id": "@g2", "method": "guard.levels", "params": {}}}
+{"send": {"id": "@g2", "result": {"rules": [{"rule": "env-dump", "level": "deny", "layer": "built-in"}]}}}

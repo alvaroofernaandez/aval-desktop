@@ -2541,6 +2541,50 @@ fn main() {
                 cases::hub::lecciones_and_dokploy_run_what_they_were_opened_with,
             ),
             (
+                "loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again",
+                cases::hub::loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again,
+            ),
+            (
+                "tightening_a_guard_rule_applies_at_once",
+                cases::hub::tightening_a_guard_rule_applies_at_once,
+            ),
+            (
+                "a_project_locked_rule_opens_with_the_primary_disabled",
+                cases::hub::a_project_locked_rule_opens_with_the_primary_disabled,
+            ),
+            (
+                "a_floor_rule_cannot_be_loosened",
+                cases::hub::a_floor_rule_cannot_be_loosened,
+            ),
+            (
+                "secretos_lists_names_and_generar_reads_again_after_exit_zero",
+                cases::hub::secretos_lists_names_and_generar_reads_again_after_exit_zero,
+            ),
+            (
+                "a_failed_generar_shows_falló_and_reads_nothing_again",
+                cases::hub::a_failed_generar_shows_falló_and_reads_nothing_again,
+            ),
+            (
+                "a_dot_env_import_reads_the_secrets_again",
+                cases::hub::a_dot_env_import_reads_the_secrets_again,
+            ),
+            (
+                "each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm",
+                cases::hub::each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm,
+            ),
+            (
+                "deleting_a_secret_reads_the_names_again",
+                cases::hub::deleting_a_secret_reads_the_names_again,
+            ),
+            (
+                "removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed",
+                cases::hub::removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed,
+            ),
+            (
+                "a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog",
+                cases::hub::a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

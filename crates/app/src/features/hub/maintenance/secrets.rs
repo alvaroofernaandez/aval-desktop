@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use aval_desktop_core::hub_run::{self, Env, Outcome, Phase, env_names};
+use aval_desktop_core::hub_secrets;
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, div, prelude::*, px};
 
@@ -43,6 +44,17 @@ impl HubView {
                 stderr: why.to_string(),
             });
         }
+    }
+
+    /// Generar: a random value for `name`, stored without showing it; runs at once.
+    pub fn open_gen(&mut self, name: &str, cx: &mut Context<Self>) {
+        let job = Job::plain(hub_secrets::gen_args(name));
+        let extra = Extra {
+            names: vec![name.to_string()],
+            ..Extra::default()
+        };
+        self.open_with(Kind::Secret, extra, job, cx);
+        self.confirm(cx);
     }
 
     /// Aplicar lecciones: `aval insights --apply` answers its `[y/N]` with the yes.

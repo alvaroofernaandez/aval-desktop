@@ -1,7 +1,9 @@
 //! The sheet as the HubOverview board draws it: 1184x744 at (48, 56), a 52 px
 //! header, a 220 px nav and the page. Esc closes it; the window takes focus back.
 
-use aval_desktop_core::hub::{NAV, Page};
+use aval_desktop_core::hub::{Load, NAV, Page};
+use aval_desktop_core::hub_guard::{Level, Policy};
+use aval_desktop_core::hub_secrets::Secrets;
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
 use gpui::{
@@ -39,6 +41,16 @@ pub struct HubView {
     pub runner: Runner,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
+    /// What Guard reads; read when the page opens.
+    pub guard: Load<Policy>,
+    /// What the last Guard write set, until the page is left.
+    pub guard_receipt: Option<Level>,
+    /// What Secretos reads; read when the page opens.
+    pub secrets: Load<Secrets>,
+    /// The safe button of a destructive dialog; it takes the focus as the dialog opens.
+    pub cancel: FocusHandle,
+    pub focus_cancel: bool,
+    pub cancel_focused: bool,
     /// The space's folder: where Preparar runs `aval init`.
     pub folder: Option<std::path::PathBuf>,
     focus: FocusHandle,
@@ -69,6 +81,12 @@ impl HubView {
             reads: reads.clone(),
             runner,
             dialog: None,
+            guard: Load::Loading,
+            guard_receipt: None,
+            secrets: Load::Loading,
+            cancel: cx.focus_handle(),
+            focus_cancel: false,
+            cancel_focused: false,
             folder: None,
             focus: cx.focus_handle(),
         };
@@ -76,7 +94,23 @@ impl HubView {
         view.read(Card::Doctor, &reads, cx);
         view.read(Card::Hooks, &reads, cx);
         view.read(Card::Conn, &reads, cx);
+        view.show(page, cx);
         view
+    }
+}
+
+impl HubView {
+    /// Shows `page`; Guard reads its rules afresh each time.
+    pub fn show(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        if page == Page::Guard {
+            self.guard_receipt = None;
+            self.read_guard(cx);
+        }
+        if page == Page::Secrets {
+            self.read_secrets(cx);
+        }
+        cx.notify();
     }
 }
 
@@ -84,6 +118,10 @@ impl Render for HubView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
         let focus = self.focus.clone();
+        if std::mem::take(&mut self.focus_cancel) {
+            window.focus(&self.cancel, cx);
+        }
+        self.cancel_focused = self.cancel.is_focused(window);
         scrim(&focus).bg(c.scrim).child(
             div()
                 .id("hub")
@@ -149,9 +187,17 @@ impl HubView {
                     .mb(px(16.))
                     .text_color(c.muted)
                     .line_height(px(20.))
-                    .child(t("hub.overview.desc")),
+                    .child(t(match self.page {
+                        Page::Guard => "hub.guard.desc",
+                        Page::Secrets => "hub.secrets.desc",
+                        _ => "hub.overview.desc",
+                    })),
             )
-            .child(self.cards(c, cx))
+            .child(match self.page {
+                Page::Guard => self.guard_page(c, cx).into_any_element(),
+                Page::Secrets => self.secrets_page(c, cx).into_any_element(),
+                _ => self.cards(c, cx).into_any_element(),
+            })
     }
 }
 
@@ -255,10 +301,7 @@ fn row(page: Page, current: bool, c: &'static Colors, cx: &mut Context<HubView>)
         .child(t(page.label_key()));
     if page.built() {
         row.hover(|s| s.bg(c.hover))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.page = page;
-                cx.notify();
-            }))
+            .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
     } else {
         row.opacity(0.5)
             .aria_description(SharedString::from(t("hub.soon")))
