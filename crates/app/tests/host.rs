@@ -2287,6 +2287,10 @@ fn main() {
                 cases::table::a_table_is_not_a_checklist,
             ),
             (
+                "ten_thousand_rows_draw_and_sort_without_building_them_all",
+                cases::table::ten_thousand_rows_draw_and_sort_without_building_them_all,
+            ),
+            (
                 "a_panel_listed_as_answered_says_so",
                 cases::checklist::a_panel_listed_as_answered_says_so,
             ),

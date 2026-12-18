@@ -1690,6 +1690,7 @@ impl Render for FrameView {
         let focus = self.opener_focus(cx);
         let c = palette(self.theme, window.appearance()).colors;
         let checklist = self.checklist_card(window, cx);
+        let table = self.table_card(window, cx);
         if self.appearance.is_none() && self.theme == Theme::System {
             // Every view reads the palette in `render`; a refresh redraws them all.
             self.appearance = Some(window.observe_window_appearance(|window, _| window.refresh()));
@@ -1856,6 +1857,7 @@ impl Render for FrameView {
                             .gap(px(6.))
                             .children(self.plan.panel())
                             .children(checklist)
+                            .children(table)
                             .children(match (review, board, empty) {
                                 (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
                                 (None, Some(view), _) => vec![div().flex_1().h_full().child(view)],

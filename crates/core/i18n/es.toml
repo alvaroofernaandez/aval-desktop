@@ -602,6 +602,9 @@
 "checklist.offline" = "No se puede conectar con aval"
 # Agent table panel (design/canvas/Panels.dc.html, "Tabla")
 "table.empty" = "Sin filas"
+"table.readonly" = "solo lectura · no hay nada que responder"
+"table.close" = "Cerrar"
+"table.sort" = "Ordenar por {name}"
 # Kanban of agents (#13)
 "kanban.title" = "Tablero"
 "kanban.tab.issues" = "Issues"

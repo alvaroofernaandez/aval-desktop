@@ -594,6 +594,9 @@
 "checklist.offline" = "Cannot connect to aval"
 # Agent table panel (design/canvas/Panels.dc.html, "Tabla")
 "table.empty" = "No rows"
+"table.readonly" = "read-only · nothing to answer"
+"table.close" = "Close"
+"table.sort" = "Sort by {name}"
 "kanban.title" = "Board"
 "kanban.tab.issues" = "Issues"
 "kanban.tab.tasks" = "Agent tasks"

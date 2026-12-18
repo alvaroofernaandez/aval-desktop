@@ -106,3 +106,16 @@ pub fn a_table_is_not_a_checklist() {
     frame.update(&mut cx, |v, cx| v.on_ui_shown(cases(1), cx));
     assert!(frame.read_with(&cx, |v, _| v.checklist().is_none()));
 }
+
+pub fn ten_thousand_rows_draw_and_sort_without_building_them_all() {
+    let (mut cx, _window, frame) = open();
+    let rows: Vec<_> = (0..10_000)
+        .map(|i| json!([format!("t{i}"), format!("{} ms", 10_000 - i)]))
+        .collect();
+    frame.update(&mut cx, |v, cx| {
+        v.on_ui_shown(shown(1, json!(["Caso", "Tiempo"]), json!(rows)), cx);
+        v.table_sort(1, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(view(&cx, &frame).unwrap().0[0], 9_999);
+}
