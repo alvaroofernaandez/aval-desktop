@@ -46,6 +46,7 @@ mod cases {
     pub mod hub_memory;
     pub mod hub_notes;
     pub mod hub_relay;
+    pub mod hub_skills;
     pub mod kanban;
     pub mod overlays;
     pub mod plan;
@@ -2556,6 +2557,14 @@ fn main() {
             (
                 "revisar_runs_deck_check_and_keeps_its_raw_output",
                 cases::hub_decks::revisar_runs_deck_check_and_keeps_its_raw_output,
+            ),
+            (
+                "opening_reads_both_lists_and_writes_nothing",
+                cases::hub_skills::opening_reads_both_lists_and_writes_nothing,
+            ),
+            (
+                "a_failed_read_retries_and_an_empty_list_is_empty",
+                cases::hub_skills::a_failed_read_retries_and_an_empty_list_is_empty,
             ),
             (
                 "typing_searches_after_a_pause_and_a_chip_searches_with_its_type",
