@@ -20,6 +20,7 @@ fn task(name: &str, terminal: Option<&str>) -> Task {
         terminal: terminal.map(str::to_string),
         issue: None,
         closed: false,
+        tests: None,
     }
 }
 
@@ -180,7 +181,9 @@ fn a_run_file_gives_branch_and_terminal() {
         parse_run(json),
         Some(RunRef {
             branch: "task/deck".into(),
-            terminal: "t1".into()
+            terminal: "t1".into(),
+            tests: None,
+            started: "2026-12-10T10:00:00Z".into()
         })
     );
     assert_eq!(parse_run(r#"{"branch": "b"}"#), None);
@@ -279,4 +282,21 @@ fn dragging_a_queued_card_to_working_starts_its_agent() {
         plan_move(&issue(2, &["status:review"], false), Column::Doing, None).unwrap();
     assert!(!review_to_doing.starts_agent());
     assert_eq!(task_name(13), "issue-13");
+}
+
+#[test]
+fn a_task_card_carries_the_tests_of_its_run() {
+    use aval_desktop_core::plan::Tests;
+    let mut t = task("deck", Some("t1"));
+    t.tests = Some(Tests {
+        passed: 6,
+        total: 9,
+    });
+    let board = Board {
+        tasks: vec![t],
+        ..Board::default()
+    };
+    let columns = board.columns(Tab::Tasks, &Roster::default(), T0);
+    let card = columns.iter().flat_map(|c| &c.cards).next().unwrap();
+    assert_eq!(card.tests.map(|t| t.to_string()), Some("6/9".to_string()));
 }

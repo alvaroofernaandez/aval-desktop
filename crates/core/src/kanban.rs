@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::agents::{Roster, State, age};
 use crate::i18n::{t, t_with};
+use crate::plan::Tests;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Column {
@@ -45,6 +46,8 @@ pub struct Task {
     /// The issue it works on, when known.
     pub issue: Option<u32>,
     pub closed: bool,
+    /// The tests of its newest run, when core knows them.
+    pub tests: Option<Tests>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +63,7 @@ pub struct CardView {
     /// "Trabajando · 12 min", "Te espera", "PR #35 abierto" or none.
     pub status: Option<String>,
     pub waiting: bool,
+    pub tests: Option<Tests>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -191,6 +195,7 @@ impl Board {
                         title: i.title.clone(),
                         status: i.pr.map(pr_text),
                         waiting: false,
+                        tests: None,
                     };
                     (issue_column(i), card)
                 })
@@ -244,6 +249,7 @@ impl Board {
             title: task.name.clone(),
             status,
             waiting: matches!(entry, Some(e) if e.state == State::Blocked),
+            tests: task.tests,
         };
         (column, card)
     }
@@ -255,6 +261,10 @@ impl Board {
 pub struct RunRef {
     pub branch: String,
     pub terminal: String,
+    /// From `runs.ls`; the run files do not carry it.
+    pub tests: Option<Tests>,
+    /// When the run started, as core wrote it (ISO 8601 sorts as text).
+    pub started: String,
 }
 
 pub fn parse_run(json: &str) -> Option<RunRef> {
@@ -262,6 +272,11 @@ pub fn parse_run(json: &str) -> Option<RunRef> {
     Some(RunRef {
         branch: text(&run, "branch")?,
         terminal: text(&run, "terminal")?,
+        tests: None,
+        started: match run.get("started")? {
+            Value::String(s) => s.clone(),
+            other => other.to_string(),
+        },
     })
 }
 

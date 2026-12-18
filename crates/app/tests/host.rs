@@ -2458,6 +2458,18 @@ fn main() {
                 cases::kanban::a_failed_write_puts_the_card_back_and_says_why,
             ),
             (
+                "a_task_card_takes_terminal_and_tests_from_core_runs",
+                cases::kanban::a_task_card_takes_terminal_and_tests_from_core_runs,
+            ),
+            (
+                "a_core_without_runs_ls_leaves_the_terminal_to_the_run_files",
+                cases::kanban::a_core_without_runs_ls_leaves_the_terminal_to_the_run_files,
+            ),
+            (
+                "the_run_files_are_read_oldest_first_whatever_the_folder_order",
+                cases::kanban::the_run_files_are_read_oldest_first_whatever_the_folder_order,
+            ),
+            (
                 "the_reminder_shows_the_card_then_the_toast_at_the_interval",
                 cases::water::the_reminder_shows_the_card_then_the_toast_at_the_interval,
             ),

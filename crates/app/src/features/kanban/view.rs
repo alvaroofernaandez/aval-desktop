@@ -393,6 +393,12 @@ impl KanbanView {
             })
             .bg(c.raised)
             .child(SharedString::from(head.clone()))
+            .children(card.tests.map(|tests| {
+                div()
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(SharedString::from(tests.to_string()))
+            }))
             .children(card.status.map(|text| {
                 div()
                     .text_size(px(11.))
