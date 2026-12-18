@@ -9,6 +9,8 @@ use gpui::{
     MouseButton, Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
 
+use super::overview::{Card, Overview};
+use super::reads::Reads;
 use crate::assets::Icon;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
@@ -29,6 +31,8 @@ pub enum HubEvent {
 pub struct HubView {
     pub page: Page,
     pub theme: Theme,
+    pub overview: Overview,
+    pub reads: Reads,
     focus: FocusHandle,
 }
 
@@ -41,12 +45,18 @@ impl Focusable for HubView {
 }
 
 impl HubView {
-    pub fn new(page: Page, theme: Theme, cx: &mut Context<Self>) -> Self {
-        HubView {
+    /// Opens on `page` and starts reading what Resumen shows with `reads`.
+    pub fn new(page: Page, theme: Theme, reads: Reads, cx: &mut Context<Self>) -> Self {
+        let mut view = HubView {
             page,
             theme,
+            overview: Overview::loading(),
+            reads: reads.clone(),
             focus: cx.focus_handle(),
-        }
+        };
+        view.read(Card::Version, &reads, cx);
+        view.read(Card::Doctor, &reads, cx);
+        view
     }
 }
 
@@ -100,14 +110,14 @@ impl Render for HubView {
                             .min_h_0()
                             .flex()
                             .child(nav(self.page, c, cx))
-                            .child(self.main(c)),
+                            .child(self.main(c, cx)),
                     ),
             )
     }
 }
 
 impl HubView {
-    fn main(&self, c: &'static Colors) -> impl IntoElement {
+    fn main(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex_1()
             .min_w_0()
@@ -123,10 +133,12 @@ impl HubView {
             )
             .child(
                 div()
+                    .mb(px(16.))
                     .text_color(c.muted)
                     .line_height(px(20.))
                     .child(t("hub.overview.desc")),
             )
+            .child(self.cards(c, cx))
     }
 }
 

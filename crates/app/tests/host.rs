@@ -1995,7 +1995,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 103] = [
+        let cases: [(&str, fn()); 105] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2341,6 +2341,14 @@ fn main() {
             (
                 "esc_closes_the_hub_after_a_click_on_the_scrim",
                 cases::hub::esc_closes_the_hub_after_a_click_on_the_scrim,
+            ),
+            (
+                "resumen_shows_what_aval_says",
+                cases::hub::resumen_shows_what_aval_says,
+            ),
+            (
+                "a_failed_card_says_so_and_retry_reads_it_again",
+                cases::hub::a_failed_card_says_so_and_retry_reads_it_again,
             ),
             (
                 "only_the_resumen_entry_opens_a_page",
