@@ -6,6 +6,7 @@ pub mod driver;
 pub mod new_session;
 pub mod notice;
 pub mod permission;
+pub mod session;
 pub mod transcript;
 
 use aval_desktop_core::conversation::Led;

@@ -20,7 +20,7 @@ the new-conversation screen and the transcript view.
 ## Tasks
 
 - [x] **PR 1 driver**: `AcpClient::poll`, `driver.rs` (Event, Command, run loop), fixture and test over the fake agent.
-- [ ] **PR 2 screens**: i18n, new-conversation screen, transcript items view (user, thought, steps, groups, answer, footer, permission dock, notices).
+- [x] **PR 2 screens**: i18n, new-conversation screen, transcript items view, a `Session` entity wired to the driver (composer, permission dock, notices).
 - [ ] Later: command card, shell view, edit card, helpers, plan island, markdown, fs/*, restore.
 
 ## Not in this plan
