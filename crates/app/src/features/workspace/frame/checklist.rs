@@ -224,7 +224,7 @@ impl FrameView {
                                 })),
                         )
                         .child(
-                            button(format!("{} ⏎", t("checklist.send")), true, c)
+                            button(t("checklist.send"), true, c)
                                 .id("checklist-send")
                                 .when(open, |b| {
                                     b.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
