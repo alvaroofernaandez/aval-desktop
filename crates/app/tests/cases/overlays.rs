@@ -39,6 +39,14 @@ pub fn esc_closes_the_help_after_a_click_on_the_scrim() {
     assert!(!frame.read_with(&cx, |v, _| v.help_open()));
 }
 
+pub fn esc_closes_the_palette_after_a_click_on_the_scrim() {
+    let (mut cx, window, frame) = open_focused();
+    act(&mut cx, window, "app.palette");
+    assert!(frame.read_with(&cx, |v, _| v.palette_open()));
+    click_scrim_then_esc(&mut cx, window, (10., 300.));
+    assert!(!frame.read_with(&cx, |v, _| v.palette_open()));
+}
+
 pub fn esc_closes_usage_after_a_click_on_the_scrim() {
     let (mut cx, window, frame) = open_focused();
     frame.update(&mut cx, |v, _| v.set_review_socket("/nonexistent".into()));

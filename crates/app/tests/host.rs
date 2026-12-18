@@ -1996,7 +1996,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 111] = [
+        let cases: [(&str, fn()); 112] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2354,6 +2354,10 @@ fn main() {
             (
                 "esc_closes_the_help_after_a_click_on_the_scrim",
                 cases::overlays::esc_closes_the_help_after_a_click_on_the_scrim,
+            ),
+            (
+                "esc_closes_the_palette_after_a_click_on_the_scrim",
+                cases::overlays::esc_closes_the_palette_after_a_click_on_the_scrim,
             ),
             (
                 "esc_closes_usage_after_a_click_on_the_scrim",

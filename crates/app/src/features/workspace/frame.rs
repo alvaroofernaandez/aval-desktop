@@ -1354,6 +1354,11 @@ impl FrameView {
         }
     }
 
+    /// Whether the command palette is open, for the tests.
+    pub fn palette_open(&self) -> bool {
+        self.palette.is_some()
+    }
+
     fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ctx = self.keys_context();
         let errors = self
@@ -1771,6 +1776,7 @@ impl Render for FrameView {
                 .map(|(i, col)| column(i, col, &self.terminals, docked.as_ref(), reduce, c, cx))
                 .collect(),
         };
+        // Only a tint: the git card needs no `features::scrim` (#220 guard test) and the banner takes no keys; the host uses it.
         let mut scrim = Hsla::from(c.scrim);
         scrim.a = SCRIM_ALPHA;
         let island = self.keys.leader.is_open().then(|| {

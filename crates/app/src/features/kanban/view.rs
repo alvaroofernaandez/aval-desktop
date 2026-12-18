@@ -424,6 +424,7 @@ fn modal(plan: &MovePlan, c: &'static Colors, cx: &mut Context<KanbanView>) -> i
             .text_color(if text.starts_with('-') { c.fail } else { c.ok })
             .child(SharedString::from(text))
     };
+    // No `features::scrim` here: a click on this scrim does not take the keys (#220 guard test).
     div()
         .absolute()
         .size_full()

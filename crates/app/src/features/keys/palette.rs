@@ -10,6 +10,7 @@ use gpui::{
 
 use super::{caps, kbd};
 use crate::assets::Icon;
+use crate::features::scrim::scrim;
 use crate::features::settings::field;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
@@ -133,9 +134,7 @@ impl Render for PaletteView {
             rows.push(row(at, entry, at == selected, c).into_any_element());
         }
         let focus = self.focus.clone();
-        div()
-            .absolute()
-            .size_full()
+        scrim(&focus)
             .flex()
             .justify_center()
             .pt(px(TOP))
@@ -143,6 +142,7 @@ impl Render for PaletteView {
             .child(
                 div()
                     .id("palette")
+                    .occlude()
                     .track_focus(&focus)
                     .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| this.on_key(ev, cx)))
                     .role(Role::Dialog)
