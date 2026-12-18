@@ -1,0 +1,176 @@
+//! The message box rules: no I/O, no clock, no GPUI (issue #40). The view maps
+//! keys to these calls and runs the returned `Action`.
+
+/// The longest text one paste or message may add: 100 KB (hypothesis: the owner settles).
+pub const MAX_TEXT: usize = 100 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Action {
+    None,
+    /// `session/prompt` with this text.
+    Send(String),
+    /// `session/cancel`.
+    Cancel,
+    /// A paste over `MAX_TEXT`: refused, the text is unchanged.
+    TooLong,
+}
+
+#[derive(Default)]
+pub struct Composer {
+    text: String,
+    queue: Vec<String>,
+    commands: Vec<String>,
+    selected: usize,
+    menu_closed: bool,
+    running: bool,
+    locked: bool,
+    offline: bool,
+    armed: bool,
+}
+
+impl Composer {
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn queue(&self) -> &[String] {
+        &self.queue
+    }
+
+    /// One Esc seen while running; the next one cancels.
+    pub fn armed(&self) -> bool {
+        self.armed
+    }
+
+    /// The names of the last `available_commands_update`.
+    pub fn set_commands(&mut self, names: Vec<String>) {
+        self.commands = names;
+        self.selected = 0;
+    }
+
+    pub fn set_locked(&mut self, locked: bool) {
+        self.locked = locked;
+    }
+
+    pub fn set_offline(&mut self, offline: bool) {
+        self.offline = offline;
+    }
+
+    pub fn set_running(&mut self, running: bool) {
+        self.running = running;
+        self.armed = false;
+    }
+
+    /// Typed characters, a paste, or the newline of Shift+Enter.
+    pub fn insert(&mut self, s: &str) -> Action {
+        if self.locked {
+            return Action::None;
+        }
+        if self.text.len() + s.len() > MAX_TEXT {
+            return Action::TooLong;
+        }
+        self.text.push_str(s);
+        self.edited();
+        Action::None
+    }
+
+    pub fn backspace(&mut self) {
+        if !self.locked && self.text.pop().is_some() {
+            self.edited();
+        }
+    }
+
+    fn edited(&mut self) {
+        self.selected = 0;
+        self.menu_closed = false;
+        self.armed = false;
+    }
+
+    /// The commands the `/` menu lists: only while the text is a single `/word`
+    /// at the start, filtered by prefix. Empty means no menu.
+    pub fn menu(&self) -> Vec<&str> {
+        let Some(word) = self.text.strip_prefix('/') else {
+            return Vec::new();
+        };
+        if self.menu_closed || self.locked || word.contains(char::is_whitespace) {
+            return Vec::new();
+        }
+        let word = word.to_lowercase();
+        let names = self.commands.iter().map(String::as_str);
+        names
+            .filter(|n| n.to_lowercase().starts_with(&word))
+            .collect()
+    }
+
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    pub fn select(&mut self, delta: isize) {
+        let n = self.menu().len();
+        if n > 0 {
+            self.selected = (self.selected as isize + delta).rem_euclid(n as isize) as usize;
+        }
+    }
+
+    /// Enter: inserts the chosen command while the menu is open, else sends,
+    /// or queues while the agent works. Blank text and an offline link never send.
+    pub fn enter(&mut self) -> Action {
+        if self.locked {
+            return Action::None;
+        }
+        if let Some(name) = self.menu().get(self.selected).map(|n| n.to_string()) {
+            self.text = format!("/{name} ");
+            self.edited();
+            return Action::None;
+        }
+        if self.text.trim().is_empty() || self.offline {
+            return Action::None;
+        }
+        let text = std::mem::take(&mut self.text).trim().to_string();
+        self.edited();
+        if self.running {
+            self.queue.push(text);
+            return Action::None;
+        }
+        self.running = true;
+        Action::Send(text)
+    }
+
+    /// Esc: closes the menu; while running, the second press in a row cancels.
+    /// The queue stays: the cancelled turn's end sends the next message.
+    pub fn escape(&mut self) -> Action {
+        if self.locked {
+            return Action::None;
+        }
+        if !self.menu().is_empty() {
+            self.menu_closed = true;
+        } else if self.running {
+            if self.armed {
+                self.armed = false;
+                return Action::Cancel;
+            }
+            self.armed = true;
+        }
+        Action::None
+    }
+
+    /// A turn ended, whatever its stop reason: the next queued message goes,
+    /// one per turn end, unless the link is down (the queue waits).
+    pub fn finished(&mut self) -> Action {
+        self.armed = false;
+        self.running = false;
+        if self.offline || self.queue.is_empty() {
+            return Action::None;
+        }
+        self.running = true;
+        Action::Send(self.queue.remove(0))
+    }
+
+    /// Removes one queued message (the strip's close icon, or Esc on the strip).
+    pub fn unqueue(&mut self, index: usize) {
+        if index < self.queue.len() {
+            self.queue.remove(index);
+        }
+    }
+}

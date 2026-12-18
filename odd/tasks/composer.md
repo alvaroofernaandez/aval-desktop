@@ -1,0 +1,37 @@
+# Composer (#40)
+
+The message box under the transcript: Enter sends, Shift+Enter newline, a queue
+while the agent works, Esc twice cancels, `/` menu from `available_commands_update`.
+
+## Goal
+
+Send `session/prompt` and `session/cancel` from a box that follows the issue's
+eight scenes. The rules live in core as pure logic; the view only draws them.
+
+## Facts read before planning
+
+- `Session` (app) holds a one-line `composer: String` and sends on Enter; it has no queue,
+  no Shift+Enter, no menu. `driver::Command::{Prompt, Cancel}` already reach the ACP client.
+- `Transcript::commands` already holds the names of the last `available_commands_update`.
+- `i18n` has only `conversation.composer.placeholder` and `.locked`.
+- #332 (markdown view) and #333 (hub dialog) are open and touch other files.
+
+## Decisions
+
+| We decided | Because | Instead of |
+| --- | --- | --- |
+| One `Composer` struct in `core/composer.rs`, methods return an `Action` | the view stays a mapper of keys to calls | View-owned flags |
+| Queue pops on any turn end, not only `end_turn` | the issue: a cancel keeps the queue and the next sends | Pop only on `end_turn` |
+| Offline never pops or sends; the user presses Enter after reconnect | issue: no auto-send | Flush on reconnect |
+| Tests in `tests/composer.rs` under `mod composer` | the issue names `composer::empty_text_does_not_send` | Inline tests |
+
+## Tasks (one PR each, under 400 lines)
+
+- [x] **T1** core `composer.rs` with tests. RED first: `composer::empty_text_does_not_send`.
+- [ ] **T2** app box view: input, queue strip, slash menu, wired to the driver; `composer.*` i18n.
+- [ ] **T3** visual cases for the scenes built, per-case limits, docs/build.md numbers.
+
+## Out of scope
+
+- `@` mention menu, agent and model picker, chips row (model, effort, mode, ring, cost),
+  attachments (#43), the context ring card (#42).
