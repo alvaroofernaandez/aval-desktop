@@ -812,3 +812,18 @@
 "hub.doctor.empty" = "No checks"
 "hub.version.never" = "Last checked: never"
 "hub.needs_newer" = "Needs a newer aval core"
+
+# Conversation (design/canvas/Transcript.dc.html, Session.dc.html; issue #39)
+"conversation.duration.s" = "{n} s"
+"conversation.duration.min" = "{m} min {s} s"
+"conversation.notice.stopped" = "You stopped it after {n} s"
+"conversation.notice.max_tokens" = "The answer reached its maximum length"
+"conversation.notice.max_tokens.continue" = "Continue"
+"conversation.notice.refused" = "The agent refused this request"
+"conversation.notice.rate_limited" = "Too many requests; retrying in {n} s"
+"conversation.notice.rate_limited.retry" = "Retry now"
+"conversation.notice.closed" = "{agent} has closed"
+"conversation.notice.closed.details" = "See details"
+"conversation.notice.closed.retry" = "Retry"
+"conversation.notice.timeout" = "It took too long to answer. Retry or start a new conversation."
+"conversation.notice.not_installed" = "This agent is not installed"

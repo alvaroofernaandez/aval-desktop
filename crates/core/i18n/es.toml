@@ -827,3 +827,18 @@
 "hub.doctor.empty" = "Sin comprobaciones"
 "hub.version.never" = "Comprobado: nunca"
 "hub.needs_newer" = "Necesita un core de aval más nuevo"
+
+# Conversation (design/canvas/Transcript.dc.html, Session.dc.html; issue #39)
+"conversation.duration.s" = "{n} s"
+"conversation.duration.min" = "{m} min {s} s"
+"conversation.notice.stopped" = "Lo detuviste a los {n} s"
+"conversation.notice.max_tokens" = "La respuesta llegó a su longitud máxima"
+"conversation.notice.max_tokens.continue" = "Continuar"
+"conversation.notice.refused" = "El agente rechazó esta petición"
+"conversation.notice.rate_limited" = "Demasiadas peticiones; se reintenta en {n} s"
+"conversation.notice.rate_limited.retry" = "Reintentar ahora"
+"conversation.notice.closed" = "{agent} se ha cerrado"
+"conversation.notice.closed.details" = "Ver detalles"
+"conversation.notice.closed.retry" = "Reintentar"
+"conversation.notice.timeout" = "Tardó demasiado en responder. Reintenta o empieza una conversación nueva."
+"conversation.notice.not_installed" = "Este agente no está instalado"

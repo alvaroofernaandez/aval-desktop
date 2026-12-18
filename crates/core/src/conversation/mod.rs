@@ -1,7 +1,10 @@
 //! The transcript reducer: ACP updates in, transcript lines out. No I/O and
 //! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
+pub mod turn;
 pub mod wire;
+
+pub use turn::{Notice, StopReason};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepKind {
@@ -88,6 +91,7 @@ pub enum Item {
     },
     Step(Step),
     Answer(String),
+    Notice(Notice),
 }
 
 /// What the view draws: an item, or two or more finished steps in a row as one.
