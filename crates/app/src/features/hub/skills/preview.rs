@@ -14,6 +14,7 @@ use gpui::{
 };
 
 use super::{MONO, Probe, Receipt, Tab};
+use crate::assets::Icon;
 use crate::features::hub::runner::Job;
 use crate::features::hub::shell::HubView;
 use crate::theme::colors::Colors;
@@ -201,62 +202,73 @@ impl HubView {
         }
     }
 
-    /// The line under the tabs: what the last switch or probe did, or that the probe failed.
+    /// The line beside the probe button: what the last switch or probe did, that the probe
+    /// runs or failed; none when there is nothing to say.
     pub(super) fn skills_notice(&self, c: &'static Colors) -> Option<Div> {
-        let line = |text: String, fg, bg| {
+        let pill = |text: String, fg, bg| {
             div()
+                .h(px(24.))
+                .max_w_full()
                 .px(px(10.))
-                .py(px(6.))
-                .rounded(px(8.))
+                .flex()
+                .items_center()
+                .rounded(px(12.))
                 .bg(bg)
                 .text_color(fg)
+                .font_weight(FontWeight::MEDIUM)
+                .text_size(px(12.))
                 .child(text)
         };
-        if self.skills.probe == Probe::Failed {
-            return Some(line(t("hub.skills.probe_failed"), c.warn, c.warn_bg));
+        match self.skills.probe {
+            Probe::Failed => return Some(pill(t("hub.skills.probe_failed"), c.warn, c.warn_bg)),
+            Probe::Running => {
+                return Some(
+                    div()
+                        .text_color(c.muted)
+                        .child(t("hub.skills.probe_running")),
+                );
+            }
+            _ => {}
         }
         let receipt = self.skills.receipt.as_ref()?;
         Some(match receipt.ok {
-            true => line(receipt.text.clone(), c.ok, c.ok_bg),
-            false => line(receipt.text.clone(), c.muted, c.sel),
+            true => pill(receipt.text.clone(), c.ok, c.ok_bg),
+            false => pill(receipt.text.clone(), c.muted, c.sel),
         })
     }
 
-    /// The button of Comprobar costes and what it says while it runs.
-    pub(super) fn probe_row(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+    /// The button of Comprobar costes.
+    pub(super) fn probe_button(&self, c: &'static Colors, cx: &mut Context<Self>) -> Stateful<Div> {
         let probe = self.skills.probe;
         let label = t(match probe {
             Probe::Done => "hub.skills.probed",
             _ => "hub.skills.probe",
         });
+        let fg = if probe == Probe::Done { c.muted } else { c.fg };
         let button = div()
             .id("hub-skills-probe")
             .role(Role::Button)
             .aria_label(SharedString::from(label.clone()))
-            .h(px(32.))
-            .px(px(12.))
+            .h(px(28.))
+            .px(px(10.))
             .flex()
+            .flex_none()
             .items_center()
+            .gap(px(6.))
             .rounded(px(8.))
             .border_1()
             .border_color(c.border)
             .font_weight(FontWeight::MEDIUM)
-            .text_color(if probe == Probe::Done { c.muted } else { c.fg })
+            .text_color(fg)
+            .child(Icon::Gauge.view(14.).text_color(fg))
             .child(label);
-        let button = match probe {
+        match probe {
             Probe::Idle | Probe::Failed => button
                 .hover(|s| s.bg(c.hover))
+                .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| this.probe_costs(cx))),
             Probe::Running | Probe::Done => button.opacity(0.5),
-        };
-        let help = (probe == Probe::Running).then(|| t("hub.skills.probe_running"));
-        div()
-            .mb(px(12.))
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .child(button)
-            .children(help.map(|h| div().text_color(c.muted).child(h)))
+        }
     }
 
     /// The preview over the sheet, with its own scrim.

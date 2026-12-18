@@ -30,14 +30,15 @@ each tab, one read on open, and every switch asks before it writes.
 
 ## Tasks
 
-- [ ] **T1** RED opening reads once per list; GREEN `new` stops reading, the frame calls `show`.
-- [ ] **T2** RED core: the cost of an item is in the preview; RED host: on opens the preview and confirm runs `on`; GREEN.
-- [ ] **T3** Table frame, bar per skill row, receipt pill, per-tab lede, probe next to the hint (visual).
-- [ ] **T4** Side cards of both tabs, six icons, i18n es/en (visual limits only tighten).
+- [x] **T1** RED opening reads once per list; GREEN `new` stops reading, the frame calls `show`.
+- [x] **T2** RED core: the cost of an item is in the preview; RED host: on opens the preview and confirm runs `on`; GREEN.
+- [x] **T3** Table frame, bar per skill row, receipt pill, per-tab lede, probe next to the hint (visual).
+- [x] **T4** Side cards of both tabs, six icons, i18n es/en (visual limits only tighten).
 - [ ] **T5** Gates, PR "Part of #51".
 
 ## Not done (needs a core method or a board that does not exist)
 
 - Preview dialog layout of the board (icon tile, progress bar, "Vista previa" chip, command
   box with the backup file): the CLI prints no such preview; the dialog keeps its facts.
-- Lock icon on the claude.ai row, brand marks (github, anthropic) on tool rows.
+- Brand marks (github, anthropic) on tool rows: the app has no brand icon set for them.
+- Preview scenes (`preview`, `preview-used`) are not in the visual check: the dialog differs from the board as above.

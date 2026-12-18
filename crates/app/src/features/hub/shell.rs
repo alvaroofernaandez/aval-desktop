@@ -255,6 +255,9 @@ impl HubView {
                             Page::Guard => "hub.guard.desc",
                             Page::Secrets => "hub.secrets.desc",
                             Page::Decks => "hub.decks.desc",
+                            Page::Skills if self.skills.tab == super::skills::Tab::Tools => {
+                                "hub.skills.desc.mcp"
+                            }
                             Page::Skills => "hub.skills.desc",
                             _ => "hub.overview.desc",
                         }),

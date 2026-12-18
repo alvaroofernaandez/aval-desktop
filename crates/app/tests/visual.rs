@@ -1905,10 +1905,12 @@ hub_cases!(
     hub_decks_light => ("Decks", "light", true, Decks, decks, 0.375),
     hub_notes_dark => ("HubNotes", "dark", false, Notes, notes, 0.188),
     hub_notes_light => ("HubNotes", "light", true, Notes, notes, 0.182),
-    hub_skills_dark => ("HubSkills", "dark-skills", false, Skills, skills, 0.143),
-    hub_skills_light => ("HubSkills", "light-skills", true, Skills, skills, 0.143),
-    hub_tools_dark => ("HubSkills", "dark-mcp", false, Skills, tools, 0.134),
-    hub_tools_light => ("HubSkills", "light-mcp", true, Skills, tools, 0.133),
+    hub_skills_dark => ("HubSkills", "dark-skills", false, Skills, skills, 0.135),
+    hub_skills_light => ("HubSkills", "light-skills", true, Skills, skills, 0.136),
+    hub_tools_dark => ("HubSkills", "dark-mcp", false, Skills, tools, 0.126),
+    hub_tools_light => ("HubSkills", "light-mcp", true, Skills, tools, 0.122),
+    hub_probed_dark => ("HubSkills", "dark-probed", false, Skills, tools_probed, 0.127),
+    hub_probed_light => ("HubSkills", "light-probed", true, Skills, tools_probed, 0.123),
 );
 
 #[cfg(not(target_os = "macos"))]
@@ -2179,6 +2181,8 @@ const CASES: &[Case] = &[
     ("hub::skills_light", hub_skills_light),
     ("hub::tools_dark", hub_tools_dark),
     ("hub::tools_light", hub_tools_light),
+    ("hub::probed_dark", hub_probed_dark),
+    ("hub::probed_light", hub_probed_light),
     ("applife::pills_dark", applife_pills_dark),
     ("applife::pills_light", applife_pills_light),
     ("applife::wrong_state_fails", applife_wrong_state_fails),
