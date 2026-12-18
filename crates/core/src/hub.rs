@@ -149,16 +149,6 @@ pub fn fixable(checks: &[Check]) -> usize {
         .count()
 }
 
-// Core will answer this (a method for the update check); until then it is read from the CLI.
-/// `aval update --check --channel stable` says `stable: 0.4.3 is available
-/// (running 0.4.2)…` when there is a newer version. Any other text, up to date
-/// or not understood, is no update.
-pub fn parse_update(text: &str) -> Option<String> {
-    let rest = text.lines().find_map(|l| l.strip_prefix("stable: "))?;
-    let (version, tail) = rest.split_once(" is available")?;
-    tail.starts_with(' ').then(|| version.to_string())
-}
-
 /// How long core has run: `started` is its RFC 3339 start, `now` unix seconds. The units
 /// (`d`, `h`, `min`) read the same in every language. None when `started` does not
 /// read or is in the future.
@@ -285,13 +275,5 @@ mod tests {
         );
         assert_eq!(counts.total(), 3);
         assert_eq!(HookCounts::from_sources([]).total(), 0);
-    }
-
-    #[test]
-    fn only_an_available_line_names_an_update() {
-        let newer = "stable: 0.4.3 is available (running 0.4.2). Update with: aval update --channel stable\n";
-        assert_eq!(parse_update(newer).as_deref(), Some("0.4.3"));
-        assert_eq!(parse_update("stable: up to date (0.4.2)\n"), None);
-        assert_eq!(parse_update("error: update: no network"), None);
     }
 }

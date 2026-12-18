@@ -57,6 +57,8 @@ impl HubView {
         };
         view.read(Card::Version, &reads, cx);
         view.read(Card::Doctor, &reads, cx);
+        view.read(Card::Hooks, &reads, cx);
+        view.read(Card::Conn, &reads, cx);
         view
     }
 }

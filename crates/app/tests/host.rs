@@ -2409,6 +2409,14 @@ fn main() {
                 cases::overlays::a_click_inside_the_card_keeps_the_focus_of_its_child,
             ),
             (
+                "a_core_without_hooks_fails_its_card_and_retry_reads_it_again",
+                cases::hub::a_core_without_hooks_fails_its_card_and_retry_reads_it_again,
+            ),
+            (
+                "a_missing_started_is_ready_with_no_uptime",
+                cases::hub::a_missing_started_is_ready_with_no_uptime,
+            ),
+            (
                 "only_the_resumen_entry_opens_a_page",
                 cases::hub::only_the_resumen_entry_opens_a_page,
             ),

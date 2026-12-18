@@ -4,8 +4,8 @@
 
 use super::*;
 use aval_desktop::features::hub::overview::{Card, Overview};
-use aval_desktop::features::hub::reads::{Installed, Reads, VersionCard};
-use aval_desktop_core::hub::{Check, Load, Page, Status};
+use aval_desktop::features::hub::reads::{Installed, Reads, Update, VersionCard};
+use aval_desktop_core::hub::{Check, HookCounts, Load, Page, Status};
 use gpui::{Modifiers, point, px};
 
 fn page(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Page> {
@@ -86,7 +86,13 @@ pub fn esc_closes_the_hub_after_a_click_on_the_scrim() {
 fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let left = Arc::new(Mutex::new(doctor_fails));
-    let (c1, c2, c3) = (calls.clone(), calls.clone(), calls.clone());
+    let (c1, c2, c3, c4, c5) = (
+        calls.clone(),
+        calls.clone(),
+        calls.clone(),
+        calls.clone(),
+        calls.clone(),
+    );
     let reads = Reads {
         version: Arc::new(move || {
             c1.lock().unwrap().push("version");
@@ -112,7 +118,22 @@ fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
         }),
         update: Arc::new(move || {
             c3.lock().unwrap().push("update");
-            Some("0.4.3".into())
+            Some(Update {
+                latest: Some("0.4.3".into()),
+                channel: "stable".into(),
+            })
+        }),
+        hooks: Arc::new(move || {
+            c4.lock().unwrap().push("hooks");
+            Ok(HookCounts {
+                user: 2,
+                project: 1,
+                local: 0,
+            })
+        }),
+        started: Arc::new(move || {
+            c5.lock().unwrap().push("started");
+            Ok(Some("2026-12-18T08:00:00Z".into()))
         }),
     };
     (reads, calls)
@@ -136,6 +157,7 @@ pub fn resumen_shows_what_aval_says() {
             version: "0.4.2".into(),
             build: Some("main-8f7b3c5".into()),
             update: Some("0.4.3".into()),
+            channel: Some("stable".into()),
             checked: shown_clock(&shown),
         })
     );
@@ -143,7 +165,20 @@ pub fn resumen_shows_what_aval_says() {
         panic!("the doctor did not load");
     };
     assert_eq!(aval_desktop_core::hub::tally(&checks), (1, 1));
-    assert_eq!(calls.lock().unwrap().len(), 3, "version, update, doctor");
+    assert_eq!(
+        shown.hooks,
+        Load::Ready(HookCounts {
+            user: 2,
+            project: 1,
+            local: 0
+        })
+    );
+    assert_eq!(shown.conn, Load::Ready(Some("2026-12-18T08:00:00Z".into())));
+    assert_eq!(
+        calls.lock().unwrap().len(),
+        5,
+        "version, update, doctor, hooks, started"
+    );
 }
 
 /// A failed read says so on its own card and leaves the other; Reintentar reads it again.
@@ -180,4 +215,48 @@ fn shown_clock(shown: &Overview) -> String {
         Load::Ready(card) => card.checked.clone(),
         other => panic!("the version did not load: {other:?}"),
     }
+}
+
+/// A core that refuses `hooks.ls` fails that card alone; Reintentar reads it again.
+pub fn a_core_without_hooks_fails_its_card_and_retry_reads_it_again() {
+    let (mut reads, calls) = reads(0);
+    let tries = Arc::new(Mutex::new(0));
+    let t = tries.clone();
+    reads.hooks = Arc::new(move || {
+        let mut n = t.lock().unwrap();
+        *n += 1;
+        if *n == 1 {
+            return Err("core error bad_request: unknown method hooks.ls".into());
+        }
+        Ok(HookCounts::default())
+    });
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    let shown = overview(&frame, &cx).unwrap();
+    assert_eq!(
+        shown.hooks,
+        Load::Failed("core error bad_request: unknown method hooks.ls".into())
+    );
+    assert!(matches!(shown.conn, Load::Ready(_)), "the others are fine");
+    frame.update(&mut cx, |v, cx| v.hub_retry(Card::Hooks, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        overview(&frame, &cx).unwrap().hooks,
+        Load::Ready(HookCounts::default())
+    );
+    assert_eq!(*tries.lock().unwrap(), 2);
+    assert!(calls.lock().unwrap().contains(&"started"));
+}
+
+/// A core that does not say when it started has no uptime to show.
+pub fn a_missing_started_is_ready_with_no_uptime() {
+    let (mut reads, _) = reads(0);
+    reads.started = Arc::new(|| Ok(None));
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    assert_eq!(overview(&frame, &cx).unwrap().conn, Load::Ready(None));
 }

@@ -7,23 +7,33 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aval_desktop_core::hub::{Check, Load, Status, parse_update};
+use aval_desktop_core::hub::{Check, HookCounts, Load, Status};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::spawn::find_aval;
-use aval_desktop_protocol::types::DoctorRun;
+use aval_desktop_protocol::types::{DoctorRun, HooksLs, UpdateCheck};
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 
-/// The three reads of Resumen.
+/// The reads of Resumen.
 #[derive(Clone)]
 pub struct Reads {
     /// The installed `aval` and the build core says in `hello`.
     pub version: Read<Installed>,
     pub doctor: Read<Vec<Check>>,
-    /// The newer version `aval update --check` finds, if any.
-    pub update: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// Core's `update.check`; none when it cannot answer, which only hides the banner.
+    pub update: Arc<dyn Fn() -> Option<Update> + Send + Sync>,
+    pub hooks: Read<HookCounts>,
+    /// When core started (RFC 3339); none for a core that does not say.
+    pub started: Read<Option<String>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Update {
+    /// The newer version, when there is one.
+    pub latest: Option<String>,
+    pub channel: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,13 +49,16 @@ pub struct VersionCard {
     pub version: String,
     pub build: Option<String>,
     pub update: Option<String>,
+    /// The release channel core says (`stable`, `prerelease`, `dev`).
+    pub channel: Option<String>,
     /// Local `HH:MM` of this read.
     pub checked: String,
 }
 
 /// The real reads: core at `socket`, `aval` from `PATH` (and the usual install folders,
-/// since an app started from the Dock has a short one).
-pub fn real(socket: Option<PathBuf>) -> Reads {
+/// since an app started from the Dock has a short one). `cwd` is the folder of the
+/// active workspace, for the project hooks.
+pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
     let aval = Arc::new(|| -> Result<PathBuf, String> {
         let home = std::env::var("HOME").unwrap_or_default();
         let path = std::env::var("PATH").unwrap_or_default();
@@ -54,7 +67,14 @@ pub fn real(socket: Option<PathBuf>) -> Reads {
     });
     let env: HashMap<String, String> = std::env::vars().collect();
     let socket = Arc::new(socket);
-    let (a, e, s) = (aval.clone(), env.clone(), socket.clone());
+    let open = {
+        let socket = socket.clone();
+        Arc::new(move || {
+            let sock = socket.as_deref().ok_or("no-socket")?;
+            Connection::open(sock).map_err(|e| e.to_string())
+        })
+    };
+    let (a, e, s) = (aval, env, socket);
     let version = Arc::new(move || {
         let read = aval_version::read(&a()?, &e).map_err(|err| err.to_string())?;
         let version = match version_check(&read.text) {
@@ -71,10 +91,9 @@ pub fn real(socket: Option<PathBuf>) -> Reads {
             .and_then(|conn| conn.hello().build.clone());
         Ok(Installed { version, build })
     });
+    let o = open.clone();
     let doctor = Arc::new(move || {
-        let sock = socket.as_deref().ok_or("no-socket")?;
-        let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
-        let checks = conn.call(&DoctorRun {}).map_err(|e| e.to_string())?;
+        let checks = o()?.call(&DoctorRun {}).map_err(|e| e.to_string())?;
         Ok(checks
             .into_iter()
             .map(|c| Check {
@@ -85,14 +104,30 @@ pub fn real(socket: Option<PathBuf>) -> Reads {
             })
             .collect())
     });
+    let o = open.clone();
     let update = Arc::new(move || {
-        let text = aval_version::update_check(&aval().ok()?, &env).ok()?;
-        parse_update(&text)
+        let info = o().ok()?.call(&UpdateCheck {}).ok()?;
+        Some(Update {
+            latest: info.latest,
+            channel: info.channel,
+        })
     });
+    let o = open.clone();
+    let hooks = Arc::new(move || {
+        let rows = o()?
+            .call(&HooksLs { cwd: cwd.clone() })
+            .map_err(|e| e.to_string())?;
+        Ok(HookCounts::from_sources(
+            rows.iter().map(|h| h.source.as_str()),
+        ))
+    });
+    let started = Arc::new(move || Ok(open()?.hello().started.clone()));
     Reads {
         version,
         doctor,
         update,
+        hooks,
+        started,
     }
 }
 
@@ -101,10 +136,12 @@ pub fn version(reads: &Reads) -> Load<VersionCard> {
     match (reads.version)() {
         Ok(Installed { version, build }) => {
             let minutes = crate::features::water::local_minutes();
+            let update = (reads.update)();
             Load::Ready(VersionCard {
                 version,
                 build,
-                update: (reads.update)(),
+                channel: update.as_ref().map(|u| u.channel.clone()),
+                update: update.and_then(|u| u.latest),
                 checked: format!("{:02}:{:02}", minutes / 60, minutes % 60),
             })
         }
@@ -126,6 +163,28 @@ pub fn doctor(reads: &Reads) -> Load<Vec<Check>> {
     }
 }
 
+/// The Hooks card.
+pub fn hooks(reads: &Reads) -> Load<HookCounts> {
+    match (reads.hooks)() {
+        Ok(counts) => Load::Ready(counts),
+        Err(err) => {
+            tracing::warn!("hub: hooks not read: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
+/// The Conexión card: when core started.
+pub fn conn(reads: &Reads) -> Load<Option<String>> {
+    match (reads.started)() {
+        Ok(started) => Load::Ready(started),
+        Err(err) => {
+            tracing::warn!("hub: core start not read: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,6 +194,8 @@ mod tests {
             version: Arc::new(move || Err(why.into())),
             doctor: Arc::new(move || Err(why.into())),
             update: Arc::new(|| None),
+            hooks: Arc::new(move || Err(why.into())),
+            started: Arc::new(move || Err(why.into())),
         }
     }
 
@@ -143,5 +204,7 @@ mod tests {
         let reads = failing("no-aval-repo");
         assert_eq!(doctor(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(version(&reads), Load::Failed("no-aval-repo".into()));
+        assert_eq!(hooks(&reads), Load::Failed("no-aval-repo".into()));
+        assert_eq!(conn(&reads), Load::Failed("no-aval-repo".into()));
     }
 }

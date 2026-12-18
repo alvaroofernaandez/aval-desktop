@@ -51,10 +51,13 @@ impl FrameView {
             return;
         }
         let theme = self.theme;
+        // Only an absolute folder: core refuses a relative `cwd`.
+        let space = self.model.space.clone().unwrap_or_default();
+        let folder = Some(self.workspace_folder(&space)).filter(|f| f.starts_with('/'));
         let reads = self
             .hub_reads
             .clone()
-            .unwrap_or_else(|| reads::real(self.review_socket.clone()));
+            .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder));
         let view = cx.new(|cx| HubView::new(page, theme, reads, cx));
         window.focus(&view.read(cx).focus_handle(cx), cx);
         cx.subscribe_in(&view, window, |this, _, _: &HubEvent, _, cx| {

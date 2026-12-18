@@ -1,7 +1,7 @@
 //! Resumen: the Versión, Doctor, Conexión and Hooks cards. Version and doctor are
 //! read off the UI thread; a card that cannot be read says so and offers Reintentar.
 
-use aval_desktop_core::hub::{Check, Load, Status, summary};
+use aval_desktop_core::hub::{Check, HookCounts, Load, Status, summary, uptime};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{
     Context, Div, FontWeight, IntoElement, Role, SharedString, Stateful, div, prelude::*, px,
@@ -9,6 +9,7 @@ use gpui::{
 
 use super::reads::{self, Reads, VersionCard};
 use super::shell::HubView;
+use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
 
 /// What Resumen has read so far.
@@ -16,6 +17,9 @@ use crate::theme::colors::Colors;
 pub struct Overview {
     pub version: Load<VersionCard>,
     pub doctor: Load<Vec<Check>>,
+    pub hooks: Load<HookCounts>,
+    /// When core started (RFC 3339), if it says.
+    pub conn: Load<Option<String>>,
 }
 
 /// The cards that read something.
@@ -23,6 +27,16 @@ pub struct Overview {
 pub enum Card {
     Version,
     Doctor,
+    Hooks,
+    Conn,
+}
+
+/// What a background read brought back.
+enum Done {
+    Version(Load<VersionCard>),
+    Doctor(Load<Vec<Check>>),
+    Hooks(Load<HookCounts>),
+    Conn(Load<Option<String>>),
 }
 
 impl Overview {
@@ -30,6 +44,8 @@ impl Overview {
         Overview {
             version: Load::Loading,
             doctor: Load::Loading,
+            hooks: Load::Loading,
+            conn: Load::Loading,
         }
     }
 }
@@ -41,21 +57,25 @@ impl HubView {
         match card {
             Card::Version => self.overview.version = Load::Loading,
             Card::Doctor => self.overview.doctor = Load::Loading,
+            Card::Hooks => self.overview.hooks = Load::Loading,
+            Card::Conn => self.overview.conn = Load::Loading,
         }
         let task = cx.background_spawn(async move {
             match card {
-                Card::Version => (Some(reads::version(&reads)), None),
-                Card::Doctor => (None, Some(reads::doctor(&reads))),
+                Card::Version => Done::Version(reads::version(&reads)),
+                Card::Doctor => Done::Doctor(reads::doctor(&reads)),
+                Card::Hooks => Done::Hooks(reads::hooks(&reads)),
+                Card::Conn => Done::Conn(reads::conn(&reads)),
             }
         });
         cx.spawn(async move |this, cx| {
-            let (version, doctor) = task.await;
+            let done = task.await;
             let _ = this.update(cx, |view, cx| {
-                if let Some(v) = version {
-                    view.overview.version = v;
-                }
-                if let Some(d) = doctor {
-                    view.overview.doctor = d;
+                match done {
+                    Done::Version(v) => view.overview.version = v,
+                    Done::Doctor(d) => view.overview.doctor = d,
+                    Done::Hooks(h) => view.overview.hooks = h,
+                    Done::Conn(c) => view.overview.conn = c,
                 }
                 cx.notify();
             });
@@ -77,10 +97,8 @@ impl HubView {
             )
             .child(
                 column()
-                    .child(card("hub-conn", "hub.conn.title", c).child(self.conn(c)))
-                    .child(
-                        card("hub-hooks", "hub.hooks.title", c).child(muted("hub.hooks.desc", c)),
-                    ),
+                    .child(card("hub-conn", "hub.conn.title", c).child(self.conn(c, cx)))
+                    .child(card("hub-hooks", "hub.hooks.title", c).child(self.hooks(c, cx))),
             )
     }
 
@@ -100,6 +118,14 @@ impl HubView {
                         div()
                             .text_color(c.warn)
                             .child(t_with("hub.update.available", &[("version", next)])),
+                    );
+                }
+                if let Some(channel) = card.channel.as_ref().filter(|c| !c.is_empty()) {
+                    body = body.child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(c.muted)
+                            .child(t_with("hub.version.channel", &[("channel", channel)])),
                     );
                 }
                 if let Some(build) = &card.build {
@@ -156,21 +182,67 @@ impl HubView {
         }
     }
 
-    fn conn(&self, c: &'static Colors) -> Div {
-        div()
+    fn conn(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let started = match &self.overview.conn {
+            Load::Loading => return placeholder(c),
+            Load::Failed(why) => return failed(Card::Conn, why, c, cx),
+            Load::Ready(started) => started,
+        };
+        let mut body = div()
             .flex()
             .flex_col()
             .gap(px(6.))
             .child(div().text_color(c.ok).child(t("hub.conn.ready")))
-            .child(muted("hub.conn.desc", c))
-            .child(
+            .child(muted("hub.conn.desc", c));
+        if let Some(up) = started.as_deref().and_then(|s| uptime(s, unix_now())) {
+            body = body.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(c.muted)
+                    .child(t_with("hub.conn.uptime", &[("time", &up)])),
+            );
+        }
+        body.child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .text_size(px(12.))
+                .child(div().text_color(c.muted).child(t("hub.conn.access")))
+                .child(t("hub.conn.access_value")),
+        )
+    }
+
+    fn hooks(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let counts = match &self.overview.hooks {
+            Load::Loading => return placeholder(c),
+            Load::Failed(why) => return failed(Card::Hooks, why, c, cx),
+            Load::Ready(counts) => counts,
+        };
+        if counts.total() == 0 {
+            return muted("hub.hooks.empty", c);
+        }
+        let rows = [
+            ("hub.hooks.user", counts.user),
+            ("hub.hooks.project", counts.project),
+            ("hub.hooks.local", counts.local),
+        ];
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .children(rows.map(|(key, n)| {
                 div()
                     .flex()
-                    .gap(px(8.))
-                    .text_size(px(12.))
-                    .child(div().text_color(c.muted).child(t("hub.conn.access")))
-                    .child(t("hub.conn.access_value")),
-            )
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .w(px(84.))
+                            .flex_none()
+                            .text_color(c.muted)
+                            .child(t(key)),
+                    )
+                    .child(n.to_string())
+            }))
     }
 }
 
@@ -220,6 +292,8 @@ fn failed(card: Card, why: &str, c: &'static Colors, cx: &mut Context<HubView>) 
                 .id(match card {
                     Card::Version => "hub-retry-version",
                     Card::Doctor => "hub-retry-doctor",
+                    Card::Hooks => "hub-retry-hooks",
+                    Card::Conn => "hub-retry-conn",
                 })
                 .role(Role::Button)
                 .aria_label(SharedString::from(t("hub.retry")))
