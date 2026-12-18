@@ -241,7 +241,7 @@ pub const ACTIONS: &[Action] = &[
     a("hub.open_notes", Settings, None, None, Pending),
     a("hub.open_memory", Settings, None, None, Pending),
     a("hub.open_skills", Settings, None, None, Pending),
-    a("hub.open_decks", Settings, None, None, Pending),
+    a("hub.open_decks", Settings, None, None, Open),
     a("hub.open_release", Settings, None, None, Pending),
     a("app.help", Settings, Some("cmd-/"), Some("?"), Open),
     a("leader.open", Settings, Some("ctrl-space"), None, Open),

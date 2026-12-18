@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use super::backups::Backups;
+use super::decks::Decks;
 use super::maintenance::Dialog;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
@@ -43,6 +44,8 @@ pub struct HubView {
     pub runner: Runner,
     /// Copias de seguridad: its reads and what they brought.
     pub backups: Backups,
+    /// Decks: its reads and what they brought.
+    pub decks: Decks,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
     /// What Relay reads; read when the page opens.
@@ -89,6 +92,7 @@ impl HubView {
             reads: reads.clone(),
             runner,
             backups: Backups::unread(),
+            decks: Decks::unread(),
             dialog: None,
             relay: Load::Loading,
             relay_error: None,
@@ -118,6 +122,9 @@ impl HubView {
         }
         if page == Page::Secrets {
             self.read_secrets(cx);
+        }
+        if page == Page::Decks {
+            self.read_decks(cx);
         }
         if page == Page::Relay {
             self.read_relay(cx);
@@ -208,6 +215,7 @@ impl HubView {
                         Page::Backups => "hub.backups.desc",
                         Page::Guard => "hub.guard.desc",
                         Page::Secrets => "hub.secrets.desc",
+                        Page::Decks => "hub.decks.desc",
                         _ => "hub.overview.desc",
                     })),
             )
@@ -216,6 +224,7 @@ impl HubView {
                 Page::Backups => self.backups_view(c, cx).into_any_element(),
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
+                Page::Decks => self.decks_page(c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),
             })
     }

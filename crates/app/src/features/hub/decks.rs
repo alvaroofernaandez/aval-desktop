@@ -1,0 +1,455 @@
+//! Decks (#12): the plans of the repository with the chip of their deck, the PDF opened in
+//! the system viewer, and the slide types `aval deck` knows. The reads are injected, like
+//! Copias de seguridad's, so tests never touch a socket or spawn anything.
+
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::Arc;
+
+use aval_desktop_core::hub::{Load, checked_ago, serves};
+use aval_desktop_core::hub_decks::{
+    self, Chip, Deck, LAYOUTS, Plan, PlanDeck, Row, relative, viewer,
+};
+use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_protocol::client::Connection;
+use aval_desktop_protocol::types::{DecksLs, PlanLs};
+use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
+
+use super::maintenance::Kind;
+use super::shell::HubView;
+use crate::features::app_life::updater::unix_now;
+use crate::theme::colors::Colors;
+
+const MONO: &str = "JetBrains Mono";
+
+type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
+type Open = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
+/// The reads and the one effect of the page.
+#[derive(Clone)]
+pub struct DeckReads {
+    /// The plans joined to their decks; none when core serves neither `decks.ls` nor `plan.ls`.
+    pub rows: Read<Option<Vec<Row>>>,
+    /// Opens a PDF in the system viewer.
+    pub open: Open,
+}
+
+/// What the page has read so far.
+pub struct Decks {
+    pub reads: DeckReads,
+    pub rows: Load<Vec<Row>>,
+    /// The plan whose deck the right side shows.
+    pub picked: usize,
+}
+
+impl Decks {
+    /// Nothing read yet; `open_hub` swaps in the real reads before the page shows.
+    pub fn unread() -> Decks {
+        Decks {
+            reads: DeckReads {
+                rows: Arc::new(|| Err("no reads".to_string())),
+                open: Arc::new(|_| Err("no reads".to_string())),
+            },
+            rows: Load::Loading,
+            picked: 0,
+        }
+    }
+}
+
+/// The real reads: core at `socket`, for the repository holding `cwd`.
+pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
+    let rows = Arc::new(move || {
+        let sock = socket.as_deref().ok_or("no-socket")?;
+        let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
+        let methods = &conn.hello().methods;
+        if !serves(methods, "decks.ls") || !serves(methods, "plan.ls") {
+            return Ok(None);
+        }
+        let cwd = cwd.clone().ok_or("no-folder")?;
+        let plans = conn
+            .call(&PlanLs { cwd: cwd.clone() })
+            .map_err(|e| e.to_string())?;
+        let decks = conn.call(&DecksLs { cwd }).map_err(|e| e.to_string())?;
+        let plans = plans.into_iter().map(|p| Plan {
+            file: p.file,
+            deck: match p.deck.state.as_str() {
+                "ok" => PlanDeck::Ok,
+                "stale" => PlanDeck::Stale,
+                _ => PlanDeck::None,
+            },
+            slides: p.deck.slides,
+        });
+        let decks = decks.into_iter().map(|d| Deck {
+            name: d.name,
+            spec: d.spec,
+            pdf: d.pdf,
+            stale: d.stale,
+            built: d.built,
+        });
+        Ok(Some(hub_decks::join(plans.collect(), decks.collect())))
+    });
+    let open = Arc::new(|pdf: &str| {
+        let status = Command::new(viewer(std::env::consts::OS))
+            .arg(pdf)
+            .stdin(Stdio::null())
+            .status()
+            .map_err(|e| e.to_string())?;
+        status.success().then_some(()).ok_or(status.to_string())
+    });
+    DeckReads { rows, open }
+}
+
+impl HubView {
+    /// Reads the plans and decks in the background; the page shows a placeholder meanwhile.
+    pub fn read_decks(&mut self, cx: &mut Context<Self>) {
+        self.decks.rows = Load::Loading;
+        let read = self.decks.reads.rows.clone();
+        let task = cx.background_spawn(async move { read() });
+        cx.spawn(async move |this, cx| {
+            let read = task.await;
+            let _ = this.update(cx, |view, cx| {
+                view.decks.rows = match read {
+                    Ok(Some(rows)) => Load::Ready(rows),
+                    Ok(None) => Load::Unsupported,
+                    Err(why) => {
+                        tracing::warn!("hub: decks not read: {why}");
+                        Load::Failed(why)
+                    }
+                };
+                view.decks.picked = 0;
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub fn pick_plan(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.decks.picked = index;
+        cx.notify();
+    }
+
+    /// The PDF of the picked plan, in the system viewer; a plan without one opens nothing.
+    pub fn open_pdf(&mut self, cx: &mut Context<Self>) {
+        let Load::Ready(rows) = &self.decks.rows else {
+            return;
+        };
+        let pdf = rows
+            .get(self.decks.picked)
+            .and_then(|r| r.deck.as_ref()?.pdf.clone());
+        let Some(pdf) = pdf else {
+            return;
+        };
+        let open = self.decks.reads.open.clone();
+        let task = cx.background_spawn(async move { open(&pdf) });
+        cx.spawn(async move |_, _| {
+            if let Err(why) = task.await {
+                tracing::warn!("hub: pdf not opened: {why}");
+            }
+        })
+        .detach();
+    }
+
+    pub(super) fn decks_page(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let muted = |key: &str| div().text_color(c.muted).child(t(key));
+        let rows = match &self.decks.rows {
+            Load::Loading => return div().text_color(c.muted).child("…"),
+            Load::Failed(why) => {
+                return self.read_failed(why, "hub-retry-decks", Self::read_decks, c, cx);
+            }
+            Load::Unsupported => return muted("hub.needs_newer"),
+            Load::Ready(rows) if rows.is_empty() => return muted("hub.decks.empty"),
+            Load::Ready(rows) => rows,
+        };
+        let picked = self.decks.picked.min(rows.len() - 1);
+        let list = rows
+            .iter()
+            .enumerate()
+            .map(|(i, row)| plan_row(i, row, i == picked, c, cx));
+        let left = div()
+            .w(px(260.))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .h(px(20.))
+                    .font_family(MONO)
+                    .text_size(px(12.))
+                    .text_color(c.muted)
+                    .child("odd/tasks"),
+            )
+            .children(list)
+            .child(layouts(c));
+        div()
+            .flex()
+            .gap(px(16.))
+            .items_start()
+            .child(left)
+            .child(self.deck_detail(&rows[picked], c, cx))
+    }
+
+    fn deck_detail(&self, row: &Row, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let name = row.file.rsplit('/').next().unwrap_or(&row.file).to_string();
+        let head = div()
+            .h(px(28.))
+            .flex()
+            .items_center()
+            .font_family(MONO)
+            .text_color(c.muted)
+            .child(name.clone());
+        let body = match row.deck.as_ref().filter(|d| d.pdf.is_some()) {
+            Some(deck) => self.pdf_facts(row, deck, c, cx),
+            None => div()
+                .h(px(200.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(8.))
+                .rounded(px(10.))
+                .border_1()
+                .border_color(c.strong)
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(t_with("hub.decks.none.title", &[("file", &name)])),
+                )
+                .child(div().text_color(c.muted).child(t("hub.decks.none.lede")))
+                .child(self.deck_button(
+                    "hub-decks-create",
+                    "hub.decks.create",
+                    row.deck.is_some(),
+                    c,
+                    cx,
+                )),
+        };
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(head)
+            .child(body)
+    }
+
+    /// Rehacer / Crear (`build`) or Revisar; off while the plan has no spec.
+    fn deck_button(
+        &self,
+        id: &'static str,
+        label: &str,
+        build: bool,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let enabled = self.picked_deck().is_some();
+        let button = action(id, t(label), c);
+        if !enabled {
+            return button.opacity(0.5).cursor_not_allowed();
+        }
+        button.on_click(cx.listener(move |this, _, _, cx| match build {
+            true => this.build_deck(cx),
+            false => this.check_deck(cx),
+        }))
+    }
+
+    /// Where the PDF is, when it was made, what it comes from, and Abrir PDF.
+    fn pdf_facts(&self, row: &Row, deck: &Deck, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let root = self
+            .folder
+            .as_deref()
+            .and_then(|f| f.to_str())
+            .unwrap_or("");
+        let pdf = deck.pdf.as_deref().unwrap_or("");
+        let spec = deck.spec.rsplit('/').next().unwrap_or(&deck.spec);
+        let (note, tone) = match row.chip {
+            Chip::Stale => ("hub.decks.note.stale", c.warn),
+            _ => ("hub.decks.note.fresh", c.ok),
+        };
+        let made = checked_ago(deck.built.as_deref(), unix_now())
+            .map(|ago| t_with("hub.decks.built", &[("time", &ago)]));
+        let facts = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .font_family(MONO)
+                    .child(relative(pdf, root).to_string()),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(4.))
+                    .text_color(c.muted)
+                    .children(made.map(|m| div().child(format!("{m} ·"))))
+                    .child(div().text_color(tone).child(t(note))),
+            )
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(format!("{} {spec}", t("hub.decks.origin"))),
+            );
+        let open = action("hub-decks-open", t("hub.decks.open"), c)
+            .on_click(cx.listener(|this, _, _, cx| this.open_pdf(cx)));
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .p(px(12.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(c.border)
+            .bg(c.raised)
+            .child(facts)
+            .child(open)
+            .child(self.deck_button("hub-decks-rebuild", "hub.decks.rebuild", true, c, cx))
+            .child(self.deck_button("hub-decks-review", "hub.decks.review", false, c, cx))
+    }
+}
+
+fn chip_word(chip: Chip) -> &'static str {
+    match chip {
+        Chip::Stale => "hub.decks.chip.stale",
+        Chip::Fresh => "hub.decks.chip.fresh",
+        Chip::Missing => "hub.decks.chip.missing",
+    }
+}
+
+/// One plan of the list: its file, how many slides, and the chip of its deck.
+fn plan_row(
+    i: usize,
+    row: &Row,
+    current: bool,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Stateful<Div> {
+    let (fg, bg, border) = match row.chip {
+        Chip::Stale => (c.warn, c.warn_bg, gpui::rgba(0)),
+        Chip::Fresh => (c.ok, c.ok_bg, gpui::rgba(0)),
+        Chip::Missing => (c.muted, gpui::rgba(0), c.border),
+    };
+    let sub = match row.slides {
+        Some(n) => crate::features::hub::maintenance::counted("hub.decks.slides", n as usize),
+        None => t("hub.decks.chip.missing"),
+    };
+    let name = row.file.rsplit('/').next().unwrap_or(&row.file).to_string();
+    div()
+        .id(SharedString::from(format!("hub-plan-{i}")))
+        .role(Role::Button)
+        .aria_label(SharedString::from(name.clone()))
+        .h(px(48.))
+        .px(px(10.))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(if current { c.strong } else { gpui::rgba(0) })
+        .when(current, |d| d.bg(c.sel))
+        .hover(|s| s.bg(c.hover))
+        .on_click(cx.listener(move |this, _, _, cx| this.pick_plan(i, cx)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(div().font_family(MONO).text_size(px(12.)).child(name))
+                .child(div().text_size(px(11.)).text_color(c.muted).child(sub)),
+        )
+        .child(
+            div()
+                .h(px(20.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .rounded(px(10.))
+                .border_1()
+                .border_color(border)
+                .bg(bg)
+                .text_size(px(11.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(fg)
+                .child(t(chip_word(row.chip))),
+        )
+}
+
+/// "Tipos de diapositiva": what each layout of a deck is for.
+fn layouts(c: &'static Colors) -> Div {
+    let rows = LAYOUTS.map(|id| {
+        div()
+            .h(px(16.))
+            .flex()
+            .gap(px(8.))
+            .items_center()
+            .text_size(px(11.))
+            .child(div().w(px(68.)).flex_none().font_family(MONO).child(id))
+            .child(
+                div()
+                    .text_color(c.muted)
+                    .child(t(&format!("hub.decks.layout.{id}"))),
+            )
+    });
+    div()
+        .mt(px(12.))
+        .p(px(12.))
+        .rounded(px(10.))
+        .border_1()
+        .border_color(c.border)
+        .bg(c.raised)
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t("hub.decks.layouts")),
+        )
+        .children(rows)
+}
+
+fn action(id: impl Into<SharedString>, label: String, c: &'static Colors) -> Stateful<Div> {
+    div()
+        .id(id.into())
+        .role(Role::Button)
+        .aria_label(SharedString::from(label.clone()))
+        .h(px(32.))
+        .px(px(14.))
+        .flex()
+        .items_center()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(c.border)
+        .font_weight(FontWeight::MEDIUM)
+        .hover(|s| s.bg(c.hover))
+        .child(label)
+}
+
+impl HubView {
+    /// The spec, PDF and plan of the picked row; none when the plan has no spec.
+    fn picked_deck(&self) -> Option<(String, Option<String>, String)> {
+        let Load::Ready(rows) = &self.decks.rows else {
+            return None;
+        };
+        let row = rows.get(self.decks.picked)?;
+        let deck = row.deck.as_ref()?;
+        Some((deck.spec.clone(), deck.pdf.clone(), row.file.clone()))
+    }
+
+    /// Rehacer / Crear el deck of the picked plan; a plan without a spec runs nothing.
+    pub fn build_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some((spec, pdf, plan)) = self.picked_deck() {
+            let args = hub_decks::build_args(&spec, pdf.as_deref(), &plan);
+            self.run_deck_job(Kind::DeckBuild, args, cx);
+        }
+    }
+
+    /// Revisar the spec of the picked plan.
+    pub fn check_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some((spec, ..)) = self.picked_deck() {
+            self.run_deck_job(Kind::DeckCheck, hub_decks::check_args(&spec), cx);
+        }
+    }
+}
