@@ -1,7 +1,7 @@
 //! Host cases for Relay (#49): what it reads as it opens, its disabled, error and
 //! "needs a newer core" states, and Reintentar.
 
-use super::hub::reads;
+use super::hub::{reads, runner};
 use super::*;
 use aval_desktop::features::hub::reads::Reads;
 use aval_desktop_core::hub::{Load, Page};
@@ -118,4 +118,70 @@ pub fn a_core_without_relay_status_needs_a_newer_one() {
     let (read, _) = fake(None, 0);
     let (cx, _, frame) = open_page(read);
     assert_eq!(shown(&frame, &cx), Some(Load::Unsupported));
+}
+
+/// Opens Relay on `answer` with a runner that exits `code`; returns the jobs it ran and the
+/// read counter.
+type Writing = (
+    VisualTestAppContext,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<aval_desktop::features::hub::runner::Job>>>,
+    Arc<Mutex<usize>>,
+);
+
+fn writing(answer: Relay, code: i32) -> Writing {
+    let (read, calls) = fake(Some(answer), 0);
+    let (run, jobs) = runner(code, "");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        let mut r: Reads = reads(0).0;
+        r.relay = read;
+        v.set_hub_reads(r);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_relay");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| {
+        v.hub_set_folder(std::path::Path::new("/work/repo"), cx)
+    });
+    (cx, frame, jobs, calls)
+}
+
+/// Pausar runs `aval relay pause` in the space folder; on exit 0 the status is read again.
+pub fn pausing_runs_the_cli_in_the_folder_and_reads_the_status_again() {
+    let (mut cx, frame, jobs, calls) = writing(relay(true), 0);
+    assert_eq!(*calls.lock().unwrap(), 1);
+    frame.update(&mut cx, |v, cx| v.hub_relay_write(cx));
+    cx.run_until_parked();
+    let jobs = jobs.lock().unwrap();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].args, ["relay", "pause"]);
+    assert_eq!(
+        jobs[0].cwd.as_deref(),
+        Some(std::path::Path::new("/work/repo"))
+    );
+    assert_eq!(*calls.lock().unwrap(), 2);
+    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_relay_error(cx)), None);
+}
+
+/// A non-zero exit shows why and does not read the status again.
+pub fn a_failed_write_says_so_and_reads_nothing_again() {
+    let (mut cx, frame, jobs, calls) = writing(relay(true), 1);
+    frame.update(&mut cx, |v, cx| v.hub_relay_write(cx));
+    cx.run_until_parked();
+    assert_eq!(jobs.lock().unwrap().len(), 1);
+    assert_eq!(*calls.lock().unwrap(), 1);
+    assert!(
+        frame
+            .read_with(&cx, |v, cx| v.hub_relay_error(cx))
+            .is_some()
+    );
+}
+
+/// A disabled relay offers Activar, which runs `aval relay enable`.
+pub fn enabling_a_disabled_relay_runs_relay_enable() {
+    let (mut cx, frame, jobs, _calls) = writing(relay(false), 0);
+    frame.update(&mut cx, |v, cx| v.hub_relay_write(cx));
+    cx.run_until_parked();
+    assert_eq!(jobs.lock().unwrap()[0].args, ["relay", "enable"]);
 }

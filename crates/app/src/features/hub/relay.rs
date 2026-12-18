@@ -12,6 +12,7 @@ use gpui::{
 };
 
 use super::reads;
+use super::runner::Job;
 use super::shell::HubView;
 use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
@@ -45,12 +46,74 @@ impl HubView {
         cx.notify();
     }
 
+    /// Pausar, Reanudar or Activar: runs the CLI write, then reads the status again.
+    pub fn relay_write(&mut self, cx: &mut Context<Self>) {
+        let Load::Ready(relay) = &self.relay else {
+            return;
+        };
+        let write = model::next_write(model::state(&relay.status));
+        let mut job = Job::plain(model::write_args(write));
+        if let Some(folder) = &self.folder {
+            job = job.cwd(folder);
+        }
+        self.relay_error = None;
+        let runner = self.runner.clone();
+        let task = cx.background_spawn(async move { runner(&job) });
+        cx.spawn(async move |this, cx| {
+            let out = task.await;
+            let _ = this.update(cx, |view, cx| match out.ok() {
+                true => view.read_relay(cx),
+                false => {
+                    view.relay_error = Some(out.output());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The Estado header's write button, and why the last write failed.
+    fn relay_write_bar(&self, relay: &Relay, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let key = match model::next_write(model::state(&relay.status)) {
+            model::Write::Pause => "pause",
+            model::Write::Resume => "resume",
+            model::Write::Enable => "enable",
+        };
+        let label = tr(key);
+        let mut bar = div().flex().flex_col().gap(px(4.)).child(
+            div()
+                .id("hub-relay-write")
+                .role(Role::Button)
+                .aria_label(SharedString::from(label.clone()))
+                .h(px(22.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .rounded(px(6.))
+                .border_1()
+                .border_color(c.border)
+                .text_size(px(12.))
+                .hover(|s| s.bg(c.hover))
+                .on_click(cx.listener(|this, _, _, cx| this.relay_write(cx)))
+                .child(label),
+        );
+        if let Some(why) = &self.relay_error {
+            bar = bar.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(c.fail)
+                    .child(format!("{} {why}", tr("write_failed"))),
+            );
+        }
+        bar
+    }
+
     pub(super) fn relay_page(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         match &self.relay {
             Load::Loading => div().text_color(c.muted).child("…"),
             Load::Failed(why) => self.relay_failed(why, c, cx),
             Load::Unsupported => div().text_color(c.muted).child(t("hub.needs_newer")),
-            Load::Ready(relay) => self.relay_ready(relay, c),
+            Load::Ready(relay) => self.relay_ready(relay, c, cx),
         }
     }
 
@@ -85,7 +148,7 @@ impl HubView {
             )
     }
 
-    fn relay_ready(&self, relay: &Relay, c: &'static Colors) -> Div {
+    fn relay_ready(&self, relay: &Relay, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let history = model::history(&relay.log);
         let last_level = relay.status.last.as_ref().and_then(|l| level_of(&l.action));
         let left = div()
@@ -94,7 +157,7 @@ impl HubView {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(state_card(relay, c))
+            .child(state_card(relay, self.relay_write_bar(relay, c, cx), c))
             .child(thresholds_card(c))
             .child(levels_card(last_level, c));
         let mut right = div()
@@ -222,7 +285,7 @@ fn fill_bar(label: String, pct: Option<u32>, tone: gpui::Rgba, c: &'static Color
         )
 }
 
-fn state_card(relay: &Relay, c: &'static Colors) -> Div {
+fn state_card(relay: &Relay, write: Div, c: &'static Colors) -> Div {
     let st = &relay.status;
     let locale = active_locale();
     let home = std::env::var("HOME").unwrap_or_default();
@@ -233,7 +296,9 @@ fn state_card(relay: &Relay, c: &'static Colors) -> Div {
             .flex()
             .items_center()
             .gap(px(8.))
-            .child(chip(model::state(st), c)),
+            .child(chip(model::state(st), c))
+            .child(div().flex_1())
+            .child(write),
     );
     if model::state(st) == State::Disabled {
         card = card.child(div().text_color(c.muted).child(tr("disabled")));
@@ -250,20 +315,31 @@ fn state_card(relay: &Relay, c: &'static Colors) -> Div {
     };
     let project = st.repo.as_deref().map(|r| model::tilde(r, &home));
     card = card.child(
-        div()
-            .mt(px(8.))
-            .flex()
-            .flex_col()
-            .child(field(
-                tr("agent"),
-                model::runtime_name(&st.runtime),
-                false,
-                c,
-            ))
-            .child(field(tr("reads"), reads, false, c))
-            .child(field(tr("today"), times, false, c))
-            .child(field(tr("errors"), percent(locale, st.err_pct), false, c))
-            .children(project.map(|p| field(tr("project"), p, true, c))),
+        div().mt(px(8.)).flex().flex_col().child(
+            div()
+                .flex()
+                .gap(px(16.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(
+                            tr("agent"),
+                            model::runtime_name(&st.runtime),
+                            false,
+                            c,
+                        ))
+                        .child(field(tr("reads"), reads, false, c))
+                        .children(project.map(|p| field(tr("project"), p, true, c))),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(tr("today"), times, false, c))
+                        .child(field(tr("errors"), percent(locale, st.err_pct), false, c)),
+                ),
+        ),
     );
     if let Some(last) = &st.last {
         card = card.child(

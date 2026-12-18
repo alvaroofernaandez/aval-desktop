@@ -1209,3 +1209,7 @@
 "hub.relay.repeat.0" = "no repitió pasos"
 "hub.relay.repeat.1" = "repitió 1 paso"
 "hub.relay.repeat.n" = "repitió {count} pasos"
+"hub.relay.pause" = "Pausar"
+"hub.relay.resume" = "Reanudar"
+"hub.relay.enable" = "Activar"
+"hub.relay.write_failed" = "No se pudo cambiar"

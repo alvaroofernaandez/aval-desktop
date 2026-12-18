@@ -47,6 +47,8 @@ pub struct HubView {
     pub dialog: Option<Dialog>,
     /// What Relay reads; read when the page opens.
     pub relay: Load<Relay>,
+    /// Why the last Relay write failed, until the next one.
+    pub relay_error: Option<String>,
     /// What Guard reads; read when the page opens.
     pub guard: Load<Policy>,
     /// What the last Guard write set, until the page is left.
@@ -89,6 +91,7 @@ impl HubView {
             backups: Backups::unread(),
             dialog: None,
             relay: Load::Loading,
+            relay_error: None,
             guard: Load::Loading,
             guard_receipt: None,
             secrets: Load::Loading,

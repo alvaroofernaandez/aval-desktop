@@ -35,6 +35,20 @@ impl FrameView {
         self.hub.as_ref().map(|v| v.read(cx).relay.clone())
     }
 
+    /// Why the last Relay write failed.
+    pub fn hub_relay_error(&self, cx: &gpui::App) -> Option<String> {
+        self.hub
+            .as_ref()
+            .and_then(|v| v.read(cx).relay_error.clone())
+    }
+
+    /// The Estado button of Relay.
+    pub fn hub_relay_write(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.relay_write(cx));
+        }
+    }
+
     /// Reintentar on Relay.
     pub fn hub_read_relay(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

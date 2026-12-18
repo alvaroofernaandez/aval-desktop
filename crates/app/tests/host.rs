@@ -2555,6 +2555,18 @@ fn main() {
                 cases::hub_relay::a_failed_relay_read_says_so_and_retry_reads_again,
             ),
             (
+                "pausing_runs_the_cli_in_the_folder_and_reads_the_status_again",
+                cases::hub_relay::pausing_runs_the_cli_in_the_folder_and_reads_the_status_again,
+            ),
+            (
+                "a_failed_write_says_so_and_reads_nothing_again",
+                cases::hub_relay::a_failed_write_says_so_and_reads_nothing_again,
+            ),
+            (
+                "enabling_a_disabled_relay_runs_relay_enable",
+                cases::hub_relay::enabling_a_disabled_relay_runs_relay_enable,
+            ),
+            (
                 "a_core_without_relay_status_needs_a_newer_one",
                 cases::hub_relay::a_core_without_relay_status_needs_a_newer_one,
             ),

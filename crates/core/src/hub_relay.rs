@@ -211,6 +211,15 @@ pub enum Write {
     Enable,
 }
 
+/// The one write the Estado header offers in each state.
+pub fn next_write(state: State) -> Write {
+    match state {
+        State::Active => Write::Pause,
+        State::Paused => Write::Resume,
+        State::Disabled => Write::Enable,
+    }
+}
+
 pub fn write_args(write: Write) -> Vec<String> {
     let word = match write {
         Write::Pause => "pause",
@@ -368,5 +377,12 @@ mod tests {
         assert_eq!(write_args(Write::Pause), ["relay", "pause"]);
         assert_eq!(write_args(Write::Resume), ["relay", "resume"]);
         assert_eq!(write_args(Write::Enable), ["relay", "enable"]);
+    }
+
+    #[test]
+    fn each_state_offers_the_write_that_leaves_it() {
+        assert_eq!(next_write(State::Active), Write::Pause);
+        assert_eq!(next_write(State::Paused), Write::Resume);
+        assert_eq!(next_write(State::Disabled), Write::Enable);
     }
 }

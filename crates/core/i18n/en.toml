@@ -1194,3 +1194,7 @@
 "hub.relay.repeat.0" = "repeated no steps"
 "hub.relay.repeat.1" = "repeated 1 step"
 "hub.relay.repeat.n" = "repeated {count} steps"
+"hub.relay.pause" = "Pause"
+"hub.relay.resume" = "Resume"
+"hub.relay.enable" = "Turn on"
+"hub.relay.write_failed" = "Could not change it"
