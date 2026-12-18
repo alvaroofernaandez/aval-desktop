@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
-use aval_desktop_core::conversation::{Choice, Led, Transcript};
-use aval_desktop_core::i18n::t;
+use aval_desktop_core::composer::{Action, Composer};
+use aval_desktop_core::conversation::{Choice, Transcript, Update};
 use aval_desktop_core::settings::Theme;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
@@ -18,8 +18,8 @@ use gpui::{
 
 use super::driver::{Command, Event, reduce};
 use super::{new_session, permission, transcript};
+use crate::features::composer::{self, input};
 use crate::features::decisions::card::OnAnswer;
-use crate::features::settings::field::{edit, line};
 use crate::theme::palette;
 
 /// What the window needs to hear from the conversation.
@@ -37,7 +37,9 @@ impl EventEmitter<SessionEvent> for Session {}
 
 pub struct Session {
     transcript: Transcript,
-    composer: String,
+    composer: Composer,
+    /// A paste was refused; the notice stays until the next key.
+    refused: bool,
     focus: FocusHandle,
     scroll: ScrollHandle,
     theme: Theme,
@@ -54,7 +56,8 @@ impl Session {
     pub fn new(theme: Theme, agent: &str, folder: &str, cx: &mut Context<Self>) -> Self {
         Session {
             transcript: Default::default(),
-            composer: String::new(),
+            composer: Composer::default(),
+            refused: false,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             theme,
@@ -86,6 +89,10 @@ impl Session {
         .detach();
     }
 
+    pub fn composer(&self) -> &Composer {
+        &self.composer
+    }
+
     pub fn transcript(&self) -> &Transcript {
         &self.transcript
     }
@@ -113,7 +120,17 @@ impl Session {
 
     fn event(&mut self, event: Event, cx: &mut Context<Self>) {
         let now = self.now();
+        let mut next = Action::None;
+        match &event {
+            Event::Update(Update::Commands(names)) => self.composer.set_commands(names.clone()),
+            // A failed turn is over too: the queue goes on.
+            Event::Finished(_) | Event::Failed(_) => next = self.composer.finished(),
+            Event::Exited => self.composer.set_running(false),
+            _ => {}
+        }
         reduce(&mut self.transcript, event, now, &self.agent);
+        self.composer.set_locked(self.transcript.pending.is_some());
+        self.run(next, cx);
         self.scroll.scroll_to_bottom();
         self.tick(cx);
         cx.notify();
@@ -141,14 +158,30 @@ impl Session {
         .detach();
     }
 
-    fn send(&mut self, text: String, cx: &mut Context<Self>) {
-        let Some(tx) = &self.commands else { return };
-        if text.trim().is_empty() || tx.send(Command::Prompt(text.clone())).is_err() {
-            return;
+    /// What the composer decided: a prompt, a cancel, or a refused paste.
+    fn run(&mut self, action: Action, cx: &mut Context<Self>) {
+        let sent = match (&action, &self.commands) {
+            (Action::Send(text), Some(tx)) => tx.send(Command::Prompt(text.clone())).is_ok(),
+            (Action::Cancel, Some(tx)) => tx.send(Command::Cancel).is_ok(),
+            _ => false,
+        };
+        match action {
+            Action::Send(text) if sent => self.transcript.submit(text, self.now()),
+            // Never left: the text goes back to the box instead of getting lost.
+            Action::Send(text) => self.composer.unsent(text),
+            Action::TooLong => self.refused = true,
+            _ => {}
         }
-        self.transcript.submit(text, self.now());
-        self.composer.clear();
         cx.notify();
+    }
+
+    /// A suggestion of the new-conversation screen: sent as typed.
+    fn suggest(&mut self, text: &str, cx: &mut Context<Self>) {
+        let action = match self.composer.insert(text) {
+            Action::None => self.composer.enter(),
+            refused => refused,
+        };
+        self.run(action, cx);
     }
 
     fn answer(&mut self, choice: Choice, cx: &mut Context<Self>) {
@@ -157,7 +190,15 @@ impl Session {
         {
             let _ = tx.send(Command::Respond { id, result });
         }
+        self.composer.set_locked(self.transcript.pending.is_some());
         cx.notify();
+    }
+
+    fn paste(&mut self, cx: &mut Context<Self>) {
+        if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
+            let action = self.composer.insert(&text);
+            self.run(action, cx);
+        }
     }
 
     fn key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
@@ -172,20 +213,16 @@ impl Session {
             }
             return;
         }
-        let running = matches!(self.transcript.led(), Led::Thinking | Led::Tool);
-        match ks.key.as_str() {
-            "escape" if running => {
-                if let Some(tx) = &self.commands {
-                    let _ = tx.send(Command::Cancel);
-                }
-            }
-            "escape" => cx.emit(SessionEvent::Close),
-            "enter" => self.send(self.composer.clone(), cx),
-            _ => {
-                if edit(&mut self.composer, ks) {
-                    cx.notify();
-                }
-            }
+        self.refused = false;
+        let idle = !self.composer.running() && self.composer.menu().is_empty();
+        if ks.key == "escape" && idle {
+            return cx.emit(SessionEvent::Close);
+        }
+        if ks.key == "v" && ks.modifiers.platform {
+            return self.paste(cx);
+        }
+        if let Some(action) = composer::apply(&mut self.composer, ks) {
+            self.run(action, cx);
         }
     }
 }
@@ -200,12 +237,20 @@ impl Render for Session {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
         let reduce = cx.reduce_motion();
-        let waiting = self.transcript.pending.is_some();
         let blank = self.transcript.items().is_empty();
-        let placeholder = t(match waiting {
-            true => "conversation.composer.locked",
-            false => "conversation.composer.placeholder",
-        });
+        let state = input::State {
+            running: self.composer.running(),
+            locked: self.transcript.pending.is_some(),
+            refused: self.refused,
+            caret: self.focus.is_focused(window),
+        };
+        let on = input::Handlers {
+            send: Box::new(cx.listener(|this, _, _, cx| {
+                let action = this.composer.enter();
+                this.run(action, cx)
+            })),
+            stop: Box::new(cx.listener(|this, _, _, cx| this.run(Action::Cancel, cx))),
+        };
         div()
             .id("conversation")
             .track_focus(&self.focus)
@@ -219,7 +264,7 @@ impl Render for Session {
             .child(match blank {
                 true => {
                     new_session::view(&self.agent, &self.folder, reduce, c, |text| -> OnAnswer {
-                        Box::new(cx.listener(move |this, _, _, cx| this.send(text.clone(), cx)))
+                        Box::new(cx.listener(move |this, _, _, cx| this.suggest(&text, cx)))
                     })
                     .into_any_element()
                 }
@@ -258,25 +303,8 @@ impl Render for Session {
             .child(
                 div()
                     .w(px(transcript::COLUMN))
-                    .h(px(48.))
                     .my(px(16.))
-                    .flex()
-                    .items_center()
-                    .px(px(16.))
-                    .rounded(px(12.))
-                    .border_1()
-                    .border_color(c.border)
-                    .bg(c.raised)
-                    .text_size(px(14.))
-                    .when(waiting, |d| d.opacity(0.55))
-                    .child(line(
-                        "composer",
-                        &self.composer,
-                        &placeholder,
-                        &self.focus,
-                        window,
-                        c,
-                    )),
+                    .child(input::view(&self.composer, state, c, on)),
             )
     }
 }

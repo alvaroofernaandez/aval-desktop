@@ -1,0 +1,150 @@
+//! The box: the text and Enviar or Detener.
+//! Chips (model, effort, mode, ring, cost) and the orbit are not drawn yet.
+
+use aval_desktop_core::composer::Composer;
+use aval_desktop_core::i18n::t;
+use gpui::{IntoElement, Role, SharedString, div, prelude::*, px};
+
+use crate::assets::Icon;
+use crate::features::decisions::card::OnAnswer;
+use crate::theme::colors::Colors;
+
+/// What the box needs besides the composer.
+pub struct State {
+    pub running: bool,
+    pub locked: bool,
+    /// A paste was refused: say so instead of the hint.
+    pub refused: bool,
+    pub caret: bool,
+}
+
+pub struct Handlers {
+    pub send: OnAnswer,
+    pub stop: OnAnswer,
+}
+
+pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> impl IntoElement {
+    let text = composer.text();
+    let sendable = !text.trim().is_empty() && !s.locked;
+    let marked = !text.is_empty();
+    let caret = || div().w(px(1.)).h(px(18.)).flex_none().bg(c.fg);
+    let lines = text.split('\n').collect::<Vec<_>>();
+    let last = lines.len() - 1;
+    let placeholder = t(match s.locked {
+        true => "composer.locked",
+        false => "composer.placeholder",
+    });
+    div().relative().w_full().child(
+        div()
+            .w_full()
+            .min_h(px(112.))
+            .px(px(14.))
+            .pt(px(12.))
+            .pb(px(10.))
+            .flex()
+            .flex_col()
+            .justify_between()
+            .rounded(px(14.))
+            .border_1()
+            .border_color(if marked { c.strong } else { c.border })
+            .bg(c.raised)
+            .text_color(c.fg)
+            .text_size(px(14.))
+            .when(s.locked, |d| d.opacity(0.55))
+            .child(
+                div()
+                    .id("composer")
+                    .role(Role::TextInput)
+                    .min_h(px(44.))
+                    .max_h(px(176.))
+                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .when(text.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .h(px(22.))
+                                .flex()
+                                .items_center()
+                                .child(caret_if(s.caret && !s.locked, caret()))
+                                .text_color(c.muted)
+                                .child(placeholder),
+                        )
+                    })
+                    .children((!text.is_empty()).then(|| {
+                        div()
+                            .flex()
+                            .flex_col()
+                            .children(lines.iter().enumerate().map(|(i, l)| {
+                                div()
+                                    .min_h(px(22.))
+                                    .line_height(px(22.))
+                                    .flex()
+                                    .items_center()
+                                    .child(SharedString::from(l.to_string()))
+                                    .when(i == last && s.caret, |d| d.child(caret()))
+                            }))
+                    })),
+            )
+            .child(
+                div()
+                    .h(px(32.))
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(10.))
+                    .text_size(px(12.))
+                    .when(s.refused, |d| {
+                        d.child(div().text_color(c.warn).child(t("composer.too_long")))
+                    })
+                    .when(s.running && !s.refused, |d| {
+                        d.child(div().text_color(c.muted).child(t("composer.hint.stop")))
+                    })
+                    .child(match s.running {
+                        true => stop(c, on.stop).into_any_element(),
+                        false => send(sendable, c, on.send).into_any_element(),
+                    }),
+            ),
+    )
+}
+
+fn caret_if(show: bool, caret: gpui::Div) -> gpui::Div {
+    div().when(show, |d| d.child(caret))
+}
+
+fn round() -> gpui::Div {
+    div()
+        .size(px(32.))
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+}
+
+fn send(on: bool, c: &'static Colors, press: OnAnswer) -> impl IntoElement {
+    let b = round()
+        .id("send")
+        .role(Role::Button)
+        .aria_label(SharedString::from(t("composer.send")));
+    match on {
+        true => b
+            .bg(c.fg)
+            .text_color(c.win)
+            .on_click(press)
+            .child(Icon::ArrowUp.view(16.)),
+        false => b
+            .bg(c.sel)
+            .text_color(c.muted)
+            .child(Icon::ArrowUp.view(16.)),
+    }
+}
+
+fn stop(c: &'static Colors, press: OnAnswer) -> impl IntoElement {
+    round()
+        .id("stop")
+        .role(Role::Button)
+        .aria_label(SharedString::from(t("composer.stop")))
+        .bg(c.fail)
+        .on_click(press)
+        .child(div().size(px(10.)).rounded(px(2.)).bg(c.on_fail))
+}
