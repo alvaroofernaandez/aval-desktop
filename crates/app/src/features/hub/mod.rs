@@ -1,4 +1,5 @@
 pub mod backups;
+pub mod deck_preview;
 pub mod decks;
 pub mod guard;
 pub mod maintenance;

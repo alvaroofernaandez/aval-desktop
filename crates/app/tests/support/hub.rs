@@ -300,6 +300,104 @@ pub fn decks(view: &mut HubView, _: &mut Context<HubView>) {
         row("brand-mark", Chip::Fresh, Some(5), true),
         row("reconnect-backoff", Chip::Missing, None, false),
     ]);
+    // The board opens on the third slide of the first deck.
+    use aval_desktop_core::hub_decks::{Preview, Slide, SlideItem, Tone};
+    let slide = |layout: &str, title: &str, lede: &str, items: &[(&str, &str, Tone)]| Slide {
+        layout: layout.into(),
+        title: title.into(),
+        lede: lede.into(),
+        items: items
+            .iter()
+            .map(|&(title, text, tone)| SlideItem {
+                title: title.into(),
+                text: text.into(),
+                tone,
+            })
+            .collect(),
+    };
+    let none = Tone::Plain;
+    let slides = vec![
+        slide(
+            "cover",
+            "Decisiones y pantallas de aval",
+            "Dónde aval pregunta a una persona, y dónde no debe",
+            &[],
+        ),
+        slide(
+            "statement",
+            "Pregunta donde el agente está parado, nunca en una ventana que congela lo demás",
+            "",
+            &[],
+        ),
+        slide(
+            "cards",
+            "Dónde vive una decisión",
+            "",
+            &[
+                (
+                    "Tarjeta fija",
+                    "Una por agente parado, sobre su caja de texto. Su luz pasa a «te espera».",
+                    Tone::Good,
+                ),
+                (
+                    "Ventana",
+                    "La abres tú. El foco se queda dentro y siempre hay una línea de seguridad.",
+                    Tone::Warn,
+                ),
+                (
+                    "Cola",
+                    "«3 te esperan» en la barra de título. ⌘J salta a la más antigua.",
+                    Tone::Muted,
+                ),
+            ],
+        ),
+        slide(
+            "steps",
+            "Una ventana va en cuatro fases",
+            "",
+            &[
+                ("Vista previa", "qué va a cambiar", none),
+                ("Confirmar", "Cancelar tiene el foco", none),
+                ("Ejecutar", "una línea por paso", none),
+                ("Resultado", "bien o falló, con deshacer", none),
+            ],
+        ),
+        slide(
+            "compare",
+            "Tarjeta fija o ventana",
+            "",
+            &[
+                ("Tarjeta fija", "de un agente", Tone::Good),
+                ("Ventana", "de toda la app", Tone::Warn),
+            ],
+        ),
+        slide(
+            "table",
+            "De dónde viene cada decisión",
+            "",
+            &[("guard", "preguntar o bloquear", none)],
+        ),
+        slide(
+            "timeline",
+            "Cambios propuestos en aval",
+            "",
+            &[("P1", "los hooks preguntan en la app", Tone::Good)],
+        ),
+        slide(
+            "checklist",
+            "Antes de publicar",
+            "",
+            &[("Tests", "los del protocolo pasan", Tone::Good)],
+        ),
+        slide(
+            "closing",
+            "Revisa el plan y luego ejecútalo",
+            "deck hecho → ya se puede ejecutar",
+            &[],
+        ),
+    ];
+    view.decks.slides = Some(("decisions-ui".into(), Ready(Preview::Slides(slides))));
+    view.decks.slide = 2;
 }
 
 /// The HubNotes board: nine notes of three kinds, three lessons, the first one open.

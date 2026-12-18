@@ -2563,6 +2563,14 @@ fn main() {
                 cases::hub_decks::the_tabs_switch_and_keep_their_place_between_plans,
             ),
             (
+                "a_built_deck_reads_its_slides_and_a_thumbnail_picks_one",
+                cases::hub_decks::a_built_deck_reads_its_slides_and_a_thumbnail_picks_one,
+            ),
+            (
+                "an_invalid_spec_keeps_core_message_and_an_old_core_shows_no_preview",
+                cases::hub_decks::an_invalid_spec_keeps_core_message_and_an_old_core_shows_no_preview,
+            ),
+            (
                 "opening_reads_both_lists_and_writes_nothing",
                 cases::hub_skills::opening_reads_both_lists_and_writes_nothing,
             ),

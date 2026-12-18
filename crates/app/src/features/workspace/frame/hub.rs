@@ -4,7 +4,7 @@
 use crate::features::hub::skills::{Probe, Receipt};
 use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_backups::{Backup, Sandbox};
-use aval_desktop_core::hub_decks::Row;
+use aval_desktop_core::hub_decks::{Preview, Row};
 use aval_desktop_core::hub_memory::{Chip, Hit};
 use aval_desktop_core::hub_skills::{Skills, Target, Tools};
 use std::sync::Arc;
@@ -290,6 +290,19 @@ impl FrameView {
     pub fn hub_pick_plan(&mut self, index: usize, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
             view.update(cx, |v, cx| v.pick_plan(index, cx));
+        }
+    }
+
+    /// The slides Decks read for the picked plan, and the slide shown; none without a built deck.
+    pub fn hub_preview(&self, cx: &gpui::App) -> Option<(Load<Preview>, usize)> {
+        let decks = &self.hub.as_ref()?.read(cx).decks;
+        Some((decks.slides.as_ref()?.1.clone(), decks.slide))
+    }
+
+    /// Picks a thumbnail of the Decks preview.
+    pub fn hub_pick_slide(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.pick_slide(index, cx));
         }
     }
 
