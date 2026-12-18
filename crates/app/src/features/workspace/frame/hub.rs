@@ -102,6 +102,21 @@ impl FrameView {
         }
     }
 
+    /// Quitar the copy `name` (the copies page opens it).
+    pub fn hub_task_rm(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_task_rm(name, cx));
+        }
+    }
+
+    /// What `task.rm` answered to the open dialog, and whether the branch was kept.
+    pub fn hub_task_result(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(Option<crate::features::hub::reads::TaskRmError>, bool)> {
+        self.hub.as_ref()?.read(cx).task_result()
+    }
+
     /// Whether the safe button of the open dialog holds the focus.
     pub fn hub_cancel_focused(&self, window: &Window, cx: &gpui::App) -> bool {
         let view = self.hub.as_ref().map(|v| v.read(cx));

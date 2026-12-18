@@ -141,6 +141,7 @@ fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
         }),
         guard: Arc::new(|| Ok(None)),
         secrets: Arc::new(|| Ok(None)),
+        task_rm: Arc::new(|_| Ok(false)),
     };
     (reads, calls)
 }
@@ -757,4 +758,71 @@ pub fn deleting_a_secret_reads_the_names_again() {
     cx.run_until_parked();
     assert_eq!(dialog(&frame, &cx), None);
     assert_eq!(*reads_done.lock().unwrap(), 2);
+}
+
+type RmAnswer = Result<bool, aval_desktop::features::hub::reads::TaskRmError>;
+
+/// A hub whose `task.rm` answers `answer`; the names it was asked about are collected.
+type OnTaskRm = (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<String>>>,
+);
+
+fn on_task_rm(answer: RmAnswer) -> OnTaskRm {
+    let (mut reads, _) = reads(0);
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    reads.task_rm = Arc::new(move |name| {
+        seen.lock().unwrap().push(name.to_string());
+        answer.clone()
+    });
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    (cx, window, frame, asked)
+}
+
+/// Nothing is asked of core before the confirm; the answer says if the branch stayed.
+pub fn removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed() {
+    let (mut cx, window, frame, asked) = on_task_rm(Ok(true));
+    frame.update(&mut cx, |v, cx| v.hub_task_rm("fix-login", cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), Some((Kind::TaskRm, Phase::Preview)));
+    assert!(
+        asked.lock().unwrap().is_empty(),
+        "nothing before the confirm"
+    );
+    let focused = window
+        .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+        .unwrap();
+    assert!(focused, "Cancelar holds the focus");
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(*asked.lock().unwrap(), ["fix-login"]);
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_task_result(cx)),
+        Some((None, true))
+    );
+}
+
+/// `dirty` and `has_children` each keep the copy and say why.
+pub fn a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog() {
+    use aval_desktop::features::hub::reads::TaskRmError;
+    for error in [TaskRmError::Dirty, TaskRmError::HasChildren] {
+        let (mut cx, _, frame, _) = on_task_rm(Err(error.clone()));
+        frame.update(&mut cx, |v, cx| v.hub_task_rm("fix-login", cx));
+        frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+        cx.run_until_parked();
+        assert!(matches!(
+            dialog(&frame, &cx),
+            Some((Kind::TaskRm, Phase::Failed(_)))
+        ));
+        assert_eq!(
+            frame.read_with(&cx, |v, cx| v.hub_task_result(cx)),
+            Some((Some(error), false))
+        );
+    }
 }

@@ -63,7 +63,7 @@ PR 4 `feat/hub-destructive-01`: delete secret, sandbox reset and remove, uninsta
 
 PR 5 `feat/hub-destructive-02`: the task copy dialog (`task.rm`, dirty, has_children).
 
-- [ ] **T10** RED `task_rm` outcome classification; host case for the three variants.
+- [x] **T10** RED `task_rm` outcome classification; host case for the three variants.
 
 Gates per push: fmt, clippy `-D warnings`, `cargo test --workspace --no-fail-fast`, `scripts/check-docs.sh`.
 

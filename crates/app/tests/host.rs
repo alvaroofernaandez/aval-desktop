@@ -2577,6 +2577,14 @@ fn main() {
                 cases::hub::deleting_a_secret_reads_the_names_again,
             ),
             (
+                "removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed",
+                cases::hub::removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed,
+            ),
+            (
+                "a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog",
+                cases::hub::a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

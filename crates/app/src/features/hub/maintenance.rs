@@ -19,6 +19,7 @@ mod destroy;
 mod guard;
 mod project;
 mod secrets;
+mod task;
 
 const MONO: &str = "JetBrains Mono";
 
@@ -47,6 +48,8 @@ pub enum Kind {
     Secret,
     /// A no-undo action of `hub_destroy`.
     Destroy,
+    /// Quitar una copia de trabajo: `task.rm` over the socket.
+    TaskRm,
 }
 
 impl Kind {
@@ -61,7 +64,8 @@ impl Kind {
             | Kind::Dokploy
             | Kind::Guard
             | Kind::Secret
-            | Kind::Destroy => &[],
+            | Kind::Destroy
+            | Kind::TaskRm => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -84,6 +88,8 @@ pub struct Dialog {
     guard: Option<hub_guard::Plan>,
     /// The destruction a Destroy dialog confirms.
     destroy: Option<Destroy>,
+    /// The copy a TaskRm dialog removes, and what core answered.
+    task: Option<task::Copy>,
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
@@ -118,6 +124,7 @@ impl HubView {
             job: None,
             guard: None,
             destroy: None,
+            task: None,
         });
         if kind == Kind::Init {
             self.preview_init(cx);
@@ -191,7 +198,8 @@ impl HubView {
             | Kind::Dokploy
             | Kind::Guard
             | Kind::Secret
-            | Kind::Destroy => Job::plain(Vec::new()),
+            | Kind::Destroy
+            | Kind::TaskRm => Job::plain(Vec::new()),
         }
     }
 
@@ -205,6 +213,9 @@ impl HubView {
             None => self.job(kind),
         };
         let ready = |d: &&mut Dialog| d.kind != Kind::Init || matches!(d.plan, Load::Ready(_));
+        if kind == Kind::TaskRm {
+            return self.confirm_task(cx);
+        }
         let preview = |d: &&mut Dialog| d.phase == Phase::Preview;
         if self.guard_blocked() {
             return;
@@ -294,6 +305,7 @@ impl HubView {
                 Some(plan) => self.guard_preview(body, plan, c, cx),
                 None => body,
             },
+            (_, Kind::TaskRm) if d.task.is_some() => self.task_body(body, d, c, cx),
             (Phase::Preview, Kind::Destroy) => match &d.destroy {
                 Some(what) => self.destroy_preview(body, what, c, cx),
                 None => body,

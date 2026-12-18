@@ -12,13 +12,31 @@ use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
 use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
+use aval_desktop_protocol::client::ClientError;
 use aval_desktop_protocol::client::Connection;
+use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::spawn::find_aval;
-use aval_desktop_protocol::types::{DoctorRun, GuardLevels, HooksLs, SecretsLs, UpdateCheck};
+use aval_desktop_protocol::types::{
+    DoctorRun, GuardLevels, HooksLs, SecretsLs, TaskRm, UpdateCheck,
+};
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 
+/// Why `task.rm` refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TaskRmError {
+    /// The copy has changes nobody saved.
+    Dirty,
+    /// Terminals of the copy are still running.
+    HasChildren,
+    Other(String),
+}
+
+/// `task.rm` of a copy by name: whether its branch was kept.
+pub type TaskRmRead = Arc<dyn Fn(&str) -> Result<bool, TaskRmError> + Send + Sync>;
+
 /// The reads of Resumen.
+///
 #[derive(Clone)]
 pub struct Reads {
     /// The installed `aval` and the build core says in `hello`.
@@ -34,6 +52,8 @@ pub struct Reads {
     pub guard: Read<Option<Policy>>,
     /// Core's `secrets.ls`: names and states, never a value; none when core lacks it.
     pub secrets: Read<Option<Secrets>>,
+    /// Core's `task.rm` of a copy by name: whether its branch was kept.
+    pub task_rm: TaskRmRead,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -194,6 +214,23 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         });
         Ok(Some(Secrets::new(got.names, entries.collect())))
     });
+    let (o, rm_cwd) = (open.clone(), cwd.clone());
+    let task_rm = Arc::new(move |name: &str| {
+        let other = |e: &dyn std::fmt::Display| TaskRmError::Other(e.to_string());
+        let mut conn = o().map_err(TaskRmError::Other)?;
+        let call = TaskRm {
+            cwd: rm_cwd.clone().unwrap_or_default(),
+            name: name.to_string(),
+        };
+        match conn.call(&call) {
+            Ok(done) => Ok(done.branch_kept),
+            Err(ClientError::Core(e)) if e.code == ErrorCode::Dirty => Err(TaskRmError::Dirty),
+            Err(ClientError::Core(e)) if e.code == ErrorCode::HasChildren => {
+                Err(TaskRmError::HasChildren)
+            }
+            Err(e) => Err(other(&e)),
+        }
+    });
     let o = open.clone();
     let hooks = Arc::new(move || {
         let mut conn = o()?;
@@ -216,6 +253,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         started,
         guard,
         secrets,
+        task_rm,
     }
 }
 
@@ -305,6 +343,7 @@ mod tests {
             started: Arc::new(move || Err(why.into())),
             guard: Arc::new(move || Err(why.into())),
             secrets: Arc::new(move || Err(why.into())),
+            task_rm: Arc::new(|_| Err(TaskRmError::Dirty)),
         }
     }
 
