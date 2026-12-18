@@ -492,7 +492,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -500,6 +500,26 @@ and compares it with the board PNG.
   their antialiased edges differ on 4.32% of the page, so it alone gets
   `WORDMARK_DIFF_RATIO` = 5%. Moving it down 1 px differs on 10.94% and fails;
   drawing Claude in ink instead of its colour differs on 3.61% and fails.
+- **Hub boards** (2026-12-18, #47 #49, 6 views so far: Guard, Secretos and
+  Relay, dark and light, the 1184x744 sheet cropped from the 1280x820 board
+  and shot in tiles; `crates/app/tests/support/hub.rs`). `HubView` is built
+  inside the scene and filled with fixed fixtures; no core and no reads run.
+  These pages are not built to the board yet (no top search box, no nav count
+  badges, Guard has no segmented level control, Secretos has no
+  environment tabs), so each limit is the measured drift plus about 1.5 points
+  for the CI runner and guards against regression, not a match: Guard 16.98 and
+  16.75% (limit 18.5%), Secretos 11.32 and 10.67% (13% and 12.5%), Relay 13.08
+  and 15.32% (14.5% and 17%). A light sheet against the dark board differs on
+  98.22% and fails. Pages that show relative times ("hace 2 h") use fixture
+  times relative to now, so the text is stable.
+  The second set (#12 #48 #50 #51): Backups with the Restaurar dialog open, as
+  the board draws it, 7.93 and 18.37% (limits 9.5% and 20%); Decks 20.65 and
+  35.91% (22.2% and 37.5%; the board's slide preview is dark in both themes and
+  the app has none); Notes 17.31 and 16.68% (18.8% and 18.2%); Skills 12.76 and
+  12.77% (14.3%); Herramientas 11.87 and 11.77% (13.4% and 13.3%). Memoria has no
+  hub board (`Memory` draws the sidebar panel), so its two scenes are only shot
+  to `target/visual/Memory/hub-*.app.png`. Every run writes
+  `target/visual/<Board>/<view>.app.png` and `.diff.png`.
 - **Settings board** (2026-12-10, #32, five dark scenes, the 960x720 dialog
   cropped from 1280x820). The first screen with text: all five pass under the
   1.5% limit and channel tolerance 24, so both numbers stay. GPUI rounds a

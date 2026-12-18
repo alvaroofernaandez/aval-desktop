@@ -10,6 +10,8 @@ mod support {
     #[cfg(target_os = "macos")]
     pub mod frame;
     #[cfg(target_os = "macos")]
+    pub mod hub;
+    #[cfg(target_os = "macos")]
     pub mod inbox;
     #[cfg(target_os = "macos")]
     pub mod onboarding;
@@ -1836,6 +1838,79 @@ fn captured_view_matches_and_shift_fails() -> Outcome {
     macos_only()
 }
 
+/// One hub page of one board view: `$page`'s data from `support::hub`, shot in `$theme`, set
+/// against the sheet of `$board`'s `$view` (docs/build.md, Visual check, Hub pages).
+macro_rules! hub_cases {
+    ($($name:ident => ($board:literal, $view:literal, $light:literal, $page:ident, $fill:ident, $limit:expr)),* $(,)?) => {
+        $(
+            #[cfg(target_os = "macos")]
+            fn $name() -> Outcome {
+                use aval_desktop_core::hub::Page;
+                let app = support::hub::shoot($light, Page::$page, support::hub::$fill);
+                support::hub::check($board, $view, &app, &[], $limit)
+            }
+            #[cfg(not(target_os = "macos"))]
+            fn $name() -> Outcome { macos_only() }
+        )*
+    };
+}
+
+/// Memoria has no hub board: the `Memory` board draws the sidebar panel, so its results are only
+/// shot, to be looked at beside it.
+macro_rules! hub_observed {
+    ($($name:ident => ($view:literal, $light:literal)),* $(,)?) => {
+        $(
+            #[cfg(target_os = "macos")]
+            fn $name() -> Outcome {
+                use aval_desktop_core::hub::Page;
+                let app = support::hub::shoot($light, Page::Memory, support::hub::memory);
+                support::hub::observe("Memory", $view, &app)
+            }
+            #[cfg(not(target_os = "macos"))]
+            fn $name() -> Outcome { macos_only() }
+        )*
+    };
+}
+
+hub_observed!(
+    hub_memory_dark => ("hub-dark", false),
+    hub_memory_light => ("hub-light", true),
+);
+
+/// The wrong theme is not a pass: a light sheet against the dark board differs on most of it.
+#[cfg(target_os = "macos")]
+fn hub_wrong_theme_fails() -> Outcome {
+    use aval_desktop_core::hub::Page;
+    shifted_must_fail("a light Guard sheet", || {
+        let app = support::hub::shoot(true, Page::Guard, support::hub::guard);
+        support::hub::check("HubGuard", "dark-table", &app, &[], 0.5)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn hub_wrong_theme_fails() -> Outcome {
+    macos_only()
+}
+
+hub_cases!(
+    hub_guard_dark => ("HubGuard", "dark-table", false, Guard, guard, 0.185),
+    hub_guard_light => ("HubGuard", "light-table", true, Guard, guard, 0.185),
+    hub_secrets_dark => ("HubSecrets", "dark", false, Secrets, secrets, 0.130),
+    hub_secrets_light => ("HubSecrets", "light", true, Secrets, secrets, 0.125),
+    hub_relay_dark => ("HubRelay", "dark", false, Relay, relay, 0.145),
+    hub_relay_light => ("HubRelay", "light", true, Relay, relay, 0.170),
+    hub_backups_dark => ("HubBackups", "dark", false, Backups, backups, 0.095),
+    hub_backups_light => ("HubBackups", "light", true, Backups, backups, 0.200),
+    hub_decks_dark => ("Decks", "dark", false, Decks, decks, 0.222),
+    hub_decks_light => ("Decks", "light", true, Decks, decks, 0.375),
+    hub_notes_dark => ("HubNotes", "dark", false, Notes, notes, 0.188),
+    hub_notes_light => ("HubNotes", "light", true, Notes, notes, 0.182),
+    hub_skills_dark => ("HubSkills", "dark-skills", false, Skills, skills, 0.143),
+    hub_skills_light => ("HubSkills", "light-skills", true, Skills, skills, 0.143),
+    hub_tools_dark => ("HubSkills", "dark-mcp", false, Skills, tools, 0.134),
+    hub_tools_light => ("HubSkills", "light-mcp", true, Skills, tools, 0.133),
+);
+
 #[cfg(not(target_os = "macos"))]
 fn macos_only() -> Outcome {
     Outcome::Skip("visual capture runs on macOS only (docs/build.md, Visual check)".into())
@@ -2085,6 +2160,25 @@ fn applife_wrong_state_fails() -> Outcome {
 }
 
 const CASES: &[Case] = &[
+    ("hub::wrong_theme_fails", hub_wrong_theme_fails),
+    ("hub::guard_dark", hub_guard_dark),
+    ("hub::guard_light", hub_guard_light),
+    ("hub::secrets_dark", hub_secrets_dark),
+    ("hub::secrets_light", hub_secrets_light),
+    ("hub::relay_dark", hub_relay_dark),
+    ("hub::relay_light", hub_relay_light),
+    ("hub::backups_dark", hub_backups_dark),
+    ("hub::backups_light", hub_backups_light),
+    ("hub::decks_dark", hub_decks_dark),
+    ("hub::decks_light", hub_decks_light),
+    ("hub::notes_dark", hub_notes_dark),
+    ("hub::notes_light", hub_notes_light),
+    ("hub::memory_dark", hub_memory_dark),
+    ("hub::memory_light", hub_memory_light),
+    ("hub::skills_dark", hub_skills_dark),
+    ("hub::skills_light", hub_skills_light),
+    ("hub::tools_dark", hub_tools_dark),
+    ("hub::tools_light", hub_tools_light),
     ("applife::pills_dark", applife_pills_dark),
     ("applife::pills_light", applife_pills_light),
     ("applife::wrong_state_fails", applife_wrong_state_fails),
