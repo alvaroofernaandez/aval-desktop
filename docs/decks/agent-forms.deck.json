@@ -13,12 +13,10 @@
       {"title": "La tarjeta pregunta", "text": "La misma de las decisiones, sobre el panel enfocado.", "tone": "good"},
       {"title": "La app responde", "text": "ui.answer con el objeto por campo, o nombre y guardado."}
     ]},
-    {"layout": "steps", "eyebrow": "Tras este plan, cinco PR", "title": "Cada uno con sus pruebas y bajo 400 líneas", "items": [
-      {"title": "02 · Formulario en core", "text": "Respuesta por campo, pregunta cambiada, tipo desconocido."},
-      {"title": "03 · Tarjeta y secreto en core", "text": "Líneas de la tarjeta, foco en No permitir, nombre y guardado."},
-      {"title": "04 · Permiso ACP en core", "text": "El optionId elegido, cancelled con Esc."},
-      {"title": "05 · Tarjeta en la app", "text": "Campos, Esc y ui.answer sobre el core falso."},
-      {"title": "06 · Secretos en la app", "text": "Terminal propia con aval secrets set y sin eco.", "tone": "good"}
+    {"layout": "steps", "eyebrow": "Tras este plan, seis PR", "title": "Cada uno con sus pruebas y bajo 400 líneas", "items": [
+      {"title": "02-05 · Core", "text": "Tipo desconocido, formulario, secreto y permiso ACP."},
+      {"title": "06 · Tarjeta en la app", "text": "Campos, Esc y ui.answer sobre el core falso."},
+      {"title": "07 · Secretos en la app", "text": "Terminal propia con aval secrets set y sin eco.", "tone": "good"}
     ]},
     {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "El valor de un secreto no sale de la terminal", "items": [
       {"title": "Sin valor en la respuesta", "text": "El tipo del secreto no tiene dónde guardarlo."},

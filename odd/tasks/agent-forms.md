@@ -48,23 +48,25 @@ UI: the person types it into an app-owned core terminal that runs
 Chained PRs under 400 changed lines each, the first on `main`:
 
 - `feat/agent-forms-01`: this plan and its deck.
-- `feat/agent-forms-02` (core): `dialogs::ask::Ask` for `form` and an unknown
-  kind. RED form fields answer by name; a stale re-show keeps typed values of
-  fields that still exist; `bad_request` is a receipt, not an error; `stale`
-  asks again; an unknown kind never approves.
-- `feat/agent-forms-03` (core): the card view of an ask and the `secret` kind.
-  RED `crates/core/tests/dialogs.rs::ask::secret_answer_has_no_value` (the
-  first RED of this plan); the card lines "Ha cambiado la pregunta; responde
-  otra vez", "Reconectando con aval"; focus on "No permitir" in every
-  permission card. es and en keys under `dialogs.ask.*`.
-- `feat/agent-forms-04` (core): ACP permission content. RED options become
+- `feat/agent-forms-02` (core): `dialogs::ask::Ask` and its card view for a
+  kind the app does not know. RED it offers only "No permitir" and "Ver
+  detalles", with the focus on "No permitir"; Esc denies. Pending decision
+  cards open on "No permitir" too.
+- `feat/agent-forms-03` (core): the `form` kind. RED form fields answer by
+  name; a stale re-show keeps typed values of fields that still exist with
+  their type and says "Ha cambiado la pregunta; responde otra vez";
+  `bad_request` is a receipt, not an error; `stale` asks again.
+- `feat/agent-forms-04` (core): the `secret` kind. RED
+  `crates/core/tests/dialogs.rs::ask::secret_answer_has_no_value`; the card
+  saves in the terminal and its answer is `{name, saved}`.
+- `feat/agent-forms-05` (core): ACP permission content. RED options become
   "Permitir", "Permitir siempre en esta carpeta", "No permitir"; the reply is
   the `optionId`, `cancelled` on Esc.
-- `feat/agent-forms-05` (app, form): protocol fixtures `ui-form.jsonl`,
+- `feat/agent-forms-06` (app, form): protocol fixtures `ui-form.jsonl`,
   `ui-form-stale.jsonl`; `FrameView` keeps the asks, docks the oldest over the
   focused pane, counts them in the title bar and answers through `ui.answer`
   off the UI thread; view tests for focus, Esc, two asks, stale and unknown.
-- `feat/agent-forms-06` (app, secrets): `run` the echo-off wrapper, draw its
+- `feat/agent-forms-07` (app, secrets): `run` the echo-off wrapper, draw its
   terminal in the card, `wait` for its exit, `kill`, answer `{name, saved}`;
   "Generar 32 caracteres" runs `aval secrets gen NAME --length 32`. Tests over
   the fake core and a log scan. `Closes #14`.
