@@ -182,7 +182,8 @@ fn a_run_file_gives_branch_and_terminal() {
         Some(RunRef {
             branch: "task/deck".into(),
             terminal: "t1".into(),
-            tests: None
+            tests: None,
+            started: "2026-12-10T10:00:00Z".into()
         })
     );
     assert_eq!(parse_run(r#"{"branch": "b"}"#), None);

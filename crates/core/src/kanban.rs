@@ -263,6 +263,8 @@ pub struct RunRef {
     pub terminal: String,
     /// From `runs.ls`; the run files do not carry it.
     pub tests: Option<Tests>,
+    /// When the run started, as core wrote it (ISO 8601 sorts as text).
+    pub started: String,
 }
 
 pub fn parse_run(json: &str) -> Option<RunRef> {
@@ -271,6 +273,10 @@ pub fn parse_run(json: &str) -> Option<RunRef> {
         branch: text(&run, "branch")?,
         terminal: text(&run, "terminal")?,
         tests: None,
+        started: match run.get("started")? {
+            Value::String(s) => s.clone(),
+            other => other.to_string(),
+        },
     })
 }
 

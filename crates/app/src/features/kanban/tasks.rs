@@ -11,17 +11,19 @@ use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::runs::RunsLs;
 use aval_desktop_protocol::types::TaskLs;
 
-/// The run files in `dir`; a missing folder or a file that does not read is
-/// skipped.
+/// The run files in `dir`, oldest first; a missing folder or a file that does
+/// not read is skipped.
 pub fn runs(dir: &Path) -> Vec<RunRef> {
     let Ok(files) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
-    files
+    let mut runs: Vec<RunRef> = files
         .filter_map(Result::ok)
         .filter_map(|f| std::fs::read_to_string(f.path()).ok())
         .filter_map(|json| parse_run(&json))
-        .collect()
+        .collect();
+    runs.sort_by(|a, b| a.started.cmp(&b.started));
+    runs
 }
 
 /// The runs of core, oldest first; `None` when it does not serve `runs.ls` or
@@ -43,6 +45,7 @@ fn core_runs(conn: &mut Connection) -> Option<Vec<RunRef>> {
                     passed: t.passed,
                     total: t.total,
                 }),
+                started: r.started.to_string(),
             })
             .collect(),
     )

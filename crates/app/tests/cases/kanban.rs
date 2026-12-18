@@ -272,3 +272,28 @@ pub fn a_core_without_runs_ls_leaves_the_terminal_to_the_run_files() {
     assert_eq!(task.terminal.as_deref(), Some("t7"));
     assert_eq!(task.tests, None);
 }
+
+/// The run files come oldest first whatever order the folder lists them in:
+/// the last run of each branch is its newest. Names run against the times so
+/// that a listing sorted by name, either way, gets one branch wrong.
+pub fn the_run_files_are_read_oldest_first_whatever_the_folder_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, branch: &str, terminal: &str, started: &str| {
+        let json = format!(
+            r#"{{"id": "{name}", "file": "f.md", "item": "T1", "path": "/p", "branch": "{branch}", "terminal": "{terminal}", "state": "done", "started": "{started}"}}"#
+        );
+        std::fs::write(dir.path().join(format!("{name}.json")), json).unwrap();
+    };
+    write("1", "a", "a-old", "2026-12-18T09:00:00Z");
+    write("2", "a", "a-new", "2026-12-18T10:00:00Z");
+    write("3", "b", "b-new", "2026-12-18T10:00:00Z");
+    write("4", "b", "b-old", "2026-12-18T09:00:00Z");
+    let runs = tasks::runs(dir.path());
+    let last = |branch: &str| {
+        runs.iter()
+            .rfind(|r| r.branch == branch)
+            .map(|r| r.terminal.clone())
+    };
+    assert_eq!(last("a").as_deref(), Some("a-new"));
+    assert_eq!(last("b").as_deref(), Some("b-new"));
+}
