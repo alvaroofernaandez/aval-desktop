@@ -611,7 +611,7 @@ pub fn tools(view: &mut HubView, _: &mut Context<HubView>) {
             tool(
                 "claude.ai Gmail",
                 ToolScope::Connector,
-                "http",
+                "claude.ai",
                 true,
                 none(),
                 3,
@@ -619,6 +619,27 @@ pub fn tools(view: &mut HubView, _: &mut Context<HubView>) {
         ],
         recommend: vec![],
     });
+}
+
+/// The HubSkills board, Herramientas tab after Comprobar costes: the two idle tools measured and
+/// recommended, the connector still unmeasured.
+pub fn tools_probed(view: &mut HubView, cx: &mut Context<HubView>) {
+    use aval_desktop::features::hub::skills::Probe;
+    use aval_desktop_core::hub::Load::Ready;
+    use aval_desktop_core::hub_skills::Cost;
+    tools(view, cx);
+    if let Ready(tools) = &mut view.skills.tools {
+        for (name, tokens, count) in [("playwright", 5000, 21), ("fetch", 600, 1)] {
+            if let Some(t) = tools.servers.iter_mut().find(|t| t.name == name) {
+                t.cost = Cost::Known {
+                    tokens,
+                    tools: count,
+                };
+            }
+        }
+        tools.recommend = vec!["playwright".into(), "fetch".into()];
+    }
+    view.skills.probe = Probe::Done;
 }
 
 /// A view with no board to set it against: the app image goes to `target/visual/<board>/<view>.app.png`

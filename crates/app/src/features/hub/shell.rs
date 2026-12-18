@@ -125,7 +125,7 @@ impl HubView {
         view.read(Card::Doctor, &reads, cx);
         view.read(Card::Hooks, &reads, cx);
         view.read(Card::Conn, &reads, cx);
-        view.show(page, cx);
+        // The page reads when the caller calls `show`, once its reads and folder are set.
         view
     }
 
@@ -260,6 +260,9 @@ impl HubView {
                             Page::Guard => "hub.guard.desc",
                             Page::Secrets => "hub.secrets.desc",
                             Page::Decks => "hub.decks.desc",
+                            Page::Skills if self.skills.tab == super::skills::Tab::Tools => {
+                                "hub.skills.desc.mcp"
+                            }
                             Page::Skills => "hub.skills.desc",
                             _ => "hub.overview.desc",
                         }),

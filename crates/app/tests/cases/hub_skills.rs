@@ -89,8 +89,8 @@ pub fn opening_reads_both_lists_and_writes_nothing() {
         }
     );
     let jobs = jobs.lock().unwrap();
-    // The sheet reads as it is built and again once it knows the space's folder.
-    assert_eq!(jobs.len(), 4);
+    // One read per list, run once the sheet knows the space's folder.
+    assert_eq!(jobs.len(), 2);
     for job in jobs.iter() {
         assert_eq!(job.mode, Mode::Plain);
         let writes = job
@@ -104,7 +104,7 @@ pub fn opening_reads_both_lists_and_writes_nothing() {
 /// A read that exits 1 says so, Reintentar reads again in the space's folder, and a list
 /// that is empty is an empty list.
 pub fn a_failed_read_retries_and_an_empty_list_is_empty() {
-    let (run, jobs) = fake(SKILLS, MCP, 4);
+    let (run, jobs) = fake(SKILLS, MCP, 2);
     let (mut cx, _, frame) = open_page(run);
     let (skills, tools) = frame.read_with(&cx, |v, cx| v.hub_skills(cx)).unwrap();
     assert_eq!(skills, Load::Failed("boom".into()));
@@ -222,9 +222,10 @@ pub fn a_toggle_previews_then_runs_the_cli_after_confirm_and_reads_again() {
     assert!(receipt.is_some_and(|r| r.ok));
 }
 
-/// A tool says to restart Claude Code; switching one on needs no preview; a connector is
+/// A tool says to restart Claude Code; switching one on shows the preview first; a connector is
 /// locked; a failed write says so and reads nothing again.
-pub fn a_tool_asks_for_a_restart_a_skill_off_turns_on_at_once_and_a_connector_is_locked() {
+pub fn a_tool_asks_for_a_restart_a_skill_off_previews_before_turning_on_and_a_connector_is_locked()
+{
     let (mut cx, frame, jobs) = page_in_folder(0, None);
     let github = Target::Tool("github".into());
     frame.update(&mut cx, |v, cx| v.hub_skill_toggle(github, cx));
@@ -234,9 +235,13 @@ pub fn a_tool_asks_for_a_restart_a_skill_off_turns_on_at_once_and_a_connector_is
     assert!(receipt.ok && receipt.text.contains(&t("hub.skills.restart")));
 
     let old = Target::Skill("old".into());
+    let before = writes(&jobs).len();
     frame.update(&mut cx, |v, cx| v.hub_skill_toggle(old.clone(), cx));
+    assert_eq!(state(&frame, &cx).0, Some(old.clone()), "on asks first");
+    assert_eq!(writes(&jobs).len(), before, "the preview writes nothing");
+    frame.update(&mut cx, |v, cx| v.hub_skill_confirm(cx));
     cx.run_until_parked();
-    assert_eq!(state(&frame, &cx).0, None, "switching on asks nothing");
+    assert_eq!(state(&frame, &cx).0, None);
     assert_eq!(
         writes(&jobs).last(),
         Some(&Job::tty(toggle_args(&old, false)).cwd("/r"))

@@ -543,23 +543,7 @@ impl FrameView {
             view.backups.reads = backup_reads;
             view.notes.reads = notes_reads;
             view.decks.reads = deck_reads;
-            // `new` read before these reads were set: these pages read again.
-            if page == Page::Notes {
-                view.read_notes(cx);
-            }
-            if page == Page::Decks {
-                view.read_decks(cx);
-            }
-            if page == Page::Skills {
-                view.read_skills(cx);
-            }
-            if page == Page::Memory {
-                view.read_memory_status(cx);
-            }
-            if page == Page::Backups {
-                view.read_backups(cx);
-                view.read_sandboxes(cx);
-            }
+            view.show(page, cx);
             view
         });
         window.focus(&view.read(cx).focus_handle(cx), cx);
