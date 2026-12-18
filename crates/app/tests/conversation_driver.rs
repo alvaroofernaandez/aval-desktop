@@ -6,7 +6,17 @@ use std::sync::mpsc;
 use aval_desktop::features::conversation::driver::{Command, Event, reduce, run, spawn};
 use aval_desktop_core::conversation::{Choice, Item, Led, StopReason, Transcript, Update};
 use aval_desktop_protocol::acp::client::AcpClient;
-use aval_desktop_protocol::fake::{Script, acp::serve};
+use aval_desktop_protocol::acp::host::Host;
+use aval_desktop_protocol::fake::Script;
+use aval_desktop_protocol::fake::acp::{RecordingCore, serve};
+
+fn host() -> Host<RecordingCore> {
+    Host::new(
+        RecordingCore::default(),
+        std::path::Path::new("/work"),
+        1024,
+    )
+}
 
 fn fixture(name: &str) -> Script {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -25,7 +35,7 @@ fn a_turn_streams_asks_and_finishes() {
     tx.send(Command::Prompt("hola".into())).unwrap();
     let mut tx = Some(tx);
     let mut events = Vec::new();
-    run(&mut client, &session, rx, |e| {
+    run(&mut client, &session, rx, &mut host(), |e| {
         match &e {
             Event::Ask(p) => {
                 let (id, result) = (p.request_id.clone(), p.result(Choice::Once).unwrap());
@@ -61,7 +71,7 @@ fn an_agent_that_hangs_up_is_an_exit() {
     let (tx, rx) = mpsc::channel();
     tx.send(Command::Prompt("hola".into())).unwrap();
     let mut events = Vec::new();
-    run(&mut client, "s1", rx, |e| events.push(e));
+    run(&mut client, "s1", rx, &mut host(), |e| events.push(e));
     assert_eq!(events, vec![Event::Exited]);
     assert_eq!(agent.join().unwrap(), Ok(()));
 }
@@ -80,7 +90,7 @@ fn cancel_reaches_the_agent_as_a_notification() {
     let (tx, rx) = mpsc::channel();
     tx.send(Command::Cancel).unwrap();
     let mut events = Vec::new();
-    run(&mut client, "s1", rx, |e| events.push(e));
+    run(&mut client, "s1", rx, &mut host(), |e| events.push(e));
     assert_eq!(events.last(), Some(&Event::Exited));
     assert_eq!(agent.join().unwrap(), Ok(()));
 }
@@ -124,7 +134,7 @@ fn dropping_the_sender_ends_the_child() {
     )
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let (tx, _events) = spawn(&script, "claude", dir.path());
+    let (tx, _events) = spawn(&script, "claude", dir.path(), None);
     tx.send(Command::Prompt("hola".into())).unwrap();
     drop(tx);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -132,4 +142,34 @@ fn dropping_the_sender_ends_the_child() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(ended.exists(), "the child kept running");
+}
+
+#[test]
+fn the_agent_requests_are_answered_and_the_unknown_ones_refused() {
+    let script = Script::parse(
+        "requests",
+        r#"{"recv":{"id":1,"method":"session/prompt"}}
+{"send":{"jsonrpc":"2.0","id":200,"method":"terminal/create","params":{"sessionId":"s1","command":"ls"}}}
+{"recv":{"id":200,"result":{"terminalId":"core-1"}}}
+{"send":{"jsonrpc":"2.0","id":201,"method":"fs/read_text_file","params":{"sessionId":"s1","path":"/etc/hosts"}}}
+{"recv":{"id":201,"error":{"code":-32602}}}
+{"send":{"jsonrpc":"2.0","id":202,"method":"foo/bar","params":{}}}
+{"recv":{"id":202,"error":{"code":-32601}}}
+{"send":{"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}}}
+{"close":true}"#,
+    )
+    .unwrap();
+    let (stream, agent) = serve(script);
+    let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
+    let (tx, rx) = mpsc::channel();
+    tx.send(Command::Prompt("hola".into())).unwrap();
+    let mut tx = Some(tx);
+    let mut host = host();
+    run(&mut client, "s1", rx, &mut host, |e| {
+        if matches!(e, Event::Finished(_)) {
+            drop(tx.take());
+        }
+    });
+    assert_eq!(host.core().calls, ["run ls @ /work"]);
+    assert_eq!(agent.join().unwrap(), Ok(()));
 }

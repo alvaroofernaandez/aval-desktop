@@ -13,12 +13,17 @@ use std::time::Duration;
 use aval_desktop_core::conversation::turn::stop_reason;
 use aval_desktop_core::conversation::{Permission, StopReason, Transcript, Update, wire};
 use aval_desktop_protocol::acp::client::{AcpClient, Agent, Poll};
+use aval_desktop_protocol::acp::host::Host;
 use aval_desktop_protocol::acp::messages::Incoming;
+use aval_desktop_protocol::acp::socket_terminals::SocketTerminals;
+use aval_desktop_protocol::acp::terminals::CoreTerminals;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use serde_json::Value;
 
 /// How long the child gets to end by itself once its stdin closes.
 const GRACE: Duration = Duration::from_secs(2);
+/// The most output bytes kept per terminal of the agent.
+const OUTPUT_CAP: usize = 64 * 1024;
 const TICK: Duration = Duration::from_millis(50);
 
 #[derive(Debug, PartialEq)]
@@ -59,11 +64,35 @@ fn translate(line: Incoming, prompt: Option<u64>) -> Option<Event> {
     }
 }
 
+/// JSON-RPC: the method does not exist, and the params are not acceptable.
+const NO_METHOD: i64 = -32601;
+const BAD_PARAMS: i64 = -32602;
+
+/// The answer to a request the window has no part in: the host's own, or a refusal
+/// so the agent never waits for nothing. Permission requests are the window's.
+fn answer<C: CoreTerminals>(
+    host: &mut Host<C>,
+    line: &Incoming,
+) -> Option<(Value, Result<Value, (i64, String)>)> {
+    let Incoming::Request { id, method, params } = line else {
+        return None;
+    };
+    if method == "session/request_permission" {
+        return None;
+    }
+    let outcome = match host.handle(method, params) {
+        Some(done) => done.map_err(|e| (BAD_PARAMS, e)),
+        None => Err((NO_METHOD, format!("method not found: {method}"))),
+    };
+    Some((id.clone(), outcome))
+}
+
 /// Runs until the sender is dropped or the agent's stream ends.
-pub fn run<W: Write>(
+pub fn run<W: Write, C: CoreTerminals>(
     client: &mut AcpClient<W>,
     session: &str,
     commands: Receiver<Command>,
+    host: &mut Host<C>,
     mut emit: impl FnMut(Event),
 ) {
     let mut prompt = None;
@@ -84,7 +113,15 @@ pub fn run<W: Write>(
         }
         match client.poll(TICK) {
             Poll::Line(line) => {
-                if let Some(event) = translate(line, prompt) {
+                if let Some((id, outcome)) = answer(host, &line) {
+                    let sent = match outcome {
+                        Ok(result) => client.respond(&id, result),
+                        Err((code, message)) => client.respond_error(&id, code, &message),
+                    };
+                    if sent.is_err() {
+                        return emit(Event::Exited);
+                    }
+                } else if let Some(event) = translate(line, prompt) {
                     emit(event);
                 }
             }
@@ -106,11 +143,18 @@ pub fn reduce(transcript: &mut Transcript, event: Event, now: u64, agent: &str) 
 
 /// Starts `aval acp -- <agent>` in `cwd` on its own thread. The sender drives it
 /// and the receiver brings its events; dropping the sender ends the loop and
-/// the child. If the agent never starts, the receiver gets `Exited`.
-pub fn spawn(aval: &Path, agent: &str, cwd: &Path) -> (Sender<Command>, UnboundedReceiver<Event>) {
+/// the child. If the agent never starts, the receiver gets `Exited`. The agent's
+/// terminals run in core at `socket`.
+pub fn spawn(
+    aval: &Path,
+    agent: &str,
+    cwd: &Path,
+    socket: Option<&Path>,
+) -> (Sender<Command>, UnboundedReceiver<Event>) {
     let (tx, commands) = mpsc::channel();
     let (events, rx) = unbounded();
     let (aval, cwd) = (aval.to_path_buf(), cwd.to_path_buf());
+    let socket = socket.map(Path::to_path_buf);
     let args = ["acp".to_string(), "--".to_string(), agent.to_string()];
     thread::spawn(move || {
         let gone = |events: &UnboundedSender<Event>| {
@@ -127,7 +171,8 @@ pub fn spawn(aval: &Path, agent: &str, cwd: &Path) -> (Sender<Command>, Unbounde
         let Ok(session) = started else {
             return gone(&events);
         };
-        run(&mut child.client, &session, commands, |e| {
+        let mut host = Host::new(SocketTerminals::new(socket), Path::new(&*cwd), OUTPUT_CAP);
+        run(&mut child.client, &session, commands, &mut host, |e| {
             let _ = events.unbounded_send(e);
         });
     });
