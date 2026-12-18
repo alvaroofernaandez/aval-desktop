@@ -4,6 +4,8 @@
 mod support {
     pub mod agents;
     #[cfg(target_os = "macos")]
+    pub mod conversation;
+    #[cfg(target_os = "macos")]
     pub mod decisions;
     #[cfg(target_os = "macos")]
     pub mod dialogs;
@@ -67,6 +69,9 @@ const REVIEW_DIFF_RATIO: f64 = 0.06;
 /// Gaps the aside has not closed: the board's three file groups (core has no staged split).
 #[cfg(target_os = "macos")]
 const REVIEW_MASKS: [(u32, u32, u32, u32); 2] = [(682, 36, 320, 570), (96, 528, 566, 32)];
+/// Calibrated on the Transcript edit card (2026-12-18): 5.03%, all text edges (the board colours the
+/// syntax, the app draws plain text); an 8 px shift differs on 9.71%; see docs/build.md.
+const TRANSCRIPT_DIFF_RATIO: f64 = 0.065;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -581,6 +586,24 @@ mod capture {
         }
     }
 
+    /// The Transcript board's edit card, on the board's panel.
+    pub struct EditCardScene;
+
+    impl Render for EditCardScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let t = super::support::conversation::edit_card();
+            div().size_full().bg(DARK.panel).child(
+                aval_desktop::features::conversation::transcript::view(
+                    &t,
+                    0,
+                    |_| None,
+                    true,
+                    &DARK,
+                ),
+            )
+        }
+    }
+
     /// The Toasts board's top two toasts, with the stack's 20 px margin around.
     pub struct ToastsScene;
 
@@ -904,6 +927,42 @@ fn inbox_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn inbox_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The Transcript board's edit card, 680x291 at (728, 216) of the 1440x2585 sheet.
+#[cfg(target_os = "macos")]
+fn edit_card_case(dx: u32) -> Outcome {
+    let scene = capture::shoot_view(680, 291, capture::EditCardScene);
+    let mut actual = image::RgbaImage::new(1440, 2585);
+    image::imageops::replace(&mut actual, &scene, 728 + i64::from(dx), 216);
+    let region = Region {
+        crop: Some((728, 216, 680, 291)),
+        // The board's "−4" (the scene has 2 lines out), its row 12 (context where the
+        // reducer has an added line) and its "Plegar" chevron, which is not built.
+        masks: &[(264, 8, 32, 18), (0, 238, 680, 18), (640, 4, 36, 26)],
+    };
+    assert_matches_board_in("Transcript", "dark", &actual, region, TRANSCRIPT_DIFF_RATIO)
+}
+
+#[cfg(target_os = "macos")]
+fn transcript_edit_card_dark() -> Outcome {
+    edit_card_case(0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn transcript_edit_card_dark() -> Outcome {
+    macos_only()
+}
+
+/// The card 8 px to the right does not pass.
+#[cfg(target_os = "macos")]
+fn transcript_edit_card_shift_fails() -> Outcome {
+    shifted_must_fail("an edit card 8 px off", || edit_card_case(8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn transcript_edit_card_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -2276,6 +2335,11 @@ const CASES: &[Case] = &[
     ("decisions::queue-light", queue_light),
     ("inbox::dark", inbox_dark),
     ("inbox::shift_fails", inbox_shift_fails),
+    ("transcript::edit_card_dark", transcript_edit_card_dark),
+    (
+        "transcript::edit_card_shift_fails",
+        transcript_edit_card_shift_fails,
+    ),
     ("toasts::dark", toasts_dark),
     ("toasts::shift_fails", toasts_shift_fails),
     ("review::dark", review_dark),
