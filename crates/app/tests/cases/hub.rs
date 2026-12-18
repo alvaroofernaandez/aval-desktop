@@ -33,7 +33,7 @@ pub fn the_hub_opens_on_its_action_and_esc_closes_it() {
 /// A palette entry of a page that is not built does nothing; Resumen's opens.
 pub fn only_the_resumen_entry_opens_a_page() {
     let (mut cx, window, frame) = open();
-    act(&mut cx, window, "hub.open_relay");
+    act(&mut cx, window, "hub.open_notes");
     assert_eq!(page(&frame, &cx), None);
     act(&mut cx, window, "hub.open_overview");
     assert_eq!(page(&frame, &cx), Some(Page::Overview));
@@ -139,6 +139,7 @@ pub(super) fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>
             c5.lock().unwrap().push("started");
             Ok(Some("2026-12-18T08:00:00Z".into()))
         }),
+        relay: Arc::new(|| Ok(None)),
         guard: Arc::new(|| Ok(None)),
         secrets: Arc::new(|| Ok(None)),
         task_rm: Arc::new(|_| Ok(false)),

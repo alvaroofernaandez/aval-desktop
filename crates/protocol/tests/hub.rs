@@ -4,7 +4,8 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, NotesLs, SecretsLs, UpdateCheck,
+    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, NotesLs, PlanLs,
+    RelayLog, RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -80,6 +81,59 @@ fn an_older_core_has_no_started_and_refuses_the_new_methods() {
             other => panic!("{other:?}"),
         }
     }
+}
+
+#[test]
+fn relay_status_decodes_every_key_and_the_ones_core_leaves_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-relay")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let st = conn
+        .call(&RelayStatus {
+            cwd: Some("/work/repo".into()),
+        })
+        .unwrap();
+    assert!(st.enabled && st.paused);
+    assert_eq!((st.window, st.relays), (233_000, 7));
+    assert_eq!(
+        (st.runtime.as_str(), st.tier.as_str(), st.source.as_str()),
+        ("claude-code", "T0", "exact")
+    );
+    assert_eq!(st.err_pct, 0.8);
+    assert_eq!(st.repo.as_deref(), Some("/work/repo"));
+    let last = st.last.unwrap();
+    assert_eq!(last.trigger, "boundary-commit");
+    assert_eq!((last.tokens_before, last.tokens_after), (91_000, 5_000));
+    let bare = conn.call(&RelayStatus::default()).unwrap();
+    assert!(!bare.enabled && !bare.paused);
+    assert!(bare.repo.is_none() && bare.last.is_none());
+}
+
+#[test]
+fn relay_log_decodes_the_measured_fields_when_present() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-relay-log")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let rows = conn
+        .call(&RelayLog {
+            cwd: Some("/work/repo".into()),
+        })
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].trigger, "boundary-commit");
+    assert_eq!(
+        (rows[0].tokens_before, rows[0].tokens_after),
+        (91_000, 5_000)
+    );
+    assert_eq!(rows[0].relay_ms, Some(800));
+    assert_eq!(rows[0].freed_pct, Some(95));
+    let q = rows[0].quality.as_ref().unwrap();
+    assert_eq!((q.calls, q.rereads, q.repeats), (4, 1, 0));
+    assert_eq!(
+        (rows[1].relay_ms, rows[1].freed_pct, rows[1].quality.clone()),
+        (None, None, None)
+    );
+    assert!(conn.call(&RelayLog::default()).unwrap().is_empty());
 }
 
 #[test]
@@ -165,6 +219,25 @@ fn secrets_ls_decodes_entries_and_names_without_a_manifest() {
         (bare.names.as_slice(), bare.entries.len()),
         (&["A".to_string()][..], 0)
     );
+}
+
+#[test]
+fn decks_ls_and_plan_ls_decode_the_deck_state_of_each_plan() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-decks")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let cwd = "/work/repo".to_string();
+    let decks = conn.call(&DecksLs { cwd: cwd.clone() }).unwrap();
+    assert_eq!(decks.len(), 2);
+    assert_eq!(decks[0].built.as_deref(), Some("2026-12-18T10:00:00Z"));
+    assert!(decks[0].stale && decks[1].pdf.is_none() && decks[1].built.is_none());
+    let plans = conn.call(&PlanLs { cwd }).unwrap();
+    assert_eq!(plans[0].file, "odd/tasks/a.md");
+    assert_eq!(
+        (plans[0].deck.state.as_str(), plans[0].deck.slides),
+        ("stale", Some(7))
+    );
+    assert_eq!(plans[1].deck.slides, None);
 }
 
 #[test]

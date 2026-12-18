@@ -3,12 +3,14 @@
 
 use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_backups::{Backup, Sandbox};
+use aval_desktop_core::hub_decks::Row;
 use std::sync::Arc;
 
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 
 use super::FrameView;
 use crate::features::hub::backups::{self, BackupReads};
+use crate::features::hub::decks::{self, DeckReads};
 use crate::features::hub::maintenance::Kind;
 use crate::features::hub::notes::{self, NotesReads};
 use crate::features::hub::overview::{Card, Overview};
@@ -27,6 +29,35 @@ impl FrameView {
     /// What Resumen shows now; none while the sheet is closed.
     pub fn hub_overview(&self, cx: &gpui::App) -> Option<Overview> {
         self.hub.as_ref().map(|v| v.read(cx).overview.clone())
+    }
+
+    /// What Relay shows now; none while the sheet is closed.
+    pub fn hub_relay(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<aval_desktop_core::hub::Load<aval_desktop_core::hub_relay::Relay>> {
+        self.hub.as_ref().map(|v| v.read(cx).relay.clone())
+    }
+
+    /// Why the last Relay write failed.
+    pub fn hub_relay_error(&self, cx: &gpui::App) -> Option<String> {
+        self.hub
+            .as_ref()
+            .and_then(|v| v.read(cx).relay_error.clone())
+    }
+
+    /// The Estado button of Relay.
+    pub fn hub_relay_write(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.relay_write(cx));
+        }
+    }
+
+    /// Reintentar on Relay.
+    pub fn hub_read_relay(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.read_relay(cx));
+        }
     }
 
     /// Replaces the reads the sheet reads with (tests fake it).
@@ -130,6 +161,52 @@ impl FrameView {
     pub fn hub_retry_notes(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
             view.update(cx, |v, cx| v.read_notes(cx));
+        }
+    }
+
+    /// Replaces the reads of Decks (tests fake it).
+    pub fn set_hub_deck_reads(&mut self, reads: DeckReads) {
+        self.hub_deck_reads = Some(reads);
+    }
+
+    /// What Decks shows now: the plans and the one picked.
+    pub fn hub_decks(&self, cx: &gpui::App) -> Option<(Load<Vec<Row>>, usize)> {
+        let view = self.hub.as_ref()?.read(cx);
+        Some((view.decks.rows.clone(), view.decks.picked))
+    }
+
+    /// Picks the plan at `index` of the Decks list.
+    pub fn hub_pick_plan(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.pick_plan(index, cx));
+        }
+    }
+
+    /// Abrir PDF of the picked plan.
+    pub fn hub_open_pdf(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_pdf(cx));
+        }
+    }
+
+    /// Rehacer / Crear el deck of the picked plan.
+    pub fn hub_build_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.build_deck(cx));
+        }
+    }
+
+    /// Revisar the spec of the picked plan.
+    pub fn hub_check_deck(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.check_deck(cx));
+        }
+    }
+
+    /// Reintentar on the Decks read.
+    pub fn hub_retry_decks(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.read_decks(cx));
         }
     }
 
@@ -344,14 +421,20 @@ impl FrameView {
         });
         let notes_reads = (self.hub_notes_reads.clone())
             .unwrap_or_else(|| notes::real(self.review_socket.clone(), folder.clone()));
+        let deck_reads = (self.hub_deck_reads.clone())
+            .unwrap_or_else(|| decks::real(self.review_socket.clone(), folder.clone()));
         let view = cx.new(|cx| {
             let mut view = HubView::new(page, theme, reads, runner, cx);
             view.folder = folder.map(Into::into);
             view.backups.reads = backup_reads;
             view.notes.reads = notes_reads;
+            view.decks.reads = deck_reads;
             // `new` read before these reads were set: these pages read again.
             if page == Page::Notes {
                 view.read_notes(cx);
+            }
+            if page == Page::Decks {
+                view.read_decks(cx);
             }
             if page == Page::Backups {
                 view.read_backups(cx);

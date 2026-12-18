@@ -72,7 +72,13 @@ impl Page {
     pub fn built(self) -> bool {
         matches!(
             self,
-            Page::Overview | Page::Backups | Page::Guard | Page::Secrets | Page::Notes
+            Page::Overview
+                | Page::Backups
+                | Page::Guard
+                | Page::Secrets
+                | Page::Relay
+                | Page::Notes
+                | Page::Decks
         )
     }
 }
@@ -248,7 +254,9 @@ mod tests {
                 Page::Backups,
                 Page::Guard,
                 Page::Secrets,
-                Page::Notes
+                Page::Relay,
+                Page::Notes,
+                Page::Decks
             ]
         );
     }

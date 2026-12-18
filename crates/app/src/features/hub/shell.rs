@@ -3,6 +3,7 @@
 
 use aval_desktop_core::hub::{Load, NAV, Page};
 use aval_desktop_core::hub_guard::{Level, Policy};
+use aval_desktop_core::hub_relay::Relay;
 use aval_desktop_core::hub_secrets::Secrets;
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
@@ -12,6 +13,7 @@ use gpui::{
 };
 
 use super::backups::Backups;
+use super::decks::Decks;
 use super::maintenance::Dialog;
 use super::notes::NotesPage;
 use super::overview::{Card, Overview};
@@ -45,8 +47,14 @@ pub struct HubView {
     pub backups: Backups,
     /// Notes y lecciones: its reads and what they brought.
     pub notes: NotesPage,
+    /// Decks: its reads and what they brought.
+    pub decks: Decks,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
+    /// What Relay reads; read when the page opens.
+    pub relay: Load<Relay>,
+    /// Why the last Relay write failed, until the next one.
+    pub relay_error: Option<String>,
     /// What Guard reads; read when the page opens.
     pub guard: Load<Policy>,
     /// What the last Guard write set, until the page is left.
@@ -88,7 +96,10 @@ impl HubView {
             runner,
             backups: Backups::unread(),
             notes: NotesPage::unread(cx.focus_handle(), cx.focus_handle()),
+            decks: Decks::unread(),
             dialog: None,
+            relay: Load::Loading,
+            relay_error: None,
             guard: Load::Loading,
             guard_receipt: None,
             secrets: Load::Loading,
@@ -105,10 +116,8 @@ impl HubView {
         view.show(page, cx);
         view
     }
-}
 
-impl HubView {
-    /// Shows `page`; Guard and Copias de seguridad read afresh each time.
+    /// Shows `page`; Guard, Relay and Copias de seguridad read afresh each time.
     pub fn show(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
         if page == Page::Guard {
@@ -120,6 +129,12 @@ impl HubView {
         }
         if page == Page::Notes {
             self.read_notes(cx);
+        }
+        if page == Page::Decks {
+            self.read_decks(cx);
+        }
+        if page == Page::Relay {
+            self.read_relay(cx);
         }
         if page == Page::Backups {
             self.read_backups(cx);
@@ -213,18 +228,22 @@ impl HubView {
                     .text_color(c.muted)
                     .line_height(px(20.))
                     .child(t(match self.page {
+                        Page::Relay => "hub.relay.desc",
                         Page::Backups => "hub.backups.desc",
                         Page::Notes => "hub.notes.desc",
                         Page::Guard => "hub.guard.desc",
                         Page::Secrets => "hub.secrets.desc",
+                        Page::Decks => "hub.decks.desc",
                         _ => "hub.overview.desc",
                     })),
             )
             .child(match self.page {
+                Page::Relay => self.relay_page(c, cx).into_any_element(),
                 Page::Backups => self.backups_view(c, cx).into_any_element(),
                 Page::Notes => self.notes_page(window, c, cx).into_any_element(),
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
+                Page::Decks => self.decks_page(c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),
             })
     }

@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use aval_desktop_core::hub::{Check, HookCounts, Load, Status, serves};
 use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
+use aval_desktop_core::hub_relay::{self as model, Relay};
 use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
@@ -17,7 +18,7 @@ use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::spawn::find_aval;
 use aval_desktop_protocol::types::{
-    DoctorRun, GuardLevels, HooksLs, SecretsLs, TaskRm, UpdateCheck,
+    DoctorRun, GuardLevels, HooksLs, RelayLog, RelayStatus, SecretsLs, TaskRm, UpdateCheck,
 };
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
@@ -48,6 +49,8 @@ pub struct Reads {
     pub hooks: Read<Option<HookCounts>>,
     /// When core started (RFC 3339); none for a core that does not say.
     pub started: Read<Option<String>>,
+    /// Core's `relay.status` and `relay.log`; none when core does not serve `relay.status`.
+    pub relay: Read<Option<Relay>>,
     /// Core's `guard.levels`; none when core does not serve it.
     pub guard: Read<Option<Policy>>,
     /// Core's `secrets.ls`: names and states, never a value; none when core lacks it.
@@ -163,6 +166,61 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
             }
         }
     });
+    let (o, relay_cwd) = (open.clone(), cwd.clone());
+    let relay = Arc::new(move || {
+        let mut conn = o()?;
+        if !serves(&conn.hello().methods, "relay.status") {
+            return Ok(None);
+        }
+        let st = conn
+            .call(&RelayStatus {
+                cwd: relay_cwd.clone(),
+            })
+            .map_err(|e| e.to_string())?;
+        // The history is an extra: a core without `relay.log` (or one that fails) hides it.
+        let rows = match serves(&conn.hello().methods, "relay.log") {
+            true => conn.call(&RelayLog {
+                cwd: relay_cwd.clone(),
+            }),
+            false => Ok(Vec::new()),
+        };
+        let log = rows.unwrap_or_else(|err| {
+            tracing::warn!("hub: relay history not read: {err}");
+            Vec::new()
+        });
+        Ok(Some(Relay {
+            status: model::Status {
+                enabled: st.enabled,
+                window: st.window,
+                runtime: st.runtime,
+                tier: st.tier,
+                source: st.source,
+                err_pct: st.err_pct,
+                repo: st.repo,
+                paused: st.paused,
+                relays: st.relays,
+                last: st.last.map(|l| model::Last {
+                    at: l.at,
+                    trigger: l.trigger,
+                    action: l.action,
+                    tokens_before: l.tokens_before,
+                    tokens_after: l.tokens_after,
+                }),
+            },
+            log: log
+                .into_iter()
+                .map(|r| model::Entry {
+                    at: r.at,
+                    trigger: r.trigger,
+                    action: r.action,
+                    tokens_before: r.tokens_before,
+                    tokens_after: r.tokens_after,
+                    relay_ms: r.relay_ms,
+                    quality: r.quality.map(|q| (q.rereads, q.repeats)),
+                })
+                .collect(),
+        }))
+    });
     let (o, guard_cwd) = (open.clone(), cwd.clone());
     let guard = Arc::new(move || {
         let mut conn = o()?;
@@ -251,6 +309,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         update,
         hooks,
         started,
+        relay,
         guard,
         secrets,
         task_rm,
@@ -290,6 +349,18 @@ pub fn hooks(reads: &Reads) -> Load<HookCounts> {
         Ok(None) => Load::Unsupported,
         Err(err) => {
             tracing::warn!("hub: hooks not read: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
+/// The Relay page.
+pub fn relay(reads: &Reads) -> Load<Relay> {
+    match (reads.relay)() {
+        Ok(Some(relay)) => Load::Ready(relay),
+        Ok(None) => Load::Unsupported,
+        Err(err) => {
+            tracing::warn!("hub: relay not read: {err}");
             Load::Failed(err)
         }
     }
@@ -341,6 +412,7 @@ mod tests {
             update: Arc::new(|| Update::Hidden),
             hooks: Arc::new(move || Err(why.into())),
             started: Arc::new(move || Err(why.into())),
+            relay: Arc::new(move || Err(why.into())),
             guard: Arc::new(move || Err(why.into())),
             secrets: Arc::new(move || Err(why.into())),
             task_rm: Arc::new(|_| Err(TaskRmError::Dirty)),
@@ -354,6 +426,7 @@ mod tests {
         assert_eq!(version(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(hooks(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(conn(&reads), Load::Failed("no-aval-repo".into()));
+        assert_eq!(relay(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(guard(&reads), Load::Failed("no-aval-repo".into()));
     }
 }

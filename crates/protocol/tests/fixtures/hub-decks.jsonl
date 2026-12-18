@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["decks.ls", "hello", "plan.ls"]}}}
+{"recv": {"id": "@d", "method": "decks.ls", "params": {"cwd": "/work/repo"}}}
+{"send": {"id": "@d", "result": [{"name": "a", "spec": "/work/repo/docs/decks/a.deck.json", "pdf": "/work/repo/docs/decks/a.pdf", "stale": true, "built": "2026-12-18T10:00:00Z"}, {"name": "b", "spec": "/work/repo/docs/decks/b.deck.json", "pdf": null, "stale": false}]}}
+{"recv": {"id": "@p", "method": "plan.ls", "params": {"cwd": "/work/repo"}}}
+{"send": {"id": "@p", "result": [{"file": "odd/tasks/a.md", "items": [{"id": "T1", "done": true, "text": "x"}], "deck": {"state": "stale", "slides": 7}}, {"file": "odd/tasks/c.md", "items": [], "deck": {"state": "none"}}]}}

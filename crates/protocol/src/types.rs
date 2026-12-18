@@ -203,6 +203,78 @@ pub struct DoctorCheck {
 pub struct DoctorRun {}
 request!(DoctorRun, "doctor.run", Vec<DoctorCheck>);
 
+/// `relay.status` (aval#415): what `aval relay status --json` prints from `cwd`; without
+/// `cwd`, `repo` and `paused` are absent. A relative `cwd` is `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct RelayStatus {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+/// The newest relay line of `relay.status`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct RelayLast {
+    pub at: String,
+    pub trigger: String,
+    pub action: String,
+    pub tokens_before: u64,
+    pub tokens_after: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct RelayState {
+    pub enabled: bool,
+    pub window: u64,
+    pub runtime: String,
+    pub tier: String,
+    pub source: String,
+    /// The estimate's error in percent (`0.8` is 0,8 %).
+    pub err_pct: f64,
+    #[serde(default)]
+    pub repo: Option<String>,
+    #[serde(default)]
+    pub paused: bool,
+    pub relays: u64,
+    #[serde(default)]
+    pub last: Option<RelayLast>,
+}
+request!(RelayStatus, "relay.status", RelayState);
+
+/// `relay.log` (aval#476): the rows of `aval relay log --json`, oldest first; with `cwd`,
+/// only the relays of the repository holding it.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct RelayLog {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+/// What the first tool calls after a relay did.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct RelayQuality {
+    pub calls: u32,
+    pub rereads: u32,
+    pub repeats: u32,
+}
+
+/// A log line; the measured fields are absent when unknown.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct RelayRow {
+    pub at: String,
+    pub session_id: String,
+    pub trigger: String,
+    pub action: String,
+    pub source: String,
+    pub tokens_before: u64,
+    pub tokens_after: u64,
+    pub floor: u64,
+    #[serde(default)]
+    pub relay_ms: Option<u64>,
+    #[serde(default)]
+    pub freed_pct: Option<u32>,
+    #[serde(default)]
+    pub quality: Option<RelayQuality>,
+}
+request!(RelayLog, "relay.log", Vec<RelayRow>);
 /// `guard.levels` (aval#465): every guard rule's level as the hook reads it from `cwd`;
 /// without `cwd` the global layers only. A relative `cwd` is `bad_request`.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -276,6 +348,50 @@ pub struct SecretsList {
     pub entries: Vec<SecretEntry>,
 }
 request!(SecretsLs, "secrets.ls", SecretsList);
+
+/// `decks.ls` (aval#416): the `*.deck.json` of the repository holding `cwd`, by name.
+/// `cwd` must be absolute, else `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DecksLs {
+    pub cwd: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DeckFile {
+    pub name: String,
+    pub spec: String,
+    /// `null` until the deck is built.
+    #[serde(default)]
+    pub pdf: Option<String>,
+    /// The spec is newer than its PDF.
+    #[serde(default)]
+    pub stale: bool,
+    /// RFC 3339 modification time of the PDF; absent while `pdf` is `null`.
+    #[serde(default)]
+    pub built: Option<String>,
+}
+request!(DecksLs, "decks.ls", Vec<DeckFile>);
+
+/// `plan.ls` (aval#416): one entry per `odd/tasks/*.md` of the repository holding `cwd`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct PlanLs {
+    pub cwd: String,
+}
+
+/// `state` is `none`, `ok` or `stale` (the plan changed after the spec).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PlanDeckState {
+    pub state: String,
+    #[serde(default)]
+    pub slides: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PlanFile {
+    pub file: String,
+    pub deck: PlanDeckState,
+}
+request!(PlanLs, "plan.ls", Vec<PlanFile>);
 
 /// `notes.ls` (aval#415): the notes of the repository holding `cwd`, oldest first. A relative
 /// `cwd` or one in no repository is `bad_request`.

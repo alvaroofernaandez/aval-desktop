@@ -42,7 +42,9 @@ mod cases {
     pub mod git;
     pub mod hub;
     pub mod hub_backups;
+    pub mod hub_decks;
     pub mod hub_notes;
+    pub mod hub_relay;
     pub mod kanban;
     pub mod overlays;
     pub mod plan;
@@ -2527,6 +2529,34 @@ fn main() {
                 cases::hub_backups::a_core_without_backups_ls_says_it_needs_a_newer_one,
             ),
             (
+                "decks_reads_the_plans_each_time_it_opens",
+                cases::hub_decks::decks_reads_the_plans_each_time_it_opens,
+            ),
+            (
+                "a_failed_read_retries_and_an_old_core_is_told_so",
+                cases::hub_decks::a_failed_read_retries_and_an_old_core_is_told_so,
+            ),
+            (
+                "abrir_pdf_opens_the_picked_pdf_and_a_plan_without_one_opens_nothing",
+                cases::hub_decks::abrir_pdf_opens_the_picked_pdf_and_a_plan_without_one_opens_nothing,
+            ),
+            (
+                "rehacer_builds_the_deck_in_the_runner_and_reads_again_on_exit_0",
+                cases::hub_decks::rehacer_builds_the_deck_in_the_runner_and_reads_again_on_exit_0,
+            ),
+            (
+                "a_failed_build_shows_falló_and_reads_nothing_again",
+                cases::hub_decks::a_failed_build_shows_falló_and_reads_nothing_again,
+            ),
+            (
+                "crear_without_a_spec_runs_nothing",
+                cases::hub_decks::crear_without_a_spec_runs_nothing,
+            ),
+            (
+                "revisar_runs_deck_check_and_keeps_its_raw_output",
+                cases::hub_decks::revisar_runs_deck_check_and_keeps_its_raw_output,
+            ),
+            (
                 "esc_gives_the_focus_back_after_the_hub_closes",
                 cases::hub::esc_gives_the_focus_back_after_the_hub_closes,
             ),
@@ -2585,6 +2615,34 @@ fn main() {
             (
                 "only_the_resumen_entry_opens_a_page",
                 cases::hub::only_the_resumen_entry_opens_a_page,
+            ),
+            (
+                "relay_reads_the_status_each_time_it_opens",
+                cases::hub_relay::relay_reads_the_status_each_time_it_opens,
+            ),
+            (
+                "a_disabled_relay_still_loads",
+                cases::hub_relay::a_disabled_relay_still_loads,
+            ),
+            (
+                "a_failed_relay_read_says_so_and_retry_reads_again",
+                cases::hub_relay::a_failed_relay_read_says_so_and_retry_reads_again,
+            ),
+            (
+                "pausing_runs_the_cli_in_the_folder_and_reads_the_status_again",
+                cases::hub_relay::pausing_runs_the_cli_in_the_folder_and_reads_the_status_again,
+            ),
+            (
+                "a_failed_write_says_so_and_reads_nothing_again",
+                cases::hub_relay::a_failed_write_says_so_and_reads_nothing_again,
+            ),
+            (
+                "enabling_a_disabled_relay_runs_relay_enable",
+                cases::hub_relay::enabling_a_disabled_relay_runs_relay_enable,
+            ),
+            (
+                "a_core_without_relay_status_needs_a_newer_one",
+                cases::hub_relay::a_core_without_relay_status_needs_a_newer_one,
             ),
             (
                 "reparar_runs_doctor_fix_and_reads_the_doctor_again",
