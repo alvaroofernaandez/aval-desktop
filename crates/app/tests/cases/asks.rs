@@ -88,6 +88,44 @@ pub fn esc_denies_an_ask_and_sends_nothing() {
     assert_eq!(frame.read_with(&cx, |v, _| v.model.titlebar.decisions), 0);
 }
 
+pub fn a_form_answers_what_was_typed_through_ui_answer() {
+    let (mut cx, window, frame) = open();
+    let sent = answering(&mut cx, &frame, Outcome::Done);
+    frame.update(&mut cx, |v, cx| v.on_ui_shown(form(1), cx));
+    cx.run_until_parked();
+    assert_eq!(labels(&cx, &frame), ["Cancelar", "Enviar respuesta"]);
+    cx.simulate_keystrokes(window.into(), "d o c s tab space enter");
+    cx.run_until_parked();
+    let sent = sent.lock().unwrap().clone();
+    assert_eq!(
+        sent,
+        [("u2".into(), 1, json!({"path": "docs", "commit": true}))]
+    );
+    let card = frame.read_with(&cx, |v, _| v.ask_card()).unwrap();
+    assert_eq!(card.face, Face::Receipt { ok: true });
+    assert_eq!(card.line.as_deref(), Some("Respuesta enviada"));
+}
+
+pub fn a_newer_revision_says_the_question_changed_and_keeps_the_text() {
+    let (mut cx, window, frame) = open();
+    let sent = answering(&mut cx, &frame, Outcome::Done);
+    frame.update(&mut cx, |v, cx| v.on_ui_shown(form(1), cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes(window.into(), "x");
+    frame.update(&mut cx, |v, cx| v.on_ui_shown(form(2), cx));
+    cx.run_until_parked();
+    let card = frame.read_with(&cx, |v, _| v.ask_card()).unwrap();
+    assert_eq!(
+        card.line.as_deref(),
+        Some("Ha cambiado la pregunta; responde otra vez")
+    );
+    frame.update(&mut cx, |v, cx| v.ask_press(Choice::Once, cx));
+    cx.run_until_parked();
+    let sent = sent.lock().unwrap().clone();
+    assert_eq!(sent[0].1, 2, "the answer goes to the newer revision");
+    assert_eq!(sent[0].2["path"], json!("x"));
+}
+
 pub fn two_asks_show_the_oldest_and_count_both() {
     let (mut cx, _window, frame) = open();
     frame.update(&mut cx, |v, cx| {

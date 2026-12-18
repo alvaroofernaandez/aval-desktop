@@ -8,14 +8,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aval_desktop_core::decisions::{CardView, Choice, SHOWN_FOR};
-use aval_desktop_core::dialogs::ask::{Ask, Outcome, Press, Reply};
+use aval_desktop_core::dialogs::ask::{Ask, Field, Input, Outcome, Press, Reply};
 use aval_desktop_core::i18n::t;
 use aval_desktop_protocol::types::UiListed;
-use gpui::{Context, Div, FocusHandle, KeyDownEvent, Window, prelude::*};
+use gpui::{
+    AnyElement, ClickEvent, Context, Div, FocusHandle, KeyDownEvent, SharedString, Window, div,
+    prelude::*, px,
+};
 use serde_json::Value;
 
 use super::{FrameView, wall_now};
 use crate::features::decisions::{ask as link, card};
+use crate::features::settings::field;
 use crate::theme::colors::Colors;
 
 /// Sends `answer` to revision `rev` of panel `id`; runs off the UI thread.
@@ -29,12 +33,16 @@ pub(super) struct Slot {
     focus: Option<FocusHandle>,
     /// The next render moves the focus to the card (a new ask came).
     focus_now: bool,
+    /// The form field the keys type into.
+    at: usize,
     offline: bool,
 }
 
 /// The ask's parts the dock draws besides its CardView.
 #[derive(Clone)]
 pub(super) struct Parts {
+    fields: Vec<Field>,
+    at: usize,
     focus: FocusHandle,
 }
 
@@ -77,6 +85,7 @@ impl FrameView {
                 let agent = agent.map_or_else(|| t("dialogs.ask.agent"), str::to_string);
                 let ask = Ask::shown(&ui.id, ui.rev, &ui.kind, &ui.payload, &agent, wall_now());
                 if slot.list.iter().all(|a| !a.shown_now()) {
+                    slot.at = 0;
                     slot.focus_now = true;
                 }
                 slot.list.push(ask);
@@ -93,7 +102,10 @@ impl FrameView {
     }
 
     pub(super) fn ask_parts(&self) -> Option<Parts> {
+        let ask = self.asks.list.iter().find(|a| a.shown_now())?;
         Some(Parts {
+            fields: ask.fields().to_vec(),
+            at: self.asks.at,
             focus: self.asks.focus.clone()?,
         })
     }
@@ -176,6 +188,7 @@ impl FrameView {
             let _ = this.update(cx, |frame, cx| {
                 let slot = &mut frame.asks;
                 slot.list.retain(|a| a.id() != id || a.pending());
+                slot.at = 0;
                 slot.focus_now = slot.list.iter().any(Ask::pending);
                 cx.notify();
             });
@@ -183,19 +196,36 @@ impl FrameView {
         .detach();
     }
 
-    /// The card's keys: Esc denies, Enter answers.
+    /// The card's keys: Esc denies, Tab walks the fields, Enter answers.
     fn ask_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+        let at = self.asks.at;
         let Some(ask) = self.asks.shown() else {
             return;
         };
+        let count = ask.fields().len();
+        let input = ask
+            .fields()
+            .get(at)
+            .map(|f| (f.name.clone(), f.input.clone()));
         // Enter presses the focused button, else the primary one.
         let primary = ask.card_view(0, false).focus.unwrap_or(Choice::Once);
-        match ev.keystroke.key.as_str() {
-            "escape" => {
+        match (ev.keystroke.key.as_str(), input) {
+            ("escape", _) => {
                 let press = ask.escape();
                 self.pressed(press, cx);
             }
-            "enter" => self.ask_press(primary, cx),
+            ("enter", _) => self.ask_press(primary, cx),
+            ("tab", _) if count > 0 => self.asks.at = (at + 1) % count,
+            ("space", Some((name, Input::Bool(_)))) => ask.toggle(&name),
+            ("space", Some((name, Input::Choice { options, picked }))) => {
+                ask.pick(&name, picked.map_or(0, |p| (p + 1) % options.len()));
+            }
+            (_, Some((name, Input::Text(mut text)))) => {
+                if !field::edit(&mut text, &ev.keystroke) {
+                    return;
+                }
+                ask.set_text(&name, &text);
+            }
             _ => return,
         }
         cx.stop_propagation();
@@ -217,7 +247,7 @@ impl FrameView {
     }
 }
 
-/// The docked ask card, and its keys.
+/// The docked ask card: its fields over the buttons, and the keys.
 pub(super) fn dock(
     view: &CardView,
     parts: &Parts,
@@ -225,10 +255,83 @@ pub(super) fn dock(
     c: &'static Colors,
     cx: &mut Context<FrameView>,
 ) -> Div {
+    let body = (!parts.fields.is_empty()).then(|| fields(parts, c, cx));
     let press = |choice| -> card::OnAnswer {
         Box::new(cx.listener(move |this, _, _, cx| this.ask_press(choice, cx)))
     };
-    card::dock_with(view, None, reduce, c, press)
+    card::dock_with(view, body, reduce, c, press)
         .track_focus(&parts.focus)
         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| this.ask_key(ev, cx)))
+}
+
+fn fields(parts: &Parts, c: &'static Colors, cx: &mut Context<FrameView>) -> AnyElement {
+    let rows = parts.fields.iter().enumerate().map(|(i, f)| {
+        let control = match &f.input {
+            Input::Text(text) => boxed(i == parts.at, c)
+                .font_family("JetBrains Mono")
+                .child(text.clone())
+                .when(i == parts.at, |d| {
+                    d.child(div().w(px(1.)).h(px(14.)).bg(c.fg))
+                }),
+            Input::Bool(on) => boxed(i == parts.at, c)
+                .w(px(32.))
+                .justify_center()
+                .child(if *on { "✓" } else { "" }),
+            Input::Choice { options, picked } => {
+                div()
+                    .flex()
+                    .gap(px(6.))
+                    .children(options.iter().enumerate().map(|(o, text)| {
+                        let name = f.name.clone();
+                        boxed(*picked == Some(o), c)
+                            .id(SharedString::from(format!("ask-{}-{o}", f.name)))
+                            .child(text.clone())
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                if let Some(ask) = this.asks.shown() {
+                                    ask.pick(&name, o);
+                                }
+                                cx.notify();
+                            }))
+                            .into_any_element()
+                    }))
+            }
+        };
+        let name = f.name.clone();
+        div()
+            .id(SharedString::from(format!("ask-{}", f.name)))
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .text_size(px(13.))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.asks.at = i;
+                if let Some(ask) = this.asks.shown() {
+                    ask.toggle(&name);
+                }
+                cx.notify();
+            }))
+            .child(div().w(px(120.)).text_color(c.muted).child(f.label.clone()))
+            .child(control)
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .children(rows)
+        .into_any_element()
+}
+
+/// A field's box; `on` draws its border strong (focused or picked).
+fn boxed(on: bool, c: &'static Colors) -> Div {
+    div()
+        .h(px(28.))
+        .min_w(px(28.))
+        .px(px(8.))
+        .flex()
+        .items_center()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(if on { c.fg } else { c.border })
+        .bg(c.panel)
+        .text_color(c.fg)
 }

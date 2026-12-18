@@ -2247,6 +2247,14 @@ fn main() {
                 cases::asks::esc_denies_an_ask_and_sends_nothing,
             ),
             (
+                "a_form_answers_what_was_typed_through_ui_answer",
+                cases::asks::a_form_answers_what_was_typed_through_ui_answer,
+            ),
+            (
+                "a_newer_revision_says_the_question_changed_and_keeps_the_text",
+                cases::asks::a_newer_revision_says_the_question_changed_and_keeps_the_text,
+            ),
+            (
                 "two_asks_show_the_oldest_and_count_both",
                 cases::asks::two_asks_show_the_oldest_and_count_both,
             ),
