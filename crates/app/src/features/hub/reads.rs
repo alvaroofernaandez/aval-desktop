@@ -10,7 +10,8 @@ use std::sync::Arc;
 use aval_desktop_core::hub::{Check, HookCounts, Load, Status, serves};
 use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
 use aval_desktop_core::hub_relay::{self as model, Relay};
-use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
+use aval_desktop_core::hub_run::Env;
+use aval_desktop_core::hub_secrets::{Entry, Secrets, State, Target};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
 use aval_desktop_protocol::client::ClientError;
@@ -282,9 +283,20 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
                 name: e.name,
                 state: State::parse(&e.state)?,
                 reason: e.reason,
+                env: match e.env.as_deref() {
+                    Some("dev") => Some(Env::Dev),
+                    Some("prod") => Some(Env::Prod),
+                    _ => None,
+                },
+                last_used: e.last_used,
             })
         });
-        Ok(Some(Secrets::new(got.names, entries.collect())))
+        let mut secrets = Secrets::new(got.names, entries.collect());
+        secrets.dokploy = got.dokploy.map(|d| Target {
+            url: d.url,
+            app: d.app,
+        });
+        Ok(Some(secrets))
     });
     let (o, rm_cwd) = (open.clone(), cwd.clone());
     let task_rm = Arc::new(move |name: &str| {

@@ -2763,6 +2763,10 @@ fn main() {
                 cases::hub::a_project_locked_rule_opens_with_the_primary_disabled,
             ),
             (
+                "a_looser_preset_asks_first_and_a_stricter_one_applies_at_once",
+                cases::hub::a_looser_preset_asks_first_and_a_stricter_one_applies_at_once,
+            ),
+            (
                 "a_floor_rule_cannot_be_loosened",
                 cases::hub::a_floor_rule_cannot_be_loosened,
             ),

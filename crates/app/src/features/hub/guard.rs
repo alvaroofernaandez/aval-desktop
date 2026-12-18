@@ -3,12 +3,13 @@
 //! nothing is written from here.
 
 use aval_desktop_core::hub::{Load, checked_ago};
-use aval_desktop_core::hub_guard::{Block, Layer, Level, Policy, Row, blocked, tilde};
+use aval_desktop_core::hub_guard::{Block, Layer, Level, Policy, Preset, Row, blocked, tilde};
 use aval_desktop_core::i18n::{has_key, t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, div, prelude::*, px};
 
 use super::reads;
 use super::shell::HubView;
+use crate::assets::Icon;
 use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
 
@@ -78,17 +79,7 @@ impl HubView {
             let key = format!("hub.guard.saved.{}", receipt.word());
             head = head.child(div().text_color(c.ok).child(t(&key)));
         }
-        let preset = policy
-            .preset
-            .as_deref()
-            .map(|p| format!("hub.guard.preset.{p}"));
-        if let Some(key) = preset.filter(|k| has_key(k)) {
-            let line = format!("{}: {}", t("hub.guard.preset"), t(&key));
-            head = head.child(div().text_color(c.muted).child(line));
-        }
         let table = div()
-            .flex_1()
-            .min_w_0()
             .rounded(px(10.))
             .border_1()
             .border_color(c.border)
@@ -102,24 +93,93 @@ impl HubView {
                     .child(t("hub.guard.col.rule")),
             )
             .children(policy.rows.iter().map(|row| self.rule_row(row, c, cx)));
+        div().flex().flex_col().gap(px(12.)).child(head).child(
+            div()
+                .flex()
+                .gap(px(12.))
+                .items_start()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .child(self.preset_card(policy, c, cx))
+                        .child(table),
+                )
+                .child(side(policy, c)),
+        )
+    }
+
+    /// Nivel de cuidado: the three presets and the floor note.
+    fn preset_card(&self, policy: &Policy, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let now = policy.preset.as_deref().and_then(Preset::parse);
+        let buttons = Preset::ALL.map(|to| {
+            let on = now == Some(to);
+            let label = t(&format!("hub.guard.preset.{}", to.word()));
+            div()
+                .id(SharedString::from(format!("guard-preset-{}", to.word())))
+                .role(Role::Button)
+                .aria_label(SharedString::from(label.clone()))
+                .h(px(22.))
+                .px(px(10.))
+                .flex()
+                .items_center()
+                .rounded(px(6.))
+                .text_size(px(12.))
+                .when(on, |d| d.bg(c.sel).text_color(c.fg))
+                .when(!on, |d| {
+                    d.text_color(c.muted)
+                        .hover(|s| s.bg(c.hover))
+                        .on_click(cx.listener(move |this, _, _, cx| this.pick_preset(to, cx)))
+                })
+                .child(label)
+        });
         div()
+            .h(px(96.))
+            .flex_none()
+            .px(px(16.))
+            .py(px(12.))
             .flex()
             .flex_col()
-            .gap(px(12.))
-            .child(head)
+            .gap(px(6.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(c.border)
+            .bg(c.raised)
             .child(
                 div()
+                    .h(px(28.))
                     .flex()
+                    .items_center()
                     .gap(px(12.))
-                    .items_start()
-                    .child(table)
-                    .child(side(policy, c)),
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(t("hub.guard.preset")),
+                    )
+                    .child(group(c).children(buttons))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(12.))
+                            .text_color(c.muted)
+                            .flex()
+                            .justify_end()
+                            .child(t("hub.guard.preset.hint")),
+                    ),
             )
             .child(
                 div()
+                    .w_full()
+                    .flex()
+                    .gap(px(6.))
                     .text_size(px(12.))
                     .text_color(c.muted)
-                    .child(t("hub.guard.floor_note")),
+                    .child(Icon::ShieldCheck.view(12.).text_color(c.muted).mt(px(2.)))
+                    .child(div().flex_1().min_w_0().child(t("hub.guard.floor_note"))),
             )
     }
 
@@ -223,15 +283,11 @@ impl HubView {
             )
             .child(
                 div()
-                    .flex()
-                    .gap(px(2.))
-                    .p(px(2.))
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(c.border)
-                    .bg(c.panel)
-                    .children(levels),
-            );
+                    .w(px(14.))
+                    .flex_none()
+                    .children(locked.then(|| Icon::Lock.view(14.).text_color(c.warn))),
+            )
+            .child(group(c).children(levels));
         if locked {
             line = line.text_color(c.fg);
         }
@@ -245,14 +301,43 @@ impl HubView {
         if locked {
             cell = cell.child(
                 div()
+                    .h(px(24.))
                     .mb(px(8.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(c.border)
+                    .bg(c.panel)
                     .text_size(px(11.))
-                    .text_color(c.warn)
-                    .child(t("hub.guard.locked")),
+                    .text_color(c.muted)
+                    .child(Icon::Lock.view(12.).text_color(c.warn))
+                    .child(div().child(t("hub.guard.locked")))
+                    .child(
+                        div()
+                            .ml_auto()
+                            .font_family(MONO)
+                            .child(".aval/guard.policy"),
+                    ),
             );
         }
         cell
     }
+}
+
+/// The bordered strip the level and preset buttons sit in.
+fn group(c: &'static Colors) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .gap(px(2.))
+        .p(px(2.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(c.border)
+        .bg(c.panel)
 }
 
 /// The right column: protected files, allowed commands, the last block. Each hides when

@@ -95,10 +95,20 @@ pub struct Dialog {
     restore: Option<restore::Info>,
     /// The Guard level change this dialog confirms.
     guard: Option<hub_guard::Plan>,
+    /// The Guard preset change this dialog confirms.
+    preset: Option<hub_guard::PresetPlan>,
     /// The destruction a Destroy dialog confirms.
     destroy: Option<Destroy>,
     /// The copy a TaskRm dialog removes, and what core answered.
     task: Option<task::Copy>,
+}
+
+impl Dialog {
+    /// What a Guard dialog does to how much guard watches, level or preset.
+    fn change(&self) -> Option<hub_guard::Change> {
+        let level = self.guard.as_ref().map(|p| p.change);
+        level.or(self.preset.as_ref().map(|p| p.change))
+    }
 }
 
 /// A Destroy whose result stays on screen: Restaurar and the environments say what they did;
@@ -139,6 +149,7 @@ impl HubView {
             job: None,
             restore: None,
             guard: None,
+            preset: None,
             destroy: None,
             task: None,
         });
@@ -306,7 +317,7 @@ impl HubView {
         let card = div()
             .id("hub-dialog")
             .occlude()
-            .role(match dialog.guard.as_ref().map(|p| p.change) {
+            .role(match dialog.change() {
                 Some(hub_guard::Change::Loosen) => Role::AlertDialog,
                 _ => Role::Dialog,
             })
@@ -339,9 +350,10 @@ impl HubView {
     fn dialog_body(&self, d: &Dialog, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let body = div().flex().flex_col().gap(px(12.));
         match (&d.phase, d.kind) {
-            (Phase::Preview, Kind::Guard) => match &d.guard {
-                Some(plan) => self.guard_preview(body, plan, c, cx),
-                None => body,
+            (Phase::Preview, Kind::Guard) => match (&d.guard, &d.preset) {
+                (Some(plan), _) => self.guard_preview(body, plan, c, cx),
+                (_, Some(plan)) => self.preset_preview(body, plan, c, cx),
+                _ => body,
             },
             (_, Kind::TaskRm) if d.task.is_some() => self.task_body(body, d, c, cx),
             (Phase::Preview, Kind::Destroy) => match &d.destroy {

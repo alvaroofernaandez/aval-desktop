@@ -1893,8 +1893,8 @@ fn hub_wrong_theme_fails() -> Outcome {
 }
 
 hub_cases!(
-    hub_guard_dark => ("HubGuard", "dark-table", false, Guard, guard, 0.185),
-    hub_guard_light => ("HubGuard", "light-table", true, Guard, guard, 0.185),
+    hub_guard_dark => ("HubGuard", "dark-table", false, Guard, guard, 0.17),
+    hub_guard_light => ("HubGuard", "light-table", true, Guard, guard, 0.17),
     hub_secrets_dark => ("HubSecrets", "dark", false, Secrets, secrets, 0.130),
     hub_secrets_light => ("HubSecrets", "light", true, Secrets, secrets, 0.125),
     hub_relay_dark => ("HubRelay", "dark", false, Relay, relay, 0.138),
