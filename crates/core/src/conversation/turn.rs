@@ -108,10 +108,6 @@ pub fn duration(ms: u64) -> String {
     t_with("conversation.duration.min", &[("m", &m), ("s", &s)])
 }
 
-fn lines_of(text: &str) -> BTreeSet<&str> {
-    text.lines().collect()
-}
-
 /// "Leyó 2 archivos · Buscó 1 vez" for a folded run of steps.
 pub fn group_summary(steps: &[&Step]) -> String {
     let mut counts: Vec<(StepKind, usize)> = Vec::new();
@@ -192,17 +188,16 @@ impl Transcript {
     fn footer(&self, elapsed_ms: u64) -> Footer {
         let mut paths = BTreeSet::new();
         let (mut added, mut removed) = (0, 0);
-        let edits = self.items[self.turn_from.min(self.items.len())..]
+        let cards = self.items[self.turn_from.min(self.items.len())..]
             .iter()
             .filter_map(|i| match i {
-                Item::Step(s) if s.call.kind == StepKind::Edit => s.call.diff.as_ref(),
+                Item::Step(s) => s.edit.as_ref(),
                 _ => None,
             });
-        for d in edits {
-            paths.insert(d.path.as_str());
-            let (old, new) = (lines_of(&d.old), lines_of(&d.new));
-            added += new.difference(&old).count();
-            removed += old.difference(&new).count();
+        for card in cards {
+            paths.insert(card.path.as_str());
+            added += card.added();
+            removed += card.removed();
         }
         Footer {
             files: paths.len(),

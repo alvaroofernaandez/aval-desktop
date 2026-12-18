@@ -1,0 +1,37 @@
+{
+  "title": "Edit card and markdown answers",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · conversation", "title": "See what the agent changed, and read what it says", "lede": "Edits show as a card with the file and its changed lines. Answers show formatted text instead of raw markdown symbols.", "note": "Two visible changes in the agent conversation."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Today edits and answers look raw", "items": [
+      {"title": "Edits are one line", "text": "You see a title, not what changed.", "tone": "warn"},
+      {"title": "Answers show symbols", "text": "Stars, backticks and dashes appear as typed.", "tone": "warn"},
+      {"title": "Footer and card could disagree", "text": "The footer counts distinct lines, not real changes.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Three small pull requests, in order", "items": [
+      {"title": "Edit model", "text": "Turns old and new text into lines marked added, removed or kept."},
+      {"title": "Markdown model", "text": "Turns an answer into paragraphs, lists and code blocks."},
+      {"title": "Views", "text": "Draws both as the Transcript board shows them.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is kept", "title": "Rules that do not move", "items": [
+      {"title": "Card and footer agree", "text": "Same counter for both."},
+      {"title": "Streaming answers", "text": "An open code block stays a code block."},
+      {"title": "No new dependency", "text": "The parser is small and ours."},
+      {"title": "Texts from the board", "text": "Spanish and English catalogs."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Pure functions in core, drawing in the app."},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Own line diff, capped", "Snippets are small; no dependency needed", "Adding a diff crate"],
+      ["Hand-written markdown subset", "Only five constructs are needed", "A full markdown parser"],
+      ["Edit cards leave the folded group", "The board draws them in the stream", "Folding into Editó N archivos"],
+      ["Line numbers from the snippet", "ACP gives no file offsets", "Inventing offsets"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Left out, honestly", "title": "Not in this slice", "items": [
+      {"title": "Syntax colours", "text": "Needs a grammar decision."},
+      {"title": "Caret and answer line", "text": "Animation work."},
+      {"title": "Copy and fork actions", "text": "Separate pieces of the issue."},
+      {"title": "Visual match is unverified", "text": "Depends on the board render on this machine."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the edit model", "lede": "A failing test on the line diff comes first."}
+  ]
+}

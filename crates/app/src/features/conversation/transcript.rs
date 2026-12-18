@@ -58,6 +58,8 @@ pub fn view(
             }
             Line::Item(item) => item_view(item, reduce, c),
             Line::Group(steps) => group(&steps, c),
+            // The card is drawn by the next slice; until then it reads as a step line.
+            Line::Edit(step) => step_row(step, c),
         }))
 }
 
@@ -106,20 +108,7 @@ fn item_view(item: &Item, reduce: bool, c: &'static Colors) -> AnyElement {
                 Some(_) => row(c).italic().child(label).into_any_element(),
             }
         }
-        Item::Step(step) => {
-            let failed = step.call.state == StepState::Failed;
-            row(c)
-                .id(SharedString::from(format!("step-{}", step.call.id)))
-                .role(Role::ListItem)
-                .aria_label(SharedString::from(step_label(step)))
-                .when(failed, |d| d.text_color(c.fail))
-                .child(icon(step.call.kind).view(14.))
-                .child(step.call.title.clone())
-                .when_some(step.ended, |d, end| {
-                    d.child(mono(duration(end.saturating_sub(step.started)), c))
-                })
-                .into_any_element()
-        }
+        Item::Step(step) => step_row(step, c),
         // `view` draws it: the card needs the clock and the workspace.
         Item::Command(_) => div().into_any_element(),
         Item::Answer(text) => div()
@@ -135,6 +124,21 @@ fn item_view(item: &Item, reduce: bool, c: &'static Colors) -> AnyElement {
             .child(choice.receipt())
             .into_any_element(),
     }
+}
+
+fn step_row(step: &Step, c: &'static Colors) -> AnyElement {
+    let failed = step.call.state == StepState::Failed;
+    row(c)
+        .id(SharedString::from(format!("step-{}", step.call.id)))
+        .role(Role::ListItem)
+        .aria_label(SharedString::from(step_label(step)))
+        .when(failed, |d| d.text_color(c.fail))
+        .child(icon(step.call.kind).view(14.))
+        .child(step.call.title.clone())
+        .when_some(step.ended, |d, end| {
+            d.child(mono(duration(end.saturating_sub(step.started)), c))
+        })
+        .into_any_element()
 }
 
 fn mono(text: String, c: &'static Colors) -> Div {
