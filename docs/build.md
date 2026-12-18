@@ -516,7 +516,14 @@ and compares it with the board PNG.
   the board draws it, 7.93 and 18.37% (limits 9.5% and 20%); Decks 20.65 and
   35.91% (22.2% and 37.5%; the board's slide preview is dark in both themes and
   the app has none); Notes 17.31 and 16.68% (18.8% and 18.2%); Skills 12.76 and
-  12.77% (14.3%); Herramientas 11.87 and 11.77% (13.4% and 13.3%). Memoria has no
+  12.77% (14.3%); Herramientas 11.87 and 11.77% (13.4% and 13.3%). The two
+  preview scenes of HubSkills, the dialog "¿Desactivar X?" open (`preview`:
+  playwright over the probed tools; `preview-used`: aval-tdd over the skills):
+  8.61 and 13.34% (limits 10.1% and 14.8%), 11.91 and 15.22% (13.4% and 16.7%).
+  The dialog is the app's smaller version of the board's (no before/after
+  meter bar, "Vista previa" chip, row icons, "esc para cancelar" hint or
+  multi-line change list), so the light limits sit above the list scenes'; a
+  page with no dialog differs on 75.79% and fails. Memoria has no
   hub board (`Memory` draws the sidebar panel), so its two scenes are only shot
   to `target/visual/Memory/hub-*.app.png`. Every run writes
   `target/visual/<Board>/<view>.app.png` and `.diff.png`.
