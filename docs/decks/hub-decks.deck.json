@@ -1,0 +1,45 @@
+{
+  "title": "Decks page of the hub",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub decks", "title": "See every plan and its deck in one page", "lede": "The hub gets a Decks page: each plan of the repository with its deck state, the PDF one click away, and a way to rebuild it.", "note": "What changes for the person, not how it is built."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A deck is a short PDF of a plan, made before running it", "lede": "aval shows the plan as slides so nobody runs a plan they have not seen."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Today the deck state is invisible", "items": [
+      {"title": "Which plans have a deck?", "text": "You have to look in folders by hand.", "tone": "warn"},
+      {"title": "Is the deck still true?", "text": "A plan can change after its deck was made.", "tone": "warn"},
+      {"title": "Rebuilding is a command", "text": "You must remember the flags and the paths.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Four things you can do on the page", "items": [
+      {"title": "Read the chips", "text": "desfasado, al día or sin deck, per plan."},
+      {"title": "Open the PDF", "text": "It opens in your own viewer."},
+      {"title": "Rehacer", "text": "Rebuilds the deck and reads the list again.", "tone": "good"},
+      {"title": "Revisar", "text": "Runs the check and shows what aval says."}
+    ]},
+    {"layout": "compare", "eyebrow": "Out of this plan", "title": "No slide preview inside the app", "items": [
+      {"tag": "kept", "title": "List, chips, PDF in the system viewer", "text": "No webview, nothing drawn twice.", "tone": "good"},
+      {"tag": "left out", "title": "Native slide preview and thumbnails", "text": "Needs a second renderer; the issue drops it.", "tone": "muted"}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Where each piece lives and why."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Core reads, the page shows, the runner writes", "items": [
+      {"title": "decks.ls and plan.ls", "text": "Read over the socket, joined by file name."},
+      {"title": "hub_decks", "text": "Pure rules: chip, arguments, output.", "tone": "good"},
+      {"title": "The hub runner", "text": "Runs aval deck check and build."}
+    ]},
+    {"layout": "tree", "eyebrow": "How a chip is chosen", "title": "One question per plan", "items": [
+      {"title": "Is there a PDF?", "tag": "no: sin deck", "tone": "muted"},
+      {"title": "Plan or spec newer than the PDF?", "tag": "yes: desfasado", "tone": "warn"},
+      {"title": "Otherwise", "tag": "al día", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Own DeckReads", "Other pages grow Reads in parallel", "More fields on Reads"],
+      ["Crear needs a spec", "An agent writes the spec", "Writing one ourselves"],
+      ["Revisar shows raw output", "check has no JSON", "Parsing errors"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Three chained pull requests", "items": [
+      {"title": "1 · Types and rules", "text": "Protocol, join, chip, arguments. The gate.", "tone": "good"},
+      {"title": "2 · The page", "text": "Reads, list, Abrir PDF, empty and error states."},
+      {"title": "3 · The writes", "text": "Rehacer, Crear el deck, Revisar."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the chip rule, test first", "lede": "stale_deck_gets_the_desfasado_chip is the first failing test."}
+  ]
+}
