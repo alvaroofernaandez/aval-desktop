@@ -1,0 +1,4 @@
+{"recv":{"id":1,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"hola"}]}}}
+{"send":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Hola"}}}}}
+{"send":{"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}}}
+{"close":true}

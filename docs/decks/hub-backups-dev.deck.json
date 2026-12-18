@@ -1,0 +1,30 @@
+{
+  "title": "Copias de seguridad y entornos de prueba",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "hub · #48", "title": "Volver atrás en un clic, sin abrir una terminal", "lede": "La página Copias de seguridad lista lo que aval guardó, restaura una copia y gestiona los entornos de prueba.", "note": "Lo que cambia para la persona: una página en vez de aval restore y aval dev."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Las copias existen pero no se ven", "items": [
+      {"title": "Hay que recordar el comando", "text": "aval restore --list solo está en la terminal.", "tone": "warn"},
+      {"title": "Restaurar sobrescribe", "text": "Sin una confirmación clara, un clic puede pisar archivos.", "tone": "warn"},
+      {"title": "Entornos olvidados", "text": "Los entornos de prueba se acumulan sin lista.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Leer, confirmar, ejecutar, volver a leer", "items": [
+      {"title": "Leer", "text": "El core lista las copias y los entornos."},
+      {"title": "Confirmar", "text": "El diálogo dice qué se sobrescribe; Cancelar tiene el foco."},
+      {"title": "Ejecutar", "text": "aval restore o aval dev corre en la terminal de la app."},
+      {"title": "Volver a leer", "text": "Con exit 0 la lista se actualiza.", "tone": "good"}
+    ]},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Puro en core, pantalla en la app", "items": [
+      {"title": "hub_backups.rs", "text": "Origen en español, filas, tamaños y argumentos. Puro."},
+      {"title": "backups.ls y dev.ls", "text": "Dos lecturas del core; sin dev.ls, aval dev ls.", "tone": "good"},
+      {"title": "backups.rs", "text": "La página, sus estados y los diálogos."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Lecturas propias de la página", "#47 amplía Reads en paralelo", "Más campos en Reads"],
+      ["Cancelar con el foco", "Restaurar es destructivo", "Enter confirma"],
+      ["--name=N", "Un nombre con guion sigue siendo valor", "--name N"],
+      ["Origen desconocido se muestra tal cual", "Un aval nuevo añade orígenes", "Ocultarlo"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Cinco PR encadenados", "lede": "protocolo, core, página, Restaurar, y los entornos de prueba."}
+  ]
+}

@@ -144,6 +144,49 @@ pub struct HookRow {
 }
 request!(HooksLs, "hooks.ls", Vec<HookRow>);
 
+/// `backups.ls` (aval#473): the runs of `~/.aval-backup`, newest first.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct BackupsLs {}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct BackupRow {
+    pub id: String,
+    /// RFC 3339; a `legacy` run has the zero time.
+    pub time: String,
+    pub entries: u32,
+    pub pinned: bool,
+    pub failed: bool,
+    pub pending: bool,
+    /// A run without a readable manifest.
+    pub legacy: bool,
+    /// Why a run failed.
+    #[serde(default)]
+    pub reason: Option<String>,
+    /// The command that made it (`sync`, `doctor --fix`, ...).
+    #[serde(default)]
+    pub origin: Option<String>,
+    /// Bytes of the saved copies; absent for a `legacy` run or when nothing was saved.
+    #[serde(default)]
+    pub size: Option<u64>,
+    /// The paths the run touched, in manifest order; absent for a `legacy` run.
+    #[serde(default)]
+    pub paths: Vec<String>,
+}
+request!(BackupsLs, "backups.ls", Vec<BackupRow>);
+
+/// `dev.ls` (aval#465): the sandboxes of `aval dev`, by name.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DevLs {}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Sandbox {
+    pub name: String,
+    pub root: String,
+    /// False until the first install finished.
+    pub ready: bool,
+}
+request!(DevLs, "dev.ls", Vec<Sandbox>);
+
 /// One check of `doctor.run` (aval#452); `status` is `ok`, `warn` or `fail`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct DoctorCheck {
@@ -232,6 +275,79 @@ pub struct RelayRow {
     pub quality: Option<RelayQuality>,
 }
 request!(RelayLog, "relay.log", Vec<RelayRow>);
+/// `guard.levels` (aval#465): every guard rule's level as the hook reads it from `cwd`;
+/// without `cwd` the global layers only. A relative `cwd` is `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GuardLevels {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+/// `layer` is `built-in`, `global` or `project`; `level` is `deny`, `ask` or `allow`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct GuardRule {
+    pub rule: String,
+    pub level: String,
+    pub layer: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct GuardProtected {
+    pub glob: String,
+    pub layer: String,
+}
+
+/// The last denied command; `exact` is false when it was redacted or cut.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct GuardLast {
+    pub time: String,
+    pub command: String,
+    pub rule: String,
+    pub exact: bool,
+}
+
+/// Every optional field is absent when empty or unreadable.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct GuardPolicy {
+    pub rules: Vec<GuardRule>,
+    #[serde(default)]
+    pub preset: Option<String>,
+    #[serde(default)]
+    pub protected: Vec<GuardProtected>,
+    #[serde(default)]
+    pub allowed: Vec<String>,
+    #[serde(default)]
+    pub last: Option<GuardLast>,
+}
+request!(GuardLevels, "guard.levels", GuardPolicy);
+
+/// `secrets.ls` (aval#467): the names in the keychain; `entries` only with a manifest.
+/// A value is never part of it.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct SecretsLs {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+/// `state` is `pending`, `missing` or `stored`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct SecretEntry {
+    pub name: String,
+    pub var: String,
+    #[serde(default)]
+    pub env: Option<String>,
+    pub state: String,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct SecretsList {
+    pub names: Vec<String>,
+    #[serde(default)]
+    pub entries: Vec<SecretEntry>,
+}
+request!(SecretsLs, "secrets.ls", SecretsList);
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Ls {}

@@ -46,6 +46,7 @@ and used as `dep.workspace = true`.
 | `crates/core/src/<feature>.rs` | Pure logic: models, rules, layout trees. One file per feature. | GPUI, I/O, the clock. Time is passed in as an argument. |
 | `crates/core/i18n/` | `es.toml` and `en.toml`. | |
 | `crates/protocol/src/` | Socket path rule, starting core ([ADR 0002](adr/0002-core-over-its-unix-socket.md) owns the lifecycle; this page does not restate it), line framing, client, types, events, and the `fake` test server. | GPUI. |
+| `crates/protocol/src/acp/` | Client of `aval acp -- <agent>` (newline JSON-RPC 2.0 over the child's stdio): messages, client, child lifecycle. Not core: choice, marked in issue #39. | GPUI. |
 | `crates/protocol/tests/fixtures/` | JSON-line fixtures for the fake server. | |
 | `crates/app/src/features/<feature>/` | One folder per screen or flow: views and their effects. | A trait with one implementation. |
 | `crates/app/src/theme/` | The theme module. | |
