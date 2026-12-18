@@ -45,6 +45,8 @@ fn core_serves_started_the_update_check_and_the_hooks() {
         conn.hello().started.as_deref(),
         Some("2026-12-18T08:00:00Z")
     );
+    let served = |c: &Connection, m: &str| c.hello().methods.iter().any(|x| x == m);
+    assert!(served(&conn, "hooks.ls") && served(&conn, "update.check"));
     let update = conn.call(&UpdateCheck {}).unwrap();
     assert_eq!(update.latest.as_deref(), Some("0.8.0"));
     assert_eq!(update.channel, "stable");
@@ -66,6 +68,7 @@ fn an_older_core_has_no_started_and_refuses_the_new_methods() {
     let core = FakeCore::serve(dir.path(), vec![fixture("hub-core-old")]).unwrap();
     let mut conn = Connection::open(core.socket()).unwrap();
     assert_eq!(conn.hello().started, None);
+    assert_eq!(conn.hello().methods, ["doctor.run", "hello"]);
     for result in [
         conn.call(&UpdateCheck {}).map(|_| ()),
         conn.call(&HooksLs::default()).map(|_| ()),

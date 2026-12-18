@@ -149,16 +149,6 @@ pub fn fixable(checks: &[Check]) -> usize {
         .count()
 }
 
-// Core will answer this (a method for the update check); until then it is read from the CLI.
-/// `aval update --check --channel stable` says `stable: 0.4.3 is available
-/// (running 0.4.2)…` when there is a newer version. Any other text, up to date
-/// or not understood, is no update.
-pub fn parse_update(text: &str) -> Option<String> {
-    let rest = text.lines().find_map(|l| l.strip_prefix("stable: "))?;
-    let (version, tail) = rest.split_once(" is available")?;
-    tail.starts_with(' ').then(|| version.to_string())
-}
-
 /// How long core has run: `started` is its RFC 3339 start, `now` unix seconds. The units
 /// (`d`, `h`, `min`) read the same in every language. None when `started` does not
 /// read or is in the future.
@@ -171,6 +161,25 @@ pub fn uptime(started: &str, now: u64) -> Option<String> {
         (0, _, _) => format!("{h} h {m} min"),
         _ => format!("{d} d {h} h"),
     })
+}
+
+/// How long ago core last checked for an update, in its largest unit (`3 d`); none when it
+/// never did or `checked` does not read. A cache refreshed only by `aval install` goes
+/// stale, so the card shows this.
+pub fn checked_ago(checked: Option<&str>, now: u64) -> Option<String> {
+    let secs = now.saturating_sub(crate::agents::epoch(checked?)?);
+    Some(match secs {
+        0..60 => "<1 min".to_string(),
+        60..3600 => format!("{} min", secs / 60),
+        3600..86_400 => format!("{} h", secs / 3600),
+        _ => format!("{} d", secs / 86_400),
+    })
+}
+
+/// Whether core serves `method`: `methods` is what its `hello` listed, and a core that
+/// listed none (before aval#413) is tried.
+pub fn serves(methods: &[String], method: &str) -> bool {
+    methods.is_empty() || methods.iter().any(|m| m == method)
 }
 
 /// The hooks of each source (`user`, `project`, `local`).
@@ -208,6 +217,8 @@ pub enum Load<T> {
     Ready(T),
     /// Why it failed, as the reader said it.
     Failed(String),
+    /// Core does not serve the method this card reads: a newer one does, a retry does not.
+    Unsupported,
 }
 
 #[cfg(test)]
@@ -273,6 +284,27 @@ mod tests {
     }
 
     #[test]
+    fn checked_ago_names_one_unit_and_never_when_absent() {
+        let start = "2026-12-18T08:00:00Z";
+        let at = crate::agents::epoch(start).unwrap();
+        let ago = |secs| checked_ago(Some(start), at + secs);
+        assert_eq!(ago(30).as_deref(), Some("<1 min"));
+        assert_eq!(ago(5 * 60).as_deref(), Some("5 min"));
+        assert_eq!(ago(7 * 3600 + 59 * 60).as_deref(), Some("7 h"));
+        assert_eq!(ago(3 * 86_400 + 5 * 3600).as_deref(), Some("3 d"));
+        assert_eq!(checked_ago(None, at), None);
+        assert_eq!(checked_ago(Some("soon"), at), None);
+    }
+
+    #[test]
+    fn a_core_that_lists_no_methods_is_tried() {
+        let list = |m: &[&str]| m.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(serves(&list(&["hello", "hooks.ls"]), "hooks.ls"));
+        assert!(!serves(&list(&["hello"]), "hooks.ls"));
+        assert!(serves(&[], "hooks.ls"));
+    }
+
+    #[test]
     fn hooks_are_counted_per_source() {
         let counts = HookCounts::from_sources(["user", "local", "user", "weird"]);
         assert_eq!(
@@ -285,13 +317,5 @@ mod tests {
         );
         assert_eq!(counts.total(), 3);
         assert_eq!(HookCounts::from_sources([]).total(), 0);
-    }
-
-    #[test]
-    fn only_an_available_line_names_an_update() {
-        let newer = "stable: 0.4.3 is available (running 0.4.2). Update with: aval update --channel stable\n";
-        assert_eq!(parse_update(newer).as_deref(), Some("0.4.3"));
-        assert_eq!(parse_update("stable: up to date (0.4.2)\n"), None);
-        assert_eq!(parse_update("error: update: no network"), None);
     }
 }

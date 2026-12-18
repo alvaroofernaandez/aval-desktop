@@ -46,29 +46,6 @@ pub fn read(aval: &Path, env: &HashMap<String, String>) -> io::Result<AvalVersio
     capture(aval, env, &["version"], TIMEOUT).map(|text| parse(&text))
 }
 
-/// How long `aval update --check` may take: it asks the network.
-const UPDATE_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// `aval update --check --channel stable`: the text it prints. An error when it
-/// did not end within ten seconds.
-pub fn update_check(aval: &Path, env: &HashMap<String, String>) -> io::Result<String> {
-    update_check_within(aval, env, UPDATE_TIMEOUT)
-}
-
-/// `update_check` with its own `timeout`.
-pub fn update_check_within(
-    aval: &Path,
-    env: &HashMap<String, String>,
-    timeout: Duration,
-) -> io::Result<String> {
-    capture(
-        aval,
-        env,
-        &["update", "--check", "--channel", "stable"],
-        timeout,
-    )
-}
-
 /// Runs `aval args` with `env` and returns its stdout; an error when it did
 /// not start, did not end within `timeout`, or exited non-zero.
 pub(crate) fn capture(
@@ -115,4 +92,34 @@ pub(crate) fn capture(
         )));
     }
     Ok(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// `read` leans on `capture`'s deadline: a hanging `aval version` must not hang the card.
+    #[test]
+    fn capture_gives_up_at_its_timeout_and_reads_what_ends_in_time() {
+        let dir = std::env::temp_dir().join(format!("aval-capture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = |name: &str, body: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        let env = HashMap::new();
+        let slow = script("slow", "exec sleep 30");
+        let started = Instant::now();
+        let err = capture(&slow, &env, &["version"], Duration::from_millis(300))
+            .expect_err("a command that hangs is an error");
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let quick = script("quick", r#"echo "$@""#);
+        let out = capture(&quick, &env, &["version"], Duration::from_secs(5)).unwrap();
+        assert_eq!(out.trim(), "version");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
