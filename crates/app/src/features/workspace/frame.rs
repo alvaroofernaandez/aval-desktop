@@ -18,6 +18,7 @@ use gpui::{
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 mod actions;
+mod checklist;
 mod closing;
 mod empty;
 mod folder;
@@ -451,6 +452,8 @@ pub struct FrameView {
     /// The review being opened: its calls are on the background executor.
     review_opening: Option<u64>,
     plan: plan::Slot,
+    /// The agents' checklist panels (#11, view B).
+    checklist: checklist::Slot,
     /// The kanban of agents (#13).
     kanban: kanban::Wiring,
     /// The hub sheet (#46) while it is open.
@@ -514,6 +517,7 @@ impl FrameView {
             review_gen: 0,
             review_opening: None,
             plan: Default::default(),
+            checklist: Default::default(),
             kanban: kanban::Wiring::default(),
             hub: None,
             hub_reads: None,
@@ -1401,6 +1405,7 @@ impl FrameView {
     /// Makes the boxes host terminals opened over the socket at `socket`.
     pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
         self.guard = Guard::over(socket.clone());
+        self.checklist.over(socket.clone());
         self.review_socket = Some(socket.clone());
         self.reporter = Some(FocusReporter::new(socket.clone()));
         self.core = Some((socket, font_size));
@@ -1663,6 +1668,7 @@ impl Render for FrameView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focus = self.opener_focus(cx);
         let c = palette(self.theme, window.appearance()).colors;
+        let checklist = self.checklist_card(window, cx);
         if self.appearance.is_none() && self.theme == Theme::System {
             // Every view reads the palette in `render`; a refresh redraws them all.
             self.appearance = Some(window.observe_window_appearance(|window, _| window.refresh()));
@@ -1827,6 +1833,7 @@ impl Render for FrameView {
                             .flex()
                             .gap(px(6.))
                             .children(self.plan.panel())
+                            .children(checklist)
                             .children(match (review, board, empty) {
                                 (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
                                 (None, Some(view), _) => vec![div().flex_1().h_full().child(view)],

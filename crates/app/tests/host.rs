@@ -35,6 +35,7 @@ mod cases {
     use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
+    pub mod checklist;
     pub mod close;
     pub mod git;
     pub mod hub;
@@ -2233,6 +2234,34 @@ fn main() {
             (
                 "a_review_opens_off_the_ui_thread",
                 cases::a_review_opens_off_the_ui_thread,
+            ),
+            (
+                "a_shown_checklist_is_drawn_and_a_tick_counts",
+                cases::checklist::a_shown_checklist_is_drawn_and_a_tick_counts,
+            ),
+            (
+                "sending_answers_the_ticked_ids_and_closes_the_panel",
+                cases::checklist::sending_answers_the_ticked_ids_and_closes_the_panel,
+            ),
+            (
+                "a_stale_answer_drops_the_draft_and_says_so",
+                cases::checklist::a_stale_answer_drops_the_draft_and_says_so,
+            ),
+            (
+                "skip_hides_the_panel_and_sends_nothing",
+                cases::checklist::skip_hides_the_panel_and_sends_nothing,
+            ),
+            (
+                "a_newer_revision_after_skip_shows_again",
+                cases::checklist::a_newer_revision_after_skip_shows_again,
+            ),
+            (
+                "a_newer_revision_replaces_the_rows_live",
+                cases::checklist::a_newer_revision_replaces_the_rows_live,
+            ),
+            (
+                "a_panel_listed_as_answered_says_so",
+                cases::checklist::a_panel_listed_as_answered_says_so,
             ),
             (
                 "the_plan_opens_on_the_pane_folder_and_follows_the_file",
