@@ -1,0 +1,25 @@
+{
+  "title": "Plan runs from core",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #229", "title": "The plan view asks core for its runs", "lede": "Runs come from core and show how many tests pass, for example 6/9.", "note": "What changes for the person: live runs and test counts in the plan."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The plan reads files behind core's back", "items": [
+      {"title": "Files on disk", "text": "The plan polls run files twice a second.", "tone": "warn"},
+      {"title": "No test counts", "text": "A run row cannot say how many tests pass.", "tone": "warn"}
+    ]},
+    {"layout": "compare", "eyebrow": "The idea", "title": "Ask core, keep the disk for old cores", "items": [
+      {"tag": "today", "title": "Disk reader", "text": "Reads run files and polls them.", "tone": "muted"},
+      {"tag": "with this plan", "title": "runs.ls and run.changed", "text": "One list, then live changes.", "tone": "good"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Three steps", "items": [
+      {"title": "Link asks", "text": "After subscribing it calls runs.ls if core lists it."},
+      {"title": "Link forwards", "text": "Each run.changed reaches the window."},
+      {"title": "Plan shows", "text": "A row with tests shows passed/total."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Reuse the link connection", "It is already subscribed, no new thread", "A second reader"],
+      ["Gate on hello.methods", "Older cores keep working", "Trying and failing"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Protocol first, then the app", "lede": "Types and tests, then link and view."}
+  ]
+}

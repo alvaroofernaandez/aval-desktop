@@ -246,6 +246,7 @@ fn subscribe_streams_the_six_events_in_order_then_ends() {
             Event::UiShown { .. } => "ui.shown",
             Event::DiffChanged { .. } => "diff.changed",
             Event::NotifyChanged { .. } => "notify.changed",
+            Event::RunChanged { .. } => "run.changed",
             Event::Unknown => "unknown",
         })
         .collect();

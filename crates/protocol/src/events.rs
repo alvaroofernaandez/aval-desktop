@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::framing::b64;
 use crate::notify::NotifySettings;
+use crate::runs::RunInfo;
 use crate::types::{AgentState, BlockKind, TerminalState};
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -63,6 +64,8 @@ pub enum Event {
     /// it) changed; only to a connection that called `review.watch`.
     #[serde(rename = "diff.changed")]
     DiffChanged { root: String },
+    #[serde(rename = "run.changed")]
+    RunChanged { run: RunInfo, removed: bool },
     /// An event a newer core sends that this client does not know.
     #[serde(other)]
     Unknown,
