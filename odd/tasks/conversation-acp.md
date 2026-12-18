@@ -37,22 +37,24 @@ marked by how known it is.
 
 ## Tasks (chained PRs, each under 400 changed lines)
 
-- [ ] **PR 1 messages** plan, deck, JSON-RPC lines, `initialize` answer,
-  `_aval/relay`, build.md Layout row. RED first: `a_response_with_a_result_parses_by_id`.
-- [ ] **PR 2 client** reader thread, `initialize`, `session/new`, child
-  lifecycle, fake agent, fixtures. RED first:
-  `initialize_reads_version_and_sessions_are_created`.
-- [ ] **PR 3 hypothesis seam** prompt, cancel, load, update kinds.
-  RED first: `cancel_is_a_notification_without_id`.
-- [ ] **PR 4 reducer** transcript items, step grouping, notices.
-  RED first: `groups_two_finished_steps`.
-- [ ] **PR 5 turn state** footer, derived LED, i18n es and en.
-- [ ] **PR 6 permission and terminals** option mapping, Esc, `terminal/*`
-  onto core calls.
-- [ ] **PR 7 helpers** six states, stop modal, quit warning, `Closes #39`.
+- [x] **PR 1 messages**: JSON-RPC lines, `initialize` answer, `_aval/relay`.
+- [x] **PR 2 client**: reader thread, `initialize`, `session/new`, child
+  lifecycle, fake agent, fixtures.
+- [x] **PR 3 hypothesis seam**: prompt, cancel, load.
+- [x] **PR 4 wire**: the update model and its reader (hypothesis).
+- [x] **PR 5 reducer**: items, grouping of finished steps, thought folding.
+- [x] **PR 6 notices**: stop reasons and the notice strings.
+- [x] **PR 7 turn**: footer and the state light.
+- [x] **PR 8 groups**: the folded summary line.
+- [x] **PR 9 permission**: model, receipts, answer over the fake agent.
+- [x] **PR 10 terminals**: `terminal/*` onto core run, wait and kill.
+- [x] **PR 11 helpers**: six states, stop request, quit counts.
+- [x] **PR 12 views**: permission card, notice line, LED mapping.
 
 ## Not built (reported, not hidden)
 
-New-conversation screen, shell view, markdown answer rendering, visual check
-against `design/out` (no PNGs here), `#[gpui::test]` views. Core needs:
-see the final report.
+New-conversation screen, shell view, transcript view, command card, helper
+cards and sidebar list, plan island, markdown answers, live wiring of the
+client to the window, initial focus on "No permitir", the config key of the
+helper setting, the stderr tail for "Ver detalles", the log-sink test, visual
+check against `design/out`, `#[gpui::test]` views. Core needs: see the PR.
