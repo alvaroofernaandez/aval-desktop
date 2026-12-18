@@ -140,6 +140,11 @@ pub fn parse_dev_ls(text: &str) -> Vec<Sandbox> {
         .collect()
 }
 
+/// The fallback for a core without `dev.ls`: `aval dev ls`.
+pub fn dev_ls() -> Vec<String> {
+    vec!["dev".to_string(), "ls".to_string()]
+}
+
 /// Restaurar: `aval restore <id>`.
 pub fn restore(id: &str) -> Vec<String> {
     vec!["restore".to_string(), id.to_string()]
@@ -253,6 +258,7 @@ mod tests {
     #[test]
     fn the_writes_build_their_arguments() {
         assert_eq!(restore("20261208-114200"), ["restore", "20261208-114200"]);
+        assert_eq!(dev_ls(), ["dev", "ls"]);
         assert_eq!(dev_reset("try"), ["dev", "reset", "--name=try"]);
         let dash = dev_rm("-x");
         assert_eq!(

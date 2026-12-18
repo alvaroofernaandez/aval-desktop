@@ -9,6 +9,7 @@ use gpui::{
     Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
 
+use super::backups::Backups;
 use super::maintenance::Dialog;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
@@ -37,6 +38,8 @@ pub struct HubView {
     pub overview: Overview,
     pub reads: Reads,
     pub runner: Runner,
+    /// Copias de seguridad: its reads and what they brought.
+    pub backups: Backups,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
     /// The space's folder: where Preparar runs `aval init`.
@@ -68,6 +71,7 @@ impl HubView {
             overview: Overview::loading(),
             reads: reads.clone(),
             runner,
+            backups: Backups::unread(),
             dialog: None,
             folder: None,
             focus: cx.focus_handle(),
@@ -149,9 +153,15 @@ impl HubView {
                     .mb(px(16.))
                     .text_color(c.muted)
                     .line_height(px(20.))
-                    .child(t("hub.overview.desc")),
+                    .child(t(match self.page {
+                        Page::Backups => "hub.backups.desc",
+                        _ => "hub.overview.desc",
+                    })),
             )
-            .child(self.cards(c, cx))
+            .child(match self.page {
+                Page::Backups => self.backups_view(c, cx).into_any_element(),
+                _ => self.cards(c, cx).into_any_element(),
+            })
     }
 }
 
@@ -256,8 +266,7 @@ fn row(page: Page, current: bool, c: &'static Colors, cx: &mut Context<HubView>)
     if page.built() {
         row.hover(|s| s.bg(c.hover))
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.page = page;
-                cx.notify();
+                this.show(page, cx);
             }))
     } else {
         row.opacity(0.5)

@@ -470,6 +470,7 @@ pub struct FrameView {
     /// The reads the hub reads with; the real one unless a test sets it.
     hub_reads: Option<crate::features::hub::reads::Reads>,
     hub_runner: Option<crate::features::hub::runner::Runner>,
+    hub_backup_reads: Option<crate::features::hub::backups::BackupReads>,
     /// The bell's notices, what feeds them, and the toasts on screen (#10).
     inbox: Inbox,
     watch: Watch,
@@ -535,6 +536,7 @@ impl FrameView {
             hub: None,
             hub_reads: None,
             hub_runner: None,
+            hub_backup_reads: None,
             inbox: Inbox::default(),
             watch: Watch::default(),
             toasts: Toasts::default(),

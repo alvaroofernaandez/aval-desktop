@@ -1,3 +1,4 @@
+pub mod backups;
 pub mod maintenance;
 pub mod overview;
 pub mod reads;

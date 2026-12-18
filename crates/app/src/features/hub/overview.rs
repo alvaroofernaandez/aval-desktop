@@ -308,7 +308,7 @@ fn muted(key: &'static str, c: &'static Colors) -> Div {
 }
 
 /// The grey bars a card shows while it reads.
-fn placeholder(c: &'static Colors) -> Div {
+pub(super) fn placeholder(c: &'static Colors) -> Div {
     div()
         .flex()
         .flex_col()

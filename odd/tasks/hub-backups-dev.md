@@ -61,7 +61,7 @@ PR 2 `feat/hub-backups-02`: `crates/core/src/hub_backups.rs`.
 
 PR 3 `feat/hub-backups-03`: the page and its states (`crates/app/src/features/hub/backups.rs`), nav row on.
 
-- [ ] **T6** RED host cases: the list with the newest marked; empty, error with Reintentar; sandboxes empty; a core without `dev.ls` falls back to `aval dev ls`. GREEN page.
+- [x] **T6** RED host cases: the list with the newest marked; empty, error with Reintentar; sandboxes empty; a core without `dev.ls` falls back to `aval dev ls`. GREEN page.
 
 PR 4 `feat/hub-backups-04`: Restaurar.
 

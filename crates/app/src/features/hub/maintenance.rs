@@ -67,7 +67,7 @@ pub struct Dialog {
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
-fn counted(key: &str, n: usize) -> String {
+pub(super) fn counted(key: &str, n: usize) -> String {
     let n_text = n.to_string();
     match n {
         1 => t_with(&format!("{key}.one"), &[("count", &n_text)]),
