@@ -1084,6 +1084,7 @@
 "hub.relay.after" = "Después"
 "hub.relay.note" = "Nota de traspaso"
 "hub.relay.note.lede" = "Antes de vaciar, el agente deja una nota corta a la siguiente conversación. Cuesta una llamada más. Viene desactivada."
+"hub.relay.note.old" = "Este core no puede cambiar la nota; actualiza aval para usar el interruptor."
 "hub.backups.origin.doctor" = "Arreglo de doctor"
 "hub.backups.origin.sync" = "Sincronizar"
 "hub.backups.origin.update" = "Actualizar"

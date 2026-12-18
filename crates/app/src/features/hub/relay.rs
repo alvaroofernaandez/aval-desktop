@@ -8,7 +8,8 @@ use aval_desktop_core::hub_relay::{
 };
 use aval_desktop_core::i18n::{active_locale, t, t_with};
 use gpui::{
-    AnyElement, Context, Div, FontWeight, Role, SharedString, div, prelude::*, px, relative,
+    AnyElement, Context, Div, FontWeight, Role, SharedString, Stateful, Toggled, div, prelude::*,
+    px, relative,
 };
 
 use super::reads;
@@ -72,40 +73,72 @@ impl HubView {
         .detach();
     }
 
-    /// The Estado header's write button, and why the last write failed.
-    fn relay_write_bar(&self, relay: &Relay, c: &'static Colors, cx: &mut Context<Self>) -> Div {
-        let key = match model::next_write(model::state(&relay.status)) {
-            model::Write::Pause => "pause",
-            model::Write::Resume => "resume",
-            model::Write::Enable => "enable",
+    /// The handoff note's switch: asks core for the opposite, then reads the status again.
+    pub fn relay_note_toggle(&mut self, cx: &mut Context<Self>) {
+        let Load::Ready(relay) = &self.relay else {
+            return;
         };
-        let label = tr(key);
-        let mut bar = div().flex().flex_col().gap(px(4.)).child(
-            div()
-                .id("hub-relay-write")
-                .role(Role::Button)
-                .aria_label(SharedString::from(label.clone()))
-                .h(px(22.))
-                .px(px(8.))
-                .flex()
-                .items_center()
-                .rounded(px(6.))
-                .border_1()
-                .border_color(c.border)
-                .text_size(px(12.))
-                .hover(|s| s.bg(c.hover))
-                .on_click(cx.listener(|this, _, _, cx| this.relay_write(cx)))
-                .child(label),
-        );
-        if let Some(why) = &self.relay_error {
-            bar = bar.child(
+        let Some(note) = relay.status.note else {
+            return;
+        };
+        self.relay_error = None;
+        let write = self.reads.relay_note.clone();
+        let task = cx.background_spawn(async move { write(!note) });
+        cx.spawn(async move |this, cx| {
+            let out = task.await;
+            let _ = this.update(cx, |view, cx| match out {
+                Ok(()) => view.read_relay(cx),
+                Err(why) => {
+                    view.relay_error = Some(why);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The Estado header's control: Pausar is a switch (on while paused); a disabled relay
+    /// offers Activar instead.
+    fn relay_write_control(
+        &self,
+        relay: &Relay,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let write = model::next_write(model::state(&relay.status));
+        let on_click = cx.listener(|this, _, _, cx| this.relay_write(cx));
+        if write == model::Write::Enable {
+            let label = tr("enable");
+            return div().child(
                 div()
+                    .id("hub-relay-write")
+                    .role(Role::Button)
+                    .aria_label(SharedString::from(label.clone()))
+                    .h(px(22.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(c.border)
                     .text_size(px(12.))
-                    .text_color(c.fail)
-                    .child(format!("{} {why}", tr("write_failed"))),
+                    .hover(|s| s.bg(c.hover))
+                    .on_click(on_click)
+                    .child(label),
             );
         }
-        bar
+        let label = tr("pause");
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .text_size(px(12.))
+            .text_color(c.muted)
+            .child(label.clone())
+            .child(
+                switch("hub-relay-write", label, write == model::Write::Resume, c)
+                    .on_click(on_click),
+            )
     }
 
     pub(super) fn relay_page(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
@@ -157,7 +190,13 @@ impl HubView {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(state_card(relay, self.relay_write_bar(relay, c, cx), c))
+            .child(state_card(
+                relay,
+                self.relay_write_control(relay, c, cx),
+                self.relay_note_switch(relay, c, cx),
+                self.relay_error.as_deref(),
+                c,
+            ))
             .child(thresholds_card(c))
             .child(levels_card(last_level, c));
         let mut right = div()
@@ -175,6 +214,16 @@ impl HubView {
 }
 
 fn card(title: String, sub: Option<String>, c: &'static Colors) -> Div {
+    let sub = sub.map(|s| div().text_size(px(11.)).text_color(c.muted).child(s));
+    card_with(title, sub, c)
+}
+
+/// A card whose head ends with `trailing`: a sub-title, or the Estado chip and switch.
+fn card_with(
+    title: String,
+    trailing: impl IntoIterator<Item = impl IntoElement>,
+    c: &'static Colors,
+) -> Div {
     let head = div()
         .h(px(24.))
         .flex()
@@ -187,7 +236,7 @@ fn card(title: String, sub: Option<String>, c: &'static Colors) -> Div {
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(title),
         )
-        .children(sub.map(|s| div().text_size(px(11.)).text_color(c.muted).child(s)));
+        .children(trailing);
     div()
         .px(px(16.))
         .py(px(12.))
@@ -285,21 +334,33 @@ fn fill_bar(label: String, pct: Option<u32>, tone: gpui::Rgba, c: &'static Color
         )
 }
 
-fn state_card(relay: &Relay, write: Div, c: &'static Colors) -> Div {
+fn state_card(
+    relay: &Relay,
+    write: Div,
+    note: Div,
+    error: Option<&str>,
+    c: &'static Colors,
+) -> Div {
     let st = &relay.status;
     let locale = active_locale();
     let home = std::env::var("HOME").unwrap_or_default();
-    let mut card = card(tr("state"), None, c);
-    card = card.child(
-        div()
-            .h(px(24.))
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(chip(model::state(st), c))
-            .child(div().flex_1())
-            .child(write),
+    // The board draws the badge and Pausar inline in the header, after the title.
+    let mut card = card_with(
+        tr("state"),
+        [
+            chip(model::state(st), c).into_any_element(),
+            write.into_any_element(),
+        ],
+        c,
     );
+    if let Some(why) = error {
+        card = card.child(
+            div()
+                .text_size(px(12.))
+                .text_color(c.fail)
+                .child(format!("{} {why}", tr("write_failed"))),
+        );
+    }
     if model::state(st) == State::Disabled {
         card = card.child(div().text_color(c.muted).child(tr("disabled")));
     }
@@ -382,7 +443,7 @@ fn state_card(relay: &Relay, write: Div, c: &'static Colors) -> Div {
             .flex()
             .flex_col()
             .gap(px(4.))
-            .child(note_switch(c))
+            .child(note)
             .child(
                 div()
                     .text_size(px(12.))
@@ -392,35 +453,68 @@ fn state_card(relay: &Relay, write: Div, c: &'static Colors) -> Div {
     )
 }
 
-/// The handoff note's switch: off, and inert since neither core nor the CLI has a method for it.
-fn note_switch(c: &'static Colors) -> Div {
-    let label = tr("note");
+/// A 32x18 switch as the board draws it: filled with the text colour when on.
+fn switch(id: &'static str, label: String, on: bool, c: &'static Colors) -> Stateful<Div> {
     div()
-        .h(px(20.))
+        .id(id)
+        .role(Role::Switch)
+        .aria_label(SharedString::from(label))
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .w(px(32.))
+        .h(px(18.))
+        .flex_none()
+        .p(px(2.))
         .flex()
-        .items_center()
-        .gap(px(8.))
+        .rounded(px(9.))
+        .border_1()
+        .when(on, |d| d.justify_end().border_color(c.fg).bg(c.fg))
+        .when(!on, |d| d.justify_start().border_color(c.strong))
         .child(
             div()
-                .flex_1()
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(label.clone()),
+                .size(px(12.))
+                .rounded(px(6.))
+                .bg(if on { c.panel } else { c.muted }),
         )
-        .child(
-            div()
-                .id("hub-relay-note")
-                .role(Role::Switch)
-                .aria_label(SharedString::from(label))
-                .w(px(32.))
-                .h(px(18.))
-                .p(px(2.))
-                .flex()
-                .rounded(px(9.))
-                .border_1()
-                .border_color(c.strong)
-                .child(div().size(px(12.)).rounded(px(6.)).bg(c.strong)),
-        )
+}
+
+impl HubView {
+    /// The handoff note's switch; a core that cannot switch it shows it off, disabled, and says why.
+    fn relay_note_switch(&self, relay: &Relay, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let label = tr("note");
+        let note = relay.status.note;
+        let mut track = switch("hub-relay-note", label.clone(), note == Some(true), c);
+        track = match note {
+            Some(_) => track
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| this.relay_note_toggle(cx))),
+            None => track.opacity(0.5).cursor_not_allowed(),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .h(px(20.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(label),
+                    )
+                    .child(track),
+            )
+            .children(note.is_none().then(|| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(c.warn)
+                    .child(tr("note.old"))
+            }))
+    }
 }
 
 fn thresholds_card(c: &'static Colors) -> Div {

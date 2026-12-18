@@ -18,7 +18,8 @@ use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::spawn::find_aval;
 use aval_desktop_protocol::types::{
-    DoctorRun, GuardLevels, HooksLs, RelayLog, RelayStatus, SecretsLs, TaskRm, UpdateCheck,
+    DoctorRun, GuardLevels, HooksLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs, TaskRm,
+    UpdateCheck,
 };
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
@@ -51,6 +52,8 @@ pub struct Reads {
     pub started: Read<Option<String>>,
     /// Core's `relay.status` and `relay.log`; none when core does not serve `relay.status`.
     pub relay: Read<Option<Relay>>,
+    /// Core's `relay.note.set`: switches the handoff note on or off.
+    pub relay_note: Arc<dyn Fn(bool) -> Result<(), String> + Send + Sync>,
     /// Core's `guard.levels`; none when core does not serve it.
     pub guard: Read<Option<Policy>>,
     /// Core's `secrets.ls`: names and states, never a value; none when core lacks it.
@@ -188,8 +191,13 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
             tracing::warn!("hub: relay history not read: {err}");
             Vec::new()
         });
+        // The switch needs both halves: a core that reads the note but cannot set it is as old.
+        let note = serves(&conn.hello().methods, "relay.note.set")
+            .then(|| st.note.as_deref().map(|n| n == "on"))
+            .flatten();
         Ok(Some(Relay {
             status: model::Status {
+                note,
                 enabled: st.enabled,
                 window: st.window,
                 runtime: st.runtime,
@@ -220,6 +228,12 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
                 })
                 .collect(),
         }))
+    });
+    let o = open.clone();
+    let relay_note = Arc::new(move |on: bool| {
+        o()?.call(&RelayNoteSet { on })
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     });
     let (o, guard_cwd) = (open.clone(), cwd.clone());
     let guard = Arc::new(move || {
@@ -310,6 +324,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         hooks,
         started,
         relay,
+        relay_note,
         guard,
         secrets,
         task_rm,
@@ -413,6 +428,7 @@ mod tests {
             hooks: Arc::new(move || Err(why.into())),
             started: Arc::new(move || Err(why.into())),
             relay: Arc::new(move || Err(why.into())),
+            relay_note: Arc::new(move |_| Err(why.into())),
             guard: Arc::new(move || Err(why.into())),
             secrets: Arc::new(move || Err(why.into())),
             task_rm: Arc::new(|_| Err(TaskRmError::Dirty)),

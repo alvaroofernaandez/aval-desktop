@@ -19,6 +19,8 @@ pub struct Status {
     pub paused: bool,
     pub relays: u64,
     pub last: Option<Last>,
+    /// The handoff note; none when core cannot switch it (an older core).
+    pub note: Option<bool>,
 }
 
 /// The newest relay line of the status.

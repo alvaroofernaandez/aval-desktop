@@ -25,6 +25,6 @@ Estado the badge and "Pausar" sit in one row and Pausar is a switch, as HubRelay
 
 ## Tasks
 
-- [ ] **T1** RED protocol decodes `note` and `relay.note.set`; GREEN types and fixture.
-- [ ] **T2** RED host cases: toggle calls the write with the flipped value and re-reads; old core disables the switch; GREEN.
-- [ ] **T3** Header row and visual limits; i18n es/en.
+- [x] **T1** RED protocol decodes `note` and `relay.note.set`; GREEN types and fixture.
+- [x] **T2** RED host cases: toggle calls the write with the flipped value and re-reads; old core disables the switch; GREEN.
+- [x] **T3** Header row and visual limits; i18n es/en.
