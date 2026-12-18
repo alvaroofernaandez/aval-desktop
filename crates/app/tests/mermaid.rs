@@ -98,7 +98,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 5] = [
+        let cases: &[(&str, fn())] = &[
             ("a_mermaid_block_is_drawn", cases::a_mermaid_block_is_drawn),
             (
                 "an_unsupported_or_broken_block_is_text_with_a_note",
@@ -112,7 +112,7 @@ fn main() {
             ),
         ];
         let mut failed = 0;
-        for (name, case) in cases {
+        for &(name, case) in cases {
             if std::panic::catch_unwind(case).is_ok() {
                 println!("test {name} ... ok");
             } else {

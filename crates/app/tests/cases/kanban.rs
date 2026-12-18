@@ -208,3 +208,13 @@ pub fn confirming_a_queued_card_in_working_starts_its_agent_through_core() {
     cx.run_until_parked();
     assert_eq!(core.finish(), Ok(()), "core saw task.new and run, in order");
 }
+
+/// A click on the confirm's scrim must not take the keys from it: Esc still cancels (#220).
+pub fn esc_cancels_the_confirm_after_a_click_on_its_scrim() {
+    let (gh, _) = fake(false);
+    let (mut cx, window, frame) = open_board(gh);
+    keys(&mut cx, window, "down right enter");
+    assert!(frame.read_with(&cx, |v, cx| v.kanban_pending(cx)).is_some());
+    super::overlays::click_scrim_then_esc(&mut cx, window, (700., 120.));
+    assert_eq!(frame.read_with(&cx, |v, cx| v.kanban_pending(cx)), None);
+}
