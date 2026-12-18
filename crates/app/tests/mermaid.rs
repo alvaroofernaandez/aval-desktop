@@ -4,9 +4,9 @@
 
 #[cfg(target_os = "macos")]
 mod cases {
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
-    use aval_desktop::features::panels::diagram::DiagramView;
+    use aval_desktop::features::panels::diagram::{DiagramEvent, DiagramView};
     use aval_desktop_core::settings::Theme;
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
@@ -84,6 +84,24 @@ mod cases {
         assert_eq!(copied.as_deref(), Some("flowchart LR\nA[app] --> B(core)"));
     }
 
+    pub fn esc_closes_and_enter_edits_at_the_block() {
+        let (mut cx, window, view, dir) = open(FLOW);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        cx.update(|cx| {
+            cx.subscribe(&view, move |_, ev: &DiagramEvent, _| {
+                log.lock().unwrap().push(ev.clone())
+            })
+            .detach()
+        });
+        cx.simulate_keystrokes(window.into(), "enter escape cmd-enter");
+        let path = dir.path().join("architecture.md");
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![DiagramEvent::Edit { path, line: 3 }, DiagramEvent::Close]
+        );
+    }
+
     pub fn the_drawing_follows_the_file() {
         let (mut cx, window, view, dir) = open(FLOW);
         std::fs::write(dir.path().join("architecture.md"), "# none\n").unwrap();
@@ -106,6 +124,10 @@ fn main() {
             ),
             ("s_toggles_code", cases::s_toggles_code),
             ("y_copies_source", cases::y_copies_source),
+            (
+                "esc_closes_and_enter_edits_at_the_block",
+                cases::esc_closes_and_enter_edits_at_the_block,
+            ),
             (
                 "the_drawing_follows_the_file",
                 cases::the_drawing_follows_the_file,

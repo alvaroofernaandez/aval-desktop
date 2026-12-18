@@ -1,37 +1,28 @@
 {
-  "title": "Mermaid diagrams",
-  "lang": "en",
+  "title": "Diagramas Mermaid",
+  "lang": "es",
   "slides": [
-    {"layout": "cover", "eyebrow": "plan · mermaid (#18)", "title": "Diagrams in your docs, drawn by the app", "lede": "A Mermaid block in a Markdown file becomes a clean drawing in your theme. Nothing is downloaded.", "note": "What changes for the person: diagrams are pictures, not code."},
-    {"layout": "cards", "eyebrow": "The problem", "title": "Diagrams in docs are unreadable code today", "items": [
-      {"title": "Code, not a picture", "text": "A flowchart shows as lines of text.", "tone": "warn"},
-      {"title": "Web views are heavy", "text": "A browser engine or a download just to draw boxes.", "tone": "warn"},
-      {"title": "Colours clash", "text": "Outside renderers ignore your theme.", "tone": "warn"}
+    {"layout": "cover", "eyebrow": "plan · mermaid (#18)", "title": "Abre el diagrama con un clic", "lede": "El dibujo ya existe; falta que una persona pueda abrirlo desde la app.", "note": "Lo que cambia: un enlace a un .md con Mermaid abre el diagrama."},
+    {"layout": "cards", "eyebrow": "Lo que falta", "title": "La vista está hecha pero nadie la abre", "items": [
+      {"title": "Sin entrada", "text": "Ningún panel ni enlace monta la vista.", "tone": "warn"},
+      {"title": "Sin salida", "text": "No hay Esc para cerrar ni Intro para editar.", "tone": "warn"},
+      {"title": "Ya hecho", "text": "Parser, layout, s, y y recarga (#187, #190, #192).", "tone": "good"}
     ]},
-    {"layout": "steps", "eyebrow": "How it works", "title": "Four steps from file to drawing", "items": [
-      {"title": "Find the block", "text": "A fenced block marked mermaid, with its line numbers."},
-      {"title": "Read the flowchart", "text": "Boxes, arrows and labels become a graph."},
-      {"title": "Place the boxes", "text": "Layers, left to right or top to bottom."},
-      {"title": "Draw with theme colours", "text": "Strokes and text only, monochrome.", "tone": "good"}
+    {"layout": "steps", "eyebrow": "Cómo se usa", "title": "Del enlace al dibujo", "items": [
+      {"title": "Clic en el enlace", "text": "docs/architecture.md:14 en la terminal."},
+      {"title": "Se abre el panel", "text": "Al lado de los paneles, con el foco."},
+      {"title": "Intro edita", "text": "Abre el archivo en el editor, en el bloque."},
+      {"title": "Esc cierra", "text": "El foco vuelve a la terminal.", "tone": "good"}
     ]},
-    {"layout": "checklist", "eyebrow": "What is guaranteed", "title": "What the person always gets", "items": [
-      {"title": "No network", "text": "Nothing is loaded from the internet."},
-      {"title": "No error dialog", "text": "Unknown type or typo shows the code with a note."},
-      {"title": "s and y", "text": "s shows or hides the code, y copies it."},
-      {"title": "Redrawn on save", "text": "Edit the file and the drawing follows."}
+    {"layout": "flow", "eyebrow": "Dos PR encadenados", "title": "Teclas y montaje", "items": [
+      {"title": "PR 4 teclas", "text": "is_diagram_doc en core; Esc e Intro en la vista."},
+      {"title": "PR 5 montaje", "text": "El enlace enruta al panel; el frame lo monta.", "tone": "good"}
     ]},
-    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Three chained pull requests, each small."},
-    {"layout": "flow", "eyebrow": "The pieces", "title": "Parser, layout, view", "items": [
-      {"title": "Parser", "text": "Markdown to Graph; pure, in core."},
-      {"title": "Layout", "text": "Layers and positions; pure, in core.", "tone": "good"},
-      {"title": "View", "text": "GPUI strokes, s and y, reload."}
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Abrir desde un enlace .md", "Los agentes imprimen rutas", "Un selector de archivos"],
+      ["Intro usa editor.command", "No hay panel de editor", "Un editor en un panel nuevo"],
+      ["Más de 1 MiB va al editor", "No leer archivos enormes en la UI", "Leer cualquier tamaño"]
     ]},
-    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
-      ["Own parser and layout", "The issue rules out SVG renderers", "mermaid-rs-renderer, merman"],
-      ["Poll the file time", "No new dependency", "A watcher crate"],
-      ["s and y only inside the view", "Never steal terminal keys", "Global chords"],
-      ["Mountable view, not wired to the frame", "No document panel exists yet", "Editing the shared frame"]
-    ]},
-    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the parser", "lede": "First failing test: parses_flowchart_nodes_and_labelled_edges. Unverified: visual match with the board."}
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero el test de core", "lede": "a_markdown_file_with_a_mermaid_block_is_a_diagram_doc. Sin caso visual: no hay PNG de referencia."}
   ]
 }
