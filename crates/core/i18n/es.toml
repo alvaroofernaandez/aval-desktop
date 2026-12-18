@@ -1159,3 +1159,7 @@
 "hub.notes.limit.bytes" = "{kb} de 2 KB"
 "hub.notes.limit.age" = "Más antigua: {days} de {max} días"
 "hub.notes.stale" = "Si el archivo de una nota desaparece, la nota se borra sola."
+"hub.notes.secret" = "Parece una clave secreta. No se ha guardado nada."
+"hub.notes.add" = "Añadir"
+"hub.notes.add_title" = "Añadir una nota"
+"hub.notes.placeholder" = "Qué debe saber la próxima conversación"

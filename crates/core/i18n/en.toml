@@ -1144,3 +1144,7 @@
 "hub.notes.limit.bytes" = "{kb} of 2 KB"
 "hub.notes.limit.age" = "Oldest: {days} of {max} days"
 "hub.notes.stale" = "If a note's file disappears, the note deletes itself."
+"hub.notes.secret" = "That looks like a secret key. Nothing was saved."
+"hub.notes.add" = "Add"
+"hub.notes.add_title" = "Add a note"
+"hub.notes.placeholder" = "What the next conversation should know"

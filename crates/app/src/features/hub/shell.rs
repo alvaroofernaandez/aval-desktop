@@ -87,7 +87,7 @@ impl HubView {
             reads: reads.clone(),
             runner,
             backups: Backups::unread(),
-            notes: NotesPage::unread(),
+            notes: NotesPage::unread(cx.focus_handle()),
             dialog: None,
             guard: Load::Loading,
             guard_receipt: None,
@@ -142,7 +142,10 @@ impl Render for HubView {
                 .id("hub")
                 .occlude()
                 .track_focus(&focus)
-                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                    if this.notes.focus.is_focused(window) && ev.keystroke.key != "escape" {
+                        this.notes_key(&ev.keystroke, cx);
+                    }
                     if ev.keystroke.key == "escape" {
                         // Esc closes the dialog first, the sheet after.
                         match this.dialog.is_some() {
@@ -175,7 +178,7 @@ impl Render for HubView {
                         .min_h_0()
                         .flex()
                         .child(nav(self.page, c, cx))
-                        .child(self.main(c, cx)),
+                        .child(self.main(window, c, cx)),
                 )
                 .children(self.dialog_layer(c, cx)),
         )
@@ -183,7 +186,12 @@ impl Render for HubView {
 }
 
 impl HubView {
-    fn main(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+    fn main(
+        &self,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         div()
             .flex_1()
             .min_w_0()
@@ -212,7 +220,7 @@ impl HubView {
             )
             .child(match self.page {
                 Page::Backups => self.backups_view(c, cx).into_any_element(),
-                Page::Notes => self.notes_page(c, cx).into_any_element(),
+                Page::Notes => self.notes_page(window, c, cx).into_any_element(),
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),

@@ -47,7 +47,7 @@ PR 2 `feat/hub-notes-02`: `crates/core/src/hub_notes.rs`.
 - [x] **T2** RED `kind_maps_to_spanish_label`; GREEN `Kind`.
 - [x] **T3** RED secret-looking text is rejected; GREEN `looks_secret`.
 - [x] **T4** RED grouping newest first and limits; GREEN `Notes::new`, `Limits`.
-- [ ] **T5** RED `add_args`, test payload and verdict parsing, proposed count; GREEN builders.
+- [x] **T5** RED `add_args`, test payload and verdict parsing, proposed count; GREEN builders.
 
 PR 3 `feat/hub-notes-03`: the page with the notes, limits, empty and error states.
 
@@ -55,7 +55,7 @@ PR 3 `feat/hub-notes-03`: the page with the notes, limits, empty and error state
 
 PR 4 `feat/hub-notes-04`: add form, lessons list, test action, Revisar.
 
-- [ ] **T7** RED host case: Añadir runs `notes add` and re-reads on exit 0; a secret runs nothing.
+- [x] **T7** RED host case: Añadir runs `notes add` and re-reads on exit 0; a secret runs nothing.
 - [ ] **T8** RED host case: lessons list; the test shows the CLI verdict; Revisar opens Insights.
 
 Gates per push: fmt, clippy `-D warnings`, `cargo test --workspace`, `scripts/check-docs.sh`,

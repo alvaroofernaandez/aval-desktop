@@ -5,15 +5,22 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, serves};
-use aval_desktop_core::hub_notes::{Kind, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, days};
+use aval_desktop_core::hub_notes::{
+    Kind, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, add_args, days, looks_secret,
+};
 use aval_desktop_core::i18n::{active_locale, format_date, format_number, t, t_with};
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::types::NotesLs;
-use gpui::{Context, Div, FontWeight, div, prelude::*, px, relative};
+use gpui::{
+    Context, Div, FocusHandle, FontWeight, Keystroke, Role, SharedString, Window, div, prelude::*,
+    px, relative,
+};
 
 use super::overview::placeholder;
+use super::runner::Job;
 use super::shell::HubView;
 use crate::features::app_life::updater::unix_now;
+use crate::features::settings::field::{edit, line};
 use crate::theme::colors::Colors;
 
 const MONO: &str = "JetBrains Mono";
@@ -31,12 +38,21 @@ pub struct NotesReads {
 pub struct NotesPage {
     pub reads: NotesReads,
     pub list: Load<Notes>,
+    /// The form: the kind picked, what is typed and why the last Añadir did not save.
+    pub kind: Kind,
+    pub text: String,
+    pub error: Option<String>,
+    pub focus: FocusHandle,
 }
 
 impl NotesPage {
     /// Nothing read yet; `open_hub` swaps in the real reads before the page shows.
-    pub fn unread() -> NotesPage {
+    pub fn unread(focus: FocusHandle) -> NotesPage {
         NotesPage {
+            kind: Kind::Next,
+            text: String::new(),
+            error: None,
+            focus,
             reads: NotesReads {
                 notes: Arc::new(|| Err("no reads".to_string())),
             },
@@ -87,8 +103,155 @@ impl HubView {
         cx.notify();
     }
 
+    /// Añadir: saves the typed note with `aval notes add`, unless it looks like a secret.
+    pub fn notes_submit(&mut self, cx: &mut Context<Self>) {
+        let text = self.notes.text.trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        if looks_secret(&text) {
+            self.notes.error = Some(t("hub.notes.secret"));
+            return cx.notify();
+        }
+        self.notes.error = None;
+        let mut job = Job::plain(add_args(self.notes.kind, &text, None));
+        job.cwd = self.folder.clone();
+        let runner = self.runner.clone();
+        let task = cx.background_spawn(async move { runner(&job) });
+        cx.spawn(async move |this, cx| {
+            let out = task.await;
+            let _ = this.update(cx, |view, cx| {
+                if out.ok() {
+                    view.notes.text.clear();
+                    view.read_notes(cx);
+                } else {
+                    let why = out.stderr.trim();
+                    let why = if why.is_empty() {
+                        out.stdout.trim()
+                    } else {
+                        why
+                    };
+                    view.notes.error = Some(why.to_string());
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// A key in the form: Enter adds, Backspace and characters edit the text.
+    pub fn notes_key(&mut self, ks: &Keystroke, cx: &mut Context<Self>) {
+        if ks.key == "enter" {
+            return self.notes_submit(cx);
+        }
+        if edit(&mut self.notes.text, ks) {
+            self.notes.error = None;
+            cx.notify();
+        }
+    }
+
+    /// The form: kind toggle, the field and Añadir.
+    fn notes_form(&self, window: &Window, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let n = &self.notes;
+        let blocked = n.error.is_some();
+        let kinds = Kind::ALL.map(|kind| {
+            let on = kind == n.kind;
+            div()
+                .id(SharedString::from(format!("note-kind-{}", kind.word())))
+                .role(Role::Button)
+                .aria_label(SharedString::from(kind.short()))
+                .h(px(24.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .rounded(px(6.))
+                .text_size(px(12.))
+                .when(on, |d| d.bg(c.fg).text_color(c.panel))
+                .when(!on, |d| d.text_color(c.muted).hover(|s| s.bg(c.hover)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.notes.kind = kind;
+                    cx.notify();
+                }))
+                .child(kind.short())
+        });
+        div()
+            .mt(px(8.))
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(t("hub.notes.add_title")),
+                    )
+                    .child(div().flex().gap(px(2.)).children(kinds)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .id("note-field")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                window.focus(&this.notes.focus, cx)
+                            }))
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(32.))
+                            .px(px(10.))
+                            .flex()
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(if blocked { c.fail } else { c.border })
+                            .child(line(
+                                "note-text",
+                                &n.text,
+                                &t("hub.notes.placeholder"),
+                                &n.focus,
+                                window,
+                                c,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .id("note-add")
+                            .role(Role::Button)
+                            .aria_label(SharedString::from(t("hub.notes.add")))
+                            .h(px(32.))
+                            .px(px(12.))
+                            .flex()
+                            .items_center()
+                            .rounded(px(8.))
+                            .bg(c.fg)
+                            .text_color(c.panel)
+                            .font_weight(FontWeight::MEDIUM)
+                            .when(blocked, |b| b.opacity(0.5))
+                            .on_click(cx.listener(|this, _, _, cx| this.notes_submit(cx)))
+                            .child(t("hub.notes.add")),
+                    ),
+            )
+            .children(
+                n.error
+                    .as_ref()
+                    .map(|e| div().text_size(px(12.)).text_color(c.fail).child(e.clone())),
+            )
+    }
+
     /// The card of the project's notes: by kind, then how full the file is.
-    pub(super) fn notes_page(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+    pub(super) fn notes_page(
+        &self,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let body = match &self.notes.list {
             Load::Loading => placeholder(c),
             Load::Failed(why) => self.read_failed(why, "hub-retry-notes", Self::read_notes, c, cx),
@@ -129,7 +292,8 @@ impl HubView {
                         .child(small(t("hub.notes.ignored"), c)),
                 )
                 .child(small(t("hub.notes.lede"), c))
-                .child(body),
+                .child(body)
+                .child(self.notes_form(window, c, cx)),
         )
     }
 }

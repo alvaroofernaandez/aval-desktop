@@ -2459,6 +2459,18 @@ fn main() {
                 cases::hub_notes::notas_shows_the_notes_by_kind_and_reads_them_again_each_visit,
             ),
             (
+                "anadir_runs_notes_add_in_the_folder_and_reads_the_notes_again",
+                cases::hub_notes::anadir_runs_notes_add_in_the_folder_and_reads_the_notes_again,
+            ),
+            (
+                "a_secret_looking_note_runs_nothing_and_says_why",
+                cases::hub_notes::a_secret_looking_note_runs_nothing_and_says_why,
+            ),
+            (
+                "a_refused_note_shows_the_cli_message_and_keeps_the_text",
+                cases::hub_notes::a_refused_note_shows_the_cli_message_and_keeps_the_text,
+            ),
+            (
                 "a_failed_notes_read_says_so_and_retry_reads_it_again",
                 cases::hub_notes::a_failed_notes_read_says_so_and_retry_reads_it_again,
             ),

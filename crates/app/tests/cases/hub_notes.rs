@@ -4,8 +4,10 @@
 use super::hub::reads;
 use super::*;
 use aval_desktop::features::hub::notes::NotesReads;
+use aval_desktop::features::hub::runner::{Job, Mode, Runner};
 use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_notes::{Kind, Note, Notes};
+use aval_desktop_core::hub_run::Outcome;
 
 pub(super) fn note(date: &str, kind: Kind, text: &str) -> Note {
     Note {
@@ -92,4 +94,76 @@ pub fn a_core_without_notes_ls_says_it_needs_a_newer_one() {
     notes_reads.notes = Arc::new(|| Ok(None));
     let (cx, _, frame) = open_page(notes_reads);
     assert_eq!(shown(&frame, &cx), Some(Load::Unsupported));
+}
+
+fn with_runner(code: i32, err: &'static str) -> (Jobs, Arc<Mutex<usize>>, Fx) {
+    let (notes_reads, calls) = fake(vec![], 0);
+    let jobs = Arc::new(Mutex::new(Vec::new()));
+    let seen = jobs.clone();
+    let run: Runner = Arc::new(move |job| {
+        seen.lock().unwrap().push(job.clone());
+        Outcome {
+            code: Some(code),
+            stdout: String::new(),
+            stderr: err.into(),
+        }
+    });
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads(0).0);
+        v.set_hub_notes_reads(notes_reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_notes");
+    cx.run_until_parked();
+    (jobs, calls, (cx, frame))
+}
+
+type Jobs = Arc<Mutex<Vec<Job>>>;
+type Fx = (VisualTestAppContext, Entity<FrameView>);
+
+/// Añadir runs `aval notes add KIND TEXT` in the Plain runner; exit 0 reads the notes again.
+pub fn anadir_runs_notes_add_in_the_folder_and_reads_the_notes_again() {
+    let (jobs, calls, (mut cx, frame)) = with_runner(0, "");
+    frame.update(&mut cx, |v, cx| {
+        v.hub_notes_add(Kind::Gotcha, "  the lock is per-user  ", cx)
+    });
+    cx.run_until_parked();
+    let jobs = jobs.lock().unwrap();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(
+        jobs[0].args,
+        ["notes", "add", "gotcha", "the lock is per-user"]
+    );
+    assert_eq!(jobs[0].mode, Mode::Plain);
+    assert_eq!(*calls.lock().unwrap(), 2, "read again after it saved");
+    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_notes_error(cx)), None);
+}
+
+/// Text that looks like a credential never reaches the CLI.
+pub fn a_secret_looking_note_runs_nothing_and_says_why() {
+    let (jobs, calls, (mut cx, frame)) = with_runner(0, "");
+    frame.update(&mut cx, |v, cx| {
+        v.hub_notes_add(Kind::Next, "password=hunter2hunter2", cx)
+    });
+    cx.run_until_parked();
+    assert!(jobs.lock().unwrap().is_empty());
+    assert_eq!(*calls.lock().unwrap(), 1);
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_notes_error(cx)),
+        Some(aval_desktop_core::i18n::t("hub.notes.secret"))
+    );
+}
+
+/// When the CLI refuses, its message shows and the read is not repeated.
+pub fn a_refused_note_shows_the_cli_message_and_keeps_the_text() {
+    let (jobs, calls, (mut cx, frame)) = with_runner(1, "error: nope\n");
+    frame.update(&mut cx, |v, cx| v.hub_notes_add(Kind::Next, "go on", cx));
+    cx.run_until_parked();
+    assert_eq!(jobs.lock().unwrap().len(), 1);
+    assert_eq!(*calls.lock().unwrap(), 1);
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_notes_error(cx)),
+        Some("error: nope".to_string())
+    );
 }

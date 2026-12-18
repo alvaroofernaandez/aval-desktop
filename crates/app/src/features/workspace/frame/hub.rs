@@ -15,6 +15,7 @@ use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
 use crate::features::hub::runner::{self, Runner};
 use crate::features::hub::shell::{HubEvent, HubView};
+use aval_desktop_core::hub_notes::Kind as NoteKind;
 use aval_desktop_core::hub_run::Phase;
 
 impl FrameView {
@@ -46,6 +47,21 @@ impl FrameView {
     /// What Notes y lecciones shows now: the notes.
     pub fn hub_notes(&self, cx: &gpui::App) -> Option<Load<aval_desktop_core::hub_notes::Notes>> {
         Some(self.hub.as_ref()?.read(cx).notes.list.clone())
+    }
+
+    /// Types `text` in the form as `kind` and presses Añadir.
+    pub fn hub_notes_add(&mut self, kind: NoteKind, text: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| {
+                (v.notes.kind, v.notes.text) = (kind, text.to_string());
+                v.notes_submit(cx);
+            });
+        }
+    }
+
+    /// Why the last Añadir saved nothing.
+    pub fn hub_notes_error(&self, cx: &gpui::App) -> Option<String> {
+        self.hub.as_ref()?.read(cx).notes.error.clone()
     }
 
     /// Reintentar on the notes.
