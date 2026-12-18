@@ -117,7 +117,7 @@ fn events_update_the_roster_with_no_agents_poll_and_usage_gives_the_total() {
     let total = usage_total(&mut session.requests).unwrap();
     assert_eq!(total, Some(4.84));
     let mut sent = Vec::new();
-    follow_with(session, total, |_| {}, |roster| sent.push(roster));
+    follow_with(session, total, |_| {}, |roster| sent.push(roster), |_| {});
     core.finish().unwrap();
 
     let name = |t: &str| t.to_string();
@@ -135,6 +135,43 @@ fn events_update_the_roster_with_no_agents_poll_and_usage_gives_the_total() {
         "the snapshot, the state event and the exit; the output sends nothing"
     );
     assert_eq!(sent[0].total().as_deref(), Some("hoy 4,84 $"));
+}
+
+const SHOWN: &str = r#"
+{"recv": {"id": "@hello", "method": "hello"}}
+{"send": {"id": "@hello", "result": {"version": 1}}}
+{"recv": {"id": "@sub", "method": "subscribe", "params": {"replay": true}}}
+{"send": {"id": "@sub", "result": {}}}
+{"send": {"event": "ui.shown", "ui": {"id": "p1", "kind": "checklist", "rev": 2, "payload": {"title": "Reintentos", "items": [{"id": "a", "text": "Leer", "done": true}]}}}}
+"#;
+
+#[test]
+fn a_shown_checklist_reaches_the_ui_as_unanswered() {
+    use aval_desktop::features::workspace::link::follow_with;
+    use aval_desktop_protocol::fake::{FakeCore, Script};
+    use aval_desktop_protocol::link::startup;
+
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(
+        dir.path(),
+        vec![
+            Script::parse("subscribed", SHOWN).unwrap(),
+            Script::parse("requests", REQUESTS).unwrap(),
+        ],
+    )
+    .unwrap();
+    let mut session = startup(core.socket(), &[], true).unwrap();
+    let _ = aval_desktop::features::agents::link::usage_total(&mut session.requests);
+    let mut panels = Vec::new();
+    follow_with(session, None, |_| {}, |_| {}, |ui| panels.push(ui));
+    core.finish().unwrap();
+
+    let got: Vec<_> = panels
+        .iter()
+        .map(|p| (p.id.as_str(), p.kind.as_str(), p.rev, p.answered))
+        .collect();
+    assert_eq!(got, [("p1", "checklist", 2, false)]);
+    assert_eq!(panels[0].payload["title"], "Reintentos");
 }
 
 const FOCUS: &str = r#"

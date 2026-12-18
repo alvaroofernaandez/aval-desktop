@@ -1,0 +1,31 @@
+{
+  "title": "Checklist panel",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #11 vista B", "title": "La lista de pasos del agente aparece en la ventana", "lede": "Cuando un agente te pide marcar pasos, lo ves al lado de los paneles, marcas y respondes sin salir de la app.", "note": "El modelo ya existe y está probado; falta que llegue a la ventana."},
+    {"layout": "statement", "eyebrow": "La palabra clave", "title": "Un panel es una pregunta del agente con forma", "lede": "Aquí, una lista de pasos con casillas. Tu respuesta es la lista de pasos que marcas."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy el agente pregunta y nadie lo ve", "items": [
+      {"title": "El evento se pierde", "text": "El enlace con core descarta ui.shown.", "tone": "warn"},
+      {"title": "Al reconectar, peor", "text": "ui.shown no se repite y nadie lee ui.ls.", "tone": "warn"},
+      {"title": "No hay vista", "text": "El modelo probado no tiene dónde dibujarse.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Del agente a tu respuesta en cuatro pasos", "items": [
+      {"title": "El agente muestra la lista", "text": "Core envía ui.shown con los pasos."},
+      {"title": "La ventana la dibuja", "text": "Al lado de los paneles, como el plan."},
+      {"title": "Marcas y envías", "text": "Enviar respuesta manda los pasos marcados."},
+      {"title": "Si cambia, te avisa", "text": "Una revisión nueva sustituye los pasos y dice si tu borrador se perdió.", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Entregar el panel directo a la ventana", "La ventana guarda tu borrador", "Guardarlo en el estado compartido"],
+      ["Leer ui.ls tras conectar", "Recupera lo que se perdió", "Abrir otra conexión"],
+      ["Omitir solo oculta, no envía", "El contrato no tiene respuesta de omitir (sin verificar)", "Enviar una lista vacía"],
+      ["Responder fuera del hilo de la UI", "La ventana nunca espera a core", "Llamar al socket al dibujar"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Tres tareas, cada una con su test en rojo", "items": [
+      {"title": "T1 enlace", "text": "ui.shown y ui.ls llegan como Update::Panel.", "tone": "warn"},
+      {"title": "T2 ventana", "text": "Panel, marcar, enviar, avisos y Omitir, con casos host."},
+      {"title": "T3 docs", "text": "Estado en la issue #11."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, el test del enlace que falla", "lede": "Fuera de alcance: la ficha Tareas N/M (#42) y ligar la lista a un archivo odd/tasks."}
+  ]
+}
