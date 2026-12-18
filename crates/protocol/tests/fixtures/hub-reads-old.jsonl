@@ -1,0 +1,4 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1}}}
+{"recv": {"id": "@d", "method": "doctor.run", "params": {}}}
+{"send": {"id": "@d", "error": {"code": "internal", "message": "no aval repo found"}}}

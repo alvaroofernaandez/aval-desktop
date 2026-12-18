@@ -60,6 +60,7 @@ pub struct Connection {
     next_id: u64,
     /// Events read while waiting for the `subscribe` reply.
     early: Vec<Value>,
+    hello: Hello,
 }
 
 impl Connection {
@@ -72,9 +73,21 @@ impl Connection {
             writer,
             next_id: 1,
             early: Vec::new(),
+            hello: Hello {
+                version: PROTOCOL,
+                build: None,
+            },
         };
-        conn.call(&Hello { version: PROTOCOL })?;
+        conn.hello = conn.call(&Hello {
+            version: PROTOCOL,
+            build: None,
+        })?;
         Ok(conn)
+    }
+
+    /// What core said to our `hello`.
+    pub fn hello(&self) -> &Hello {
+        &self.hello
     }
 
     pub fn call<R: Request>(&mut self, params: &R) -> Result<R::Response, ClientError> {

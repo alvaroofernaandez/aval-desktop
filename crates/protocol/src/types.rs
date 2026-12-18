@@ -90,8 +90,27 @@ macro_rules! request {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hello {
     pub version: u32,
+    /// The core build (aval main); an older core does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
 }
 request!(Hello, "hello", Hello);
+
+/// One check of `doctor.run` (aval#452); `status` is `ok`, `warn` or `fail`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DoctorCheck {
+    pub id: String,
+    pub status: String,
+    #[serde(default)]
+    pub message: String,
+    #[serde(default)]
+    pub fixable: bool,
+}
+
+/// `[]` when core has no source to check; `internal` when it finds no aval repo.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DoctorRun {}
+request!(DoctorRun, "doctor.run", Vec<DoctorCheck>);
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Ls {}
