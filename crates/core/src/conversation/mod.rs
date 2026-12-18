@@ -2,6 +2,7 @@
 //! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
 pub mod command;
+pub mod edit;
 pub mod helpers;
 pub mod permission;
 pub mod turn;
@@ -111,6 +112,8 @@ pub enum Item {
 pub enum Line<'a> {
     Item(&'a Item),
     Group(Vec<&'a Step>),
+    /// An edit step with its diff, drawn as a card.
+    Edit(&'a Step),
 }
 
 #[derive(Default)]
@@ -207,6 +210,10 @@ impl Transcript {
         for item in &self.items {
             match item {
                 Item::Step(s) if s.call.parent.is_some() => {}
+                Item::Step(s) if s.call.kind == StepKind::Edit && s.call.diff.is_some() => {
+                    flush(&mut lines, &mut run);
+                    lines.push(Line::Edit(s));
+                }
                 Item::Step(s) if s.call.state == StepState::Done => run.push(item),
                 other => {
                     flush(&mut lines, &mut run);

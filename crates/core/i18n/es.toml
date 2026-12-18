@@ -974,6 +974,7 @@
 "conversation.footer.changed.other" = "Cambió {n} archivos"
 "conversation.footer.none" = "No cambió ningún archivo"
 "conversation.footer.review" = "Revisar"
+"conversation.edit.more" = "{n} líneas más"
 "conversation.kind.read" = "Lectura"
 "conversation.kind.edit" = "Edición"
 "conversation.kind.search" = "Búsqueda"

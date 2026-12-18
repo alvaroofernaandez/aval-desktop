@@ -959,6 +959,7 @@
 "conversation.footer.changed.other" = "Changed {n} files"
 "conversation.footer.none" = "Changed no files"
 "conversation.footer.review" = "Review"
+"conversation.edit.more" = "{n} more lines"
 "conversation.kind.read" = "Read"
 "conversation.kind.edit" = "Edit"
 "conversation.kind.search" = "Search"
