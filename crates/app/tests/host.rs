@@ -44,6 +44,7 @@ mod cases {
     pub mod hub_backups;
     pub mod hub_decks;
     pub mod hub_memory;
+    pub mod hub_notes;
     pub mod hub_relay;
     pub mod kanban;
     pub mod overlays;
@@ -2455,6 +2456,50 @@ fn main() {
             (
                 "the_aval_chip_opens_the_hub",
                 cases::hub::the_aval_chip_opens_the_hub,
+            ),
+            (
+                "notas_shows_the_notes_by_kind_and_reads_them_again_each_visit",
+                cases::hub_notes::notas_shows_the_notes_by_kind_and_reads_them_again_each_visit,
+            ),
+            (
+                "anadir_runs_notes_add_in_the_folder_and_reads_the_notes_again",
+                cases::hub_notes::anadir_runs_notes_add_in_the_folder_and_reads_the_notes_again,
+            ),
+            (
+                "a_secret_looking_note_runs_nothing_and_says_why",
+                cases::hub_notes::a_secret_looking_note_runs_nothing_and_says_why,
+            ),
+            (
+                "a_refused_note_shows_the_cli_message_and_keeps_the_text",
+                cases::hub_notes::a_refused_note_shows_the_cli_message_and_keeps_the_text,
+            ),
+            (
+                "lecciones_lists_the_lessons_and_a_click_opens_one",
+                cases::hub_notes::lecciones_lists_the_lessons_and_a_click_opens_one,
+            ),
+            (
+                "a_failed_lessons_read_leaves_the_notes_alone",
+                cases::hub_notes::a_failed_lessons_read_leaves_the_notes_alone,
+            ),
+            (
+                "probar_gives_the_cli_a_payload_and_shows_its_verdict",
+                cases::hub_notes::probar_gives_the_cli_a_payload_and_shows_its_verdict,
+            ),
+            (
+                "revisar_proposes_only_when_pressed_and_opens_insights_in_the_folder",
+                cases::hub_notes::revisar_proposes_only_when_pressed_and_opens_insights_in_the_folder,
+            ),
+            (
+                "revisar_with_nothing_proposed_opens_no_dialog",
+                cases::hub_notes::revisar_with_nothing_proposed_opens_no_dialog,
+            ),
+            (
+                "a_failed_notes_read_says_so_and_retry_reads_it_again",
+                cases::hub_notes::a_failed_notes_read_says_so_and_retry_reads_it_again,
+            ),
+            (
+                "a_core_without_notes_ls_says_it_needs_a_newer_one",
+                cases::hub_notes::a_core_without_notes_ls_says_it_needs_a_newer_one,
             ),
             (
                 "copias_reads_the_backups_and_the_sandboxes_each_time_it_opens",

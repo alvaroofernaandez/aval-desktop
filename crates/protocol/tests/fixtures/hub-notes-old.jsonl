@@ -1,0 +1,4 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1}}}
+{"recv": {"id": "@n", "method": "notes.ls", "params": {"cwd": "/work/repo"}}}
+{"send": {"id": "@n", "error": {"code": "bad_request", "message": "unknown method notes.ls"}}}
