@@ -2,7 +2,9 @@
 
 use std::io;
 
-use aval_desktop::features::terminal::links::{Click, Ctx, Hit, Launch, hit_at, open};
+use aval_desktop::features::terminal::links::{
+    Click, Ctx, Hit, Launch, MAX_READ, Route, hit_at, open, read_small, route,
+};
 use aval_desktop_core::terminal::select::{Cell, Line, Pos};
 
 fn line(text: &str) -> Line {
@@ -92,4 +94,32 @@ fn the_process_launcher_starts_a_program_and_reports_one_that_is_missing() {
     assert!(run.run(&["true".to_string()]).is_ok());
     assert!(run.run(&["/no/such/editor".to_string()]).is_err());
     assert!(run.run(&[]).is_err());
+}
+
+#[test]
+fn a_link_to_a_diagram_doc_routes_to_the_panel() {
+    let flow = || Some("# A\n\n```mermaid\nflowchart LR\nA --> B\n```\n".to_string());
+    let doc = hit("see docs/arch.md:3", 6, true).unwrap();
+    assert_eq!(
+        route(&doc, |_| flow()),
+        Route::Diagram("/w/repo/crates/docs/arch.md".into())
+    );
+    assert_eq!(route(&doc, |_| Some("# no diagram".into())), Route::Editor);
+    assert_eq!(route(&doc, |_| None), Route::Editor, "unread: the editor");
+    let code = hit("see src/a.rs:3", 6, true).unwrap();
+    assert_eq!(route(&code, |_| flow()), Route::Editor);
+    let gone = hit("see docs/gone.md:3", 6, false).unwrap();
+    assert_eq!(route(&gone, |_| flow()), Route::Editor);
+}
+
+#[test]
+fn a_click_reads_only_a_small_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let (small, big) = (dir.path().join("a.md"), dir.path().join("b.md"));
+    std::fs::write(&small, "# a").unwrap();
+    std::fs::write(&big, "x".repeat(MAX_READ as usize + 1)).unwrap();
+    assert_eq!(read_small(small.to_str().unwrap()).as_deref(), Some("# a"));
+    let read = read_small(big.to_str().unwrap()).map(|t| t.len());
+    assert_eq!(read, None, "too big to read");
+    assert_eq!(read_small(dir.path().join("c.md").to_str().unwrap()), None);
 }

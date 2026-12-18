@@ -2,7 +2,7 @@
 //! and the terminal font, and sends keys to core. Standalone: the window frame
 //! places it in a pane box and passes the theme and font size (#4 PR 4b).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::panels::Pin;
@@ -20,7 +20,7 @@ use gpui::{
     point, prelude::*, px, size,
 };
 
-use super::links::{self, Click, Ctx, Hit};
+use super::links::{self, Click, Ctx, Hit, Route};
 use super::paint::{self, Row};
 use super::resize::ResizeGate;
 use super::screen::Size;
@@ -65,6 +65,8 @@ pub enum TerminalEvent {
     OpenFailed,
     /// The pin action over a link or on a selected line.
     Pin(Pin),
+    /// A click on a link to a Markdown file with a Mermaid block (#18).
+    Diagram(PathBuf),
 }
 
 impl EventEmitter<TerminalEvent> for TerminalView {}
@@ -274,7 +276,9 @@ impl TerminalView {
         if opens_link(ev.modifiers)
             && let Some((hit, _)) = self.link_at(ev.position)
         {
-            if links::open(&hit, &links::editor_command(), &mut links::Process::new())
+            if let Route::Diagram(path) = links::route(&hit, links::read_small) {
+                cx.emit(TerminalEvent::Diagram(path));
+            } else if links::open(&hit, &links::editor_command(), &mut links::Process::new())
                 == Click::Failed
             {
                 cx.emit(TerminalEvent::OpenFailed);

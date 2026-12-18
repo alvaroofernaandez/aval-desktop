@@ -117,6 +117,11 @@ impl DiagramView {
         window.focus(&self.focus, cx);
     }
 
+    /// The file shown.
+    pub fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+
     /// Blocks found in the file.
     pub fn blocks(&self) -> usize {
         self.diagrams.len()

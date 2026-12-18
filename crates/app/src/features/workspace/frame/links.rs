@@ -37,6 +37,7 @@ impl FrameView {
             view,
             move |this, _, event: &TerminalEvent, cx| match event {
                 TerminalEvent::OpenFailed => this.open_failed(cx),
+                TerminalEvent::Diagram(path) => this.open_diagram(path.clone(), cx),
                 TerminalEvent::Pin(pin) => {
                     if let Some(root) = this.pins.roots.get(&id).cloned() {
                         this.pins.held.add(&root, pin.clone());
@@ -84,9 +85,13 @@ impl FrameView {
         let Some(pin) = self.focused_pins().into_iter().nth(i) else {
             return;
         };
-        let (Some(path), Some(line)) = (pin.path, pin.line) else {
-            return;
-        };
+        if let (Some(path), Some(line)) = (pin.path, pin.line) {
+            self.open_in_editor(path, line, cx);
+        }
+    }
+
+    /// Opens `path` at `line` with `editor.command`; a failed launch is a toast.
+    pub(super) fn open_in_editor(&mut self, path: String, line: u32, cx: &mut Context<Self>) {
         let hit = Hit {
             line: 0,
             link: Link {

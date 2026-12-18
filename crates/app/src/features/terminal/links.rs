@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::env;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -12,6 +12,7 @@ use aval_desktop_protocol::spawn::login_env;
 
 use crate::features::settings::store::{Store, config_path};
 
+use aval_desktop_core::panels::is_diagram_doc;
 use aval_desktop_core::terminal::links::{Found, Link, Roots, resolve, scan};
 use aval_desktop_core::terminal::select::{Lines, Pos};
 
@@ -83,6 +84,37 @@ pub fn open(hit: &Hit, editor: &str, launch: &mut impl Launch) -> Click {
         }
     }
 }
+
+/// Where a click on a link goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Route {
+    /// The editor, through `open`.
+    Editor,
+    /// A Markdown file with a Mermaid block: the diagram view (#18).
+    Diagram(PathBuf),
+}
+
+/// A link to a Markdown file whose text `read` finds a Mermaid block in goes to
+/// the diagram view; anything else, or a file `read` does not give, to the editor.
+pub fn route(hit: &Hit, read: impl Fn(&str) -> Option<String>) -> Route {
+    let Found::At(path) = &hit.found else {
+        return Route::Editor;
+    };
+    match read(path) {
+        Some(text) if is_diagram_doc(path, &text) => Route::Diagram(path.into()),
+        _ => Route::Editor,
+    }
+}
+
+/// The text of `path` when it is at most `MAX_READ` bytes: a click never reads
+/// a huge file on the UI thread.
+pub fn read_small(path: &str) -> Option<String> {
+    let small = std::fs::metadata(path).is_ok_and(|m| m.len() <= MAX_READ);
+    small.then(|| std::fs::read_to_string(path).ok()).flatten()
+}
+
+/// The largest file a click reads to look for a Mermaid block.
+pub const MAX_READ: u64 = 1 << 20;
 
 /// Starts the editor as a child of the app, in the login environment.
 pub struct Process {

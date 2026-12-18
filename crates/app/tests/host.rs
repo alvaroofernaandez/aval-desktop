@@ -37,6 +37,7 @@ mod cases {
 
     pub mod checklist;
     pub mod close;
+    pub mod diagram;
     pub mod git;
     pub mod hub;
     pub mod kanban;
@@ -2280,6 +2281,10 @@ fn main() {
             (
                 "a_run_changed_does_not_notify_the_frame",
                 cases::plan::a_run_changed_does_not_notify_the_frame,
+            ),
+            (
+                "a_diagram_link_opens_the_panel_beside_the_panes",
+                cases::diagram::a_diagram_link_opens_the_panel_beside_the_panes,
             ),
             (
                 "an_exited_tab_is_not_listed",
