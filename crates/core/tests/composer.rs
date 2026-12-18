@@ -163,4 +163,63 @@ mod composer {
         assert_eq!(c.insert(&"x".repeat(MAX_TEXT)), Action::TooLong);
         assert_eq!(c.text(), "hola");
     }
+
+    #[test]
+    fn an_unsent_draft_comes_back_and_the_box_stops_running() {
+        let mut c = typed("hola");
+        assert_eq!(c.enter(), send("hola"));
+        assert!(c.running());
+        c.unsent("hola".into());
+        assert_eq!(c.text(), "hola");
+        assert!(!c.running());
+        assert_eq!(c.enter(), send("hola"));
+    }
+
+    #[test]
+    fn an_unsent_queued_message_goes_back_to_the_front() {
+        let mut c = typed("a");
+        c.enter();
+        for t in ["b", "c"] {
+            c.insert(t);
+            c.enter();
+        }
+        let Action::Send(b) = c.finished() else {
+            panic!("no send")
+        };
+        c.unsent(b);
+        assert_eq!(c.queue(), ["b", "c"]);
+        assert!(!c.running());
+    }
+
+    #[test]
+    fn indentation_is_kept_and_only_the_tail_is_trimmed() {
+        let mut c = typed("    fn main() {}\n\n  ");
+        assert_eq!(c.enter(), send("    fn main() {}"));
+    }
+
+    #[test]
+    fn reconnecting_with_nothing_running_sends_the_next_queued_message() {
+        let mut c = typed("a");
+        c.enter();
+        c.insert("b");
+        c.enter();
+        c.set_offline(true);
+        assert_eq!(c.finished(), Action::None);
+        assert_eq!(c.set_offline(false), send("b"));
+        assert!(c.running());
+    }
+
+    #[test]
+    fn reconnecting_never_sends_the_draft_or_interrupts_a_turn() {
+        let mut c = typed("draft");
+        c.set_offline(true);
+        assert_eq!(c.set_offline(false), Action::None);
+        assert_eq!(c.text(), "draft");
+        let mut c = typed("a");
+        c.enter();
+        c.insert("b");
+        c.enter();
+        c.set_offline(true);
+        assert_eq!(c.set_offline(false), Action::None);
+    }
 }

@@ -26,6 +26,8 @@ pub struct Composer {
     locked: bool,
     offline: bool,
     armed: bool,
+    /// The message in flight came from the queue, not from the draft.
+    queued: bool,
 }
 
 impl Composer {
@@ -35,6 +37,10 @@ impl Composer {
 
     pub fn queue(&self) -> &[String] {
         &self.queue
+    }
+
+    pub fn running(&self) -> bool {
+        self.running
     }
 
     /// One Esc seen while running; the next one cancels.
@@ -52,8 +58,34 @@ impl Composer {
         self.locked = locked;
     }
 
-    pub fn set_offline(&mut self, offline: bool) {
+    /// Back online with nothing running, the queue's next message goes: no
+    /// turn end is left to send it. The draft never goes by itself.
+    pub fn set_offline(&mut self, offline: bool) -> Action {
         self.offline = offline;
+        match offline || self.running {
+            true => Action::None,
+            false => self.next_queued(),
+        }
+    }
+
+    fn next_queued(&mut self) -> Action {
+        if self.offline || self.queue.is_empty() {
+            return Action::None;
+        }
+        self.running = true;
+        self.queued = true;
+        Action::Send(self.queue.remove(0))
+    }
+
+    /// A `Send` that never left: the text returns where it came from and the
+    /// box stops running, so nothing is lost.
+    pub fn unsent(&mut self, text: String) {
+        self.running = false;
+        match self.queued {
+            true => self.queue.insert(0, text),
+            false if self.text.is_empty() => self.text = text,
+            false => self.text = format!("{text}\n{}", self.text),
+        }
     }
 
     pub fn set_running(&mut self, running: bool) {
@@ -127,13 +159,15 @@ impl Composer {
         if self.text.trim().is_empty() || self.offline {
             return Action::None;
         }
-        let text = std::mem::take(&mut self.text).trim().to_string();
+        // Leading indentation stays: only the tail is trimmed.
+        let text = std::mem::take(&mut self.text).trim_end().to_string();
         self.edited();
         if self.running {
             self.queue.push(text);
             return Action::None;
         }
         self.running = true;
+        self.queued = false;
         Action::Send(text)
     }
 
@@ -160,11 +194,7 @@ impl Composer {
     pub fn finished(&mut self) -> Action {
         self.armed = false;
         self.running = false;
-        if self.offline || self.queue.is_empty() {
-            return Action::None;
-        }
-        self.running = true;
-        Action::Send(self.queue.remove(0))
+        self.next_queued()
     }
 
     /// Removes one queued message (the strip's close icon, or Esc on the strip).
