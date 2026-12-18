@@ -7,6 +7,7 @@ pub mod decisions;
 pub mod dialogs;
 pub mod git;
 pub mod hub;
+pub mod hub_relay;
 pub mod hub_run;
 pub mod i18n;
 pub mod inbox;
