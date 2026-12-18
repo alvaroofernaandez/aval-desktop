@@ -7,7 +7,7 @@ use aval_desktop::features::hub::decks::DeckReads;
 use aval_desktop::features::hub::maintenance::Kind;
 use aval_desktop::features::hub::runner::Job;
 use aval_desktop_core::hub::{Load, Page};
-use aval_desktop_core::hub_decks::{Chip, Deck, Preview, Problem, Row, Slide};
+use aval_desktop_core::hub_decks::{Build, Chip, Deck, End, Preview, Problem, Row, Slide};
 use aval_desktop_core::hub_decks::{build_args, check_args};
 use aval_desktop_core::hub_run::Phase;
 
@@ -48,6 +48,7 @@ fn fake(rows: Vec<Row>, fail: usize) -> (DeckReads, Arc<Mutex<usize>>, Opened) {
         }),
         slides: Arc::new(|_| Ok(None)),
         check: Arc::new(|_| Ok(None)),
+        build: Arc::new(|_, _| None),
         open: Arc::new(move |pdf| {
             o.lock().unwrap().push(pdf.to_string());
             Ok(())
@@ -154,7 +155,8 @@ fn page_with_runner(rows: Vec<Row>, code: i32, out: &'static str) -> Opened3 {
     (cx, frame, calls, jobs)
 }
 
-/// Rehacer runs `aval deck build` with `--plan` in a Tty job in the folder; exit 0 reads again.
+/// A core without `decks.build`: Rehacer runs `aval deck build` with `--plan` in a Tty job in
+/// the folder; exit 0 reads again.
 pub fn rehacer_builds_the_deck_in_the_runner_and_reads_again_on_exit_0() {
     let (mut cx, frame, calls, jobs) = page_with_runner(vec![row("a", Chip::Stale)], 0, "deck: 7");
     frame.update(&mut cx, |v, cx| v.hub_build_deck(cx));
@@ -170,6 +172,11 @@ pub fn rehacer_builds_the_deck_in_the_runner_and_reads_again_on_exit_0() {
         Some((Kind::DeckBuild, Phase::Done(_)))
     ));
     assert_eq!(*calls.lock().unwrap(), 2, "read again after exit 0");
+    assert_eq!(
+        built(&frame, &cx),
+        None,
+        "an old core has no build of its own"
+    );
 }
 
 /// A failed build says so and reads nothing again.
@@ -343,5 +350,70 @@ pub fn an_old_core_without_decks_check_keeps_the_runner() {
     assert_eq!(
         frame.read_with(&cx, |v, cx| v.hub_check(cx)),
         Some(Load::Unsupported)
+    );
+}
+
+fn built(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Build> {
+    frame.read_with(cx, |v, cx| v.hub_build(cx))
+}
+
+/// Crear builds through `decks.build`: each step it sends is marked, the PDF ends the build and
+/// the page is read again; the runner is not used.
+pub fn crear_marks_the_steps_as_they_arrive_and_rereads_on_done() {
+    use aval_desktop::features::hub::decks::DeckTab;
+    let (mut deck_reads, calls, _) = fake(vec![row("a", Chip::Stale)], 0);
+    deck_reads.build = Arc::new(|name, steps| {
+        assert_eq!(name, "a");
+        for step in ["validate", "render"] {
+            steps.unbounded_send(step.into()).unwrap();
+        }
+        Some(End::Done("/r/docs/decks/a.pdf".into()))
+    });
+    let (mut cx, _, frame) = open_page(deck_reads);
+    frame.update(&mut cx, |v, cx| v.hub_build_deck(cx));
+    cx.run_until_parked();
+    let b = built(&frame, &cx).unwrap();
+    assert_eq!(b.end, Some(End::Done("/r/docs/decks/a.pdf".into())));
+    assert_eq!(b.reached, 5, "a built deck has every step");
+    assert_eq!(*calls.lock().unwrap(), 2, "the page reads again on done");
+    assert_eq!(dialog(&frame, &cx), None, "the CLI runner stayed out of it");
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_deck_tab(cx)),
+        Some(DeckTab::Create)
+    );
+}
+
+/// A failed build keeps the steps it reached; its problems are listed as Revisar's, with the
+/// way to the slide, and any other error is core's message.
+pub fn crear_lists_the_problems_of_a_refused_spec_and_shows_other_errors() {
+    use aval_desktop::features::hub::decks::DeckTab;
+    let found = vec![problem(3, "slide 3 overflows its margins")];
+    let f = found.clone();
+    let (mut deck_reads, _, _) = fake(vec![row("a", Chip::Fresh)], 0);
+    deck_reads.build = Arc::new(move |_, steps| {
+        steps.unbounded_send("validate".into()).unwrap();
+        Some(End::Problems(f.clone()))
+    });
+    deck_reads.slides = Arc::new(|_| Ok(Some(Preview::Slides(vec![slide("cover", "One"); 3]))));
+    let (mut cx, _, frame) = open_page(deck_reads);
+    frame.update(&mut cx, |v, cx| v.hub_build_deck(cx));
+    cx.run_until_parked();
+    let b = built(&frame, &cx).unwrap();
+    assert_eq!((b.reached, b.end), (1, Some(End::Problems(found))));
+    frame.update(&mut cx, |v, cx| v.hub_jump_to_slide(3, cx));
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_deck_tab(cx)),
+        Some(DeckTab::Deck)
+    );
+    assert_eq!(preview(&frame, &cx).unwrap().1, 2);
+    let (mut deck_reads, _, _) = fake(vec![row("a", Chip::Fresh)], 0);
+    deck_reads.build = Arc::new(|_, _| Some(End::Failed("no browser found".into())));
+    let (mut cx, _, frame) = open_page(deck_reads);
+    frame.update(&mut cx, |v, cx| v.hub_build_deck(cx));
+    cx.run_until_parked();
+    let b = built(&frame, &cx).unwrap();
+    assert_eq!(
+        (b.reached, b.end),
+        (0, Some(End::Failed("no browser found".into())))
     );
 }

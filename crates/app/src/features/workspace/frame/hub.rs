@@ -325,6 +325,11 @@ impl FrameView {
         Some(self.hub.as_ref()?.read(cx).decks.check.as_ref()?.1.clone())
     }
 
+    /// The build Crear started, and how far it got.
+    pub fn hub_build(&self, cx: &gpui::App) -> Option<aval_desktop_core::hub_decks::Build> {
+        self.hub.as_ref()?.read(cx).decks.build.clone()
+    }
+
     /// "Ir a la N" of a problem in Revisar.
     pub fn hub_jump_to_slide(&mut self, slide: u32, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

@@ -22,6 +22,6 @@ with "Ir a la N"; other errors show core's message. An older core (no `decks.bui
 ## Tasks
 
 - [x] **T1** RED protocol fixtures: success with events, problems in `data`, unknown method; GREEN `DecksBuild`, `Event::DeckProgress`, `CoreError.data`.
-- [ ] **T2** RED pure `Build` state (steps mark in order, other deck ignored); GREEN in `hub_decks.rs`.
-- [ ] **T3** RED host cases: steps grey then marked, done rereads, problems with Ir a la N, error message, old core keeps runner; GREEN view, reads, i18n.
-- [ ] **T4** Visual: Decks Crear shot, limits only tighten.
+- [x] **T2** RED pure `Build` state (steps mark in order, other deck ignored); GREEN in `hub_decks.rs`.
+- [x] **T3** RED host cases: steps grey then marked, done rereads, problems with Ir a la N, error message, old core keeps runner; GREEN view, reads, i18n.
+- [x] **T4** Visual: Decks Crear shot, limits only tighten.
