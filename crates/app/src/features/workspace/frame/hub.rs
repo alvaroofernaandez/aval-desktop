@@ -3,12 +3,14 @@
 
 use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_backups::{Backup, Sandbox};
+use aval_desktop_core::hub_decks::Row;
 use std::sync::Arc;
 
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 
 use super::FrameView;
 use crate::features::hub::backups::{self, BackupReads};
+use crate::features::hub::decks::{self, DeckReads};
 use crate::features::hub::maintenance::Kind;
 use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
@@ -35,6 +37,38 @@ impl FrameView {
     /// Replaces the reads of Copias de seguridad (tests fake it).
     pub fn set_hub_backup_reads(&mut self, reads: BackupReads) {
         self.hub_backup_reads = Some(reads);
+    }
+
+    /// Replaces the reads of Decks (tests fake it).
+    pub fn set_hub_deck_reads(&mut self, reads: DeckReads) {
+        self.hub_deck_reads = Some(reads);
+    }
+
+    /// What Decks shows now: the plans and the one picked.
+    pub fn hub_decks(&self, cx: &gpui::App) -> Option<(Load<Vec<Row>>, usize)> {
+        let view = self.hub.as_ref()?.read(cx);
+        Some((view.decks.rows.clone(), view.decks.picked))
+    }
+
+    /// Picks the plan at `index` of the Decks list.
+    pub fn hub_pick_plan(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.pick_plan(index, cx));
+        }
+    }
+
+    /// Abrir PDF of the picked plan.
+    pub fn hub_open_pdf(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_pdf(cx));
+        }
+    }
+
+    /// Reintentar on the Decks read.
+    pub fn hub_retry_decks(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.read_decks(cx));
+        }
     }
 
     /// What Copias de seguridad shows now: the backups and the sandboxes.
@@ -246,10 +280,16 @@ impl FrameView {
         let backup_reads = (self.hub_backup_reads.clone()).unwrap_or_else(|| {
             backups::real(self.review_socket.clone(), Arc::new(backups::dev_ls_cli))
         });
+        let deck_reads = (self.hub_deck_reads.clone())
+            .unwrap_or_else(|| decks::real(self.review_socket.clone(), folder.clone()));
         let view = cx.new(|cx| {
             let mut view = HubView::new(page, theme, reads, runner, cx);
             view.folder = folder.map(Into::into);
             view.backups.reads = backup_reads;
+            view.decks.reads = deck_reads;
+            if page == Page::Decks {
+                view.read_decks(cx);
+            }
             // `new` read before these reads were set: Copias reads its lists again.
             if page == Page::Backups {
                 view.read_backups(cx);

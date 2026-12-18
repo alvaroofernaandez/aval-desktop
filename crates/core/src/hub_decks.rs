@@ -15,6 +15,8 @@ pub struct Plan {
     /// `odd/tasks/x.md`.
     pub file: String,
     pub deck: PlanDeck,
+    /// Slides of its deck, when `plan.ls` counted them.
+    pub slides: Option<u32>,
 }
 
 /// One entry of `decks.ls`.
@@ -48,6 +50,7 @@ pub struct Row {
     pub file: String,
     pub stem: String,
     pub chip: Chip,
+    pub slides: Option<u32>,
     pub deck: Option<Deck>,
 }
 
@@ -70,11 +73,44 @@ pub fn join(plans: Vec<Plan>, decks: Vec<Deck>) -> Vec<Row> {
                 file: plan.file,
                 stem,
                 chip,
+                slides: plan.slides,
                 deck,
             }
         })
         .collect()
 }
+
+/// The program that opens a PDF in the system viewer (D11), for `std::env::consts::OS`.
+pub fn viewer(os: &str) -> &'static str {
+    match os {
+        "macos" => "open",
+        _ => "xdg-open",
+    }
+}
+
+/// `path` without the folder it sits in, as the board writes it (`docs/decks/a.pdf`).
+pub fn relative<'a>(path: &'a str, root: &str) -> &'a str {
+    path.strip_prefix(root)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .unwrap_or(path)
+}
+
+/// The slide types `aval deck` knows, in the order the board lists them.
+pub const LAYOUTS: [&str; 13] = [
+    "cover",
+    "section",
+    "statement",
+    "cards",
+    "steps",
+    "timeline",
+    "checklist",
+    "table",
+    "flow",
+    "tree",
+    "groups",
+    "compare",
+    "closing",
+];
 
 /// `odd/tasks/x.md` -> `x`.
 fn stem(file: &str) -> String {
@@ -106,6 +142,7 @@ mod tests {
         Plan {
             file: file.into(),
             deck,
+            slides: None,
         }
     }
 
@@ -203,5 +240,25 @@ mod tests {
                 plan
             ]
         );
+    }
+
+    #[test]
+    fn the_viewer_is_open_on_macos_and_xdg_open_elsewhere() {
+        assert_eq!(viewer("macos"), "open");
+        assert_eq!(viewer("linux"), "xdg-open");
+    }
+
+    #[test]
+    fn a_path_is_shown_from_the_folder_it_sits_in() {
+        assert_eq!(relative("/r/docs/decks/a.pdf", "/r"), "docs/decks/a.pdf");
+        assert_eq!(relative("/x/a.pdf", "/r"), "/x/a.pdf");
+        assert_eq!(relative("/rr/a.pdf", "/r"), "/rr/a.pdf");
+    }
+
+    #[test]
+    fn a_row_keeps_the_slide_count_of_its_plan() {
+        let mut p = plan("odd/tasks/a.md", PlanDeck::Ok);
+        p.slides = Some(7);
+        assert_eq!(join(vec![p], vec![])[0].slides, Some(7));
     }
 }

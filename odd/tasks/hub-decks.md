@@ -53,9 +53,9 @@ PR 1 `feat/hub-decks-01`: plan, deck, protocol types and `hub_decks.rs`.
 
 PR 2 `feat/hub-decks-02`: reads, the page, Abrir PDF, empty and error states.
 
-- [ ] **T5** RED host case: opening Decks reads both methods, lists plans with chips; GREEN `DeckReads`, page.
-- [ ] **T6** RED empty, error with Reintentar, needs-newer-core; GREEN.
-- [ ] **T7** RED `open_command` per platform and a PDF that is missing disables Abrir PDF; GREEN.
+- [x] **T5** RED host case: opening Decks reads both methods, lists plans with chips; GREEN `DeckReads`, page.
+- [x] **T6** RED empty, error with Reintentar, needs-newer-core; GREEN.
+- [x] **T7** RED `open_command` per platform and a PDF that is missing disables Abrir PDF; GREEN.
 
 PR 3 `feat/hub-decks-03`: Rehacer, Crear el deck and Revisar through the runner.
 
