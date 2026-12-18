@@ -37,9 +37,9 @@ entries first, opens one, and copies its content. Never an Engram client.
 
 PR 1 `feat/hub-memory-01`: protocol type and `hub_memory.rs`.
 
-- [ ] **T1** RED `hub_memory::tests::chip_maps_to_core_type`; GREEN `Chip`.
-- [ ] **T2** RED sub-line `<type> · <project> · <date>` with the date only when present; GREEN.
-- [ ] **T3** RED protocol decodes a `memory.search` sample and an empty result; GREEN `MemorySearch`.
+- [x] **T1** RED `hub_memory::tests::chip_maps_to_core_type`; GREEN `Chip`.
+- [x] **T2** RED sub-line `<type> · <project> · <date>` with the date only when present; GREEN.
+- [x] **T3** RED protocol decodes a `memory.search` sample and an empty result; GREEN `MemorySearch`.
 
 PR 2 `feat/hub-memory-02`: reads, the page, states, Copiar.
 
