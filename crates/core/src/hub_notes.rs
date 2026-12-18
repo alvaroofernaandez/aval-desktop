@@ -191,6 +191,65 @@ impl Lesson {
     }
 }
 
+/// A lesson being written on the page, before `aval lesson add` has the say.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Draft {
+    pub name: String,
+    /// One command pattern (regex source).
+    pub command: String,
+    pub body: String,
+}
+
+/// What a draft is already known to get wrong; the CLI stays the truth.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Problem {
+    /// The body has this many characters, over [`MAX_BODY`].
+    TooLong(usize),
+    /// The pattern has no literal to hold on to, so it would match every command.
+    MatchesAll,
+}
+
+impl Draft {
+    pub fn chars(&self) -> usize {
+        self.body.chars().count()
+    }
+
+    pub fn problems(&self) -> Vec<Problem> {
+        let mut found = Vec::new();
+        if self.chars() > MAX_BODY {
+            found.push(Problem::TooLong(self.chars()));
+        }
+        let command = self.command.trim();
+        if !command.is_empty() && !command.chars().any(char::is_alphanumeric) {
+            found.push(Problem::MatchesAll);
+        }
+        found
+    }
+
+    /// Whether Guardar may run: a name, a trigger, a body and nothing known wrong.
+    pub fn ready(&self) -> bool {
+        ![&self.name, &self.command, &self.body]
+            .iter()
+            .any(|f| f.trim().is_empty())
+            && self.problems().is_empty()
+    }
+}
+
+/// `aval lesson add NAME --commands REGEX --body-file FILE`.
+pub fn lesson_add_args(draft: &Draft, body_file: &str) -> Vec<String> {
+    [
+        "lesson",
+        "add",
+        draft.name.trim(),
+        "--commands",
+        draft.command.trim(),
+        "--body-file",
+        body_file,
+    ]
+    .map(String::from)
+    .into()
+}
+
 /// `aval notes add KIND TEXT [--evidence PATH]`.
 pub fn add_args(kind: Kind, text: &str, evidence: Option<&str>) -> Vec<String> {
     let mut args: Vec<String> = ["notes", "add", kind.word(), text.trim()]
@@ -410,5 +469,43 @@ mod tests {
             body: "ñandú".into(),
         };
         assert_eq!(l.chars(), 5);
+    }
+
+    #[test]
+    fn a_draft_over_the_limit_or_matching_everything_is_flagged() {
+        let draft = |command: &str, chars: usize| Draft {
+            name: "n".into(),
+            command: command.into(),
+            body: "x".repeat(chars),
+        };
+        assert_eq!(draft("git push", 1200).problems(), []);
+        assert_eq!(
+            draft("/./", 1342).problems(),
+            [Problem::TooLong(1342), Problem::MatchesAll]
+        );
+        assert!(!draft(".*", 10).ready());
+        assert!(draft("git push", 10).ready());
+        assert!(!Draft::default().ready());
+    }
+
+    #[test]
+    fn lesson_add_names_the_lesson_its_trigger_and_body_file() {
+        let d = Draft {
+            name: " Antes de un push ".into(),
+            command: "git push".into(),
+            body: "b".into(),
+        };
+        assert_eq!(
+            lesson_add_args(&d, "/tmp/b.md"),
+            [
+                "lesson",
+                "add",
+                "Antes de un push",
+                "--commands",
+                "git push",
+                "--body-file",
+                "/tmp/b.md"
+            ]
+        );
     }
 }

@@ -1,0 +1,25 @@
+{
+  "title": "Notes y lecciones: gaps",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub notes gaps", "title": "The Notes page matches its design", "lede": "Four visible gaps against the design board are closed: clipped Insights text, the lost Revisar button, number format and the draft lesson card."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The page looks unfinished", "items": [
+      {"title": "Text is cut off", "text": "The Insights sentence runs out of the card.", "tone": "warn"},
+      {"title": "Revisar is invisible", "text": "The button is pushed out of view.", "tone": "warn"},
+      {"title": "No draft card", "text": "A new lesson cannot be written and checked here.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Writing a lesson from the page", "items": [
+      {"title": "Press Lección nueva", "text": "A draft card appears."},
+      {"title": "Type name, command and body", "text": "Size and warnings update as you type."},
+      {"title": "Save", "text": "aval lesson add runs; the CLI decides."},
+      {"title": "List refreshes", "text": "Only after exit code 0.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Inside", "title": "Inside: how it is built", "lede": "Checks live in core, drawing in the app."},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Validate in core code", "Testable without a window", "Checks inside the view"],
+      ["CLI result is the truth", "The CLI owns the lesson rules", "Trusting local checks"],
+      ["Leave out core drafts", "No core method exists", "Inventing a protocol call"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing core test first", "lede": "Then the banner fix, then the draft card."}
+  ]
+}
