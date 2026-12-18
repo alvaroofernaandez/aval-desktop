@@ -152,3 +152,43 @@ fn the_role_is_alertdialog_only_if_destructive() {
     host.request(request("save", false, "x"));
     assert_eq!(host.current().unwrap().aria_role(), "dialog");
 }
+
+mod ask {
+    use aval_desktop_core::decisions::{Choice, Face};
+    use aval_desktop_core::dialogs::ask::{Ask, Press};
+    use serde_json::json;
+
+    #[test]
+    fn an_unknown_kind_never_approves() {
+        let payload = json!({"title": "claude · api quiere borrar datos de Docker sin usar"});
+        let mut ask = Ask::shown("u3", 1, "guard_ask", &payload, "claude · api", 0);
+        let card = ask.card_view(0, false);
+        let labels: Vec<_> = card.buttons.iter().map(|b| b.label.as_str()).collect();
+        assert_eq!(labels, ["No permitir", "Ver detalles"]);
+        assert_eq!(card.focus, Some(Choice::Deny));
+        assert!(card.buttons.iter().all(|b| b.choice != Choice::Once));
+        assert_eq!(ask.press(Choice::Always), Some(Press::Details));
+        assert!(ask.card_view(0, false).tool.is_some());
+        assert_eq!(ask.press(Choice::Once), None);
+        assert_eq!(ask.escape(), Some(Press::Dismiss));
+        let card = ask.card_view(0, false);
+        assert_eq!(card.face, Face::Receipt { ok: false });
+        assert_eq!(card.line.as_deref(), Some("No permitido"));
+    }
+
+    #[test]
+    fn offline_keeps_the_card_and_says_it_reconnects() {
+        let ask = Ask::shown("u3", 1, "guard_ask", &json!({}), "claude · api", 0);
+        let card = ask.card_view(0, true);
+        assert_eq!(card.face, Face::Pending);
+        assert_eq!(card.status.as_deref(), Some("Reconectando con aval"));
+        assert!(card.buttons.iter().all(|b| !b.enabled));
+    }
+
+    #[test]
+    fn the_log_line_has_the_kind_and_outcome_only() {
+        let mut ask = Ask::shown("u3", 1, "guard_ask", &json!({}), "x", 0);
+        ask.escape();
+        assert_eq!(ask.log_line(), "ask kind=unknown outcome=deny");
+    }
+}

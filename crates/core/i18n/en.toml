@@ -352,6 +352,12 @@
 "dialogs.hint.key" = "esc"
 "dialogs.hint.cancel" = "Cancel"
 
+# Agent asks (design/canvas/AsksAgent.dc.html, SessionPermission, issue #14)
+"dialogs.ask.reconnecting" = "Reconnecting to aval"
+"dialogs.ask.details" = "Show details"
+"dialogs.ask.deny" = "Do not allow"
+"dialogs.ask.receipt.deny" = "Not allowed"
+
 # App life: quit guard and close (design/canvas/AppLife.dc.html, #37)
 "app_life.quit.title" = "Quit aval desktop?"
 "app_life.quit.agents.one" = "{n} agent working or waiting for you"
