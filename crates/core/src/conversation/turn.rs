@@ -246,3 +246,22 @@ pub(super) fn led_after(update: &Update, current: Led) -> Led {
         _ => current,
     }
 }
+
+/// "Pensando" while it runs, "Pensó 2 s" once the answer or a step folded it.
+pub fn thought_label(started: u64, ended: Option<u64>) -> String {
+    match ended {
+        None => t("conversation.thought.live"),
+        Some(end) => t_with(
+            "conversation.thought.done",
+            &[("time", &duration(end.saturating_sub(started)))],
+        ),
+    }
+}
+
+/// The time a folded run of steps took, in ms.
+pub fn group_elapsed(steps: &[&Step]) -> u64 {
+    steps
+        .iter()
+        .filter_map(|s| s.ended.map(|e| e.saturating_sub(s.started)))
+        .sum()
+}

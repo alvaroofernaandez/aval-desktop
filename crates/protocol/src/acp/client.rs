@@ -27,6 +27,14 @@ pub enum AcpError {
     Malformed(String),
 }
 
+/// What `poll` found: a line, nothing yet, or the agent's stream has ended.
+#[derive(Debug)]
+pub enum Poll {
+    Line(Incoming),
+    Idle,
+    Closed,
+}
+
 pub struct AcpClient<W: Write> {
     writer: Option<W>,
     lines: Receiver<Incoming>,
@@ -106,6 +114,18 @@ impl<W: Write> AcpClient<W> {
         self.backlog
             .pop_front()
             .or_else(|| self.lines.recv_timeout(wait).ok())
+    }
+
+    /// As `recv_timeout`, but tells an idle wait from an ended stream.
+    pub fn poll(&mut self, wait: Duration) -> Poll {
+        if let Some(line) = self.backlog.pop_front() {
+            return Poll::Line(line);
+        }
+        match self.lines.recv_timeout(wait) {
+            Ok(line) => Poll::Line(line),
+            Err(mpsc::RecvTimeoutError::Timeout) => Poll::Idle,
+            Err(mpsc::RecvTimeoutError::Disconnected) => Poll::Closed,
+        }
     }
 
     pub fn initialize(&mut self) -> Result<Initialized, AcpError> {

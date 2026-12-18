@@ -184,3 +184,38 @@ fn a_stop_reason_is_read_from_the_prompt_result() {
     );
     assert_eq!(stop_reason(&json!({"stopReason": "nope"})), None);
 }
+
+#[test]
+fn a_thought_is_live_until_it_folds_with_its_duration() {
+    use aval_desktop_core::conversation::turn::thought_label;
+    assert_eq!(thought_label(1_000, None), "Pensando");
+    assert_eq!(thought_label(1_000, Some(3_000)), "Pensó 2 s");
+}
+
+#[test]
+fn a_group_takes_the_time_of_its_steps() {
+    use aval_desktop_core::conversation::turn::group_elapsed;
+    let step = |id: &str, started, ended| Step {
+        call: ToolCall {
+            id: id.into(),
+            title: id.into(),
+            kind: StepKind::Read,
+            state: StepState::Done,
+            diff: None,
+            parent: None,
+        },
+        started,
+        ended,
+    };
+    let (a, b, running) = (
+        step("a", 0, Some(2_000)),
+        step("b", 2_000, Some(3_500)),
+        step("c", 4_000, None),
+    );
+    assert_eq!(group_elapsed(&[&a, &b]), 3_500);
+    assert_eq!(
+        group_elapsed(&[&a, &running]),
+        2_000,
+        "a step still open adds nothing"
+    );
+}

@@ -57,6 +57,11 @@ harness = false
 name = "dialogs"
 harness = false
 
+# Same reason: the conversation view test opens a GPUI window.
+[[test]]
+name = "conversation_session"
+harness = false
+
 # Same reason: the Mermaid view test opens a GPUI window.
 [[test]]
 name = "mermaid"
