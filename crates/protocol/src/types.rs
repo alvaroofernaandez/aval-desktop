@@ -481,6 +481,14 @@ pub struct DeckBuilt {
 }
 request!(DecksBuild, "decks.build", DeckBuilt);
 
+/// The problems a failed `decks.build` carries in `error.data`; empty for any other error.
+pub fn build_problems(e: &CoreError) -> Vec<DeckProblem> {
+    e.data
+        .clone()
+        .and_then(|d| serde_json::from_value::<DeckCheck>(d).ok())
+        .map_or_else(Vec::new, |c| c.problems)
+}
+
 /// `memory.search` (aval#416): the entries of core's memory store, newest first. `query` must
 /// not be blank, else `bad_request`; `limit` is 1 to 100 (core's default is 20).
 #[derive(Clone, Debug, Default, Serialize)]

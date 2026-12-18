@@ -450,10 +450,19 @@ fn decks_build_sends_its_steps_the_problems_in_data_and_plain_errors_without() {
     };
     let e = core_err(conn.call(&ask("bad")).unwrap_err());
     assert_eq!(e.code, ErrorCode::BadRequest);
+    let found = aval_desktop_protocol::types::build_problems(&e);
+    assert_eq!(
+        found
+            .iter()
+            .map(|p| (p.slide, p.text.as_str()))
+            .collect::<Vec<_>>(),
+        [(0, "title is empty"), (3, "slide 3 overflows its margins")]
+    );
     let data = e.data.expect("problems in data");
     assert_eq!(data["problems"][1]["slide"], 3);
     assert_eq!(data["problems"][0]["text"], "title is empty");
     let busy = core_err(conn.call(&ask("busy")).unwrap_err());
+    assert!(aval_desktop_protocol::types::build_problems(&busy).is_empty());
     assert_eq!((busy.code, busy.data), (ErrorCode::BadRequest, None));
     let none = core_err(conn.call(&ask("nobrowser")).unwrap_err());
     assert_eq!((none.code, none.data), (ErrorCode::Internal, None));
