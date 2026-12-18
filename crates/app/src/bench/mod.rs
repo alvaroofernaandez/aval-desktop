@@ -12,9 +12,10 @@ pub enum Scenario {
     Diff2000,
     Idle,
     AgentEvent,
+    Table10000,
 }
 
-const SCENARIOS: [Scenario; 7] = [
+const SCENARIOS: [Scenario; 8] = [
     Scenario::KeyToPaint,
     Scenario::Flood,
     Scenario::Launch,
@@ -22,6 +23,7 @@ const SCENARIOS: [Scenario; 7] = [
     Scenario::Diff2000,
     Scenario::Idle,
     Scenario::AgentEvent,
+    Scenario::Table10000,
 ];
 
 impl Scenario {
@@ -34,6 +36,7 @@ impl Scenario {
             Scenario::Diff2000 => "diff-2000",
             Scenario::Idle => "idle",
             Scenario::AgentEvent => "agent-event",
+            Scenario::Table10000 => "table-10000",
         }
     }
 }

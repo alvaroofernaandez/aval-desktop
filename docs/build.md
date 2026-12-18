@@ -434,6 +434,7 @@ record the median run.
 | `diff-2000` | Opening a large diff. | Open a diff of 2000 lines. Report the time to the first frame, then the p95 frame time over a scripted scroll to the end. |
 | `idle` | CPU of a window with animation-capable parts and nothing animating. | Show a still LED and an idle dot field for 30 s. Once per second take the process CPU time (`ps -o time=`) and report the mean percent of one core. The shared motion clock must not be running. |
 | `agent-event` | An agent event on screen (#5). | Keep 40 agents in a roster, apply one `agent.state` event per sample and take the time from `Tracker::on` to the end of the paint of the agents panel. 400 events, 5 ms apart. The limit is a p95 under 50 ms; the socket read and the GPU present are not in it. |
+| `table-10000` | Scrolling a large table panel (#15). | Show a `table` panel of 10 000 rows in the frame and scroll it from the top to the end in steps of 25 rows. Take the time from each scroll to the end of the paint of the next frame. The limit is a p95 under 16.7 ms; the GPU present is not in it. |
 
 Targets in the issues: the palette filters 500 actions in under 16 ms per
 keystroke (#8), and a window that is usable in under 1 s (#4, "usable" is the

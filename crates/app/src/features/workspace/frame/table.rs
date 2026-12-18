@@ -9,8 +9,8 @@ use aval_desktop_core::panels::Pin;
 use aval_desktop_core::panels::table::{Dir, Table, cell_text};
 use aval_desktop_protocol::types::UiListed;
 use gpui::{
-    ClickEvent, Context, Div, FocusHandle, FontWeight, KeyDownEvent, Role, SharedString, Stateful,
-    UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
+    ClickEvent, Context, Div, FocusHandle, FontWeight, KeyDownEvent, Role, ScrollStrategy,
+    SharedString, Stateful, UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
 };
 
 use super::FrameView;
@@ -144,6 +144,12 @@ impl FrameView {
             self.table.closed.insert(id, rev);
             cx.notify();
         }
+    }
+
+    /// Scrolls the list so row `at` is at the top (the bench's scroll).
+    pub fn table_scroll_to(&mut self, at: usize, cx: &mut Context<Self>) {
+        self.table.scroll.scroll_to_item(at, ScrollStrategy::Top);
+        cx.notify();
     }
 
     /// The header the arrow keys are on.
