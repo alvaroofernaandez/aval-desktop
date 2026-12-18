@@ -242,6 +242,11 @@ impl FrameView {
         Some((m.query.clone(), m.chip, m.results.clone(), m.open))
     }
 
+    /// What core said about its memory store when Memoria opened.
+    pub fn hub_memory_backend(&self, cx: &gpui::App) -> Option<memory::Backend> {
+        Some(self.hub.as_ref()?.read(cx).memory.backend.clone())
+    }
+
     /// Types `text` into the Memoria field.
     pub fn hub_memory_type(&mut self, text: &str, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
@@ -547,6 +552,9 @@ impl FrameView {
             }
             if page == Page::Skills {
                 view.read_skills(cx);
+            }
+            if page == Page::Memory {
+                view.read_memory_status(cx);
             }
             if page == Page::Backups {
                 view.read_backups(cx);

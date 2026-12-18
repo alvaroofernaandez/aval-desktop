@@ -2591,6 +2591,18 @@ fn main() {
                 cases::hub_memory::typing_searches_after_a_pause_and_a_chip_searches_with_its_type,
             ),
             (
+                "a_core_without_a_memory_store_is_not_searched",
+                cases::hub_memory::a_core_without_a_memory_store_is_not_searched,
+            ),
+            (
+                "the_store_core_names_is_kept_and_the_page_still_searches",
+                cases::hub_memory::the_store_core_names_is_kept_and_the_page_still_searches,
+            ),
+            (
+                "an_unknown_or_failed_status_keeps_todays_behaviour",
+                cases::hub_memory::an_unknown_or_failed_status_keeps_todays_behaviour,
+            ),
+            (
                 "a_blank_query_asks_core_nothing",
                 cases::hub_memory::a_blank_query_asks_core_nothing,
             ),

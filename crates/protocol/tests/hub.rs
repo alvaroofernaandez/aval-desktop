@@ -4,8 +4,8 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch, NotesLs,
-    PlanLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs, UpdateCheck,
+    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch,
+    MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -287,6 +287,30 @@ fn memory_search_decodes_the_hits_with_and_without_a_date_and_an_empty_result() 
         })
         .unwrap();
     assert!(none.is_empty());
+}
+
+#[test]
+fn memory_status_names_the_store_and_leaves_it_out_without_a_backend() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-memory-status")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let with = conn.call(&MemoryStatus {}).unwrap();
+    assert!(with.backend);
+    assert_eq!(with.store.as_deref(), Some("engram"));
+    let without = conn.call(&MemoryStatus {}).unwrap();
+    assert!(!without.backend);
+    assert_eq!(without.store, None);
+}
+
+#[test]
+fn an_older_core_refuses_memory_status() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-memory-old")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    match conn.call(&MemoryStatus {}) {
+        Err(ClientError::Core(e)) => assert_eq!(e.code, ErrorCode::BadRequest),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]

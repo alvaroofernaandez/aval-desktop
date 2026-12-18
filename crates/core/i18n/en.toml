@@ -858,6 +858,9 @@
 
 # Hub: Memory (design/canvas/Memory.dc.html; issue #20)
 "hub.memory.desc" = "all projects"
+"hub.memory.desc.store" = "{store} · all projects"
+"hub.memory.store.engram" = "Engram"
+"hub.memory.store.sqlite" = "SQLite"
 "hub.memory.search" = "Search memory"
 "hub.memory.chips" = "Type"
 "hub.memory.chip.all" = "All"

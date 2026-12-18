@@ -144,6 +144,9 @@ impl HubView {
         if page == Page::Decks {
             self.read_decks(cx);
         }
+        if page == Page::Memory {
+            self.read_memory_status(cx);
+        }
         if page == Page::Relay {
             self.read_relay(cx);
         }
@@ -243,17 +246,19 @@ impl HubView {
                     .mb(px(16.))
                     .text_color(c.muted)
                     .line_height(px(20.))
-                    .child(t(match self.page {
-                        Page::Relay => "hub.relay.desc",
-                        Page::Backups => "hub.backups.desc",
-                        Page::Notes => "hub.notes.desc",
-                        Page::Guard => "hub.guard.desc",
-                        Page::Secrets => "hub.secrets.desc",
-                        Page::Decks => "hub.decks.desc",
-                        Page::Memory => "hub.memory.desc",
-                        Page::Skills => "hub.skills.desc",
-                        _ => "hub.overview.desc",
-                    })),
+                    .child(match self.page {
+                        Page::Memory => super::memory::description(&self.memory.backend),
+                        page => t(match page {
+                            Page::Relay => "hub.relay.desc",
+                            Page::Backups => "hub.backups.desc",
+                            Page::Notes => "hub.notes.desc",
+                            Page::Guard => "hub.guard.desc",
+                            Page::Secrets => "hub.secrets.desc",
+                            Page::Decks => "hub.decks.desc",
+                            Page::Skills => "hub.skills.desc",
+                            _ => "hub.overview.desc",
+                        }),
+                    }),
             )
             .child(match self.page {
                 Page::Relay => self.relay_page(c, cx).into_any_element(),

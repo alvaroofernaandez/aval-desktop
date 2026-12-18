@@ -9,7 +9,7 @@ use aval_desktop_core::hub::{Load, serves};
 use aval_desktop_core::hub_memory::{self, Chip, DEBOUNCE_MS, Hit};
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_protocol::client::Connection;
-use aval_desktop_protocol::types::MemorySearch;
+use aval_desktop_protocol::types::{MemorySearch, MemoryStatus};
 use gpui::{
     ClipboardItem, Context, Div, FontWeight, KeyDownEvent, Role, SharedString, Stateful, Window,
     div, prelude::*, px,
@@ -26,10 +26,23 @@ const LIMIT: u32 = 50;
 /// `(query, core type)` to the hits; none when core does not serve `memory.search`.
 type Search = Arc<dyn Fn(&str, Option<&str>) -> Result<Option<Vec<Hit>>, String> + Send + Sync>;
 
-/// The one read of the page.
+/// What `memory.status` says about core's memory store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Backend {
+    /// Not asked yet, or core cannot say (an older core, a failed read): the page searches.
+    Unknown,
+    /// Core has no memory store: the page searches nothing.
+    Missing,
+    /// The store core uses, as it names it (`sqlite`, `engram`).
+    Store(String),
+}
+
+/// The reads of the page.
 #[derive(Clone)]
 pub struct MemoryReads {
     pub search: Search,
+    /// Core's `memory.status`; any failure is read as [`Backend::Unknown`].
+    pub status: Arc<dyn Fn() -> Result<Backend, String> + Send + Sync>,
 }
 
 /// What the page shows: the query, the chip and the answer to them.
@@ -37,6 +50,7 @@ pub struct Memory {
     pub reads: MemoryReads,
     pub query: String,
     pub chip: Chip,
+    pub backend: Backend,
     /// `Ready([])` while the query is blank: nothing was asked.
     pub results: Load<Vec<Hit>>,
     /// The result that shows its content and buttons.
@@ -51,9 +65,11 @@ impl Memory {
         Memory {
             reads: MemoryReads {
                 search: Arc::new(|_, _| Err("no reads".to_string())),
+                status: Arc::new(|| Ok(Backend::Unknown)),
             },
             query: String::new(),
             chip: Chip::All,
+            backend: Backend::Unknown,
             results: Load::Ready(Vec::new()),
             open: 0,
             seq: 0,
@@ -63,8 +79,9 @@ impl Memory {
 
 /// The real read: core at `socket`.
 pub fn real(socket: Option<PathBuf>) -> MemoryReads {
+    let sock_search = socket.clone();
     let search = Arc::new(move |query: &str, kind: Option<&str>| {
-        let sock = socket.as_deref().ok_or("no-socket")?;
+        let sock = sock_search.as_deref().ok_or("no-socket")?;
         let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
         if !serves(&conn.hello().methods, "memory.search") {
             return Ok(None);
@@ -90,10 +107,56 @@ pub fn real(socket: Option<PathBuf>) -> MemoryReads {
                 .collect(),
         ))
     });
-    MemoryReads { search }
+    let status = Arc::new(move || {
+        let sock = socket.as_deref().ok_or("no-socket")?;
+        let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
+        if !serves(&conn.hello().methods, "memory.status") {
+            return Ok(Backend::Unknown);
+        }
+        let got = conn.call(&MemoryStatus {}).map_err(|e| e.to_string())?;
+        Ok(match (got.backend, got.store) {
+            (true, Some(store)) => Backend::Store(store),
+            (true, None) => Backend::Unknown,
+            (false, _) => Backend::Missing,
+        })
+    });
+    MemoryReads { search, status }
+}
+
+/// The page's description: the store core names, then "todos los proyectos", as the board's header.
+pub fn description(backend: &Backend) -> String {
+    match backend {
+        Backend::Store(store) => {
+            // A store this client has no name for shows as core says it.
+            let name = match store.as_str() {
+                "engram" => t("hub.memory.store.engram"),
+                "sqlite" => t("hub.memory.store.sqlite"),
+                other => other.to_string(),
+            };
+            t_with("hub.memory.desc.store", &[("store", &name)])
+        }
+        _ => t("hub.memory.desc"),
+    }
 }
 
 impl HubView {
+    /// Asks core whether it has a memory store; the page shows what the answer says.
+    pub fn read_memory_status(&mut self, cx: &mut Context<Self>) {
+        let status = self.memory.reads.status.clone();
+        let task = cx.background_spawn(async move { status() });
+        cx.spawn(async move |this, cx| {
+            let read = task.await;
+            let _ = this.update(cx, |view, cx| {
+                view.memory.backend = read.unwrap_or_else(|why| {
+                    tracing::warn!("hub: memory status not read: {why}");
+                    Backend::Unknown
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// Typed `text` into the field; the search runs after a pause.
     pub fn memory_type(&mut self, text: &str, cx: &mut Context<Self>) {
         self.memory.query.push_str(text);
@@ -134,7 +197,8 @@ impl HubView {
         let seq = self.memory.seq;
         self.memory.open = 0;
         let query = self.memory.query.trim().to_string();
-        if query.is_empty() {
+        // No store to ask: the message stands in for the results.
+        if query.is_empty() || self.memory.backend == Backend::Missing {
             self.memory.results = Load::Ready(Vec::new());
             cx.notify();
             return;
@@ -229,6 +293,9 @@ impl HubView {
     fn memory_results(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let muted = |text: String| div().text_color(c.muted).child(text);
         let query = self.memory.query.trim();
+        if self.memory.backend == Backend::Missing {
+            return muted(t("hub.memory.unconfigured"));
+        }
         let hits = match &self.memory.results {
             Load::Loading => return muted("…".into()),
             Load::Unsupported => return muted(t("hub.memory.unconfigured")),

@@ -873,6 +873,9 @@
 
 # Hub: Memoria (design/canvas/Memory.dc.html; issue #20)
 "hub.memory.desc" = "todos los proyectos"
+"hub.memory.desc.store" = "{store} · todos los proyectos"
+"hub.memory.store.engram" = "Engram"
+"hub.memory.store.sqlite" = "SQLite"
 "hub.memory.search" = "Buscar en la memoria"
 "hub.memory.chips" = "Tipo"
 "hub.memory.chip.all" = "Todo"
