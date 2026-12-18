@@ -76,6 +76,24 @@ fn paths_outside_the_folder_are_refused() {
 }
 
 #[test]
+fn a_dangling_link_out_of_the_folder_is_not_written_through() {
+    let root = tempfile::tempdir().unwrap();
+    let (dir, out) = (root.path().join("work"), root.path().join("out"));
+    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(&out).unwrap();
+    symlink(out.join("new"), dir.join("dangling")).unwrap();
+    let mut h = host(&dir);
+    let write = h
+        .handle(
+            "fs/write_text_file",
+            &json!({"path": dir.join("dangling"), "content": "y"}),
+        )
+        .unwrap();
+    assert!(write.is_err());
+    assert!(!out.join("new").exists());
+}
+
+#[test]
 fn a_terminal_without_cwd_runs_in_the_session_folder() {
     let dir = tempfile::tempdir().unwrap();
     let mut h = host(dir.path());
