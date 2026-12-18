@@ -250,6 +250,11 @@ impl Render for Session {
                 this.run(action, cx)
             })),
             stop: Box::new(cx.listener(|this, _, _, cx| this.run(Action::Cancel, cx))),
+            unqueue: Box::new(cx.listener(|this, _, _, cx| {
+                let last = this.composer.queue().len().saturating_sub(1);
+                this.composer.unqueue(last);
+                cx.notify();
+            })),
         };
         div()
             .id("conversation")

@@ -1,10 +1,11 @@
-//! The box: the text and Enviar or Detener.
+//! The box: the text, the queue strip, the `/` menu and Enviar or Detener.
 //! Chips (model, effort, mode, ring, cost) and the orbit are not drawn yet.
 
 use aval_desktop_core::composer::Composer;
 use aval_desktop_core::i18n::t;
 use gpui::{IntoElement, Role, SharedString, div, prelude::*, px};
 
+use super::{queue_strip, slash_menu};
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
@@ -21,12 +22,14 @@ pub struct State {
 pub struct Handlers {
     pub send: OnAnswer,
     pub stop: OnAnswer,
+    pub unqueue: OnAnswer,
 }
 
 pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> impl IntoElement {
     let text = composer.text();
     let sendable = !text.trim().is_empty() && !s.locked;
-    let marked = !text.is_empty();
+    let menu = composer.menu();
+    let marked = !text.is_empty() || !menu.is_empty();
     let caret = || div().w(px(1.)).h(px(18.)).flex_none().bg(c.fg);
     let lines = text.split('\n').collect::<Vec<_>>();
     let last = lines.len() - 1;
@@ -34,78 +37,95 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
         true => "composer.locked",
         false => "composer.placeholder",
     });
-    div().relative().w_full().child(
-        div()
-            .w_full()
-            .min_h(px(112.))
-            .px(px(14.))
-            .pt(px(12.))
-            .pb(px(10.))
-            .flex()
-            .flex_col()
-            .justify_between()
-            .rounded(px(14.))
-            .border_1()
-            .border_color(if marked { c.strong } else { c.border })
-            .bg(c.raised)
-            .text_color(c.fg)
-            .text_size(px(14.))
-            .when(s.locked, |d| d.opacity(0.55))
-            .child(
+    div()
+        .relative()
+        .w_full()
+        .when(!menu.is_empty(), |d| {
+            d.child(
                 div()
-                    .id("composer")
-                    .role(Role::TextInput)
-                    .min_h(px(44.))
-                    .max_h(px(176.))
-                    .overflow_hidden()
-                    .flex()
-                    .flex_col()
-                    .when(text.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .h(px(22.))
-                                .flex()
-                                .items_center()
-                                .child(caret_if(s.caret && !s.locked, caret()))
-                                .text_color(c.muted)
-                                .child(placeholder),
-                        )
-                    })
-                    .children((!text.is_empty()).then(|| {
-                        div()
-                            .flex()
-                            .flex_col()
-                            .children(lines.iter().enumerate().map(|(i, l)| {
+                    .absolute()
+                    .bottom_full()
+                    .mb(px(8.))
+                    .left_0()
+                    .w_full()
+                    .child(slash_menu::view(&menu, composer.selected(), c)),
+            )
+        })
+        .child(
+            div()
+                .w_full()
+                .min_h(px(112.))
+                .px(px(14.))
+                .pt(px(12.))
+                .pb(px(10.))
+                .flex()
+                .flex_col()
+                .justify_between()
+                .rounded(px(14.))
+                .border_1()
+                .border_color(if marked { c.strong } else { c.border })
+                .bg(c.raised)
+                .text_color(c.fg)
+                .text_size(px(14.))
+                .when(s.locked, |d| d.opacity(0.55))
+                .child(
+                    div()
+                        .id("composer")
+                        .role(Role::TextInput)
+                        .min_h(px(44.))
+                        .max_h(px(176.))
+                        .overflow_hidden()
+                        .flex()
+                        .flex_col()
+                        .when(!composer.queue().is_empty(), |d| {
+                            d.child(queue_strip::view(composer.queue().len(), c, on.unqueue))
+                        })
+                        .when(text.is_empty(), |d| {
+                            d.child(
                                 div()
-                                    .min_h(px(22.))
-                                    .line_height(px(22.))
+                                    .h(px(22.))
                                     .flex()
                                     .items_center()
-                                    .child(SharedString::from(l.to_string()))
-                                    .when(i == last && s.caret, |d| d.child(caret()))
-                            }))
-                    })),
-            )
-            .child(
-                div()
-                    .h(px(32.))
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .gap(px(10.))
-                    .text_size(px(12.))
-                    .when(s.refused, |d| {
-                        d.child(div().text_color(c.warn).child(t("composer.too_long")))
-                    })
-                    .when(s.running && !s.refused, |d| {
-                        d.child(div().text_color(c.muted).child(t("composer.hint.stop")))
-                    })
-                    .child(match s.running {
-                        true => stop(c, on.stop).into_any_element(),
-                        false => send(sendable, c, on.send).into_any_element(),
-                    }),
-            ),
-    )
+                                    .child(caret_if(s.caret && !s.locked, caret()))
+                                    .text_color(c.muted)
+                                    .child(placeholder),
+                            )
+                        })
+                        .children((!text.is_empty()).then(|| {
+                            div()
+                                .flex()
+                                .flex_col()
+                                .children(lines.iter().enumerate().map(|(i, l)| {
+                                    div()
+                                        .min_h(px(22.))
+                                        .line_height(px(22.))
+                                        .flex()
+                                        .items_center()
+                                        .child(SharedString::from(l.to_string()))
+                                        .when(i == last && s.caret, |d| d.child(caret()))
+                                }))
+                        })),
+                )
+                .child(
+                    div()
+                        .h(px(32.))
+                        .flex()
+                        .items_center()
+                        .justify_end()
+                        .gap(px(10.))
+                        .text_size(px(12.))
+                        .when(s.refused, |d| {
+                            d.child(div().text_color(c.warn).child(t("composer.too_long")))
+                        })
+                        .when(s.running && !s.refused, |d| {
+                            d.child(div().text_color(c.muted).child(t("composer.hint.stop")))
+                        })
+                        .child(match s.running {
+                            true => stop(c, on.stop).into_any_element(),
+                            false => send(sendable, c, on.send).into_any_element(),
+                        }),
+                ),
+        )
 }
 
 fn caret_if(show: bool, caret: gpui::Div) -> gpui::Div {

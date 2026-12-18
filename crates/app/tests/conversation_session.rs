@@ -8,7 +8,7 @@ mod cases {
 
     use aval_desktop::features::conversation::driver::{Command, Event};
     use aval_desktop::features::conversation::session::Session;
-    use aval_desktop_core::conversation::{Item, Permission, StopReason};
+    use aval_desktop_core::conversation::{Item, Permission, StopReason, Update};
     use aval_desktop_core::settings::Theme;
     use futures::channel::mpsc::{UnboundedSender, unbounded};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -217,6 +217,24 @@ mod cases {
         assert_eq!(text(&o), "");
     }
 
+    /// `/` at the start lists the agent's commands, filtered; Enter inserts the choice.
+    pub fn slash_filters_the_agents_commands_and_enter_inserts() {
+        let mut o = open();
+        let names = vec!["plan".to_string(), "review".to_string()];
+        o.events
+            .unbounded_send(Event::Update(Update::Commands(names)))
+            .unwrap();
+        o.cx.run_until_parked();
+        o.cx.simulate_keystrokes(o.window.into(), "/ r");
+        o.cx.run_until_parked();
+        let menu = o.view.read_with(&o.cx, |s, _| s.composer().menu().len());
+        assert_eq!(menu, 1);
+        o.cx.simulate_keystrokes(o.window.into(), "enter");
+        o.cx.run_until_parked();
+        assert_eq!(text(&o), "/review ");
+        assert!(o.commands.try_recv().is_err());
+    }
+
     /// Esc on a pending request answers `cancelled`.
     pub fn escape_cancels_a_pending_request() {
         let mut o = open();
@@ -270,6 +288,10 @@ fn main() {
             (
                 "a_permission_request_dims_and_ignores_input",
                 cases::a_permission_request_dims_and_ignores_input,
+            ),
+            (
+                "slash_filters_the_agents_commands_and_enter_inserts",
+                cases::slash_filters_the_agents_commands_and_enter_inserts,
             ),
         ];
         let mut failed = 0;
