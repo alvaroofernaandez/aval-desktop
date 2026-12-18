@@ -315,31 +315,36 @@ fn state_card(relay: &Relay, write: Div, c: &'static Colors) -> Div {
     };
     let project = st.repo.as_deref().map(|r| model::tilde(r, &home));
     card = card.child(
-        div().mt(px(8.)).flex().flex_col().child(
-            div()
-                .flex()
-                .gap(px(16.))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(field(
-                            tr("agent"),
-                            model::runtime_name(&st.runtime),
-                            false,
-                            c,
-                        ))
-                        .child(field(tr("reads"), reads, false, c))
-                        .children(project.map(|p| field(tr("project"), p, true, c))),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(field(tr("today"), times, false, c))
-                        .child(field(tr("errors"), percent(locale, st.err_pct), false, c)),
-                ),
-        ),
+        div()
+            .mt(px(8.))
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex()
+                    .gap(px(16.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field(
+                                tr("agent"),
+                                model::runtime_name(&st.runtime),
+                                false,
+                                c,
+                            ))
+                            .child(field(tr("reads"), reads, false, c)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field(tr("today"), times, false, c))
+                            .child(field(tr("errors"), percent(locale, st.err_pct), false, c)),
+                    ),
+            )
+            // The board gives the path a row of its own: it does not fit half the card.
+            .children(project.map(|p| field(tr("project"), p, true, c))),
     );
     if let Some(last) = &st.last {
         card = card.child(
