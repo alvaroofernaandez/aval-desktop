@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "memory.search", "memory.status"]}}}
+{"recv": {"id": "@a", "method": "memory.status", "params": {}}}
+{"send": {"id": "@a", "result": {"backend": true, "store": "engram"}}}
+{"recv": {"id": "@b", "method": "memory.status", "params": {}}}
+{"send": {"id": "@b", "result": {"backend": false}}}

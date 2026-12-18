@@ -402,6 +402,20 @@ pub struct MemoryHit {
 }
 request!(MemorySearch, "memory.search", Vec<MemoryHit>);
 
+/// `memory.status` (aval#492): whether core has a memory store, so a client can tell "no store"
+/// from a search with no hits.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct MemoryStatus {}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct MemoryState {
+    pub backend: bool,
+    /// `sqlite` or `engram`; absent when `backend` is false.
+    #[serde(default)]
+    pub store: Option<String>,
+}
+request!(MemoryStatus, "memory.status", MemoryState);
+
 /// `plan.ls` (aval#416): one entry per `odd/tasks/*.md` of the repository holding `cwd`.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct PlanLs {

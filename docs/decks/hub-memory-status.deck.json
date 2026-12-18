@@ -1,0 +1,35 @@
+{
+  "title": "Memoria: estado del almacén",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub memory status", "title": "Memoria sabe si hay memoria", "lede": "Al abrir la página, la app pregunta al core si existe un almacén. Si no lo hay, lo dice en vez de buscar en vano.", "note": "Qué cambia para la persona."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "El almacén es donde viven los recuerdos", "lede": "Puede ser sqlite o engram. Sin almacén no hay nada que buscar."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy no se distingue «sin memoria» de «sin resultados»", "items": [
+      {"title": "Mismo silencio", "text": "Un core sin almacén devuelve una lista vacía, igual que una búsqueda sin suerte.", "tone": "warn"},
+      {"title": "Sin nombre", "text": "La cabecera no dice qué almacén se usa, y el plano sí.", "tone": "warn"},
+      {"title": "Búsquedas inútiles", "text": "Se busca aunque no haya dónde.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Tres pasos al abrir Memoria", "items": [
+      {"title": "Abres la página", "text": "La app llama a memory.status."},
+      {"title": "El core responde", "text": "backend sí o no, y el nombre del almacén."},
+      {"title": "La página se adapta", "text": "Sin almacén, el aviso; con almacén, su nombre en la cabecera.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Un core con engram", "items": [
+      {"tag": "10:00", "title": "Abres Memoria", "text": "Pregunta el estado."},
+      {"tag": "10:00", "title": "Cabecera", "text": "Engram · todos los proyectos.", "tone": "good"},
+      {"tag": "10:01", "title": "Escribes y buscas", "text": "Todo funciona como hasta ahora."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Qué se garantiza", "title": "Lo que no cambia", "items": [
+      {"title": "Core antiguo", "text": "Se comporta como hoy."},
+      {"title": "Lectura fallida", "text": "Tampoco bloquea la página."},
+      {"title": "Sin almacén", "text": "Ninguna búsqueda sale hacia el core."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Piezas y decisiones."},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Tres valores: desconocido, ausente, almacén", "Cada uno se comporta distinto", "Un booleano"],
+      ["Leer en cada apertura", "El almacén puede conectarse con la app abierta", "Leer una sola vez"],
+      ["Un fallo vale como desconocido", "Es el comportamiento de hoy", "Un estado de error nuevo"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por el test del protocolo", "lede": "Primero en rojo: decodificar memory.status con y sin store."}
+  ]
+}

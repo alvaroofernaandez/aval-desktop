@@ -1,0 +1,4 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "memory.search"]}}}
+{"recv": {"id": "@m", "method": "memory.status", "params": {}}}
+{"send": {"id": "@m", "error": {"code": "bad_request", "message": "unknown method \"memory.status\""}}}
