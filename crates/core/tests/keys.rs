@@ -77,6 +77,8 @@ fn registry_ids_are_unique_and_in_palette() {
         let shown = &row(&rows, action.id).binding;
         match action.chord {
             Some(c) => assert_eq!(shown, &chord(c).glyphs(true), "{}", action.id),
+            // A palette-only entry (the hub pages) has no keys at all.
+            None if action.leader.is_none() => assert!(shown.is_empty(), "{}", action.id),
             None => assert!(shown.starts_with("⌃Espacio "), "{}: {shown}", action.id),
         }
     }
