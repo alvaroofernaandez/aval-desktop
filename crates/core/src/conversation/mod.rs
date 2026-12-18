@@ -1,5 +1,5 @@
-//! The conversation model: ACP updates in, transcript items out. No I/O and
-//! no clock; time arrives as milliseconds on the caller clock (issue #39).
+//! The transcript reducer: ACP updates in, transcript lines out. No I/O and
+//! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
 pub mod wire;
 
@@ -69,4 +69,141 @@ pub enum Update {
     Commands(Vec<String>),
     Mode(String),
     Usage { used: u64, size: u64 },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    pub call: ToolCall,
+    pub started: u64,
+    pub ended: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Item {
+    User(String),
+    Thought {
+        text: String,
+        started: u64,
+        ended: Option<u64>,
+    },
+    Step(Step),
+    Answer(String),
+}
+
+/// What the view draws: an item, or two or more finished steps in a row as one.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Line<'a> {
+    Item(&'a Item),
+    Group(Vec<&'a Step>),
+}
+
+#[derive(Default)]
+pub struct Transcript {
+    items: Vec<Item>,
+    pub plan: Vec<PlanEntry>,
+    pub commands: Vec<String>,
+    pub mode: Option<String>,
+    pub usage: Option<(u64, u64)>,
+}
+
+fn finished(state: StepState) -> bool {
+    matches!(state, StepState::Done | StepState::Failed)
+}
+
+impl Transcript {
+    pub fn apply(&mut self, update: Update, now: u64) {
+        match update {
+            Update::User(t) => match self.items.last_mut() {
+                Some(Item::User(prev)) => prev.push_str(&t),
+                _ => self.items.push(Item::User(t)),
+            },
+            Update::Answer(t) => {
+                self.fold_thought(now);
+                match self.items.last_mut() {
+                    Some(Item::Answer(prev)) => prev.push_str(&t),
+                    _ => self.items.push(Item::Answer(t)),
+                }
+            }
+            Update::Thought(t) => match self.items.last_mut() {
+                Some(Item::Thought {
+                    text, ended: None, ..
+                }) => text.push_str(&t),
+                _ => self.items.push(Item::Thought {
+                    text: t,
+                    started: now,
+                    ended: None,
+                }),
+            },
+            Update::Call(call) => {
+                self.fold_thought(now);
+                let ended = finished(call.state).then_some(now);
+                self.items.push(Item::Step(Step {
+                    call,
+                    started: now,
+                    ended,
+                }));
+            }
+            Update::Patch(p) => {
+                let step = self.items.iter_mut().rev().find_map(|i| match i {
+                    Item::Step(s) if s.call.id == p.id => Some(s),
+                    _ => None,
+                });
+                if let Some(s) = step {
+                    if let Some(title) = p.title {
+                        s.call.title = title;
+                    }
+                    if let Some(state) = p.state {
+                        s.call.state = state;
+                        if finished(state) && s.ended.is_none() {
+                            s.ended = Some(now);
+                        }
+                    }
+                    s.call.diff = p.diff.or(s.call.diff.take());
+                }
+            }
+            Update::Plan(entries) => self.plan = entries,
+            Update::Commands(names) => self.commands = names,
+            Update::Mode(m) => self.mode = Some(m),
+            Update::Usage { used, size } => self.usage = Some((used, size)),
+        }
+    }
+
+    /// "Pensando" ends, and folds to "Pensó N s", when the answer or a step starts.
+    fn fold_thought(&mut self, now: u64) {
+        if let Some(Item::Thought { ended, .. }) = self.items.last_mut() {
+            ended.get_or_insert(now);
+        }
+    }
+
+    pub fn items(&self) -> &[Item] {
+        &self.items
+    }
+
+    pub fn lines(&self) -> Vec<Line<'_>> {
+        let mut lines = Vec::new();
+        let mut run: Vec<&Item> = Vec::new();
+        for item in &self.items {
+            match item {
+                Item::Step(s) if s.call.state == StepState::Done => run.push(item),
+                other => {
+                    flush(&mut lines, &mut run);
+                    lines.push(Line::Item(other));
+                }
+            }
+        }
+        flush(&mut lines, &mut run);
+        lines
+    }
+}
+
+fn flush<'a>(lines: &mut Vec<Line<'a>>, run: &mut Vec<&'a Item>) {
+    if run.len() >= 2 {
+        let steps = run.drain(..).filter_map(|i| match i {
+            Item::Step(s) => Some(s),
+            _ => None,
+        });
+        lines.push(Line::Group(steps.collect()));
+    } else {
+        lines.extend(run.drain(..).map(Line::Item));
+    }
 }
