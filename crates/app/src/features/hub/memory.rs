@@ -267,11 +267,23 @@ impl HubView {
         c: &'static Colors,
         cx: &mut Context<Self>,
     ) -> Div {
+        div().child(self.memory_column(520., window, c, cx))
+    }
+
+    /// Search field, chips and results in a column `width` px wide: the hub page gives it 520,
+    /// the Memory board's sidebar panel 242 (the visual check draws that one).
+    pub fn memory_column(
+        &self,
+        width: f32,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let chips = Chip::ALL
             .into_iter()
             .map(|chip| chip_button(chip, chip == self.memory.chip, c, cx));
-        let column = div()
-            .w(px(520.))
+        div()
+            .w(px(width))
             .flex()
             .flex_col()
             .gap(px(10.))
@@ -286,8 +298,7 @@ impl HubView {
                     .gap(px(6.))
                     .children(chips),
             )
-            .child(self.memory_results(c, cx));
-        div().child(column)
+            .child(self.memory_results(c, cx))
     }
 
     fn memory_results(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
@@ -465,6 +476,7 @@ fn result_row(
             div()
                 .truncate()
                 .text_size(px(13.))
+                .line_height(px(18.))
                 .font_weight(FontWeight::MEDIUM)
                 .child(hit.title.clone()),
         )
@@ -472,6 +484,7 @@ fn result_row(
             div()
                 .truncate()
                 .text_size(px(11.))
+                .line_height(px(14.))
                 .text_color(c.muted)
                 .child(sub),
         )

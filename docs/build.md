@@ -523,9 +523,17 @@ and compares it with the board PNG.
   The dialog is the app's smaller version of the board's (no before/after
   meter bar, "Vista previa" chip, row icons, "esc para cancelar" hint or
   multi-line change list), so the light limits sit above the list scenes'; a
-  page with no dialog differs on 75.79% and fails. Memoria has no
-  hub board (`Memory` draws the sidebar panel), so its two scenes are only shot
-  to `target/visual/Memory/hub-*.app.png`. Every run writes
+  page with no dialog differs on 75.79% and fails. Memoria: the `Memory` board draws a 260 px
+  sidebar panel, not a hub sheet, so the app's memory column is drawn at the
+  panel's 242 px width, where the board puts it, and the 242x620 crop from
+  (1023, 119) is compared for each filter, dark only: all 11.60% (limit 13.1%),
+  decision 8.41% (10.0%), error 6.73% (8.2%), patron 6.08% (7.6%), hallazgo
+  6.01% (7.5%). What stays out of it: the board's "Abrir en panel" button
+  (hidden until spike #3), text edges and the panel header and tabs, which are
+  the app's frame. The error filter against the `all` board differs on 13.54%
+  and fails. The board has no light scene, so light has no reference and is
+  not compared; the two whole-page scenes (dark, light) are still only shot to
+  `target/visual/Memory/hub-*.app.png`. Every run writes
   `target/visual/<Board>/<view>.app.png` and `.diff.png`.
 - **Settings board** (2026-12-10, #32, five dark scenes, the 960x720 dialog
   cropped from 1280x820). The first screen with text: all five pass under the
