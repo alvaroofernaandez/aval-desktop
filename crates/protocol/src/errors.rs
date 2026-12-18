@@ -74,4 +74,7 @@ impl From<ErrorCode> for String {
 pub struct CoreError {
     pub code: ErrorCode,
     pub message: String,
+    /// What a method documents for one failure (`decks.build`); absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<serde_json::Value>,
 }

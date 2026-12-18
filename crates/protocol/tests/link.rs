@@ -58,6 +58,7 @@ fn core_err(code: ErrorCode) -> Result<(), ClientError> {
     Err(ClientError::Core(CoreError {
         code,
         message: String::new(),
+        data: None,
     }))
 }
 

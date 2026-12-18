@@ -1,0 +1,4 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["decks.check", "hello"]}}}
+{"recv": {"id": "@b", "method": "decks.build", "params": {"cwd": "/work/repo", "name": "a"}}}
+{"send": {"id": "@b", "error": {"code": "bad_request", "message": "unknown method decks.build"}}}
