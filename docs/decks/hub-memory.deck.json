@@ -1,0 +1,38 @@
+{
+  "title": "Hub: Memoria",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub memoria", "title": "Busca lo que los agentes ya aprendieron", "lede": "Una página del hub para buscar en la memoria de aval, leer una entrada y copiarla. Solo lectura."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "La memoria es lo que un agente deja anotado", "lede": "Decisiones, errores, patrones y hallazgos de sesiones anteriores, con su proyecto y su fecha."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Lo aprendido se pierde entre sesiones", "items": [
+      {"title": "Se repite el error", "text": "Nadie recuerda por qué se decidió algo.", "tone": "warn"},
+      {"title": "Solo desde la terminal", "text": "Buscar exige conocer el comando.", "tone": "warn"},
+      {"title": "Sin filtro por tipo", "text": "Todo llega mezclado.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cuatro pasos desde la página", "items": [
+      {"title": "Escribes", "text": "Tras una pausa corta, la app pregunta a aval."},
+      {"title": "Eliges un tipo", "text": "Todo, decisión, error, patrón o hallazgo."},
+      {"title": "Lees lo más reciente", "text": "La primera entrada se abre sola."},
+      {"title": "Copias", "text": "El contenido va al portapapeles.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Qué se garantiza", "title": "Solo lectura y siempre a través de aval", "items": [
+      {"title": "Sin cliente de Engram", "text": "La app llama a memory.search y nada más."},
+      {"title": "Sin escribir", "text": "No guarda ni edita memoria."},
+      {"title": "Sin avisos falsos", "text": "Un aval antiguo dice que no hay memoria."},
+      {"title": "Errores con salida", "text": "Un fallo ofrece Reintentar."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Dentro: cómo se construye", "lede": "Las piezas y las decisiones."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Tres piezas pequeñas", "items": [
+      {"title": "Modelo puro", "text": "Tipo de cada chip, línea de subtítulo y fecha."},
+      {"title": "Lectura", "text": "Llama a memory.search y copia.", "tone": "good"},
+      {"title": "Página", "text": "Campo, chips, lista y estados."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Una página del hub", "El tablero lateral y la navegación piden lo mismo", "Dos vistas"],
+      ["Pausa de 250 ms al teclear", "Evita una búsqueda por tecla", "Buscar en cada letra"],
+      ["Descartar respuestas viejas", "Teclear rápido no debe mostrar resultados antiguos", "La última que llegue"],
+      ["Sin Abrir en panel", "Espera a la ADR 0003", "Inventar un panel"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero el modelo y el tipo de protocolo", "lede": "Luego la página, los estados y Copiar."}
+  ]
+}

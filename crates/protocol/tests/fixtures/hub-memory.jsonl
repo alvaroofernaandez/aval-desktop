@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "memory.search"]}}}
+{"recv": {"id": "@m", "method": "memory.search", "params": {"query": "reconexión", "type": "decision", "limit": 20}}}
+{"send": {"id": "@m", "result": [{"id": "7", "project": "aval-desktop", "type": "decision", "scope": "project", "title": "Reconectar espera cada vez más", "content": "Qué: reintenta tras 1, 2, 4 y 8 s.", "topic_key": "link/backoff", "created_at": "2026-12-07T10:00:00Z"}, {"id": "3", "project": "aval", "type": "bug", "scope": "personal", "title": "El temporizador no se paraba", "content": "Arreglo: la conexión lo libera."}]}}
+{"recv": {"id": "@n", "method": "memory.search", "params": {"query": "nada"}}}
+{"send": {"id": "@n", "result": []}}

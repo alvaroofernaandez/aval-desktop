@@ -372,6 +372,36 @@ pub struct DeckFile {
 }
 request!(DecksLs, "decks.ls", Vec<DeckFile>);
 
+/// `memory.search` (aval#416): the entries of core's memory store, newest first. `query` must
+/// not be blank, else `bad_request`; `limit` is 1 to 100 (core's default is 20).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct MemorySearch {
+    pub query: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct MemoryHit {
+    pub id: String,
+    pub project: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub scope: String,
+    pub title: String,
+    pub content: String,
+    #[serde(default)]
+    pub topic_key: Option<String>,
+    /// RFC 3339; absent when the store does not know it.
+    #[serde(default)]
+    pub created_at: Option<String>,
+}
+request!(MemorySearch, "memory.search", Vec<MemoryHit>);
+
 /// `plan.ls` (aval#416): one entry per `odd/tasks/*.md` of the repository holding `cwd`.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct PlanLs {

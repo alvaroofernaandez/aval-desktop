@@ -43,6 +43,7 @@ mod cases {
     pub mod hub;
     pub mod hub_backups;
     pub mod hub_decks;
+    pub mod hub_memory;
     pub mod hub_notes;
     pub mod hub_relay;
     pub mod kanban;
@@ -2555,6 +2556,26 @@ fn main() {
             (
                 "revisar_runs_deck_check_and_keeps_its_raw_output",
                 cases::hub_decks::revisar_runs_deck_check_and_keeps_its_raw_output,
+            ),
+            (
+                "typing_searches_after_a_pause_and_a_chip_searches_with_its_type",
+                cases::hub_memory::typing_searches_after_a_pause_and_a_chip_searches_with_its_type,
+            ),
+            (
+                "a_blank_query_asks_core_nothing",
+                cases::hub_memory::a_blank_query_asks_core_nothing,
+            ),
+            (
+                "empty_old_core_and_failed_searches_are_told_apart",
+                cases::hub_memory::empty_old_core_and_failed_searches_are_told_apart,
+            ),
+            (
+                "copiar_puts_the_content_of_the_open_result_on_the_clipboard",
+                cases::hub_memory::copiar_puts_the_content_of_the_open_result_on_the_clipboard,
+            ),
+            (
+                "the_page_keeps_the_query_and_opens_on_the_memory_page",
+                cases::hub_memory::the_page_keeps_the_query_and_opens_on_the_memory_page,
             ),
             (
                 "esc_gives_the_focus_back_after_the_hub_closes",
