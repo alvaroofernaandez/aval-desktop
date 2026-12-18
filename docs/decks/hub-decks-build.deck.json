@@ -1,0 +1,25 @@
+{
+ "title": "Decks page: Crear builds in the app",
+ "lang": "en",
+ "slides": [
+  {"layout": "cover", "eyebrow": "plan · hub decks build", "title": "Build a deck and watch it happen", "lede": "Crear calls core's decks.build and marks each step as it arrives."},
+  {"layout": "cards", "eyebrow": "The problem", "title": "Crear is a black box", "items": [
+   {"title": "Raw runner", "text": "The tab shows a command and its output.", "tone": "warn"},
+   {"title": "No steps", "text": "You cannot tell render from print.", "tone": "warn"},
+   {"title": "Flat failures", "text": "A bad slide is a wall of text.", "tone": "warn"}]},
+  {"layout": "steps", "eyebrow": "How it works", "title": "One call, five steps", "items": [
+   {"title": "Build", "text": "decks.build on its own connection.", "tone": "good"},
+   {"title": "Listen", "text": "deck.progress on a subscribed one.", "tone": "good"},
+   {"title": "Mark", "text": "validate, render, layout, print, done.", "tone": "good"},
+   {"title": "Fail", "text": "Problems in data become Ir a la N.", "tone": "warn"}]},
+  {"layout": "table", "eyebrow": "Decisions", "title": "What we chose and why", "columns": ["We decided", "Because", "Instead of"], "rows": [
+   ["Own connection to build", "The call holds until the end", "The shared read one"],
+   ["Optional data on errors", "Core adds it additively", "A new error type"],
+   ["Unknown method keeps the runner", "Older cores stay usable", "Showing an error"]]},
+  {"layout": "checklist", "eyebrow": "Kept", "title": "What stays true", "items": [
+   {"title": "Only the socket", "text": "No Go code, no file reads.", "tone": "good"},
+   {"title": "Old cores work", "text": "The runner button stays.", "tone": "good"},
+   {"title": "Visual limits", "text": "Only tighten.", "tone": "good"}]},
+  {"layout": "closing", "eyebrow": "Next", "title": "Write the failing protocol test first", "lede": "Then the pure state, the view and the board shot."}
+ ]
+}

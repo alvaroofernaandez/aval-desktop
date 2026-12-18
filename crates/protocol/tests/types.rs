@@ -95,7 +95,8 @@ fn an_error_line_carries_its_code_and_id_zero_is_kept() {
             id: 0,
             outcome: Err(CoreError {
                 code: ErrorCode::Peer,
-                message: "m".into()
+                message: "m".into(),
+                data: None
             })
         }
     );

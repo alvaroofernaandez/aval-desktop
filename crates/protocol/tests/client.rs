@@ -247,6 +247,7 @@ fn subscribe_streams_the_six_events_in_order_then_ends() {
             Event::DiffChanged { .. } => "diff.changed",
             Event::NotifyChanged { .. } => "notify.changed",
             Event::RunChanged { .. } => "run.changed",
+            Event::DeckProgress { .. } => "deck.progress",
             Event::Unknown => "unknown",
         })
         .collect();

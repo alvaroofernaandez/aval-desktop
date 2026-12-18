@@ -2,20 +2,26 @@
 //! the system viewer, and the slide types `aval deck` knows. The reads are injected, like
 //! Copias de seguridad's, so tests never touch a socket or spawn anything.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, checked_ago, serves};
 use aval_desktop_core::hub_decks::{
-    self, Chip, Deck, LAYOUTS, Plan, PlanDeck, Preview, Problem, Row, Slide, SlideItem, Tone,
-    relative, viewer,
+    self, Build, Chip, Deck, End, LAYOUTS, Plan, PlanDeck, Preview, Problem, Row, STEPS, Slide,
+    SlideItem, Tone, relative, viewer,
 };
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_protocol::client::ClientError;
-use aval_desktop_protocol::client::Connection;
+use aval_desktop_protocol::client::{Closer, Connection, NO_TERMINAL};
+use aval_desktop_protocol::errors::CoreError;
 use aval_desktop_protocol::errors::ErrorCode;
-use aval_desktop_protocol::types::{DecksCheck, DecksGet, DecksLs, PlanLs};
+use aval_desktop_protocol::events::Event;
+use aval_desktop_protocol::types::{
+    DeckProblem, DecksBuild, DecksCheck, DecksGet, DecksLs, PlanLs, Subscribe, build_problems,
+};
+use futures::StreamExt;
+use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 
 use super::deck_preview;
@@ -30,6 +36,8 @@ const MONO: &str = "JetBrains Mono";
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 type Slides = Arc<dyn Fn(&str) -> Result<Option<Preview>, String> + Send + Sync>;
 type Check = Arc<dyn Fn(&str) -> Result<Option<Vec<Problem>>, String> + Send + Sync>;
+/// Builds a deck by name, sending each step core reports; none when core has no `decks.build`.
+type Builder = Arc<dyn Fn(&str, UnboundedSender<String>) -> Option<End> + Send + Sync>;
 type Open = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 
 /// The reads and the one effect of the page.
@@ -41,6 +49,8 @@ pub struct DeckReads {
     pub slides: Slides,
     /// The problems of a deck's spec by name; none when core does not serve `decks.check`.
     pub check: Check,
+    /// Builds a deck on connections of its own: `decks.build` holds its connection to the end.
+    pub build: Builder,
     /// Opens a PDF in the system viewer.
     pub open: Open,
 }
@@ -66,6 +76,8 @@ pub struct Decks {
     pub slide: usize,
     /// The problems of the picked plan's spec, under the name they were asked for.
     pub check: Option<(String, Load<Vec<Problem>>)>,
+    /// The last build started from Crear.
+    pub build: Option<Build>,
 }
 
 impl Decks {
@@ -76,6 +88,7 @@ impl Decks {
                 rows: Arc::new(|| Err("no reads".to_string())),
                 slides: Arc::new(|_| Err("no reads".to_string())),
                 check: Arc::new(|_| Err("no reads".to_string())),
+                build: Arc::new(|_, _| None),
                 open: Arc::new(|_| Err("no reads".to_string())),
             },
             rows: Load::Loading,
@@ -84,6 +97,7 @@ impl Decks {
             slides: None,
             slide: 0,
             check: None,
+            build: None,
         }
     }
 }
@@ -92,6 +106,7 @@ impl Decks {
 pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
     let (socket2, cwd2) = (socket.clone(), cwd.clone());
     let (socket3, cwd3) = (socket.clone(), cwd.clone());
+    let (socket4, cwd4) = (socket.clone(), cwd.clone());
     let rows = Arc::new(move || {
         let sock = socket.as_deref().ok_or("no-socket")?;
         let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
@@ -156,16 +171,35 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
             name: name.to_string(),
         };
         let found = conn.call(&req).map_err(|e| e.to_string())?;
-        Ok(Some(
-            found
-                .problems
-                .into_iter()
-                .map(|p| Problem {
-                    slide: p.slide,
-                    text: p.text,
-                })
-                .collect(),
-        ))
+        Ok(Some(found.problems.into_iter().map(problem).collect()))
+    });
+    let build = Arc::new(move |name: &str, steps: UnboundedSender<String>| {
+        let Some(sock) = socket4.as_deref() else {
+            return Some(End::Failed("no-socket".into()));
+        };
+        let mut conn = match Connection::open(sock) {
+            Ok(conn) => conn,
+            Err(e) => return Some(End::Failed(e.to_string())),
+        };
+        if !serves(&conn.hello().methods, "decks.build") {
+            return None;
+        }
+        let Some(cwd) = cwd4.clone() else {
+            return Some(End::Failed("no-folder".into()));
+        };
+        let follow = follow_steps(sock, name, steps);
+        let reply = conn.call(&DecksBuild {
+            cwd,
+            name: name.to_string(),
+        });
+        if let Some(follow) = follow {
+            follow.close();
+        }
+        Some(match reply {
+            Ok(built) => End::Done(built.pdf),
+            Err(ClientError::Core(e)) => failure(e),
+            Err(e) => End::Failed(e.to_string()),
+        })
     });
     let open = Arc::new(|pdf: &str| {
         let status = Command::new(viewer(std::env::consts::OS))
@@ -179,8 +213,49 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
         rows,
         slides,
         check,
+        build,
         open,
     }
+}
+
+fn problem(p: DeckProblem) -> Problem {
+    Problem {
+        slide: p.slide,
+        text: p.text,
+    }
+}
+
+/// A refused build: the problems core put in `data`, else its message.
+fn failure(e: CoreError) -> End {
+    match build_problems(&e) {
+        found if found.is_empty() => End::Failed(e.message),
+        found => End::Problems(found.into_iter().map(problem).collect()),
+    }
+}
+
+/// Sends the steps of `name`'s build as `deck.progress` reports them, from a connection that
+/// only subscribes; the closer ends it.
+fn follow_steps(sock: &Path, name: &str, steps: UnboundedSender<String>) -> Option<Closer> {
+    let conn = Connection::open(sock).ok()?;
+    let closer = conn.closer().ok()?;
+    let events = conn
+        .subscribe(&Subscribe {
+            terminals: vec![NO_TERMINAL.to_string()],
+            replay: false,
+        })
+        .ok()?;
+    let name = name.to_string();
+    std::thread::spawn(move || {
+        for event in events {
+            if let Event::DeckProgress { name: n, step, .. } = event
+                && n == name
+                && steps.unbounded_send(step).is_err()
+            {
+                return;
+            }
+        }
+    });
+    Some(closer)
 }
 
 fn slide(s: aval_desktop_protocol::types::DeckSlide) -> Slide {
@@ -203,6 +278,11 @@ fn slide(s: aval_desktop_protocol::types::DeckSlide) -> Slide {
 impl HubView {
     /// Reads the plans and decks in the background; the page shows a placeholder meanwhile.
     pub fn read_decks(&mut self, cx: &mut Context<Self>) {
+        self.read_decks_at(0, cx);
+    }
+
+    /// Reads them again and shows the plan at `picked`, or the last one if there are fewer.
+    fn read_decks_at(&mut self, picked: usize, cx: &mut Context<Self>) {
         self.decks.rows = Load::Loading;
         let read = self.decks.reads.rows.clone();
         let task = cx.background_spawn(async move { read() });
@@ -217,7 +297,10 @@ impl HubView {
                         Load::Failed(why)
                     }
                 };
-                view.decks.picked = 0;
+                view.decks.picked = match &view.decks.rows {
+                    Load::Ready(rows) => picked.min(rows.len().saturating_sub(1)),
+                    _ => 0,
+                };
                 view.read_slides(cx);
                 cx.notify();
             });
@@ -449,7 +532,9 @@ impl HubView {
             DeckTab::Review => self
                 .problems_card(row, c, cx)
                 .unwrap_or_else(|| self.job_card(row, true, c, cx)),
-            DeckTab::Create => self.job_card(row, false, c, cx),
+            DeckTab::Create => self
+                .build_card(row, c, cx)
+                .unwrap_or_else(|| self.job_card(row, false, c, cx)),
         };
         div()
             .flex_1()
@@ -598,28 +683,7 @@ impl HubView {
                 .text_color(c.ok)
                 .child(Icon::Check.view(14.))
                 .child(t("hub.decks.check.ok")),
-            false => div()
-                .child(
-                    div()
-                        .mt(px(2.))
-                        .mb(px(8.))
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(c.muted)
-                        .child(t("hub.decks.check.hint")),
-                )
-                .child(
-                    div()
-                        .id("hub-decks-problems")
-                        .role(Role::List)
-                        .aria_label(t("hub.decks.check.list"))
-                        .children(
-                            problems
-                                .iter()
-                                .enumerate()
-                                .map(|(i, p)| problem_row(i, p, c, cx)),
-                        ),
-                ),
+            false => problem_list(problems, c, cx),
         };
         Some(
             div()
@@ -630,6 +694,102 @@ impl HubView {
                 .bg(c.raised)
                 .child(head)
                 .child(body),
+        )
+    }
+
+    /// The Crear tab of a build started here: the five steps, then how it ended. None before
+    /// the first build of this deck: the runner card.
+    fn build_card(&self, row: &Row, c: &'static Colors, cx: &mut Context<Self>) -> Option<Div> {
+        let build = self.decks.build.as_ref()?;
+        if build.name != row.deck.as_ref()?.name {
+            return None;
+        }
+        let failed = matches!(build.end, Some(End::Problems(_) | End::Failed(_)));
+        let steps = STEPS.iter().enumerate().map(|(i, step)| {
+            let (icon, tone) = match (i < build.reached, failed && i == build.reached) {
+                (true, _) => (Some(Icon::Check), c.ok),
+                (_, true) => (Some(Icon::X), c.fail),
+                _ => (None, c.muted),
+            };
+            div()
+                .h(px(28.))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .border_t_1()
+                .border_color(c.border)
+                .text_color(if i < build.reached { c.fg } else { c.muted })
+                .child(
+                    div()
+                        .w(px(14.))
+                        .flex_none()
+                        .text_color(tone)
+                        .children(icon.map(|icon| icon.view(14.))),
+                )
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .child(t(&format!("hub.decks.step.{step}"))),
+                )
+        });
+        let root = self
+            .folder
+            .as_deref()
+            .and_then(|f| f.to_str())
+            .unwrap_or("");
+        let end = match &build.end {
+            None => Some(div().text_color(c.muted).child(t("hub.decks.running"))),
+            Some(End::Done(pdf)) => Some(div().text_color(c.ok).child(t_with(
+                "hub.decks.build.ready",
+                &[("path", relative(pdf, root))],
+            ))),
+            Some(End::Problems(found)) => Some(problem_list(found, c, cx)),
+            Some(End::Failed(why)) => Some(div().text_color(c.fail).child(why.clone())),
+        };
+        let spec = row.deck.as_ref()?.spec.clone();
+        let args = hub_decks::build_args(&spec, row.deck.as_ref()?.pdf.as_deref(), &row.file);
+        let again = build
+            .end
+            .is_some()
+            .then(|| self.deck_button("hub-decks-run-create", "hub.decks.rebuild", true, c, cx));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .p(px(14.))
+                .rounded(px(10.))
+                .border_1()
+                .border_color(if failed { c.fail } else { c.border })
+                .bg(c.raised)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .h(px(24.))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(t("hub.decks.create")),
+                        )
+                        .child(
+                            div()
+                                .font_family(MONO)
+                                .text_size(px(11.))
+                                .text_color(c.muted)
+                                .child(hub_decks::command_line(&args)),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("hub-decks-steps")
+                        .role(Role::List)
+                        .aria_label(t("hub.decks.build.steps"))
+                        .children(steps),
+                )
+                .children(end)
+                .children(again),
         )
     }
 
@@ -723,6 +883,32 @@ impl HubView {
             .child(self.deck_button("hub-decks-rebuild", "hub.decks.rebuild", true, c, cx))
             .child(self.deck_button("hub-decks-review", "hub.decks.review", false, c, cx))
     }
+}
+
+/// The hint and every problem of a spec, each with its "Ir a la N".
+fn problem_list(problems: &[Problem], c: &'static Colors, cx: &mut Context<HubView>) -> Div {
+    div()
+        .child(
+            div()
+                .mt(px(2.))
+                .mb(px(8.))
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .text_color(c.muted)
+                .child(t("hub.decks.check.hint")),
+        )
+        .child(
+            div()
+                .id("hub-decks-problems")
+                .role(Role::List)
+                .aria_label(t("hub.decks.check.list"))
+                .children(
+                    problems
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| problem_row(i, p, c, cx)),
+                ),
+        )
 }
 
 /// One problem of Revisar: its text and, when it belongs to a slide, "Ir a la N".
@@ -927,12 +1113,59 @@ impl HubView {
         Some((deck.spec.clone(), deck.pdf.clone(), row.file.clone()))
     }
 
-    /// Rehacer / Crear el deck of the picked plan; a plan without a spec runs nothing.
+    /// Rehacer / Crear el deck of the picked plan through `decks.build`, its steps drawn in
+    /// Crear; a core without it runs `aval deck build` instead. A plan without a spec builds
+    /// nothing, and so does a build already running.
     pub fn build_deck(&mut self, cx: &mut Context<Self>) {
-        if let Some((spec, pdf, plan)) = self.picked_deck() {
-            let args = hub_decks::build_args(&spec, pdf.as_deref(), &plan);
-            self.run_deck_job(Kind::DeckBuild, args, cx);
+        let (Some((spec, pdf, plan)), Some(name)) = (self.picked_deck(), self.picked_spec_name())
+        else {
+            return;
+        };
+        if self.decks.build.as_ref().is_some_and(|b| b.end.is_none()) {
+            return;
         }
+        self.decks.tab = DeckTab::Create;
+        self.decks.build = Some(Build::new(&name));
+        let (steps, mut seen) = unbounded();
+        let build = self.decks.reads.build.clone();
+        let asked = name.clone();
+        let task = cx.background_spawn(async move { build(&asked, steps) });
+        let marked = name.clone();
+        cx.spawn(async move |this, cx| {
+            while let Some(step) = seen.next().await {
+                let _ = this.update(cx, |view, cx| {
+                    if let Some(b) = view.decks.build.as_mut().filter(|b| b.name == marked) {
+                        b.mark(&step);
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
+        cx.spawn(async move |this, cx| {
+            let end = task.await;
+            let args = hub_decks::build_args(&spec, pdf.as_deref(), &plan);
+            let _ = this.update(cx, |view, cx| view.built(&name, end, args, cx));
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// The build of `name` ended; a core without `decks.build` (no `end`) runs the CLI.
+    fn built(&mut self, name: &str, end: Option<End>, args: Vec<String>, cx: &mut Context<Self>) {
+        let Some(end) = end else {
+            self.decks.build = None;
+            return self.run_deck_job(Kind::DeckBuild, args, cx);
+        };
+        let Some(build) = self.decks.build.as_mut().filter(|b| b.name == name) else {
+            return;
+        };
+        let done = matches!(end, End::Done(_));
+        build.finish(end);
+        if done {
+            self.read_decks_at(self.decks.picked, cx);
+        }
+        cx.notify();
     }
 
     /// Revisar the spec of the picked plan.

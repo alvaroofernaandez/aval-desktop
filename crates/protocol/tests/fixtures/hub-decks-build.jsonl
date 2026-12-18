@@ -1,0 +1,16 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["decks.build", "hello"]}}}
+{"recv": {"id": "@a", "method": "decks.build", "params": {"cwd": "/work/repo", "name": "a"}}}
+{"send": {"event": "deck.progress", "name": "a", "step": "validate"}}
+{"send": {"event": "deck.progress", "name": "a", "step": "render"}}
+{"send": {"event": "deck.progress", "name": "a", "step": "layout"}}
+{"send": {"event": "deck.progress", "name": "a", "step": "print"}}
+{"send": {"event": "deck.progress", "name": "a", "step": "done", "pdf": "/work/repo/docs/decks/a.pdf"}}
+{"send": {"id": "@a", "result": {"pdf": "/work/repo/docs/decks/a.pdf"}}}
+{"recv": {"id": "@b", "method": "decks.build", "params": {"cwd": "/work/repo", "name": "bad"}}}
+{"send": {"event": "deck.progress", "name": "bad", "step": "validate"}}
+{"send": {"id": "@b", "error": {"code": "bad_request", "message": "the deck \"bad\" fails its checks: title is empty", "data": {"problems": [{"slide": 0, "text": "title is empty"}, {"slide": 3, "text": "slide 3 overflows its margins"}]}}}}
+{"recv": {"id": "@c", "method": "decks.build", "params": {"cwd": "/work/repo", "name": "busy"}}}
+{"send": {"id": "@c", "error": {"code": "bad_request", "message": "the deck \"busy\" is already building"}}}
+{"recv": {"id": "@d", "method": "decks.build", "params": {"cwd": "/work/repo", "name": "nobrowser"}}}
+{"send": {"id": "@d", "error": {"code": "internal", "message": "no browser found"}}}

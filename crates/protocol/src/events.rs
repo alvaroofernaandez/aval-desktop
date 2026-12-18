@@ -66,6 +66,15 @@ pub enum Event {
     DiffChanged { root: String },
     #[serde(rename = "run.changed")]
     RunChanged { run: RunInfo, removed: bool },
+    /// A step of a `decks.build`: `validate`, `render`, `layout`, `print`, then `done` with the
+    /// `pdf` written. A failed build sends no `done`.
+    #[serde(rename = "deck.progress")]
+    DeckProgress {
+        name: String,
+        step: String,
+        #[serde(default)]
+        pdf: Option<String>,
+    },
     /// An event a newer core sends that this client does not know.
     #[serde(other)]
     Unknown,

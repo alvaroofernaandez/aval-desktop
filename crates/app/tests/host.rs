@@ -2579,6 +2579,14 @@ fn main() {
                 cases::hub_decks::an_old_core_without_decks_check_keeps_the_runner,
             ),
             (
+                "crear_marks_the_steps_as_they_arrive_and_rereads_on_done",
+                cases::hub_decks::crear_marks_the_steps_as_they_arrive_and_rereads_on_done,
+            ),
+            (
+                "crear_lists_the_problems_of_a_refused_spec_and_shows_other_errors",
+                cases::hub_decks::crear_lists_the_problems_of_a_refused_spec_and_shows_other_errors,
+            ),
+            (
                 "opening_reads_both_lists_and_writes_nothing",
                 cases::hub_skills::opening_reads_both_lists_and_writes_nothing,
             ),

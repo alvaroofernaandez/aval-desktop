@@ -430,3 +430,85 @@ fn an_older_core_refuses_notes_ls() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn decks_build_sends_its_steps_the_problems_in_data_and_plain_errors_without() {
+    use aval_desktop_protocol::events::Event;
+    use aval_desktop_protocol::types::DecksBuild;
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-decks-build")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let ask = |name: &str| DecksBuild {
+        cwd: "/work/repo".into(),
+        name: name.into(),
+    };
+    let built = conn.call(&ask("a")).unwrap();
+    assert_eq!(built.pdf, "/work/repo/docs/decks/a.pdf");
+    let core_err = |e: ClientError| match e {
+        ClientError::Core(e) => e,
+        other => panic!("expected a core error, got {other:?}"),
+    };
+    let e = core_err(conn.call(&ask("bad")).unwrap_err());
+    assert_eq!(e.code, ErrorCode::BadRequest);
+    let found = aval_desktop_protocol::types::build_problems(&e);
+    assert_eq!(
+        found
+            .iter()
+            .map(|p| (p.slide, p.text.as_str()))
+            .collect::<Vec<_>>(),
+        [(0, "title is empty"), (3, "slide 3 overflows its margins")]
+    );
+    let data = e.data.expect("problems in data");
+    assert_eq!(data["problems"][1]["slide"], 3);
+    assert_eq!(data["problems"][0]["text"], "title is empty");
+    let busy = core_err(conn.call(&ask("busy")).unwrap_err());
+    assert!(aval_desktop_protocol::types::build_problems(&busy).is_empty());
+    assert_eq!((busy.code, busy.data), (ErrorCode::BadRequest, None));
+    let none = core_err(conn.call(&ask("nobrowser")).unwrap_err());
+    assert_eq!((none.code, none.data), (ErrorCode::Internal, None));
+    let steps: Vec<_> = conn
+        .events()
+        .iter()
+        .take(6)
+        .map(|v| match serde_json::from_value(v).unwrap() {
+            Event::DeckProgress { name, step, pdf } => (name, step, pdf),
+            other => panic!("expected deck.progress, got {other:?}"),
+        })
+        .collect();
+    let seen: Vec<_> = steps
+        .iter()
+        .map(|(n, s, _)| (n.as_str(), s.as_str()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("a", "validate"),
+            ("a", "render"),
+            ("a", "layout"),
+            ("a", "print"),
+            ("a", "done"),
+            ("bad", "validate")
+        ]
+    );
+    assert_eq!(steps[4].2.as_deref(), Some("/work/repo/docs/decks/a.pdf"));
+    assert_eq!(steps[0].2, None);
+}
+
+#[test]
+fn an_older_core_does_not_list_decks_build_and_refuses_it() {
+    use aval_desktop_protocol::types::DecksBuild;
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-decks-build-old")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    assert!(!conn.hello().methods.iter().any(|m| m == "decks.build"));
+    let ClientError::Core(e) = conn
+        .call(&DecksBuild {
+            cwd: "/work/repo".into(),
+            name: "a".into(),
+        })
+        .unwrap_err()
+    else {
+        panic!("expected a core error");
+    };
+    assert_eq!((e.code, e.data), (ErrorCode::BadRequest, None));
+}

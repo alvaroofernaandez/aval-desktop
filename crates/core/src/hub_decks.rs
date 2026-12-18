@@ -133,6 +133,53 @@ pub struct Problem {
     pub text: String,
 }
 
+/// The steps of a `decks.build`, in the order core reports them.
+pub const STEPS: [&str; 5] = ["validate", "render", "layout", "print", "done"];
+
+/// How a build ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum End {
+    /// The PDF written.
+    Done(String),
+    /// The spec fails validation or the layout check.
+    Problems(Vec<Problem>),
+    /// Core's message: no browser, already building, a socket failure.
+    Failed(String),
+}
+
+/// A build of the deck `name`: how many steps core has reported and how it ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Build {
+    pub name: String,
+    pub reached: usize,
+    pub end: Option<End>,
+}
+
+impl Build {
+    pub fn new(name: &str) -> Build {
+        Build {
+            name: name.to_string(),
+            reached: 0,
+            end: None,
+        }
+    }
+
+    /// A `deck.progress` of this deck; a step this client does not know changes nothing.
+    pub fn mark(&mut self, step: &str) {
+        if let Some(i) = STEPS.iter().position(|s| *s == step) {
+            self.reached = self.reached.max(i + 1);
+        }
+    }
+
+    /// The reply: a built deck has every step, a failed one keeps the steps it reached.
+    pub fn finish(&mut self, end: End) {
+        if matches!(end, End::Done(_)) {
+            self.reached = STEPS.len();
+        }
+        self.end = Some(end);
+    }
+}
+
 /// How the preview draws a slide: the board's cover, statement and closing, cards, steps, and
 /// a list for every other layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -370,6 +417,21 @@ mod tests {
         }
         assert_eq!(Tone::parse(Some("warn")), Tone::Warn);
         assert_eq!(Tone::parse(None), Tone::Plain);
+    }
+
+    #[test]
+    fn a_build_marks_its_steps_in_order_and_a_failure_keeps_where_it_got() {
+        let mut b = Build::new("a");
+        b.mark("render");
+        assert_eq!(b.reached, 2, "a step marks the ones before it");
+        b.mark("validate");
+        b.mark("later-core-step");
+        assert_eq!(b.reached, 2, "an older or unknown step marks nothing");
+        b.finish(End::Failed("no browser".into()));
+        assert_eq!((b.reached, b.end.is_some()), (2, true));
+        let mut ok = Build::new("a");
+        ok.finish(End::Done("/r/a.pdf".into()));
+        assert_eq!(ok.reached, STEPS.len());
     }
 
     #[test]
