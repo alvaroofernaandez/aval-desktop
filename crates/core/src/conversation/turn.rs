@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::{Item, StepKind, StepState, Transcript, Update};
+use super::{Item, Step, StepKind, StepState, Transcript, Update};
 use crate::i18n::{t, t_with};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +110,50 @@ pub fn duration(ms: u64) -> String {
 
 fn lines_of(text: &str) -> BTreeSet<&str> {
     text.lines().collect()
+}
+
+/// "Leyó 2 archivos · Buscó 1 vez" for a folded run of steps.
+pub fn group_summary(steps: &[&Step]) -> String {
+    let mut counts: Vec<(StepKind, usize)> = Vec::new();
+    for s in steps {
+        match counts.iter_mut().find(|(k, _)| *k == s.call.kind) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((s.call.kind, 1)),
+        }
+    }
+    let part = |kind: StepKind, n: usize| match kind {
+        StepKind::Read | StepKind::Search | StepKind::Edit | StepKind::Execute => {
+            plural(&format!("conversation.group.{}", kind_key(kind)), n)
+        }
+        other => {
+            let label = t(&format!("conversation.kind.{}", kind_key(other)));
+            t_with(
+                "conversation.group.kind",
+                &[("kind", &label), ("n", &n.to_string())],
+            )
+        }
+    };
+    counts
+        .into_iter()
+        .map(|(k, n)| part(k, n))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// The catalog key of a kind: `conversation.kind.<this>`.
+pub fn kind_key(kind: StepKind) -> &'static str {
+    match kind {
+        StepKind::Read => "read",
+        StepKind::Edit => "edit",
+        StepKind::Search => "search",
+        StepKind::Execute => "execute",
+        StepKind::Fetch => "fetch",
+        StepKind::Think => "think",
+        StepKind::Delete => "delete",
+        StepKind::Move => "move",
+        StepKind::Github => "github",
+        StepKind::Other => "other",
+    }
 }
 
 impl Transcript {

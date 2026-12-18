@@ -1,4 +1,4 @@
-use aval_desktop_core::conversation::turn::{duration, stop_reason};
+use aval_desktop_core::conversation::turn::{duration, group_summary, stop_reason};
 use aval_desktop_core::conversation::*;
 use serde_json::json;
 
@@ -141,6 +141,33 @@ fn the_light_follows_the_traffic() {
             agent: "Claude Code".into()
         }))
     );
+}
+
+#[test]
+fn groups_read_like_the_board() {
+    let mut t = Transcript::default();
+    for (id, k) in [
+        ("a", StepKind::Read),
+        ("b", StepKind::Read),
+        ("c", StepKind::Search),
+    ] {
+        t.apply(
+            Update::Call(ToolCall {
+                id: id.into(),
+                title: id.into(),
+                kind: k,
+                state: StepState::Done,
+                diff: None,
+                parent: None,
+            }),
+            0,
+        );
+    }
+    let lines = t.lines();
+    let [Line::Group(g)] = lines.as_slice() else {
+        panic!()
+    };
+    assert_eq!(group_summary(g), "Leyó 2 archivos · Buscó 1 vez");
 }
 
 #[test]
