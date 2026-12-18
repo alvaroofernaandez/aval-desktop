@@ -46,6 +46,7 @@ mod cases {
     pub mod hub_memory;
     pub mod hub_notes;
     pub mod hub_relay;
+    pub mod hub_skills;
     pub mod kanban;
     pub mod overlays;
     pub mod plan;
@@ -2556,6 +2557,34 @@ fn main() {
             (
                 "revisar_runs_deck_check_and_keeps_its_raw_output",
                 cases::hub_decks::revisar_runs_deck_check_and_keeps_its_raw_output,
+            ),
+            (
+                "opening_reads_both_lists_and_writes_nothing",
+                cases::hub_skills::opening_reads_both_lists_and_writes_nothing,
+            ),
+            (
+                "a_failed_read_retries_and_an_empty_list_is_empty",
+                cases::hub_skills::a_failed_read_retries_and_an_empty_list_is_empty,
+            ),
+            (
+                "a_toggle_previews_then_runs_the_cli_after_confirm_and_reads_again",
+                cases::hub_skills::a_toggle_previews_then_runs_the_cli_after_confirm_and_reads_again,
+            ),
+            (
+                "a_tool_asks_for_a_restart_a_skill_off_turns_on_at_once_and_a_connector_is_locked",
+                cases::hub_skills::a_tool_asks_for_a_restart_a_skill_off_turns_on_at_once_and_a_connector_is_locked,
+            ),
+            (
+                "a_failed_write_says_so_and_reads_nothing_again",
+                cases::hub_skills::a_failed_write_says_so_and_reads_nothing_again,
+            ),
+            (
+                "comprobar_costes_runs_the_probe_and_updates_the_table",
+                cases::hub_skills::comprobar_costes_runs_the_probe_and_updates_the_table,
+            ),
+            (
+                "a_failed_probe_keeps_the_table_and_shows_a_warning",
+                cases::hub_skills::a_failed_probe_keeps_the_table_and_shows_a_warning,
             ),
             (
                 "typing_searches_after_a_pause_and_a_chip_searches_with_its_type",

@@ -1,10 +1,12 @@
 //! The hub sheet (`hub.open`, `hub.open_<page>`): opens over the window, Esc closes
 //! it and the focus goes back to the pane.
 
+use crate::features::hub::skills::{Probe, Receipt};
 use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_backups::{Backup, Sandbox};
 use aval_desktop_core::hub_decks::Row;
 use aval_desktop_core::hub_memory::{Chip, Hit};
+use aval_desktop_core::hub_skills::{Skills, Target, Tools};
 use std::sync::Arc;
 
 use gpui::{AppContext, Context, Entity, Focusable, Window};
@@ -163,6 +165,57 @@ impl FrameView {
     pub fn hub_retry_notes(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
             view.update(cx, |v, cx| v.read_notes(cx));
+        }
+    }
+
+    /// What Skills y herramientas shows now: the two lists.
+    #[allow(clippy::type_complexity)]
+    pub fn hub_skills(&self, cx: &gpui::App) -> Option<(Load<Skills>, Load<Tools>)> {
+        let view = self.hub.as_ref()?.read(cx);
+        Some((view.skills.skills.clone(), view.skills.tools.clone()))
+    }
+
+    /// The switch of a skill or tool.
+    pub fn hub_skill_toggle(&mut self, target: Target, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.toggle_skill(target, cx));
+        }
+    }
+
+    /// The confirm button of the "¿Desactivar X?" preview.
+    pub fn hub_skill_confirm(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.confirm_skill(cx));
+        }
+    }
+
+    /// The Cancelar button of the preview.
+    pub fn hub_skill_cancel(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.cancel_skill(cx));
+        }
+    }
+
+    /// Comprobar costes.
+    pub fn hub_probe_costs(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.probe_costs(cx));
+        }
+    }
+
+    /// The preview open on Skills y herramientas, the line under the table and the probe.
+    pub fn hub_skill_state(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(Option<Target>, Option<Receipt>, Probe)> {
+        let page = &self.hub.as_ref()?.read(cx).skills;
+        Some((page.pending.clone(), page.receipt.clone(), page.probe))
+    }
+
+    /// Reintentar on Skills y herramientas.
+    pub fn hub_retry_skills(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.read_skills(cx));
         }
     }
 
@@ -484,6 +537,9 @@ impl FrameView {
             }
             if page == Page::Decks {
                 view.read_decks(cx);
+            }
+            if page == Page::Skills {
+                view.read_skills(cx);
             }
             if page == Page::Backups {
                 view.read_backups(cx);

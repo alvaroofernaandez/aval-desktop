@@ -1,0 +1,42 @@
+{
+  "title": "Hub: Skills y herramientas",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub skills", "title": "Ver cuánto ocupa cada skill y cada herramienta", "lede": "Una página del hub para saber qué carga cada conversación y desactivar lo que no usas, con una vista previa antes."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Lo que ocupa es lo que se carga en cada conversación", "lede": "Cada skill y cada herramienta gasta una parte de las 200.000 unidades de espacio, se use o no."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Nadie ve lo que gastan", "items": [
+      {"title": "Espacio invisible", "text": "Las skills y herramientas ocupan sitio sin avisar.", "tone": "warn"},
+      {"title": "Se desactiva a ciegas", "text": "Sin saber cuánto ahorra ni si se usó.", "tone": "warn"},
+      {"title": "Solo por terminal", "text": "Hoy se ve con aval skills y aval mcp.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cuatro pasos desde la página", "items": [
+      {"title": "Abrir la página", "text": "Lista skills y herramientas, solo lectura."},
+      {"title": "Comprobar costes", "text": "Mide cada herramienta; tarda unos segundos."},
+      {"title": "Pulsar el interruptor", "text": "Una vista previa dice cuánto ahorra y cuántas veces se usó."},
+      {"title": "Confirmar", "text": "Reinicia Claude Code para aplicarlo.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "Lo que nunca pasa", "items": [
+      {"title": "Abrir no escribe", "text": "Solo se lee al abrir."},
+      {"title": "Nada sin vista previa", "text": "Desactivar siempre pregunta antes."},
+      {"title": "Se puede deshacer", "text": "Volver a activarla la deja como estaba."},
+      {"title": "claude.ai se queda quieto", "text": "Ese conector se gestiona en claude.ai."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Dentro: cómo se construye", "lede": "Las piezas y por qué están así."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Un modelo puro, dos lecturas, una página", "items": [
+      {"title": "Modelo", "text": "Lee los dos JSON, da formato y arma los comandos."},
+      {"title": "Lector", "text": "Ejecuta aval skills y aval mcp en modo lectura.", "tone": "good"},
+      {"title": "Página", "text": "Dos pestañas, vista previa y Comprobar costes."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Leer con la CLI en modo Plain", "No hay método de protocolo", "Una llamada al socket"],
+      ["La vista previa vive en la página", "El diálogo común lo tocan otras páginas", "Un tipo nuevo en el diálogo común"],
+      ["--probe solo al pulsar", "Abrir no debe escribir", "Medir al abrir"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Tres PR encadenados", "items": [
+      {"title": "Modelo puro", "text": "hub_skills.rs con sus pruebas.", "tone": "good"},
+      {"title": "La página", "text": "Pestañas, vacío y error."},
+      {"title": "Vista previa y costes", "text": "Interruptor y Comprobar costes."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por el modelo puro", "lede": "Sin comprobar aún: la revisión visual en oscuro y claro."}
+  ]
+}

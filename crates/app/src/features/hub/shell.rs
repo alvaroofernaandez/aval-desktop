@@ -20,6 +20,7 @@ use super::notes::NotesPage;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
 use super::runner::Runner;
+use super::skills::SkillsPage;
 use crate::assets::Icon;
 use crate::features::scrim::scrim;
 use crate::theme::colors::Colors;
@@ -52,6 +53,8 @@ pub struct HubView {
     pub decks: Decks,
     /// Memoria: its search and what it brought.
     pub memory: Memory,
+    /// Skills y herramientas: what its two reads brought.
+    pub skills: SkillsPage,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
     /// What Relay reads; read when the page opens.
@@ -101,6 +104,7 @@ impl HubView {
             notes: NotesPage::unread(cx.focus_handle(), cx.focus_handle()),
             decks: Decks::unread(),
             memory: Memory::unread(),
+            skills: SkillsPage::unread(),
             dialog: None,
             relay: Load::Loading,
             relay_error: None,
@@ -133,6 +137,9 @@ impl HubView {
         }
         if page == Page::Notes {
             self.read_notes(cx);
+        }
+        if page == Page::Skills {
+            self.show_skills(cx);
         }
         if page == Page::Decks {
             self.read_decks(cx);
@@ -174,6 +181,7 @@ impl Render for HubView {
                         // Esc closes the dialog first, the sheet after.
                         match this.dialog.is_some() {
                             true => this.close_dialog(cx),
+                            false if this.dismiss_skills_preview(cx) => {}
                             false => cx.emit(HubEvent::Close),
                         }
                     }
@@ -204,7 +212,8 @@ impl Render for HubView {
                         .child(nav(self.page, c, cx))
                         .child(self.main(window, c, cx)),
                 )
-                .children(self.dialog_layer(c, cx)),
+                .children(self.dialog_layer(c, cx))
+                .children(self.skills_preview(c, cx)),
         )
     }
 }
@@ -242,6 +251,7 @@ impl HubView {
                         Page::Secrets => "hub.secrets.desc",
                         Page::Decks => "hub.decks.desc",
                         Page::Memory => "hub.memory.desc",
+                        Page::Skills => "hub.skills.desc",
                         _ => "hub.overview.desc",
                     })),
             )
@@ -253,6 +263,7 @@ impl HubView {
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 Page::Decks => self.decks_page(c, cx).into_any_element(),
                 Page::Memory => self.memory_page(window, c, cx).into_any_element(),
+                Page::Skills => self.skills_page(c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),
             })
     }
