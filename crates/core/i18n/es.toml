@@ -583,6 +583,7 @@
 "plan.commits" = "Últimos commits en {branch}"
 "plan.commits.none" = "Aún no hay commits."
 "plan.footer" = "Una tarea se marca cuando llega su commit. Esta vista solo lee el plan: edita el archivo para cambiarlo."
+"run.tests.packages" = "{passed}/{total} paquetes"
 "plan.empty" = "Sin tareas"
 "plan.unreadable" = "No se puede leer el plan"
 "plan.none" = "No hay un plan en odd/tasks de esta carpeta"

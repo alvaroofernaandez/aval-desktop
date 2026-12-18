@@ -577,6 +577,7 @@
 "plan.commits" = "Latest commits on {branch}"
 "plan.commits.none" = "No commits yet."
 "plan.footer" = "A task is checked when its commit lands. This view only reads the plan: edit the file to change it."
+"run.tests.packages" = "{passed}/{total} packages"
 "plan.empty" = "No tasks"
 "plan.unreadable" = "The plan cannot be read"
 "plan.none" = "No plan in odd/tasks for this folder"

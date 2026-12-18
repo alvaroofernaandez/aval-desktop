@@ -3,7 +3,7 @@
 //! `Roster` the window hands it; it asks the window to sync or close.
 
 use aval_desktop_core::agents::Roster;
-use aval_desktop_core::i18n::t;
+use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::kanban::{
     CardView, Column, ColumnView, MovePlan, Tab, issue_column, neighbor,
 };
@@ -397,7 +397,13 @@ impl KanbanView {
                 div()
                     .text_size(px(11.))
                     .text_color(c.muted)
-                    .child(SharedString::from(tests.to_string()))
+                    .child(SharedString::from(t_with(
+                        "run.tests.packages",
+                        &[
+                            ("passed", &tests.passed.to_string()),
+                            ("total", &tests.total.to_string()),
+                        ],
+                    )))
             }))
             .children(card.status.map(|text| {
                 div()
