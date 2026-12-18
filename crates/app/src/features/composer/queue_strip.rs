@@ -26,7 +26,7 @@ pub fn view(count: usize, c: &'static Colors, on_remove: OnAnswer) -> impl IntoE
             .gap(px(6.))
             .text_size(px(12.))
             .line_height(px(16.))
-            .child(Icon::Clock.view(12.))
+            .child(Icon::Clock.view(12.).text_color(c.warn))
             .child(text)
             .child(
                 div()
@@ -39,7 +39,7 @@ pub fn view(count: usize, c: &'static Colors, on_remove: OnAnswer) -> impl IntoE
                     .items_center()
                     .justify_center()
                     .on_click(on_remove)
-                    .child(Icon::X.view(12.)),
+                    .child(Icon::X.view(12.).text_color(c.warn)),
             ),
     )
 }

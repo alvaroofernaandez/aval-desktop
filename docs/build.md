@@ -492,7 +492,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills Transcript` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills Transcript Composer ComposerStates` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -629,6 +629,17 @@ and compares it with the board PNG.
   the code at 14 px where the board has 13 and the line breaks elsewhere), the
   caret, and in the finished answer the code header (language mark, path, copy)
   and the hover actions, none of which are built.
+- **Composer board** (2026-12-18, #40, the box alone, 680x112, dark only; shot with
+  `node design/tools/shoot.mjs Composer ComposerStates`). Measured 5.32% idle, 5.26%
+  typing, 8.52% running and 2.83% permission, so the limits are 6.9%, 6.8%, 10.0% and
+  4.3% (measured + 1.5 points). All text edges (the app's text runs about 3% narrower than
+  the board's Inter) plus, in running, the board's orbit ring around Detener, which is a
+  plain button here. Masked: the chips row up to the send button (attach, model, effort,
+  mode, ring and cost are not built). Permission is compared on the `ComposerStates` sheet
+  at (28, 1018): the Composer shot of that state dims the box over the page's white, not
+  over the window colour. The typing box shifted 8 px differs on 8.08% and fails. The
+  slash, mention, model and offline scenes are not compared yet: the menu has no command
+  descriptions, and the other three are not built.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,
