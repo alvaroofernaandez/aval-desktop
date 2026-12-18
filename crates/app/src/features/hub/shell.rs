@@ -244,7 +244,7 @@ impl HubView {
                     .text_size(px(20.))
                     .line_height(px(28.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(t(self.page.label_key())),
+                    .child(t(self.page.title_key())),
             )
             .child(
                 div()

@@ -293,6 +293,22 @@ impl FrameView {
         }
     }
 
+    /// Shows the Deck, Revisar or Crear tab of Decks.
+    pub fn hub_pick_deck_tab(
+        &mut self,
+        tab: crate::features::hub::decks::DeckTab,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.pick_deck_tab(tab, cx));
+        }
+    }
+
+    /// The tab Decks shows.
+    pub fn hub_deck_tab(&self, cx: &gpui::App) -> Option<crate::features::hub::decks::DeckTab> {
+        Some(self.hub.as_ref()?.read(cx).decks.tab)
+    }
+
     /// Abrir PDF of the picked plan.
     pub fn hub_open_pdf(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

@@ -1,0 +1,108 @@
+{
+ "title": "Decks page: closing the gaps",
+ "lang": "en",
+ "slides": [
+  {
+   "layout": "cover",
+   "eyebrow": "plan · hub decks gaps",
+   "title": "The Decks page matches its board where core allows",
+   "lede": "A proper title, three tabs for viewing, checking and creating a deck, and an honest list of what is still missing."
+  },
+  {
+   "layout": "cards",
+   "eyebrow": "The problem",
+   "title": "The page differs from its board",
+   "items": [
+    {
+     "title": "Wrong title",
+     "text": "It says Decks; the board says Planes y decks.",
+     "tone": "warn"
+    },
+    {
+     "title": "No tabs",
+     "text": "Checking and creating a deck have no place of their own.",
+     "tone": "warn"
+    },
+    {
+     "title": "No slide preview",
+     "text": "The board draws slides and thumbnails.",
+     "tone": "warn"
+    }
+   ]
+  },
+  {
+   "layout": "steps",
+   "eyebrow": "The solution",
+   "title": "Two fixes now, one waits for core",
+   "items": [
+    {
+     "title": "Title",
+     "text": "The nav keeps Decks; the page says Planes y decks.",
+     "tone": "good"
+    },
+    {
+     "title": "Tabs",
+     "text": "Deck, Revisar, Crear, each with its command and button.",
+     "tone": "good"
+    },
+    {
+     "title": "Preview",
+     "text": "Waits for a core method that returns the slides.",
+     "tone": "muted"
+    }
+   ]
+  },
+  {
+   "layout": "table",
+   "eyebrow": "Decisions",
+   "title": "What we chose and why",
+   "columns": [
+    "We decided",
+    "Because",
+    "Instead of"
+   ],
+   "rows": [
+    [
+     "Title key apart from nav label",
+     "Board nav and h1 differ",
+     "Renaming the nav row"
+    ],
+    [
+     "Tabs reuse the runner jobs",
+     "CLI has no JSON or steps",
+     "Inventing an error list"
+    ],
+    [
+     "No file reader for specs",
+     "The issue forbids it",
+     "Parsing deck.json in the client"
+    ]
+   ]
+  },
+  {
+   "layout": "checklist",
+   "eyebrow": "Left out",
+   "title": "Not built, because core cannot serve it",
+   "items": [
+    {
+     "title": "Slide preview and thumbnails",
+     "text": "No method returns a spec's slides."
+    },
+    {
+     "title": "Revisar error list",
+     "text": "aval deck check prints no JSON."
+    },
+    {
+     "title": "Crear steps list",
+     "text": "The CLI emits no per-step events."
+    }
+   ]
+  },
+  {
+   "layout": "closing",
+   "eyebrow": "Next",
+   "title": "Write the failing tests, then the tabs",
+   "lede": "T1 title key first."
+  }
+ ]
+}
