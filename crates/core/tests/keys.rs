@@ -77,6 +77,8 @@ fn registry_ids_are_unique_and_in_palette() {
         let shown = &row(&rows, action.id).binding;
         match action.chord {
             Some(c) => assert_eq!(shown, &chord(c).glyphs(true), "{}", action.id),
+            // A palette-only entry (the hub pages) has no keys at all.
+            None if action.leader.is_none() => assert!(shown.is_empty(), "{}", action.id),
             None => assert!(shown.starts_with("⌃Espacio "), "{}: {shown}", action.id),
         }
     }
@@ -694,4 +696,17 @@ fn the_pin_action_has_a_chord_that_leaves_the_shell_its_keys() {
     let linux = Keymap::load("", false);
     assert_eq!(linux.action_for(&chord("ctrl-shift-p")), Some("panels.pin"));
     assert_eq!(linux.action_for(&chord("ctrl-p")), None);
+}
+
+/// The hub opens on Cmd+Shift+A; only Resumen has a page, so only its entry is on.
+#[test]
+fn the_hub_opens_on_a_chord_and_only_resumen_has_an_entry() {
+    use aval_desktop_core::hub::{OPEN, Page};
+    let keymap = Keymap::load("", true);
+    assert_eq!(keymap.action_for(&chord("cmd-shift-a")), Some(OPEN));
+    let rows = entries(&keymap, &NO_AGENT);
+    assert!(row(&rows, OPEN).enabled);
+    for page in Page::ALL {
+        assert_eq!(row(&rows, page.action()).enabled, page.built(), "{page:?}");
+    }
 }

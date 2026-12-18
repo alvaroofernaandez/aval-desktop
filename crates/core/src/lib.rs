@@ -6,6 +6,7 @@ pub mod checklist;
 pub mod decisions;
 pub mod dialogs;
 pub mod git;
+pub mod hub;
 pub mod i18n;
 pub mod inbox;
 pub mod kanban;

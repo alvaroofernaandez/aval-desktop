@@ -1,0 +1,47 @@
+{
+  "title": "Hub shell",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub shell", "title": "One sheet for everything aval does on your machine", "lede": "Press Cmd+Shift+A and see the version, the health checks and the connection in one place."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "The hub is a sheet over your work", "lede": "It opens on top of the window, and Esc puts you back exactly where you were."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "aval's state is scattered across commands", "items": [
+      {"title": "Hidden version", "text": "You run a command to learn what is installed.", "tone": "warn"},
+      {"title": "Silent problems", "text": "Doctor finds issues only when asked.", "tone": "warn"},
+      {"title": "No home", "text": "Nowhere to grow guard, secrets or relay.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Three ways in, one way out", "items": [
+      {"title": "Open it", "text": "Shortcut, the aval chip in the sidebar, or the palette."},
+      {"title": "Pick a page", "text": "Ten rows in four groups; only Resumen is on for now."},
+      {"title": "Read the cards", "text": "Version, Doctor, Connection and Hooks.", "tone": "good"},
+      {"title": "Press Esc", "text": "The sheet closes and focus returns."}
+    ]},
+    {"layout": "timeline", "eyebrow": "An example", "title": "A normal morning", "items": [
+      {"tag": "09:14", "title": "Opens the hub", "text": "Sees a newer version and 2 things to fix."},
+      {"tag": "09:15", "title": "A read fails", "text": "The card says it could not read and offers Retry.", "tone": "warn"},
+      {"tag": "09:16", "title": "Esc", "text": "Back in the terminal pane, cursor where it was.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is kept", "title": "What this slice guarantees", "items": [
+      {"title": "Board size and place", "text": "1184 by 744 at 48, 56."},
+      {"title": "Board copy", "text": "Spanish text verbatim, English catalog in step."},
+      {"title": "Honest cards", "text": "No number without a source."},
+      {"title": "No writes", "text": "Only reads; the runner is a later slice."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "A pure model, a sheet view and one injected reader."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Model, sheet, reader", "items": [
+      {"title": "Hub model", "text": "Pages, groups, action ids, card states.", "tone": "good"},
+      {"title": "Sheet view", "text": "Frame, nav and Resumen cards."},
+      {"title": "Reader", "text": "One function runs aval and returns text; tests fake it."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Nine rows use the Pending gate", "The palette already greys them", "A hub-only list"],
+      ["Update check on the stable channel", "Bare check fails in a checkout", "Parsing errors as prose"],
+      ["No uptime or hooks count", "No stable source yet (unverified)", "Inventing numbers"],
+      ["Ten pages, not nine", "The board and issue ids list ten", "Dropping one"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Two chained pull requests", "items": [
+      {"title": "PR 1: shell", "text": "Model, keys, copy, sheet, entries. Gate.", "tone": "good"},
+      {"title": "PR 2: Resumen", "text": "Parsers, reader, cards, visual cases."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the nav test first", "lede": "It fails on the assertion, then the model makes it pass."}
+  ]
+}
