@@ -374,6 +374,17 @@ impl FrameView {
         }
     }
 
+    /// A button of Nivel de cuidado (tests press it; the page does too).
+    pub fn hub_pick_preset(
+        &mut self,
+        to: aval_desktop_core::hub_guard::Preset,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.pick_preset(to, cx));
+        }
+    }
+
     /// What Guard shows now and the receipt of its last write.
     pub fn hub_guard(
         &self,

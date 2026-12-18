@@ -93,10 +93,15 @@ pub enum Block {
 
 /// Whether moving from `from` to `to` loosens, tightens or keeps the rule.
 pub fn classify(from: Level, to: Level) -> Change {
-    match to.cmp(&from) {
+    classify_by(from.cmp(&to))
+}
+
+/// `from.cmp(&to)`: a `to` greater than `from` loosens.
+fn classify_by(order: std::cmp::Ordering) -> Change {
+    match order {
         std::cmp::Ordering::Equal => Change::Same,
-        std::cmp::Ordering::Greater => Change::Loosen,
-        std::cmp::Ordering::Less => Change::Tighten,
+        std::cmp::Ordering::Less => Change::Loosen,
+        std::cmp::Ordering::Greater => Change::Tighten,
     }
 }
 
@@ -112,6 +117,52 @@ pub fn blocked(rule: &str, layer: Layer, to: Level) -> Option<Block> {
 /// The arguments of the level write for `rule`.
 pub fn level_args(rule: &str, level: Level) -> Vec<String> {
     ["guard", "level", rule, level.word()]
+        .map(String::from)
+        .to_vec()
+}
+
+/// The presets of `aval guard preset`, strictest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Preset {
+    Strict,
+    Balanced,
+    Relaxed,
+}
+
+impl Preset {
+    pub const ALL: [Preset; 3] = [Preset::Strict, Preset::Balanced, Preset::Relaxed];
+
+    pub fn parse(word: &str) -> Option<Preset> {
+        Preset::ALL.into_iter().find(|p| p.word() == word)
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Preset::Strict => "strict",
+            Preset::Balanced => "balanced",
+            Preset::Relaxed => "relaxed",
+        }
+    }
+}
+
+/// A preset change the person asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PresetPlan {
+    pub to: Preset,
+    pub change: Change,
+}
+
+pub fn preset_plan(from: Option<Preset>, to: Preset) -> PresetPlan {
+    let change = match from {
+        Some(from) => classify_by(from.cmp(&to)),
+        None if to == Preset::Strict => Change::Tighten,
+        None => Change::Loosen,
+    };
+    PresetPlan { to, change }
+}
+
+pub fn preset_args(preset: Preset) -> Vec<String> {
+    ["guard", "preset", preset.word()]
         .map(String::from)
         .to_vec()
 }
@@ -283,5 +334,23 @@ mod tests {
         );
         assert_eq!(Level::parse("deny"), Some(Level::Deny));
         assert_eq!(Level::parse("maybe"), None);
+    }
+
+    #[test]
+    fn a_preset_write_names_the_preset_and_nothing_else() {
+        assert_eq!(preset_args(Preset::Relaxed), ["guard", "preset", "relaxed"]);
+        assert_eq!(Preset::parse("balanced"), Some(Preset::Balanced));
+        assert_eq!(Preset::parse("custom"), None);
+    }
+
+    #[test]
+    fn moving_to_a_looser_preset_needs_confirmation() {
+        let from = Some(Preset::Balanced);
+        assert_eq!(preset_plan(from, Preset::Relaxed).change, Change::Loosen);
+        assert_eq!(preset_plan(from, Preset::Strict).change, Change::Tighten);
+        assert_eq!(preset_plan(from, Preset::Balanced).change, Change::Same);
+        // No preset matches: only the strictest is surely tighter.
+        assert_eq!(preset_plan(None, Preset::Strict).change, Change::Tighten);
+        assert_eq!(preset_plan(None, Preset::Balanced).change, Change::Loosen);
     }
 }

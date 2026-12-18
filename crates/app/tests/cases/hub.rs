@@ -537,11 +537,13 @@ fn guard_reads(reads: &mut Reads) -> Arc<Mutex<usize>> {
             level,
             layer,
         };
-        Ok(Some(Policy::new(vec![
+        let mut policy = Policy::new(vec![
             row("docker-prune", Level::Ask, Layer::Global),
             row("pipe-to-shell", Level::Deny, Layer::Project),
             row("secret-read", Level::Deny, Layer::BuiltIn),
-        ])))
+        ]);
+        policy.preset = Some("balanced".into());
+        Ok(Some(policy))
     });
     count
 }
@@ -616,6 +618,38 @@ pub fn tightening_a_guard_rule_applies_at_once() {
         [Job::tty(level_args("docker-prune", Level::Deny))]
     );
     assert_eq!(*reads_done.lock().unwrap(), 2);
+}
+
+/// Nivel de cuidado: a looser preset asks first with Cancelar focused, a stricter one applies at once.
+pub fn a_looser_preset_asks_first_and_a_stricter_one_applies_at_once() {
+    use aval_desktop_core::hub_guard::{Preset, preset_args};
+    let (mut cx, window, frame, jobs, reads_done) = on_guard(0);
+    frame.update(&mut cx, |v, cx| v.hub_pick_preset(Preset::Relaxed, cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Guard, Phase::Preview)));
+    assert!(
+        jobs.lock().unwrap().is_empty(),
+        "nothing runs before the confirm"
+    );
+    let focused = window
+        .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+        .unwrap();
+    assert!(focused, "Cancelar holds the focus");
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [Job::tty(preset_args(Preset::Relaxed))]
+    );
+    assert_eq!(
+        *reads_done.lock().unwrap(),
+        2,
+        "exit 0 reads the rules again"
+    );
+    frame.update(&mut cx, |v, cx| v.hub_pick_preset(Preset::Strict, cx));
+    cx.run_until_parked();
+    assert_eq!(jobs.lock().unwrap().len(), 2, "tightening ran at once");
+    assert_eq!(*reads_done.lock().unwrap(), 3);
 }
 
 /// A rule the project locks shows the dialog; its primary button runs nothing.

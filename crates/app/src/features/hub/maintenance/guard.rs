@@ -3,7 +3,9 @@
 //! primary button disabled. The write runs in the owned terminal (`hub_guard::level_args`).
 
 use aval_desktop_core::hub::Load;
-use aval_desktop_core::hub_guard::{self, Block, Change, Layer, Level, Plan, level_args};
+use aval_desktop_core::hub_guard::{
+    self, Block, Change, Layer, Level, Plan, Preset, PresetPlan, level_args, preset_args,
+};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, FontWeight, KeyDownEvent, div, prelude::*, px};
 
@@ -41,6 +43,32 @@ impl HubView {
         }
     }
 
+    /// A button of Nivel de cuidado was pressed: tightening applies at once, loosening asks.
+    pub fn pick_preset(&mut self, to: Preset, cx: &mut Context<Self>) {
+        let Load::Ready(policy) = &self.guard else {
+            return;
+        };
+        let from = policy.preset.as_deref().and_then(Preset::parse);
+        let plan = hub_guard::preset_plan(from, to);
+        if plan.change == Change::Same {
+            return;
+        }
+        self.open_with(
+            Kind::Guard,
+            Default::default(),
+            Job::tty(preset_args(to)),
+            cx,
+        );
+        if let Some(d) = &mut self.dialog {
+            d.preset = Some(plan);
+        }
+        self.guard_receipt = None;
+        self.focus_cancel = true;
+        if plan.change == Change::Tighten {
+            self.confirm(cx);
+        }
+    }
+
     /// The write exited 0: say what changed, close the dialog and read the rules again.
     pub(super) fn guard_done(&mut self, cx: &mut Context<Self>) {
         self.guard_receipt = self.dialog.take().and_then(|d| d.guard).map(|p| p.to);
@@ -51,6 +79,30 @@ impl HubView {
     pub(super) fn guard_blocked(&self) -> bool {
         let plan = self.dialog.as_ref().and_then(|d| d.guard.as_ref());
         plan.is_some_and(|p| p.blocked.is_some())
+    }
+
+    pub(super) fn preset_preview(
+        &self,
+        body: Div,
+        plan: &PresetPlan,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let name = t(&format!("hub.guard.preset.{}", plan.to.word()));
+        let args = format!("aval {}", preset_args(plan.to).join(" "));
+        let body = body
+            .child(title(t_with("hub.guard.preset.ask", &[("preset", &name)])))
+            .child(muted(t("hub.guard.scope.global"), c))
+            .child(muted(t("hub.guard.preset.sets"), c))
+            .children(
+                (plan.change == Change::Loosen)
+                    .then(|| div().text_color(c.warn).child(t("hub.guard.loosens"))),
+            )
+            .child(muted(t("hub.guard.undo"), c))
+            .child(mono(args, c));
+        let label = t("hub.guard.preset.apply");
+        let red = plan.change == Change::Loosen;
+        body.child(self.safe_buttons(label, red, true, c, cx))
     }
 
     pub(super) fn guard_preview(
