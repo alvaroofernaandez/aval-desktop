@@ -100,6 +100,67 @@ pub const NAV: &[Group] = &[
     },
 ];
 
+/// How one doctor check ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    Warn,
+    Fail,
+}
+
+/// One entry of core's `doctor.run`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Check {
+    pub id: String,
+    pub status: Status,
+    pub message: String,
+    pub fixable: bool,
+}
+
+impl Status {
+    /// Core's word for it; one this client does not know counts as a failure
+    /// rather than as healthy.
+    pub fn parse(word: &str) -> Status {
+        match word {
+            "ok" => Status::Ok,
+            "warn" => Status::Warn,
+            _ => Status::Fail,
+        }
+    }
+}
+
+/// The checks that are fine, and those that are not.
+pub fn tally(checks: &[Check]) -> (usize, usize) {
+    let ok = checks.iter().filter(|c| c.status == Status::Ok).count();
+    (ok, checks.len() - ok)
+}
+
+/// The checks `aval doctor --fix` can repair.
+pub fn fixable(checks: &[Check]) -> usize {
+    checks
+        .iter()
+        .filter(|c| c.status != Status::Ok && c.fixable)
+        .count()
+}
+
+// Core will answer this (a method for the update check); until then it is read from the CLI.
+/// `aval update --check --channel stable` says `stable: 0.4.3 is available
+/// (running 0.4.2)…` when there is a newer version. Any other text, up to date
+/// or not understood, is no update.
+pub fn parse_update(text: &str) -> Option<String> {
+    let rest = text.lines().find_map(|l| l.strip_prefix("stable: "))?;
+    let (version, tail) = rest.split_once(" is available")?;
+    tail.starts_with(' ').then(|| version.to_string())
+}
+
+/// A card while it reads, once it has read and when the read failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Load<T> {
+    Loading,
+    Ready(T),
+    Failed,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +187,29 @@ mod tests {
             assert_eq!(Page::from_action(page.action()), Some(page));
         }
         assert_eq!(Page::from_action(OPEN), None);
+    }
+
+    #[test]
+    fn a_status_word_maps_and_an_unknown_one_is_a_failure() {
+        assert_eq!(Status::parse("ok"), Status::Ok);
+        assert_eq!(Status::parse("warn"), Status::Warn);
+        assert_eq!(Status::parse("weird"), Status::Fail);
+        let check = |status| Check {
+            id: "x".into(),
+            status,
+            message: String::new(),
+            fixable: true,
+        };
+        let checks = [check(Status::Ok), check(Status::Warn), check(Status::Fail)];
+        assert_eq!(tally(&checks), (1, 2));
+        assert_eq!(fixable(&checks), 2);
+    }
+
+    #[test]
+    fn only_an_available_line_names_an_update() {
+        let newer = "stable: 0.4.3 is available (running 0.4.2). Update with: aval update --channel stable\n";
+        assert_eq!(parse_update(newer).as_deref(), Some("0.4.3"));
+        assert_eq!(parse_update("stable: up to date (0.4.2)\n"), None);
+        assert_eq!(parse_update("error: update: no network"), None);
     }
 }
