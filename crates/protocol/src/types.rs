@@ -277,6 +277,50 @@ pub struct SecretsList {
 }
 request!(SecretsLs, "secrets.ls", SecretsList);
 
+/// `decks.ls` (aval#416): the `*.deck.json` of the repository holding `cwd`, by name.
+/// `cwd` must be absolute, else `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DecksLs {
+    pub cwd: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DeckFile {
+    pub name: String,
+    pub spec: String,
+    /// `null` until the deck is built.
+    #[serde(default)]
+    pub pdf: Option<String>,
+    /// The spec is newer than its PDF.
+    #[serde(default)]
+    pub stale: bool,
+    /// RFC 3339 modification time of the PDF; absent while `pdf` is `null`.
+    #[serde(default)]
+    pub built: Option<String>,
+}
+request!(DecksLs, "decks.ls", Vec<DeckFile>);
+
+/// `plan.ls` (aval#416): one entry per `odd/tasks/*.md` of the repository holding `cwd`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct PlanLs {
+    pub cwd: String,
+}
+
+/// `state` is `none`, `ok` or `stale` (the plan changed after the spec).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PlanDeckState {
+    pub state: String,
+    #[serde(default)]
+    pub slides: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PlanFile {
+    pub file: String,
+    pub deck: PlanDeckState,
+}
+request!(PlanLs, "plan.ls", Vec<PlanFile>);
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Ls {}
 request!(Ls, "ls", Vec<TerminalInfo>);

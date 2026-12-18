@@ -4,7 +4,7 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DevLs, DoctorRun, GuardLevels, HooksLs, SecretsLs, UpdateCheck,
+    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, PlanLs, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -165,4 +165,23 @@ fn secrets_ls_decodes_entries_and_names_without_a_manifest() {
         (bare.names.as_slice(), bare.entries.len()),
         (&["A".to_string()][..], 0)
     );
+}
+
+#[test]
+fn decks_ls_and_plan_ls_decode_the_deck_state_of_each_plan() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-decks")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let cwd = "/work/repo".to_string();
+    let decks = conn.call(&DecksLs { cwd: cwd.clone() }).unwrap();
+    assert_eq!(decks.len(), 2);
+    assert_eq!(decks[0].built.as_deref(), Some("2026-12-18T10:00:00Z"));
+    assert!(decks[0].stale && decks[1].pdf.is_none() && decks[1].built.is_none());
+    let plans = conn.call(&PlanLs { cwd }).unwrap();
+    assert_eq!(plans[0].file, "odd/tasks/a.md");
+    assert_eq!(
+        (plans[0].deck.state.as_str(), plans[0].deck.slides),
+        ("stale", Some(7))
+    );
+    assert_eq!(plans[1].deck.slides, None);
 }
