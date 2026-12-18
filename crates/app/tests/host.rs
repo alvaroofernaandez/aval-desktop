@@ -40,6 +40,7 @@ mod cases {
     pub mod git;
     pub mod hub;
     pub mod kanban;
+    pub mod overlays;
     pub mod plan;
     pub mod tabs;
     pub mod water;
@@ -1996,7 +1997,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 105] = [
+        let cases: &[(&str, fn())] = &[
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2380,6 +2381,34 @@ fn main() {
                 cases::hub::a_failed_card_says_so_and_retry_reads_it_again,
             ),
             (
+                "esc_closes_the_help_after_a_click_on_the_scrim",
+                cases::overlays::esc_closes_the_help_after_a_click_on_the_scrim,
+            ),
+            (
+                "esc_closes_the_palette_after_a_click_on_the_scrim",
+                cases::overlays::esc_closes_the_palette_after_a_click_on_the_scrim,
+            ),
+            (
+                "esc_closes_usage_after_a_click_on_the_scrim",
+                cases::overlays::esc_closes_usage_after_a_click_on_the_scrim,
+            ),
+            (
+                "esc_closes_settings_after_a_click_on_the_scrim",
+                cases::overlays::esc_closes_settings_after_a_click_on_the_scrim,
+            ),
+            (
+                "esc_cancels_the_confirm_after_a_click_on_its_scrim",
+                cases::kanban::esc_cancels_the_confirm_after_a_click_on_its_scrim,
+            ),
+            (
+                "esc_cancels_the_commit_card_after_a_click_on_its_scrim",
+                cases::git::esc_cancels_the_commit_card_after_a_click_on_its_scrim,
+            ),
+            (
+                "a_click_inside_the_card_keeps_the_focus_of_its_child",
+                cases::overlays::a_click_inside_the_card_keeps_the_focus_of_its_child,
+            ),
+            (
                 "only_the_resumen_entry_opens_a_page",
                 cases::hub::only_the_resumen_entry_opens_a_page,
             ),
@@ -2441,7 +2470,7 @@ fn main() {
             ),
         ];
         let mut failed = 0;
-        for (name, case) in cases {
+        for &(name, case) in cases {
             if std::panic::catch_unwind(case).is_ok() {
                 println!("test {name} ... ok");
             } else {

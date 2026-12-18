@@ -295,3 +295,14 @@ pub fn a_refused_switch_shows_gits_error_and_changes_nothing() {
     assert!(notice.starts_with("No se pudo cambiar de rama"), "{notice}");
     assert_eq!(branch_of(&cx, &frame).as_deref(), Some("main"));
 }
+
+/// A click on the commit card's scrim must not take the keys from it: Esc still cancels (#220).
+pub fn esc_cancels_the_commit_card_after_a_click_on_its_scrim() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut cx, window, frame) = staged_and_open(dir.path(), "first");
+    cx.simulate_keystrokes(window.into(), "cmd-enter");
+    cx.run_until_parked();
+    assert!(commit_of(&cx, &frame).is_some());
+    super::overlays::click_scrim_then_esc(&mut cx, window, (10., 300.));
+    assert_eq!(commit_of(&cx, &frame), None);
+}

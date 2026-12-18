@@ -6,12 +6,13 @@ use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
 use gpui::{
     App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
-    MouseButton, Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
+    Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
 
 use super::overview::{Card, Overview};
 use super::reads::Reads;
 use crate::assets::Icon;
+use crate::features::scrim::scrim;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
 
@@ -64,55 +65,43 @@ impl Render for HubView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = palette(self.theme, window.appearance()).colors;
         let focus = self.focus.clone();
-        div()
-            .absolute()
-            .size_full()
-            .bg(c.scrim)
-            // A click outside the sheet must not hand the keys to the window: Esc closes it.
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| {
-                    window.focus(&this.focus, cx);
-                    // The window's own click-to-focus would take it back.
-                    window.prevent_default();
-                }),
-            )
-            .child(
-                div()
-                    .id("hub")
-                    .track_focus(&focus)
-                    .on_key_down(cx.listener(|_, ev: &KeyDownEvent, _, cx| {
-                        if ev.keystroke.key == "escape" {
-                            cx.emit(HubEvent::Close);
-                        }
-                        cx.stop_propagation();
-                    }))
-                    .role(Role::Dialog)
-                    .aria_label(SharedString::from(t("hub.dialog")))
-                    .absolute()
-                    .left(px(LEFT))
-                    .top(px(TOP))
-                    .w(px(WIDTH))
-                    .h(px(HEIGHT))
-                    .flex()
-                    .flex_col()
-                    .rounded(px(RADIUS))
-                    .border_1()
-                    .border_color(c.border)
-                    .bg(c.panel)
-                    .text_size(px(13.))
-                    .text_color(c.fg)
-                    .overflow_hidden()
-                    .child(header(c, cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h_0()
-                            .flex()
-                            .child(nav(self.page, c, cx))
-                            .child(self.main(c, cx)),
-                    ),
-            )
+        scrim(&focus).bg(c.scrim).child(
+            div()
+                .id("hub")
+                .occlude()
+                .track_focus(&focus)
+                .on_key_down(cx.listener(|_, ev: &KeyDownEvent, _, cx| {
+                    if ev.keystroke.key == "escape" {
+                        cx.emit(HubEvent::Close);
+                    }
+                    cx.stop_propagation();
+                }))
+                .role(Role::Dialog)
+                .aria_label(SharedString::from(t("hub.dialog")))
+                .absolute()
+                .left(px(LEFT))
+                .top(px(TOP))
+                .w(px(WIDTH))
+                .h(px(HEIGHT))
+                .flex()
+                .flex_col()
+                .rounded(px(RADIUS))
+                .border_1()
+                .border_color(c.border)
+                .bg(c.panel)
+                .text_size(px(13.))
+                .text_color(c.fg)
+                .overflow_hidden()
+                .child(header(c, cx))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .child(nav(self.page, c, cx))
+                        .child(self.main(c, cx)),
+                ),
+        )
     }
 }
 

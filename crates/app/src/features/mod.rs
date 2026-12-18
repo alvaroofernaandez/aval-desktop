@@ -13,6 +13,7 @@ pub mod onboarding;
 pub mod panels;
 pub mod plan;
 pub mod review;
+pub mod scrim;
 pub mod settings;
 pub mod terminal;
 pub mod usage;

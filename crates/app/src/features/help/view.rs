@@ -9,6 +9,7 @@ use gpui::{
 };
 
 use crate::features::keys::{caps, kbd};
+use crate::features::scrim::scrim;
 use crate::theme::palette;
 
 pub const WIDTH: f32 = 680.;
@@ -77,9 +78,7 @@ impl Render for HelpView {
                         .child(div().flex().gap(px(4.)).children(caps(&row.binding, c)))
                 }))
         });
-        div()
-            .absolute()
-            .size_full()
+        scrim(&focus)
             .flex()
             .justify_center()
             .pt(px(TOP))
@@ -87,6 +86,7 @@ impl Render for HelpView {
             .child(
                 div()
                     .id("help")
+                    .occlude()
                     .track_focus(&focus)
                     .on_key_down(cx.listener(|_, ev: &KeyDownEvent, _, cx| {
                         if ev.keystroke.key == "escape" {
