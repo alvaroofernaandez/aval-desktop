@@ -234,6 +234,13 @@ pub struct CardView {
     pub line: Option<String>,
     pub status: Option<String>,
     pub buttons: Vec<AnswerButton>,
+    /// The button that has the keyboard focus when the card opens; none when
+    /// the card takes no keys (a decision answers in the agent's terminal).
+    pub focus: Option<Choice>,
+    /// A muted line under the tool, before the buttons.
+    pub note: Option<String>,
+    /// The small label over the tool ("Lo que hará").
+    pub tool_label: Option<String>,
 }
 
 impl Decision {
@@ -293,6 +300,9 @@ impl Queue {
             line: card.receipt(),
             status: (pending && self.offline).then(|| t("decisions.reconnecting")),
             buttons,
+            focus: None,
+            note: None,
+            tool_label: None,
         })
     }
 }

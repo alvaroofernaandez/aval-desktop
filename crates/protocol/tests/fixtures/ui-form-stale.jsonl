@@ -1,0 +1,4 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1}}}
+{"recv": {"id": "@a", "method": "ui.answer", "params": {"id": "u2", "rev": 1, "answer": {"path": "docs/decks", "commit": true, "env": "prod"}}}}
+{"send": {"id": "@a", "error": {"code": "stale", "message": "panel u2 is at rev 2"}}}
