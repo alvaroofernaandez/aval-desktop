@@ -3,20 +3,22 @@
 //! hub write; the lists are read again after exit 0.
 
 use aval_desktop_core::hub::Load;
+use aval_desktop_core::hub_relay;
 use aval_desktop_core::hub_run::Outcome;
 use aval_desktop_core::hub_skills::{
-    self, Cost, Preview, SkillScope, SkillState, Target, ToolScope, parse_mcp, percent, thousands,
-    toggle_args,
+    self, Cost, Preview, SkillState, Target, ToolScope, parse_mcp, percent, thousands, toggle_args,
 };
 use aval_desktop_core::i18n::{active_locale, t, t_with};
 use gpui::{
-    Context, Div, FontWeight, KeyDownEvent, Role, SharedString, Stateful, div, prelude::*, px,
+    Context, Div, FontWeight, KeyDownEvent, Role, SharedString, Stateful, div, pattern_slash,
+    prelude::*, px, relative,
 };
 
 use super::{MONO, Probe, Receipt, Tab};
 use crate::assets::Icon;
 use crate::features::hub::runner::Job;
 use crate::features::hub::shell::HubView;
+use crate::features::keys::kbd;
 use crate::theme::colors::Colors;
 
 impl HubView {
@@ -286,20 +288,13 @@ impl HubView {
         let turning_off = self.is_on(target) == Some(Some(true));
         let used = turning_off && preview.used();
         let (sub, here, applies) = match target {
-            Target::Skill(name) => {
-                let here = match &self.skills.skills {
-                    Load::Ready(s) => s
-                        .skills
-                        .iter()
-                        .any(|k| &k.name == name && k.scope == SkillScope::Project),
-                    _ => false,
-                };
-                let key = if here {
+            Target::Skill(_) => {
+                let key = if preview.project {
                     "hub.skills.sub.skill_here"
                 } else {
                     "hub.skills.sub.skill_all"
                 };
-                (t(key), here, false)
+                (t(key), preview.project, false)
             }
             Target::Tool(name) => {
                 let runs = match &self.skills.tools {
@@ -344,7 +339,6 @@ impl HubView {
         } else {
             "hub.skills.scope.all_projects"
         });
-        let cmd = format!("aval {}", toggle_args(target, turning_off).join(" "));
         let mut facts = vec![
             fact(
                 match turning_off {
@@ -364,18 +358,148 @@ impl HubView {
                 c,
             ));
         }
-        let caution = if used {
-            let n = preview.uses.to_string();
-            Some((c.warn, t_with("hub.skills.used", &[("count", &n)])))
-        } else if turning_off && preview.saves.is_none() {
-            Some((c.muted, t("hub.skills.unknown_saving")))
-        } else {
-            None
-        };
         let title_key = match turning_off {
             true => "hub.skills.off.title",
             false => "hub.skills.on.title",
         };
+        let title = t_with(title_key, &[("name", target.name())]);
+        let home = std::env::var("HOME").unwrap_or_default();
+        let project = self
+            .folder
+            .as_ref()
+            .map(|f| hub_relay::tilde(&f.to_string_lossy(), &home));
+        let details = hub_skills::details(target, turning_off, &preview, project.as_deref());
+        let tile = div()
+            .size(px(28.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(8.))
+            .bg(if used { c.warn_bg } else { c.sel })
+            .child(
+                if used {
+                    Icon::TriangleAlert
+                } else {
+                    Icon::Power
+                }
+                .view(16.)
+                .text_color(if used { c.warn } else { c.fg }),
+            );
+        let header = div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .child(tile)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .line_height(px(24.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(title.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .line_height(px(20.))
+                            .text_color(c.muted)
+                            .child(sub),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .px(px(6.))
+                    .py(px(2.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(c.border)
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(t("hub.skills.chip.preview")),
+            );
+        // The part that stays is solid; the part that moves is hatched, in warn when it was used.
+        let (keep, cut) = hub_skills::meter(preview.before, after);
+        let hatch = if used { c.warn } else { c.strong };
+        let meter = div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(px(8.))
+                    .text_size(px(12.))
+                    .child(div().flex_1().text_color(c.muted).child(ctx))
+                    .child(div().font_family(MONO).child(format!(
+                        "{} → {}",
+                        percent(locale, preview.before),
+                        percent(locale, after)
+                    ))),
+            )
+            .child(
+                div()
+                    .h(px(8.))
+                    .flex()
+                    .overflow_hidden()
+                    .rounded(px(4.))
+                    .bg(c.sel)
+                    .child(div().h_full().w(relative(keep / 100.)).bg(c.fg))
+                    .child(
+                        div()
+                            .h_full()
+                            .w(relative(cut / 100.))
+                            .bg(pattern_slash(hatch, 3., 6.)),
+                    ),
+            );
+        let unknown = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .text_size(px(12.))
+            .line_height(px(17.))
+            .text_color(c.muted)
+            .child(Icon::Gauge.view(14.))
+            .child(t("hub.skills.unknown_saving"));
+        let change = if moved.is_some() {
+            Some(meter)
+        } else if turning_off {
+            Some(unknown)
+        } else {
+            None
+        };
+        let warn_box = div()
+            .p(px(8.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .rounded(px(8.))
+            .bg(c.warn_bg)
+            .text_size(px(12.))
+            .line_height(px(17.))
+            .child(Icon::TriangleAlert.view(14.).text_color(c.warn))
+            .child(div().flex_1().min_w_0().child(t_with(
+                "hub.skills.used",
+                &[("count", &thousands(locale, preview.uses))],
+            )));
+        let undo = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .text_size(px(12.))
+            .line_height(px(16.))
+            .text_color(c.muted)
+            .child(Icon::Undo2.view(14.).text_color(c.ok))
+            .child(t(match turning_off {
+                true => "hub.skills.undo",
+                false => "hub.skills.undo.on",
+            }));
         let card = div()
             .id("hub-skills-preview")
             .occlude()
@@ -384,54 +508,44 @@ impl HubView {
             } else {
                 Role::Dialog
             })
-            .aria_label(SharedString::from(t_with(
-                title_key,
-                &[("name", target.name())],
-            )))
-            .w(px(520.))
-            .p(px(24.))
+            .aria_label(SharedString::from(title))
+            .w(px(540.))
+            .p(px(20.))
             .flex()
             .flex_col()
             .gap(px(12.))
-            .rounded(px(14.))
+            .rounded(px(12.))
             .border_1()
-            .border_color(c.strong)
+            .border_color(c.border)
             .bg(c.raised)
+            .text_size(px(12.))
+            .child(header)
             .child(
                 div()
-                    .text_size(px(17.))
-                    .line_height(px(24.))
+                    .text_size(px(12.))
+                    .line_height(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(t_with(title_key, &[("name", target.name())])),
+                    .child(t("hub.skills.what_changes")),
             )
-            .child(div().text_color(c.muted).child(sub))
+            .children(change)
+            .child(div().flex().flex_col().gap(px(2.)).children(facts))
+            .children(used.then_some(warn_box))
+            .child(undo)
             .child(
                 div()
+                    .px(px(10.))
+                    .py(px(8.))
                     .flex()
-                    .gap(px(8.))
-                    .items_baseline()
-                    .child(div().text_color(c.muted).child(ctx))
-                    .child(format!(
-                        "{} → {}",
-                        percent(locale, preview.before),
-                        percent(locale, after)
-                    )),
-            )
-            .children(facts)
-            .children(caution.map(|(fg, text)| div().text_color(fg).child(text)))
-            .child(div().text_color(c.muted).child(t(match turning_off {
-                true => "hub.skills.undo",
-                false => "hub.skills.undo.on",
-            })))
-            .child(
-                div()
-                    .p(px(10.))
+                    .flex_col()
                     .rounded(px(8.))
+                    .border_1()
+                    .border_color(c.border)
                     .bg(c.panel)
                     .font_family(MONO)
-                    .text_size(px(12.))
+                    .text_size(px(11.))
+                    .line_height(px(16.))
                     .text_color(c.muted)
-                    .child(cmd),
+                    .children(details.into_iter().map(|l| div().truncate().child(l))),
             )
             .child(self.preview_buttons(turning_off, used, c, cx));
         Some(
@@ -478,15 +592,20 @@ impl HubView {
             false => ok.bg(c.fg).text_color(c.panel),
         };
         div()
+            .mt(px(4.))
             .flex()
-            .gap(px(8.))
+            .gap(px(12.))
             .items_center()
-            .justify_end()
             .child(
                 div()
-                    .text_size(px(12.))
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(11.))
                     .text_color(c.muted)
-                    .child(t("hub.run.esc")),
+                    .child(kbd(t("hub.run.esc"), false, c))
+                    .child(t("hub.skills.esc.cancel")),
             )
             .child(cancel)
             .child(ok)
@@ -496,10 +615,12 @@ impl HubView {
 fn fact(label: &str, value: String, c: &'static Colors) -> Div {
     div()
         .flex()
-        .gap(px(10.))
+        .gap(px(8.))
+        .text_size(px(12.))
+        .line_height(px(18.))
         .child(
             div()
-                .w(px(96.))
+                .w(px(72.))
                 .flex_none()
                 .text_color(c.muted)
                 .child(t(label)),
@@ -513,12 +634,13 @@ fn button(id: &'static str, label: String, c: &'static Colors) -> Stateful<Div> 
         .role(Role::Button)
         .aria_label(SharedString::from(label.clone()))
         .h(px(32.))
-        .px(px(12.))
+        .px(px(14.))
         .flex()
         .items_center()
         .rounded(px(8.))
         .border_1()
         .border_color(c.border)
+        .text_size(px(13.))
         .font_weight(FontWeight::MEDIUM)
         .child(label)
 }

@@ -1,0 +1,28 @@
+{
+  "title": "Hub skills dialog",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub skills dialog", "title": "The switch dialog looks like the design", "lede": "Turning a skill or tool off shows a dialog. It will now draw the same meter, chip, icons and change list as the design board.", "note": "What changes for the person: the dialog matches the board."},
+    {"layout": "cards", "eyebrow": "The gap", "title": "Five things are missing today", "items": [
+      {"title": "No before/after bar", "text": "Only the text 0,6 % to 0,5 % is shown.", "tone": "warn"},
+      {"title": "No chip, no icons", "text": "No Vista previa chip and no icon in the title tile.", "tone": "warn"},
+      {"title": "Short change list", "text": "One command line instead of five detail lines, and no esc hint.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The plan", "title": "Four tasks, test first", "items": [
+      {"title": "Numbers and lines", "text": "Meter shares and details text, tested.", "tone": "good"},
+      {"title": "Power icon and copy", "text": "One icon from the board, Spanish and English text."},
+      {"title": "Draw the dialog", "text": "Layout as the board; fixtures get a folder."},
+      {"title": "Tighten the checks", "text": "Lower the visual limits, run all gates, open the PR."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Pure functions for meter and lines", "They can be tested without a window", "Computing in the view"],
+      ["One new icon, copied from the board", "The idle tile draws it", "A text glyph"],
+      ["Lower the visual limits after", "The cases then guard the result", "Keeping loose limits"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Not verified yet", "title": "What stays open", "items": [
+      {"title": "Details lines", "text": "Derived from the board; the CLI prints no preview."},
+      {"title": "Switching on", "text": "The board has no scene; it reuses the layout."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Add the power icon", "lede": "Then draw the dialog and measure the drift."}
+  ]
+}

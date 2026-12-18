@@ -2115,10 +2115,10 @@ hub_cases!(
     hub_tools_light => ("HubSkills", "light-mcp", true, Skills, tools, 0.122),
     hub_probed_dark => ("HubSkills", "dark-probed", false, Skills, tools_probed, 0.127),
     hub_probed_light => ("HubSkills", "light-probed", true, Skills, tools_probed, 0.123),
-    hub_preview_dark => ("HubSkills", "dark-preview", false, Skills, preview, 0.101),
-    hub_preview_light => ("HubSkills", "light-preview", true, Skills, preview, 0.148),
-    hub_preview_used_dark => ("HubSkills", "dark-preview-used", false, Skills, preview_used, 0.134),
-    hub_preview_used_light => ("HubSkills", "light-preview-used", true, Skills, preview_used, 0.167),
+    hub_preview_dark => ("HubSkills", "dark-preview", false, Skills, preview, 0.089),
+    hub_preview_light => ("HubSkills", "light-preview", true, Skills, preview, 0.109),
+    hub_preview_used_dark => ("HubSkills", "dark-preview-used", false, Skills, preview_used, 0.097),
+    hub_preview_used_light => ("HubSkills", "light-preview-used", true, Skills, preview_used, 0.114),
 );
 
 #[cfg(not(target_os = "macos"))]
