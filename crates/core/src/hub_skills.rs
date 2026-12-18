@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use crate::i18n::{Locale, format_number};
+use crate::i18n::{Locale, active_locale, format_number, t, t_with};
 
 /// The room of one conversation, in tokens: the figure every percentage is of.
 pub const ROOM: u32 = 200_000;
@@ -292,6 +292,10 @@ pub struct Preview {
     pub before: u32,
     /// Uses in the last days.
     pub uses: u32,
+    /// The item belongs to the project: its settings live in the project, not in the home.
+    pub project: bool,
+    /// How many tools a measured server exposes.
+    pub tools: Option<u32>,
 }
 
 impl Preview {
@@ -314,6 +318,8 @@ pub fn skill_preview(skills: &Skills, name: &str) -> Option<Preview> {
             .map(|s| s.tokens)
             .sum(),
         uses: skill.calls,
+        project: skill.scope == SkillScope::Project,
+        tools: None,
     })
 }
 
@@ -334,7 +340,82 @@ pub fn tool_preview(tools: &Tools, name: &str) -> Option<Preview> {
         },
         before: tools.servers.iter().map(tokens).sum(),
         uses: tool.calls,
+        project: tool.scope == ToolScope::Project,
+        tools: match tool.cost {
+            Cost::Known { tools, .. } => Some(tools),
+            Cost::NoData { .. } => None,
+        },
     })
+}
+
+/// The meter of the dialog: the share kept and the share moved, in percent with one decimal.
+/// The bar is the larger of the two totals, so turning on draws the total after.
+pub fn meter(before: u32, after: u32) -> (f32, f32) {
+    let total = before.max(after);
+    if total == 0 {
+        return (0.0, 0.0);
+    }
+    let share = |n: u32| (f64::from(n) * 1000.0 / f64::from(total)).round() as f32 / 10.0;
+    (share(before.min(after)), share(before.abs_diff(after)))
+}
+
+/// The mono lines of the dialog's details box: the command, where it writes, the backup, what
+/// it weighs and the way back. `project` is the folder of the space, for a tool.
+pub fn details(target: &Target, off: bool, p: &Preview, project: Option<&str>) -> Vec<String> {
+    let locale = active_locale();
+    let cmd = |off| format!("aval {}", toggle_args(target, off).join(" "));
+    let (command, writes, backup, tokens) = match target {
+        Target::Skill(_) => {
+            let file = if p.project {
+                ".claude/settings.json"
+            } else {
+                "~/.claude/settings.json"
+            };
+            (
+                cmd(off),
+                format!("{file} › skillOverrides"),
+                format!("{file}.aval-skills.bak"),
+                t_with(
+                    "hub.skills.tokens",
+                    &[("count", &thousands(locale, p.costs.unwrap_or(0)))],
+                ),
+            )
+        }
+        Target::Tool(_) => {
+            let key = if p.project {
+                "disabledMcpjsonServers"
+            } else {
+                "disabledMcpServers"
+            };
+            let command = match project {
+                Some(dir) => format!("{} (MCP, {dir})", cmd(off)),
+                None => cmd(off),
+            };
+            let tokens = match (p.costs, p.tools) {
+                (Some(n), Some(tools)) => t_with(
+                    "hub.skills.details.tokens_in",
+                    &[
+                        ("tokens", &thousands(locale, n)),
+                        ("count", &tools.to_string()),
+                    ],
+                ),
+                _ => t("hub.skills.details.unmeasured"),
+            };
+            (
+                command,
+                format!("~/.claude.json › projects › {key}"),
+                "~/.claude.json.aval-mcp.bak".to_string(),
+                tokens,
+            )
+        }
+    };
+    vec![
+        command,
+        writes,
+        t_with("hub.skills.details.backup", &[("file", &backup)]),
+        tokens,
+        t_with("hub.skills.details.undo", &[("command", &cmd(!off))]),
+    ]
 }
 
 /// How many enabled tools have no measured cost ("2 sin medir todavía").
@@ -484,5 +565,59 @@ mod tests {
             .map(|t| t.name.as_str())
             .collect();
         assert_eq!(names, ["playwright"]);
+    }
+
+    #[test]
+    fn the_meter_keeps_what_stays_and_hatches_what_moves() {
+        // aval-tdd off: 154 of 1.157 tokens; the board draws 86,7 and 13,3.
+        assert_eq!(meter(1157, 1003), (86.7, 13.3));
+        // Switching on: the bar is the total after, the new part is hatched.
+        assert_eq!(meter(1003, 1157), (86.7, 13.3));
+        assert_eq!(meter(0, 0), (0.0, 0.0));
+        assert_eq!(meter(500, 500), (100.0, 0.0));
+    }
+
+    #[test]
+    fn the_details_box_lists_the_change_line_by_line() {
+        let skills = parse_skills(SKILLS).unwrap();
+        let tdd = Target::Skill("aval-plan-deck".into());
+        let p = skill_preview(&skills, "aval-plan-deck").unwrap();
+        assert_eq!(
+            details(&tdd, true, &p, None),
+            [
+                "aval skills off aval-plan-deck",
+                "~/.claude/settings.json › skillOverrides",
+                "copia: ~/.claude/settings.json.aval-skills.bak",
+                "212 tokens",
+                "deshacer: aval skills on aval-plan-deck",
+            ]
+        );
+        // A skill of the project writes the project's settings.
+        let here = Target::Skill("accessibility".into());
+        let p = skill_preview(&skills, "accessibility").unwrap();
+        let lines = details(&here, true, &p, None);
+        assert_eq!(lines[1], ".claude/settings.json › skillOverrides");
+        assert_eq!(lines[2], "copia: .claude/settings.json.aval-skills.bak");
+
+        let tools = parse_mcp(MCP).unwrap();
+        let play = Target::Tool("playwright".into());
+        let p = tool_preview(&tools, "playwright").unwrap();
+        assert_eq!(
+            details(&play, true, &p, Some("~/code/aval-desktop")),
+            [
+                "aval mcp off playwright (MCP, ~/code/aval-desktop)",
+                "~/.claude.json › projects › disabledMcpServers",
+                "copia: ~/.claude.json.aval-mcp.bak",
+                "4.960 tokens en 21 herramientas",
+                "deshacer: aval mcp on playwright",
+            ]
+        );
+        // Switching on undoes with off, and a tool nobody measured says so.
+        let gmail = Target::Tool("claude.ai Gmail".into());
+        let p = tool_preview(&tools, "claude.ai Gmail").unwrap();
+        let lines = details(&gmail, false, &p, None);
+        assert_eq!(lines[0], "aval mcp on claude.ai Gmail");
+        assert_eq!(lines[3], "tokens: sin medir");
+        assert_eq!(lines[4], "deshacer: aval mcp off claude.ai Gmail");
     }
 }
