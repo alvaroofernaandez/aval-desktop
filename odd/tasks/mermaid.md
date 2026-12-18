@@ -4,57 +4,59 @@ Issue #18: a Mermaid block found in a Markdown document is drawn by the app
 itself, in monochrome with theme tokens. No webview, no network, no renderer
 downloaded or bundled, no new dependency.
 
-## Facts read before planning
+## Facts read before planning (2026-12-18, main at `dc3d154`)
 
-- The issue (board `Mermaid.dc.html`) overrides the old "renderer downloaded
-  on demand": native GPUI strokes. The crates.io candidates render SVG, so none
-  is added. Cargo.lock needs nothing new.
-- There is no document panel in the app yet (no `features/panels`, no
-  `core/src/panels.rs`). The view is therefore a self-contained mountable view
-  fed with a file path, as the review view was; wiring it into the frame is not
-  part of this issue (conflict hotspot `frame.rs`).
-- `s` and `y` are bare letters: they act only inside this view when it has
-  focus, never in a terminal, so they are not entries of `ACTIONS` (those are
-  global chords). The mapping lives in core as a pure function.
+- Already merged: parser (#187), layered layout (#190) and the
+  `DiagramView` with `s`, `y`, the 1 s reload and the `panels.mermaid.*` keys
+  in both `es.toml` and `en.toml` (#192). #192 says `Refs #18`: the view is not
+  mounted anywhere, so no person can open it. That is what is left.
+- A terminal `path:line` link click (#16) opens the file with
+  `editor.command` (`features/terminal/links.rs::open`). The plan view (#11) is
+  the model for a read-only file view drawn beside the panes
+  (`frame/plan.rs::Slot::panel`).
+- The board's footer has "Intro · abre el archivo en un panel nuevo". The app
+  has no editor pane: the file opens with `editor.command`, as a link does.
+- `design/out/` has no `Mermaid/` folder (also not in the main checkout), so
+  there is no reference PNG for a visual case.
 
 ## Size and split
 
-About 1100 changed lines, three chained PRs (aval-work-units):
+About 450 changed lines, two chained PRs (aval-work-units):
 
-- **1 `feat/mermaid-01-parser`:** `crates/core/src/panels.rs`: `Graph` model,
-  fenced `mermaid` block extraction from Markdown (with line range), flowchart
-  parser (TD/TB/LR/RL; rectangle, rounded, decision; `-->`, `---`, `-.->`,
-  `==>`; optional labels), `Unsupported` and `Syntax` outcomes.
-- **2 `feat/mermaid-02-layout`:** layered layout in `panels.rs`: rank by
-  longest path (cycles broken), order within a rank, positions per direction.
-- **3 `feat/mermaid-03-view`:** `crates/app/src/features/panels/`: strokes
-  drawing, `s` toggles code, `y` copies, reload when the file changes (text
-  compared each second), copy in `es.toml`, unsupported/syntax note with the code
-  as text. No board-comparison case: `design/out/` has no Mermaid reference PNG.
+- **4 `feat/mermaid-04-keys`** (base `main`): core
+  `panels::is_diagram_doc(path, text)` (a `.md`/`.markdown` file with at least
+  one fenced `mermaid` block); `DiagramView` emits `DiagramEvent::Close` on Esc
+  and `DiagramEvent::Edit { path, line }` on Enter (line = first block's first
+  line); footer hint with the Enter key. Keys in es and en.
+- **5 `feat/mermaid-05-mount`** (base PR 4, `Closes #18`): a link click on such
+  a file raises `TerminalEvent::Diagram(path)` instead of starting the editor
+  (routing is a pure `links::route`); the frame mounts the view beside the
+  panes, focuses it, opens the editor on `Edit`, drops it on `Close`; another
+  diagram link replaces it.
 
 ## Decisions
 
 | We decided | Because | Instead of |
 | --- | --- | --- |
-| Own parser and layout, no crate | Issue rules out SVG renderers | `mermaid-rs-renderer`, `merman` |
-| Outcome enum, never `Err` to the UI | No error dialog, just a note | Propagating errors |
-| Longest-path ranks, cycles broken by DFS back edges | Small, deterministic | Full Sugiyama |
-| Reload by polling the file text each second | No watcher dependency | `notify` crate |
-| Bare keys handled in the view, pure map in core | Never steal terminal keys | New global chords |
+| Open from a terminal link to a Markdown file with a Mermaid block | Agents print `docs/x.md:14`; no file picker exists | A new palette action with a file picker |
+| Enter opens the file with `editor.command` | No editor pane in the app; same as a link click | Spawning an editor in a new pane |
+| Copy "abre el archivo en el editor" | Says what Enter really does | The board's "en un panel nuevo" |
+| Files over 1 MiB go to the editor, unread | A click never reads a huge file on the UI thread | Reading any size |
+| Panel beside the panes, like the plan | Reuses a shape the frame has | An overlay over the panes |
 
 ## Steps
 
-Per PR: RED (a test failing on its assertion), GREEN, refactor, gates, push,
-`gh pr create` as a spec. First RED: `parses_flowchart_nodes_and_labelled_edges`.
-Then `unsupported_type_is_reported_not_raised`, `syntax_error_is_reported`,
-`layout_places_lr_left_to_right`, `s_toggles_code`, `y_copies_source`.
+PR 4: RED `a_markdown_file_with_a_mermaid_block_is_a_diagram_doc` (core), then
+`esc_closes_and_enter_edits_at_the_block` (window case in `tests/mermaid.rs`).
+PR 5: RED `a_link_to_a_diagram_doc_routes_to_the_panel` (`tests/links.rs`),
+then the host case `a_diagram_link_opens_the_panel_beside_the_panes`.
 
 ## Gates (exit 0 before every push)
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-`cargo test --workspace`, `cargo test -p aval-desktop --test visual`,
-`scripts/check-docs.sh`.
+`cargo test --workspace`, `scripts/check-docs.sh`.
 
 ## Not in scope
 
-Other diagram types, zoom, pan, export, editing, wiring into the frame.
+Other diagram types, zoom, pan, export, editing, Markdown prose rendering, a
+visual case (no reference PNG).
