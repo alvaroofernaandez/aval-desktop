@@ -12,10 +12,12 @@ use super::FrameView;
 use crate::features::hub::backups::{self, BackupReads};
 use crate::features::hub::decks::{self, DeckReads};
 use crate::features::hub::maintenance::Kind;
+use crate::features::hub::notes::{self, NotesReads};
 use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
 use crate::features::hub::runner::{self, Runner};
 use crate::features::hub::shell::{HubEvent, HubView};
+use aval_desktop_core::hub_notes::{Kind as NoteKind, Lesson, Verdict};
 use aval_desktop_core::hub_run::Phase;
 
 impl FrameView {
@@ -66,6 +68,100 @@ impl FrameView {
     /// Replaces the reads of Copias de seguridad (tests fake it).
     pub fn set_hub_backup_reads(&mut self, reads: BackupReads) {
         self.hub_backup_reads = Some(reads);
+    }
+
+    /// Replaces the reads of Notes y lecciones (tests fake it).
+    pub fn set_hub_notes_reads(&mut self, reads: NotesReads) {
+        self.hub_notes_reads = Some(reads);
+    }
+
+    /// What Notes y lecciones shows now: the notes.
+    pub fn hub_notes(&self, cx: &gpui::App) -> Option<Load<aval_desktop_core::hub_notes::Notes>> {
+        Some(self.hub.as_ref()?.read(cx).notes.list.clone())
+    }
+
+    /// The lessons Notes y lecciones shows now.
+    pub fn hub_notes_lessons(&self, cx: &gpui::App) -> Option<Load<Vec<Lesson>>> {
+        Some(self.hub.as_ref()?.read(cx).notes.lessons.clone())
+    }
+
+    /// The lesson opened, by name.
+    pub fn hub_open_lesson(&self, cx: &gpui::App) -> Option<String> {
+        self.hub.as_ref()?.read(cx).notes.open.clone()
+    }
+
+    /// Clicks the lesson `name`.
+    pub fn hub_toggle_lesson(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.toggle_lesson(name, cx));
+        }
+    }
+
+    /// Types `command` in the test of lesson `name` and presses Probar.
+    pub fn hub_test_lesson(&mut self, name: &str, command: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| {
+                (v.notes.open, v.notes.test_text) = (Some(name.to_string()), command.to_string());
+                v.test_lesson(cx);
+            });
+        }
+    }
+
+    /// What the last test said.
+    pub fn hub_lesson_verdict(&self, cx: &gpui::App) -> Option<Verdict> {
+        self.hub.as_ref()?.read(cx).notes.verdict.clone()
+    }
+
+    /// How many lessons Insights proposed; none until it answered.
+    pub fn hub_proposed(&self, cx: &gpui::App) -> Option<usize> {
+        self.hub.as_ref()?.read(cx).notes.proposed
+    }
+
+    /// The folder the space's CLI jobs run in.
+    pub fn hub_folder(&self, cx: &gpui::App) -> Option<std::path::PathBuf> {
+        self.hub.as_ref()?.read(cx).folder.clone()
+    }
+
+    /// Where the open dialog's job runs.
+    pub fn hub_dialog_cwd(&self, cx: &gpui::App) -> Option<std::path::PathBuf> {
+        self.hub
+            .as_ref()?
+            .read(cx)
+            .dialog
+            .as_ref()?
+            .job
+            .as_ref()?
+            .cwd
+            .clone()
+    }
+
+    /// Revisar on the Insights banner.
+    pub fn hub_review_lessons(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.review_lessons(cx));
+        }
+    }
+
+    /// Types `text` in the form as `kind` and presses Añadir.
+    pub fn hub_notes_add(&mut self, kind: NoteKind, text: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| {
+                (v.notes.kind, v.notes.text) = (kind, text.to_string());
+                v.notes_submit(cx);
+            });
+        }
+    }
+
+    /// Why the last Añadir saved nothing.
+    pub fn hub_notes_error(&self, cx: &gpui::App) -> Option<String> {
+        self.hub.as_ref()?.read(cx).notes.error.clone()
+    }
+
+    /// Reintentar on the notes.
+    pub fn hub_retry_notes(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.read_notes(cx));
+        }
     }
 
     /// Replaces the reads of Decks (tests fake it).
@@ -323,17 +419,23 @@ impl FrameView {
         let backup_reads = (self.hub_backup_reads.clone()).unwrap_or_else(|| {
             backups::real(self.review_socket.clone(), Arc::new(backups::dev_ls_cli))
         });
+        let notes_reads = (self.hub_notes_reads.clone())
+            .unwrap_or_else(|| notes::real(self.review_socket.clone(), folder.clone()));
         let deck_reads = (self.hub_deck_reads.clone())
             .unwrap_or_else(|| decks::real(self.review_socket.clone(), folder.clone()));
         let view = cx.new(|cx| {
             let mut view = HubView::new(page, theme, reads, runner, cx);
             view.folder = folder.map(Into::into);
             view.backups.reads = backup_reads;
+            view.notes.reads = notes_reads;
             view.decks.reads = deck_reads;
+            // `new` read before these reads were set: these pages read again.
+            if page == Page::Notes {
+                view.read_notes(cx);
+            }
             if page == Page::Decks {
                 view.read_decks(cx);
             }
-            // `new` read before these reads were set: Copias reads its lists again.
             if page == Page::Backups {
                 view.read_backups(cx);
                 view.read_sandboxes(cx);

@@ -15,6 +15,7 @@ use gpui::{
 use super::backups::Backups;
 use super::decks::Decks;
 use super::maintenance::Dialog;
+use super::notes::NotesPage;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
 use super::runner::Runner;
@@ -44,6 +45,8 @@ pub struct HubView {
     pub runner: Runner,
     /// Copias de seguridad: its reads and what they brought.
     pub backups: Backups,
+    /// Notes y lecciones: its reads and what they brought.
+    pub notes: NotesPage,
     /// Decks: its reads and what they brought.
     pub decks: Decks,
     /// The maintenance dialog over the sheet, if one is open.
@@ -92,6 +95,7 @@ impl HubView {
             reads: reads.clone(),
             runner,
             backups: Backups::unread(),
+            notes: NotesPage::unread(cx.focus_handle(), cx.focus_handle()),
             decks: Decks::unread(),
             dialog: None,
             relay: Load::Loading,
@@ -123,6 +127,9 @@ impl HubView {
         if page == Page::Secrets {
             self.read_secrets(cx);
         }
+        if page == Page::Notes {
+            self.read_notes(cx);
+        }
         if page == Page::Decks {
             self.read_decks(cx);
         }
@@ -150,7 +157,12 @@ impl Render for HubView {
                 .id("hub")
                 .occlude()
                 .track_focus(&focus)
-                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                    let typing = this.notes.focus.is_focused(window)
+                        || this.notes.test_focus.is_focused(window);
+                    if typing && ev.keystroke.key != "escape" {
+                        this.notes_key(&ev.keystroke, window, cx);
+                    }
                     if ev.keystroke.key == "escape" {
                         // Esc closes the dialog first, the sheet after.
                         match this.dialog.is_some() {
@@ -183,7 +195,7 @@ impl Render for HubView {
                         .min_h_0()
                         .flex()
                         .child(nav(self.page, c, cx))
-                        .child(self.main(c, cx)),
+                        .child(self.main(window, c, cx)),
                 )
                 .children(self.dialog_layer(c, cx)),
         )
@@ -191,7 +203,12 @@ impl Render for HubView {
 }
 
 impl HubView {
-    fn main(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+    fn main(
+        &self,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         div()
             .flex_1()
             .min_w_0()
@@ -213,6 +230,7 @@ impl HubView {
                     .child(t(match self.page {
                         Page::Relay => "hub.relay.desc",
                         Page::Backups => "hub.backups.desc",
+                        Page::Notes => "hub.notes.desc",
                         Page::Guard => "hub.guard.desc",
                         Page::Secrets => "hub.secrets.desc",
                         Page::Decks => "hub.decks.desc",
@@ -222,6 +240,7 @@ impl HubView {
             .child(match self.page {
                 Page::Relay => self.relay_page(c, cx).into_any_element(),
                 Page::Backups => self.backups_view(c, cx).into_any_element(),
+                Page::Notes => self.notes_page(window, c, cx).into_any_element(),
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 Page::Decks => self.decks_page(c, cx).into_any_element(),
