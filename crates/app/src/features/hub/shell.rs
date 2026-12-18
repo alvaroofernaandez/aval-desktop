@@ -15,6 +15,7 @@ use gpui::{
 use super::backups::Backups;
 use super::decks::Decks;
 use super::maintenance::Dialog;
+use super::memory::Memory;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
 use super::runner::Runner;
@@ -46,6 +47,8 @@ pub struct HubView {
     pub backups: Backups,
     /// Decks: its reads and what they brought.
     pub decks: Decks,
+    /// Memoria: its search and what it brought.
+    pub memory: Memory,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
     /// What Relay reads; read when the page opens.
@@ -64,7 +67,7 @@ pub struct HubView {
     pub cancel_focused: bool,
     /// The space's folder: where Preparar runs `aval init`.
     pub folder: Option<std::path::PathBuf>,
-    focus: FocusHandle,
+    pub(super) focus: FocusHandle,
 }
 
 impl EventEmitter<HubEvent> for HubView {}
@@ -93,6 +96,7 @@ impl HubView {
             runner,
             backups: Backups::unread(),
             decks: Decks::unread(),
+            memory: Memory::unread(),
             dialog: None,
             relay: Load::Loading,
             relay_error: None,
@@ -151,6 +155,9 @@ impl Render for HubView {
                 .occlude()
                 .track_focus(&focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                    if this.page == Page::Memory && this.dialog.is_none() {
+                        this.memory_key(ev, cx);
+                    }
                     if ev.keystroke.key == "escape" {
                         // Esc closes the dialog first, the sheet after.
                         match this.dialog.is_some() {
@@ -183,7 +190,7 @@ impl Render for HubView {
                         .min_h_0()
                         .flex()
                         .child(nav(self.page, c, cx))
-                        .child(self.main(c, cx)),
+                        .child(self.main(window, c, cx)),
                 )
                 .children(self.dialog_layer(c, cx)),
         )
@@ -191,7 +198,12 @@ impl Render for HubView {
 }
 
 impl HubView {
-    fn main(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+    fn main(
+        &self,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         div()
             .flex_1()
             .min_w_0()
@@ -216,6 +228,7 @@ impl HubView {
                         Page::Guard => "hub.guard.desc",
                         Page::Secrets => "hub.secrets.desc",
                         Page::Decks => "hub.decks.desc",
+                        Page::Memory => "hub.memory.desc",
                         _ => "hub.overview.desc",
                     })),
             )
@@ -225,6 +238,7 @@ impl HubView {
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 Page::Decks => self.decks_page(c, cx).into_any_element(),
+                Page::Memory => self.memory_page(window, c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),
             })
     }

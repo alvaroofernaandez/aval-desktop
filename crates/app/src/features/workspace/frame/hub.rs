@@ -4,6 +4,7 @@
 use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_backups::{Backup, Sandbox};
 use aval_desktop_core::hub_decks::Row;
+use aval_desktop_core::hub_memory::{Chip, Hit};
 use std::sync::Arc;
 
 use gpui::{AppContext, Context, Entity, Focusable, Window};
@@ -12,6 +13,7 @@ use super::FrameView;
 use crate::features::hub::backups::{self, BackupReads};
 use crate::features::hub::decks::{self, DeckReads};
 use crate::features::hub::maintenance::Kind;
+use crate::features::hub::memory::{self, MemoryReads};
 use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
 use crate::features::hub::runner::{self, Runner};
@@ -71,6 +73,50 @@ impl FrameView {
     /// Replaces the reads of Decks (tests fake it).
     pub fn set_hub_deck_reads(&mut self, reads: DeckReads) {
         self.hub_deck_reads = Some(reads);
+    }
+
+    /// Replaces the search of Memoria (tests fake it).
+    pub fn set_hub_memory_reads(&mut self, reads: MemoryReads) {
+        self.hub_memory_reads = Some(reads);
+    }
+
+    /// What Memoria shows now: the query, the chip, the answer and the open result.
+    pub fn hub_memory(&self, cx: &gpui::App) -> Option<(String, Chip, Load<Vec<Hit>>, usize)> {
+        let m = &self.hub.as_ref()?.read(cx).memory;
+        Some((m.query.clone(), m.chip, m.results.clone(), m.open))
+    }
+
+    /// Types `text` into the Memoria field.
+    pub fn hub_memory_type(&mut self, text: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.memory_type(text, cx));
+        }
+    }
+
+    pub fn hub_memory_chip(&mut self, chip: Chip, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.memory_pick_chip(chip, cx));
+        }
+    }
+
+    pub fn hub_memory_open(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.memory_open(index, cx));
+        }
+    }
+
+    /// Copiar on the open result.
+    pub fn hub_memory_copy(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.memory_copy(cx));
+        }
+    }
+
+    /// Reintentar on the Memoria search.
+    pub fn hub_memory_retry(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.memory_search(cx));
+        }
     }
 
     /// What Decks shows now: the plans and the one picked.
@@ -325,8 +371,11 @@ impl FrameView {
         });
         let deck_reads = (self.hub_deck_reads.clone())
             .unwrap_or_else(|| decks::real(self.review_socket.clone(), folder.clone()));
+        let memory_reads = (self.hub_memory_reads.clone())
+            .unwrap_or_else(|| memory::real(self.review_socket.clone()));
         let view = cx.new(|cx| {
             let mut view = HubView::new(page, theme, reads, runner, cx);
+            view.memory.reads = memory_reads;
             view.folder = folder.map(Into::into);
             view.backups.reads = backup_reads;
             view.decks.reads = deck_reads;

@@ -77,6 +77,7 @@ impl Page {
                 | Page::Guard
                 | Page::Secrets
                 | Page::Relay
+                | Page::Memory
                 | Page::Decks
         )
     }
@@ -254,6 +255,7 @@ mod tests {
                 Page::Guard,
                 Page::Secrets,
                 Page::Relay,
+                Page::Memory,
                 Page::Decks
             ]
         );

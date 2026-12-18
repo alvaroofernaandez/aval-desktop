@@ -43,9 +43,9 @@ PR 1 `feat/hub-memory-01`: protocol type and `hub_memory.rs`.
 
 PR 2 `feat/hub-memory-02`: reads, the page, states, Copiar.
 
-- [ ] **T4** RED host case: typing and a chip search through the read with the mapped `type`; GREEN.
-- [ ] **T5** RED empty, no-backend (method absent), error with Reintentar; GREEN.
-- [ ] **T6** RED Copiar puts the content of the open result on the clipboard; GREEN.
+- [x] **T4** RED host case: typing and a chip search through the read with the mapped `type`; GREEN.
+- [x] **T5** RED empty, no-backend (method absent), error with Reintentar; GREEN.
+- [x] **T6** RED Copiar puts the content of the open result on the clipboard; GREEN.
 
 ## Not built
 
