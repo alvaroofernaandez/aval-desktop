@@ -4,4 +4,5 @@
 //! tested, observed or hypothesis. What is a hypothesis lives in
 //! `hypothesis.rs`, so a real capture changes one file.
 
+pub mod client;
 pub mod messages;
