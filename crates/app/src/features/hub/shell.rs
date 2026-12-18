@@ -1,7 +1,7 @@
 //! The sheet as the HubOverview board draws it: 1184x744 at (48, 56), a 52 px
 //! header, a 220 px nav and the page. Esc closes it; the window takes focus back.
 
-use aval_desktop_core::hub::{Load, NAV, Page};
+use aval_desktop_core::hub::{Load, NAV, Page, badge, find};
 use aval_desktop_core::hub_guard::{Level, Policy};
 use aval_desktop_core::hub_relay::Relay;
 use aval_desktop_core::hub_run::Env;
@@ -24,6 +24,7 @@ use super::runner::Runner;
 use super::skills::SkillsPage;
 use crate::assets::Icon;
 use crate::features::scrim::scrim;
+use crate::features::settings::field::{edit, line};
 use crate::theme::colors::Colors;
 use crate::theme::palette;
 
@@ -73,6 +74,9 @@ pub struct HubView {
     /// The safe button of a destructive dialog; it takes the focus as the dialog opens.
     pub cancel: FocusHandle,
     pub focus_cancel: bool,
+    /// The header search: what is typed filters the nav.
+    pub search: String,
+    pub search_focus: FocusHandle,
     pub cancel_focused: bool,
     /// The space's folder: where Preparar runs `aval init`.
     pub folder: Option<std::path::PathBuf>,
@@ -121,6 +125,8 @@ impl HubView {
             secrets: Load::Loading,
             cancel: cx.focus_handle(),
             focus_cancel: false,
+            search: String::new(),
+            search_focus: cx.focus_handle(),
             cancel_focused: false,
             folder: None,
             focus: cx.focus_handle(),
@@ -183,6 +189,15 @@ impl Render for HubView {
                     let typing = this.notes.focus.is_focused(window)
                         || this.notes.test_focus.is_focused(window)
                         || this.notes.draft_focus.iter().any(|f| f.is_focused(window));
+                    let searching = this.search_focus.is_focused(window);
+                    let ks = &ev.keystroke;
+                    if ks.key == "f" && ks.modifiers.platform {
+                        window.focus(&this.search_focus, cx);
+                    } else if searching && ks.key == "enter" {
+                        this.open_first_match(window, cx);
+                    } else if searching && ks.key != "escape" && edit(&mut this.search, ks) {
+                        cx.notify();
+                    }
                     if typing && ev.keystroke.key != "escape" {
                         this.notes_key(&ev.keystroke, window, cx);
                     }
@@ -190,9 +205,14 @@ impl Render for HubView {
                         this.memory_key(ev, cx);
                     }
                     if ev.keystroke.key == "escape" {
-                        // Esc closes the dialog first, the sheet after.
+                        // Esc closes the dialog first, then clears the search, the sheet last.
                         match this.dialog.is_some() {
                             true => this.close_dialog(cx),
+                            false if searching => {
+                                this.search.clear();
+                                window.focus(&this.focus, cx);
+                                cx.notify();
+                            }
                             false if this.dismiss_skills_preview(cx) => {}
                             false => cx.emit(HubEvent::Close),
                         }
@@ -215,13 +235,13 @@ impl Render for HubView {
                 .text_size(px(13.))
                 .text_color(c.fg)
                 .overflow_hidden()
-                .child(header(c, cx))
+                .child(self.header(window, c, cx))
                 .child(
                     div()
                         .flex_1()
                         .min_h_0()
                         .flex()
-                        .child(nav(self.page, c, cx))
+                        .child(self.nav(c, cx))
                         .child(self.main(window, c, cx)),
                 )
                 .children(self.dialog_layer(c, cx))
@@ -286,109 +306,198 @@ impl HubView {
     }
 }
 
-fn header(c: &'static Colors, cx: &mut Context<HubView>) -> impl IntoElement {
-    let version = env!("CARGO_PKG_VERSION");
-    div()
-        .h(px(52.))
-        .flex_none()
-        .px(px(16.))
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .border_b_1()
-        .border_color(c.border)
-        .child(
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(t("hub.title")),
-        )
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(c.muted)
-                .child(t_with("hub.version_line", &[("version", version)])),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("hub-close")
-                .role(Role::Button)
-                .aria_label(SharedString::from(t("hub.close")))
-                .h(px(30.))
-                .px(px(6.))
-                .flex()
-                .items_center()
-                .rounded(px(8.))
-                .text_color(c.muted)
-                .hover(|s| s.bg(c.hover))
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(HubEvent::Close)))
-                .child(Icon::X.view(16.).text_color(c.muted)),
-        )
-}
-
-fn nav(current: Page, c: &'static Colors, cx: &mut Context<HubView>) -> impl IntoElement {
-    let mut groups = Vec::new();
-    for group in NAV {
-        let mut rows = Vec::new();
-        for &page in group.pages {
-            rows.push(row(page, page == current, c, cx));
+impl HubView {
+    fn header(
+        &self,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let version = env!("CARGO_PKG_VERSION");
+        let build = match &self.overview.version {
+            Load::Ready(card) => card.build.as_deref(),
+            _ => None,
+        };
+        div()
+            .h(px(52.))
+            .flex_none()
+            .px(px(16.))
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .border_b_1()
+            .border_color(c.border)
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(t("hub.title")),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(c.muted)
+                    .child(match build {
+                        Some(build) => t_with(
+                            "hub.version_line_core",
+                            &[("version", version), ("build", build)],
+                        ),
+                        None => t_with("hub.version_line", &[("version", version)]),
+                    }),
+            )
+            .child(div().flex_1())
+            .child(
+                div()
+                    .w(px(260.))
+                    .h(px(30.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(c.border)
+                    .bg(c.raised)
+                    .child(Icon::Search.view(14.).text_color(c.muted))
+                    .child(
+                        line(
+                            "hub-search",
+                            &self.search,
+                            &t("hub.search"),
+                            &self.search_focus,
+                            window,
+                            c,
+                        )
+                        .text_size(px(12.))
+                        .role(Role::SearchInput)
+                        .aria_label(SharedString::from(t("hub.search"))),
+                    ),
+            )
+            .child(
+                div()
+                    .id("hub-close")
+                    .role(Role::Button)
+                    .aria_label(SharedString::from(t("hub.close")))
+                    .h(px(30.))
+                    .px(px(6.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(8.))
+                    .text_color(c.muted)
+                    .hover(|s| s.bg(c.hover))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HubEvent::Close)))
+                    .child(Icon::X.view(16.).text_color(c.muted)),
+            )
+    }
+    fn nav(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+        let shown = find(&self.search, |p| t(p.label_key()));
+        let mut groups = Vec::new();
+        for group in NAV {
+            let mut rows = Vec::new();
+            for &page in group.pages.iter().filter(|p| shown.contains(p)) {
+                rows.push(self.nav_row(page, c, cx));
+            }
+            if rows.is_empty() {
+                continue;
+            }
+            groups.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .px(px(8.))
+                            .pt(px(12.))
+                            .pb(px(4.))
+                            .text_size(px(11.))
+                            .line_height(px(16.))
+                            .text_color(c.muted)
+                            .child(t(group.key)),
+                    )
+                    .children(rows),
+            );
         }
-        groups.push(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(
+        div()
+            .id("hub-nav")
+            .role(Role::Navigation)
+            .aria_label(SharedString::from(t("hub.nav")))
+            .w(px(220.))
+            .flex_none()
+            .px(px(8.))
+            .py(px(12.))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .border_r_1()
+            .border_color(c.border)
+            .children(groups)
+            .when(shown.is_empty(), |d| {
+                d.child(
                     div()
                         .px(px(8.))
                         .pt(px(12.))
-                        .pb(px(4.))
-                        .text_size(px(11.))
-                        .line_height(px(16.))
                         .text_color(c.muted)
-                        .child(t(group.key)),
+                        .child(t_with("hub.search.none", &[("query", self.search.trim())])),
                 )
-                .children(rows),
-        );
+            })
     }
-    div()
-        .id("hub-nav")
-        .role(Role::Navigation)
-        .aria_label(SharedString::from(t("hub.nav")))
-        .w(px(220.))
-        .flex_none()
-        .px(px(8.))
-        .py(px(12.))
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .border_r_1()
-        .border_color(c.border)
-        .children(groups)
+    /// One nav row; a page that does not ship is drawn dim and does nothing.
+    fn nav_row(&self, page: Page, c: &'static Colors, cx: &mut Context<Self>) -> Stateful<Div> {
+        let current = page == self.page;
+        let pill = badge(page, &self.overview.doctor, &self.secrets, &self.decks.rows);
+        let row = div()
+            .id(page.action())
+            .role(Role::Button)
+            .aria_label(SharedString::from(t(page.label_key())))
+            .h(px(32.))
+            .w_full()
+            .px(px(8.))
+            .flex()
+            .items_center()
+            .rounded(px(8.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if current { c.fg } else { c.muted })
+            .when(current, |d| d.bg(c.sel))
+            .gap(px(8.))
+            .child(div().flex_1().child(t(page.label_key())))
+            .children(pill.map(|(key, n)| pill_view(key, n, c)));
+        if page.built() {
+            row.hover(|s| s.bg(c.hover))
+                .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
+        } else {
+            row.opacity(0.5)
+                .aria_description(SharedString::from(t("hub.soon")))
+        }
+    }
+
+    /// Enter in the search: opens the first page it left in the nav.
+    fn open_first_match(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let hit = find(&self.search, |p| t(p.label_key()))
+            .into_iter()
+            .find(|p| p.built());
+        if let Some(page) = hit {
+            self.search.clear();
+            window.focus(&self.focus, cx);
+            self.show(page, cx);
+        }
+    }
 }
 
-/// One nav row; a page that does not ship is drawn dim and does nothing.
-fn row(page: Page, current: bool, c: &'static Colors, cx: &mut Context<HubView>) -> Stateful<Div> {
-    let row = div()
-        .id(page.action())
-        .role(Role::Button)
-        .aria_label(SharedString::from(t(page.label_key())))
-        .h(px(32.))
-        .w_full()
-        .px(px(8.))
+/// The warn pill the boards draw on a nav row.
+fn pill_view(key: &str, n: usize, c: &'static Colors) -> Div {
+    let form = if n == 1 { "one" } else { "other" };
+    div()
+        .h(px(16.))
+        .px(px(6.))
         .flex()
         .items_center()
+        .flex_none()
         .rounded(px(8.))
+        .text_size(px(11.))
+        .line_height(px(16.))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(if current { c.fg } else { c.muted })
-        .when(current, |d| d.bg(c.sel))
-        .child(t(page.label_key()));
-    if page.built() {
-        row.hover(|s| s.bg(c.hover))
-            .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
-    } else {
-        row.opacity(0.5)
-            .aria_description(SharedString::from(t("hub.soon")))
-    }
+        .text_color(c.warn)
+        .bg(c.warn_bg)
+        .child(t_with(&format!("{key}.{form}"), &[("n", &n.to_string())]))
 }

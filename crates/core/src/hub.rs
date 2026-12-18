@@ -241,6 +241,43 @@ pub enum Load<T> {
     Unsupported,
 }
 
+/// The pages whose label holds `query` (case apart); a blank query keeps them all.
+pub fn find(query: &str, label: impl Fn(Page) -> String) -> Vec<Page> {
+    let query = query.trim().to_lowercase();
+    Page::ALL
+        .into_iter()
+        .filter(|&page| label(page).to_lowercase().contains(&query))
+        .collect()
+}
+
+/// The pill of a nav row: its copy key (`.one` or `.other` follows) and the count. Only what
+/// the pages already read counts; nothing while it loads, failed or is zero.
+pub fn badge(
+    page: Page,
+    doctor: &Load<Vec<Check>>,
+    secrets: &Load<crate::hub_secrets::Secrets>,
+    decks: &Load<Vec<crate::hub_decks::Row>>,
+) -> Option<(&'static str, usize)> {
+    let (key, n) = match (page, doctor, secrets, decks) {
+        (Page::Overview, Load::Ready(checks), ..) => ("hub.badge.todo", tally(checks).1),
+        (Page::Secrets, _, Load::Ready(s), _) => (
+            "hub.badge.waits",
+            s.entries
+                .iter()
+                .filter(|e| e.state == crate::hub_secrets::State::Pending)
+                .count(),
+        ),
+        (Page::Decks, _, _, Load::Ready(rows)) => (
+            "hub.badge.stale",
+            rows.iter()
+                .filter(|r| r.chip == crate::hub_decks::Chip::Stale)
+                .count(),
+        ),
+        _ => return None,
+    };
+    (n > 0).then_some((key, n))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -356,5 +393,92 @@ mod tests {
         );
         assert_eq!(counts.total(), 3);
         assert_eq!(HookCounts::from_sources([]).total(), 0);
+    }
+
+    fn label(page: Page) -> String {
+        match page {
+            Page::Overview => "Resumen",
+            Page::Secrets => "Secretos",
+            Page::Notes => "Notes y lecciones",
+            page => page.action(),
+        }
+        .to_string()
+    }
+
+    #[test]
+    fn find_keeps_the_pages_whose_label_holds_the_query() {
+        assert_eq!(find("", label).len(), Page::ALL.len());
+        assert_eq!(find("  ", label).len(), Page::ALL.len());
+        assert_eq!(find("SECRE", label), vec![Page::Secrets]);
+        assert_eq!(find("lecciones", label), vec![Page::Notes]);
+        assert!(find("zzz", label).is_empty());
+    }
+
+    fn check(status: Status) -> Check {
+        Check {
+            id: "x".into(),
+            status,
+            message: String::new(),
+            fixable: false,
+        }
+    }
+
+    #[test]
+    fn badges_count_what_the_pages_read_and_nothing_else() {
+        use crate::hub_decks::{Chip, Row};
+        use crate::hub_secrets::{Entry, Secrets, State};
+        let doctor = Load::Ready(vec![
+            check(Status::Ok),
+            check(Status::Warn),
+            check(Status::Fail),
+        ]);
+        let entry = |state| Entry {
+            name: "K".into(),
+            state,
+            reason: None,
+            env: None,
+            last_used: None,
+        };
+        let secrets = Load::Ready(Secrets {
+            entries: vec![
+                entry(State::Pending),
+                entry(State::Missing),
+                entry(State::Stored),
+            ],
+            dokploy: None,
+        });
+        let row = |chip| Row {
+            file: "a.md".into(),
+            stem: "a".into(),
+            chip,
+            slides: None,
+            deck: None,
+        };
+        let decks = Load::Ready(vec![row(Chip::Stale), row(Chip::Fresh)]);
+        let (nd, ns, nk) = (Load::Loading, Load::Loading, Load::Loading);
+        assert_eq!(
+            badge(Page::Overview, &doctor, &ns, &nk),
+            Some(("hub.badge.todo", 2))
+        );
+        assert_eq!(
+            badge(Page::Secrets, &nd, &secrets, &nk),
+            Some(("hub.badge.waits", 1))
+        );
+        assert_eq!(
+            badge(Page::Decks, &nd, &ns, &decks),
+            Some(("hub.badge.stale", 1))
+        );
+        assert_eq!(badge(Page::Guard, &doctor, &secrets, &decks), None);
+        assert_eq!(
+            badge(Page::Overview, &nd, &secrets, &decks),
+            None,
+            "unknown shows none"
+        );
+        let clean = Load::Ready(vec![check(Status::Ok)]);
+        assert_eq!(
+            badge(Page::Overview, &clean, &ns, &nk),
+            None,
+            "zero shows none"
+        );
     }
 }
