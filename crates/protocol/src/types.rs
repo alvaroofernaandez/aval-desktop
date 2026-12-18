@@ -93,8 +93,50 @@ pub struct Hello {
     /// The core build (aval main); an older core does not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<String>,
+    /// When core started (RFC 3339, UTC); an older core does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started: Option<String>,
 }
 request!(Hello, "hello", Hello);
+
+/// `update.check` (aval#455): reads core's cache, never the network.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct UpdateCheck {}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct UpdateInfo {
+    pub current: String,
+    /// Present only when a newer version is cached and checks are on.
+    #[serde(default)]
+    pub latest: Option<String>,
+    /// `stable`, `prerelease` or `dev`.
+    #[serde(default)]
+    pub channel: String,
+    #[serde(default)]
+    pub checked: Option<String>,
+}
+request!(UpdateCheck, "update.check", UpdateInfo);
+
+/// `hooks.ls` (aval#455): without `cwd` the user hooks only; a relative one is `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct HooksLs {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct HookRow {
+    pub event: String,
+    #[serde(default)]
+    pub matcher: String,
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub command: String,
+    /// `user`, `project` or `local`.
+    pub source: String,
+}
+request!(HooksLs, "hooks.ls", Vec<HookRow>);
 
 /// One check of `doctor.run` (aval#452); `status` is `ok`, `warn` or `fail`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]

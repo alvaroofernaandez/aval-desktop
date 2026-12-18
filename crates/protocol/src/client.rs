@@ -76,11 +76,13 @@ impl Connection {
             hello: Hello {
                 version: PROTOCOL,
                 build: None,
+                started: None,
             },
         };
         conn.hello = conn.call(&Hello {
             version: PROTOCOL,
             build: None,
+            started: None,
         })?;
         Ok(conn)
     }

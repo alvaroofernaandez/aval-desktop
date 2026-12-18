@@ -1,0 +1,8 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "started": "2026-12-18T08:00:00Z"}}}
+{"recv": {"id": "@u", "method": "update.check", "params": {}}}
+{"send": {"id": "@u", "result": {"current": "0.7.0", "latest": "0.8.0", "channel": "stable", "checked": "2026-12-18T09:30:00Z"}}}
+{"recv": {"id": "@k", "method": "hooks.ls", "params": {"cwd": "/work/repo"}}}
+{"send": {"id": "@k", "result": [{"event": "PreToolUse", "matcher": "Bash", "type": "command", "command": "aval hook guard", "source": "user"}, {"event": "SessionStart", "matcher": "", "type": "prompt", "command": "", "source": "local"}]}}
+{"recv": {"id": "@k2", "method": "hooks.ls", "params": {}}}
+{"send": {"id": "@k2", "result": []}}
