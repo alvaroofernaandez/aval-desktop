@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["backups.ls", "dev.ls", "hello"]}}}
+{"recv": {"id": "@b", "method": "backups.ls", "params": {}}}
+{"send": {"id": "@b", "result": [{"id": "b1", "time": "2026-12-08T10:00:00Z", "entries": 3, "pinned": true, "failed": false, "pending": false, "legacy": false, "origin": "sync", "size": 42, "paths": ["/h/.zshrc"]}, {"id": "b0", "time": "2026-12-07T09:00:00Z", "entries": 1, "pinned": false, "failed": true, "pending": false, "legacy": false, "reason": "disk full", "origin": "doctor --fix"}, {"id": "old", "time": "0001-01-01T00:00:00Z", "entries": 0, "pinned": false, "failed": false, "pending": false, "legacy": true}]}}
+{"recv": {"id": "@d", "method": "dev.ls", "params": {}}}
+{"send": {"id": "@d", "result": [{"name": "try", "root": "/dev/try", "ready": true}, {"name": "work", "root": "/dev/work", "ready": false}]}}
