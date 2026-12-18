@@ -8,19 +8,20 @@ use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, checked_ago, serves};
 use aval_desktop_core::hub_decks::{
-    self, Chip, Deck, LAYOUTS, Plan, PlanDeck, Preview, Row, Slide, SlideItem, Tone, relative,
-    viewer,
+    self, Chip, Deck, LAYOUTS, Plan, PlanDeck, Preview, Problem, Row, Slide, SlideItem, Tone,
+    relative, viewer,
 };
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_protocol::client::ClientError;
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::errors::ErrorCode;
-use aval_desktop_protocol::types::{DecksGet, DecksLs, PlanLs};
+use aval_desktop_protocol::types::{DecksCheck, DecksGet, DecksLs, PlanLs};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 
 use super::deck_preview;
-use super::maintenance::Kind;
+use super::maintenance::{Kind, counted};
 use super::shell::HubView;
+use crate::assets::Icon;
 use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
 
@@ -28,6 +29,7 @@ const MONO: &str = "JetBrains Mono";
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 type Slides = Arc<dyn Fn(&str) -> Result<Option<Preview>, String> + Send + Sync>;
+type Check = Arc<dyn Fn(&str) -> Result<Option<Vec<Problem>>, String> + Send + Sync>;
 type Open = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 
 /// The reads and the one effect of the page.
@@ -37,6 +39,8 @@ pub struct DeckReads {
     pub rows: Read<Option<Vec<Row>>>,
     /// The slides of a deck by name; none when core does not serve `decks.get`.
     pub slides: Slides,
+    /// The problems of a deck's spec by name; none when core does not serve `decks.check`.
+    pub check: Check,
     /// Opens a PDF in the system viewer.
     pub open: Open,
 }
@@ -60,6 +64,8 @@ pub struct Decks {
     pub slides: Option<(String, Load<Preview>)>,
     /// The slide the preview shows.
     pub slide: usize,
+    /// The problems of the picked plan's spec, under the name they were asked for.
+    pub check: Option<(String, Load<Vec<Problem>>)>,
 }
 
 impl Decks {
@@ -69,6 +75,7 @@ impl Decks {
             reads: DeckReads {
                 rows: Arc::new(|| Err("no reads".to_string())),
                 slides: Arc::new(|_| Err("no reads".to_string())),
+                check: Arc::new(|_| Err("no reads".to_string())),
                 open: Arc::new(|_| Err("no reads".to_string())),
             },
             rows: Load::Loading,
@@ -76,6 +83,7 @@ impl Decks {
             tab: DeckTab::Deck,
             slides: None,
             slide: 0,
+            check: None,
         }
     }
 }
@@ -83,6 +91,7 @@ impl Decks {
 /// The real reads: core at `socket`, for the repository holding `cwd`.
 pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
     let (socket2, cwd2) = (socket.clone(), cwd.clone());
+    let (socket3, cwd3) = (socket.clone(), cwd.clone());
     let rows = Arc::new(move || {
         let sock = socket.as_deref().ok_or("no-socket")?;
         let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
@@ -135,6 +144,29 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
             Err(e) => Err(e.to_string()),
         }
     });
+    let check = Arc::new(move |name: &str| {
+        let sock = socket3.as_deref().ok_or("no-socket")?;
+        let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
+        if !serves(&conn.hello().methods, "decks.check") {
+            return Ok(None);
+        }
+        let cwd = cwd3.clone().ok_or("no-folder")?;
+        let req = DecksCheck {
+            cwd,
+            name: name.to_string(),
+        };
+        let found = conn.call(&req).map_err(|e| e.to_string())?;
+        Ok(Some(
+            found
+                .problems
+                .into_iter()
+                .map(|p| Problem {
+                    slide: p.slide,
+                    text: p.text,
+                })
+                .collect(),
+        ))
+    });
     let open = Arc::new(|pdf: &str| {
         let status = Command::new(viewer(std::env::consts::OS))
             .arg(pdf)
@@ -143,7 +175,12 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
             .map_err(|e| e.to_string())?;
         status.success().then_some(()).ok_or(status.to_string())
     });
-    DeckReads { rows, slides, open }
+    DeckReads {
+        rows,
+        slides,
+        check,
+        open,
+    }
 }
 
 fn slide(s: aval_desktop_protocol::types::DeckSlide) -> Slide {
@@ -200,17 +237,13 @@ impl HubView {
         cx.notify();
     }
 
-    /// Asks core for the slides of the picked plan's built deck; a plan without a PDF has none.
+    /// Asks core for the slides of the picked plan's spec; a plan without a spec has none.
     fn read_slides(&mut self, cx: &mut Context<Self>) {
         self.decks.slide = 0;
-        let name = match &self.decks.rows {
-            Load::Ready(rows) => rows
-                .get(self.decks.picked)
-                .and_then(|r| r.deck.as_ref())
-                .filter(|d| d.pdf.is_some())
-                .map(|d| d.name.clone()),
-            _ => None,
-        };
+        if self.decks.tab == DeckTab::Review {
+            self.read_check(cx);
+        }
+        let name = self.picked_spec_name();
         let Some(name) = name else {
             self.decks.slides = None;
             return;
@@ -241,8 +274,60 @@ impl HubView {
         .detach();
     }
 
+    /// Asks core for the problems of the picked plan's spec; a plan without a spec has none.
+    fn read_check(&mut self, cx: &mut Context<Self>) {
+        let Some(name) = self.picked_spec_name() else {
+            self.decks.check = None;
+            return;
+        };
+        self.decks.check = Some((name.clone(), Load::Loading));
+        let read = self.decks.reads.check.clone();
+        let asked = name.clone();
+        let task = cx.background_spawn(async move { read(&asked) });
+        cx.spawn(async move |this, cx| {
+            let read = task.await;
+            let _ = this.update(cx, |view, cx| {
+                // Another plan was picked meanwhile: its answer is not for this one.
+                let Some((_, check)) = view.decks.check.as_mut().filter(|(n, _)| *n == name) else {
+                    return;
+                };
+                *check = match read {
+                    Ok(Some(problems)) => Load::Ready(problems),
+                    Ok(None) => Load::Unsupported,
+                    Err(why) => {
+                        tracing::warn!("hub: deck not checked: {why}");
+                        Load::Failed(why)
+                    }
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The name of the picked plan's deck when it has a spec.
+    fn picked_spec_name(&self) -> Option<String> {
+        let Load::Ready(rows) = &self.decks.rows else {
+            return None;
+        };
+        Some(rows.get(self.decks.picked)?.deck.as_ref()?.name.clone())
+    }
+
+    /// "Ir a la N": the Deck tab with slide `slide` (1-based) selected; slide 0 is the whole
+    /// deck and goes nowhere.
+    pub fn jump_to_slide(&mut self, slide: u32, cx: &mut Context<Self>) {
+        let Some(index) = (slide as usize).checked_sub(1) else {
+            return;
+        };
+        self.decks.tab = DeckTab::Deck;
+        self.pick_slide(index, cx);
+    }
+
     pub fn pick_deck_tab(&mut self, tab: DeckTab, cx: &mut Context<Self>) {
         self.decks.tab = tab;
+        if tab == DeckTab::Review {
+            self.read_check(cx);
+        }
         cx.notify();
     }
 
@@ -350,35 +435,20 @@ impl HubView {
                     .text_color(c.muted)
                     .child(name.clone()),
             );
-        let body = match row.deck.as_ref().filter(|d| d.pdf.is_some()) {
-            Some(deck) => self.preview_and_facts(row, deck, c, cx),
-            None => div()
-                .h(px(200.))
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(px(8.))
-                .rounded(px(10.))
-                .border_1()
-                .border_color(c.strong)
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(t_with("hub.decks.none.title", &[("file", &name)])),
-                )
-                .child(div().text_color(c.muted).child(t("hub.decks.none.lede")))
-                .child(self.deck_button(
-                    "hub-decks-create",
-                    "hub.decks.create",
-                    row.deck.is_some(),
-                    c,
-                    cx,
-                )),
+        let body = match row.deck.as_ref() {
+            Some(deck) if deck.pdf.is_some() => self
+                .preview_top(deck, &row.stem, c, cx)
+                .child(self.pdf_facts(row, deck, c, cx)),
+            Some(deck) => self
+                .preview_top(deck, &row.stem, c, cx)
+                .child(self.no_deck(row, &name, c, cx)),
+            None => self.no_deck(row, &name, c, cx),
         };
         let body = match self.decks.tab {
             DeckTab::Deck => body,
-            DeckTab::Review => self.job_card(row, true, c, cx),
+            DeckTab::Review => self
+                .problems_card(row, c, cx)
+                .unwrap_or_else(|| self.job_card(row, true, c, cx)),
             DeckTab::Create => self.job_card(row, false, c, cx),
         };
         div()
@@ -455,11 +525,119 @@ impl HubView {
         }))
     }
 
-    /// The preview and its thumbnails (or why the spec is invalid), then the file facts.
-    fn preview_and_facts(
+    /// The board's "Aún no hay deck" card with its Crear el deck button.
+    fn no_deck(&self, row: &Row, name: &str, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        div()
+            .h(px(200.))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(8.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(c.strong)
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(t_with("hub.decks.none.title", &[("file", name)])),
+            )
+            .child(div().text_color(c.muted).child(t("hub.decks.none.lede")))
+            .child(self.deck_button(
+                "hub-decks-create",
+                "hub.decks.create",
+                row.deck.is_some(),
+                c,
+                cx,
+            ))
+    }
+
+    /// The Revisar tab of `decks.check`: every problem with its "Ir a la N", or the valid
+    /// state. None while core cannot say (older core, failed read, no spec): the runner card.
+    fn problems_card(&self, row: &Row, c: &'static Colors, cx: &mut Context<Self>) -> Option<Div> {
+        let (name, Load::Ready(problems)) = self.decks.check.as_ref()? else {
+            return None;
+        };
+        if *name != row.deck.as_ref()?.name {
+            return None;
+        }
+        let (summary, tone) = match problems.len() {
+            0 => (t("hub.decks.check.clear"), c.ok),
+            n => (counted("hub.decks.check.count", n), c.fail),
+        };
+        let head = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .h(px(24.))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(t("hub.decks.review_title")),
+            )
+            .child(
+                div()
+                    .font_family(MONO)
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(format!("{}.deck.json", row.stem)),
+            )
+            .child(
+                div()
+                    .ml_auto()
+                    .text_size(px(12.))
+                    .text_color(tone)
+                    .child(summary),
+            );
+        let body = match problems.is_empty() {
+            true => div()
+                .mt(px(8.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .text_color(c.ok)
+                .child(Icon::Check.view(14.))
+                .child(t("hub.decks.check.ok")),
+            false => div()
+                .child(
+                    div()
+                        .mt(px(2.))
+                        .mb(px(8.))
+                        .text_size(px(12.))
+                        .line_height(px(18.))
+                        .text_color(c.muted)
+                        .child(t("hub.decks.check.hint")),
+                )
+                .child(
+                    div()
+                        .id("hub-decks-problems")
+                        .role(Role::List)
+                        .aria_label(t("hub.decks.check.list"))
+                        .children(
+                            problems
+                                .iter()
+                                .enumerate()
+                                .map(|(i, p)| problem_row(i, p, c, cx)),
+                        ),
+                ),
+        };
+        Some(
+            div()
+                .p(px(14.))
+                .rounded(px(10.))
+                .border_1()
+                .border_color(c.border)
+                .bg(c.raised)
+                .child(head)
+                .child(body),
+        )
+    }
+
+    /// The preview and its thumbnails, or why the spec is invalid; empty until core answers.
+    fn preview_top(
         &self,
-        row: &Row,
         deck: &Deck,
+        stem: &str,
         c: &'static Colors,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -479,7 +657,7 @@ impl HubView {
                             &slides[at],
                             at,
                             slides.len(),
-                            &row.stem,
+                            stem,
                         ))
                         .child(deck_preview::thumbs(slides, at, c, cx)),
                 )
@@ -487,12 +665,7 @@ impl HubView {
             Some(Preview::Invalid(why)) => Some(deck_preview::invalid(why, c, cx)),
             _ => None,
         };
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .children(top)
-            .child(self.pdf_facts(row, deck, c, cx))
+        div().flex().flex_col().gap(px(8.)).children(top)
     }
 
     /// Where the PDF is, when it was made, what it comes from, and Abrir PDF.
@@ -552,6 +725,50 @@ impl HubView {
     }
 }
 
+/// One problem of Revisar: its text and, when it belongs to a slide, "Ir a la N".
+fn problem_row(i: usize, p: &Problem, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
+    let slide = p.slide;
+    let go = (slide > 0).then(|| {
+        let label = t_with("hub.decks.check.goto", &[("n", &slide.to_string())]);
+        div()
+            .id(SharedString::from(format!("hub-decks-goto-{i}")))
+            .role(Role::Button)
+            .aria_label(SharedString::from(label.clone()))
+            .h(px(28.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(c.border)
+            .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
+            .hover(|s| s.bg(c.hover))
+            .on_click(cx.listener(move |this, _, _, cx| this.jump_to_slide(slide, cx)))
+            .child(Icon::ArrowRight.view(12.))
+            .child(label)
+    });
+    div()
+        .min_h(px(48.))
+        .py(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .border_t_1()
+        .border_color(c.border)
+        .child(Icon::X.view(14.).text_color(c.fail))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .child(p.text.clone()),
+        )
+        .children(go)
+}
+
 fn tab_button(
     id: &'static str,
     tab: DeckTab,
@@ -605,7 +822,7 @@ fn plan_row(
         Chip::Missing => (c.muted, gpui::rgba(0), c.border),
     };
     let sub = match row.slides {
-        Some(n) => crate::features::hub::maintenance::counted("hub.decks.slides", n as usize),
+        Some(n) => counted("hub.decks.slides", n as usize),
         None => t("hub.decks.chip.missing"),
     };
     let name = row.file.rsplit('/').next().unwrap_or(&row.file).to_string();

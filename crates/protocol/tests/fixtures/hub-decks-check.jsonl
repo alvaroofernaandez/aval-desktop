@@ -1,0 +1,8 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["decks.check", "hello"]}}}
+{"recv": {"id": "@b", "method": "decks.check", "params": {"cwd": "/work/repo", "name": "bad"}}}
+{"send": {"id": "@b", "result": {"problems": [{"slide": 0, "text": "title is empty"}, {"slide": 4, "text": "steps: 6 items, the maximum is 5"}]}}}
+{"recv": {"id": "@g", "method": "decks.check", "params": {"cwd": "/work/repo", "name": "good"}}}
+{"send": {"id": "@g", "result": {"problems": []}}}
+{"recv": {"id": "@n", "method": "decks.check", "params": {"cwd": "/work/repo", "name": "nope"}}}
+{"send": {"id": "@n", "error": {"code": "not_found", "message": "no deck nope"}}}

@@ -2563,12 +2563,20 @@ fn main() {
                 cases::hub_decks::the_tabs_switch_and_keep_their_place_between_plans,
             ),
             (
-                "a_built_deck_reads_its_slides_and_a_thumbnail_picks_one",
-                cases::hub_decks::a_built_deck_reads_its_slides_and_a_thumbnail_picks_one,
+                "a_deck_with_a_spec_reads_its_slides_and_a_thumbnail_picks_one",
+                cases::hub_decks::a_deck_with_a_spec_reads_its_slides_and_a_thumbnail_picks_one,
             ),
             (
                 "an_invalid_spec_keeps_core_message_and_an_old_core_shows_no_preview",
                 cases::hub_decks::an_invalid_spec_keeps_core_message_and_an_old_core_shows_no_preview,
+            ),
+            (
+                "revisar_lists_the_problems_and_ir_a_la_n_selects_that_slide",
+                cases::hub_decks::revisar_lists_the_problems_and_ir_a_la_n_selects_that_slide,
+            ),
+            (
+                "an_old_core_without_decks_check_keeps_the_runner",
+                cases::hub_decks::an_old_core_without_decks_check_keeps_the_runner,
             ),
             (
                 "opening_reads_both_lists_and_writes_nothing",

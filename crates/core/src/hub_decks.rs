@@ -125,6 +125,14 @@ pub enum Preview {
     Invalid(String),
 }
 
+/// One finding of `decks.check`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    /// 1-based; 0 is the whole deck.
+    pub slide: u32,
+    pub text: String,
+}
+
 /// How the preview draws a slide: the board's cover, statement and closing, cards, steps, and
 /// a list for every other layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
