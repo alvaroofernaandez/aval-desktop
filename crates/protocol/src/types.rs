@@ -160,6 +160,52 @@ pub struct DoctorCheck {
 pub struct DoctorRun {}
 request!(DoctorRun, "doctor.run", Vec<DoctorCheck>);
 
+/// `guard.levels` (aval#465): every guard rule's level as the hook reads it from `cwd`;
+/// without `cwd` the global layers only. A relative `cwd` is `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GuardLevels {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+/// `layer` is `built-in`, `global` or `project`; `level` is `deny`, `ask` or `allow`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct GuardRule {
+    pub rule: String,
+    pub level: String,
+    pub layer: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct GuardProtected {
+    pub glob: String,
+    pub layer: String,
+}
+
+/// The last denied command; `exact` is false when it was redacted or cut.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct GuardLast {
+    pub time: String,
+    pub command: String,
+    pub rule: String,
+    pub exact: bool,
+}
+
+/// Every optional field is absent when empty or unreadable.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct GuardPolicy {
+    pub rules: Vec<GuardRule>,
+    #[serde(default)]
+    pub preset: Option<String>,
+    #[serde(default)]
+    pub protected: Vec<GuardProtected>,
+    #[serde(default)]
+    pub allowed: Vec<String>,
+    #[serde(default)]
+    pub last: Option<GuardLast>,
+}
+request!(GuardLevels, "guard.levels", GuardPolicy);
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Ls {}
 request!(Ls, "ls", Vec<TerminalInfo>);
