@@ -1,6 +1,6 @@
-//! What an agent asks through core (`ui.shown`), as the #36 docked card
-//! shows it, and the answer that goes back. Each ask maps its buttons onto
-//! the card's three roles: `Once` primary, `Always` secondary, `Deny`
+//! What an agent asks through core (`ui.shown`) or ACP, as the #36 docked
+//! card shows it, and the answer that goes back. Each ask maps its buttons
+//! onto the card's three roles: `Once` primary, `Always` secondary, `Deny`
 //! outlined.
 //!
 //! A secret ask holds the name only: the value is typed into an app-owned
@@ -17,6 +17,39 @@ use crate::i18n::{t, t_with};
 pub enum Reply {
     /// `ui.answer`.
     Ui { id: String, rev: u64, answer: Value },
+    /// The `session/request_permission` response (#39 owns the wire).
+    Acp(AcpReply),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AcpReply {
+    Selected(String),
+    Cancelled,
+}
+
+/// ACP's permission option kinds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PermKind {
+    AllowOnce,
+    AllowAlways,
+    RejectOnce,
+    RejectAlways,
+}
+
+impl PermKind {
+    fn choice(self) -> Choice {
+        match self {
+            PermKind::AllowOnce => Choice::Once,
+            PermKind::AllowAlways => Choice::Always,
+            PermKind::RejectOnce | PermKind::RejectAlways => Choice::Deny,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PermOption {
+    pub id: String,
+    pub kind: PermKind,
 }
 
 /// What a button press asks the caller to do.
@@ -88,6 +121,7 @@ enum Body {
         env: String,
         generate: bool,
     },
+    Permission(Vec<PermOption>),
     Unknown {
         details: String,
         open: bool,
@@ -99,6 +133,7 @@ enum State {
     Open,
     Sent(Choice),
     Receipt(Choice),
+    Cancelled,
     Gone,
 }
 
@@ -201,6 +236,30 @@ impl Ask {
             why: text(payload, "why"),
             tool: None,
             body,
+            state: State::Open,
+            changed: false,
+            offline: false,
+            since: now,
+        }
+    }
+
+    /// An ACP `session/request_permission`: the content of the card.
+    pub fn permission(
+        agent: &str,
+        title: &str,
+        why: Option<&str>,
+        tool: Option<&str>,
+        options: Vec<PermOption>,
+        now: u64,
+    ) -> Ask {
+        Ask {
+            id: String::new(),
+            rev: 0,
+            agent: agent.into(),
+            headline: title.into(),
+            why: why.map(|w| t_with("dialogs.ask.permission.why", &[("why", w)])),
+            tool: tool.map(str::to_string),
+            body: Body::Permission(options),
             state: State::Open,
             changed: false,
             offline: false,
@@ -326,6 +385,10 @@ impl Ask {
                 let reply = self.secret_done(false)?;
                 return Some(Press::Send(reply));
             }
+            (Body::Permission(options), _) => {
+                let option = options.iter().find(|o| o.kind.choice() == choice)?;
+                Press::Send(Reply::Acp(AcpReply::Selected(option.id.clone())))
+            }
             (Body::Unknown { open, .. }, Choice::Always) => {
                 *open = !*open;
                 return Some(Press::Details);
@@ -340,8 +403,12 @@ impl Ask {
         Some(press)
     }
 
-    /// Esc presses the `Deny` role.
+    /// Esc: a permission is `cancelled`; any other ask presses its `Deny` role.
     pub fn escape(&mut self) -> Option<Press> {
+        if let (Body::Permission(_), State::Open) = (&self.body, self.state) {
+            self.state = State::Cancelled;
+            return Some(Press::Send(Reply::Acp(AcpReply::Cancelled)));
+        }
         self.press(Choice::Deny)
     }
 
@@ -393,10 +460,12 @@ impl Ask {
         let kind = match self.body {
             Body::Form(_) => "form",
             Body::Secret { .. } => "secret",
+            Body::Permission(_) => "permission",
             Body::Unknown { .. } => "unknown",
         };
         let outcome = match (&self.body, self.state) {
             (_, State::Open) => "open",
+            (_, State::Cancelled) => "cancelled",
             (_, State::Gone) => "closed",
             (Body::Form(_), _) => "sent",
             (Body::Secret { .. }, State::Sent(c) | State::Receipt(c)) if c != Choice::Deny => {
@@ -422,6 +491,14 @@ impl Ask {
                 b.push((Choice::Once, "dialogs.ask.secret.save"));
                 b
             }
+            Body::Permission(options) => [
+                (Choice::Deny, "dialogs.ask.deny"),
+                (Choice::Always, "dialogs.ask.permission.always"),
+                (Choice::Once, "dialogs.ask.permission.allow"),
+            ]
+            .into_iter()
+            .filter(|(c, _)| options.iter().any(|o| o.kind.choice() == *c))
+            .collect(),
             Body::Unknown { .. } => vec![
                 (Choice::Deny, "dialogs.ask.deny"),
                 (Choice::Always, "dialogs.ask.details"),
@@ -439,7 +516,8 @@ impl Ask {
                 );
             }
             (Body::Form(_), _) => "dialogs.ask.receipt.sent",
-            (_, Choice::Once | Choice::Always) => "dialogs.ask.receipt.sent",
+            (_, Choice::Once) => "dialogs.ask.receipt.allow",
+            (_, Choice::Always) => "dialogs.ask.receipt.always",
             (_, Choice::Deny) => "dialogs.ask.receipt.deny",
         };
         (t(key), self.tool.clone())
@@ -460,7 +538,7 @@ impl Ask {
                     tool,
                 )
             }
-            State::Gone => (
+            State::Cancelled | State::Gone => (
                 Face::Receipt { ok: false },
                 Some(t("dialogs.ask.receipt.deny")),
                 self.tool.clone(),
@@ -491,7 +569,7 @@ impl Ask {
         } else {
             Vec::new()
         };
-        let guards = matches!(self.body, Body::Unknown { .. });
+        let guards = matches!(self.body, Body::Permission(_) | Body::Unknown { .. });
         let minutes = now.saturating_sub(self.since) / 60;
         CardView {
             face,
@@ -507,7 +585,8 @@ impl Ask {
             buttons,
             focus: (pending && guards).then_some(Choice::Deny),
             note: matches!(self.body, Body::Secret { .. }).then(|| t("dialogs.ask.secret.note")),
-            tool_label: None,
+            tool_label: matches!(self.body, Body::Permission(_))
+                .then(|| t("dialogs.ask.permission.does")),
         }
     }
 }

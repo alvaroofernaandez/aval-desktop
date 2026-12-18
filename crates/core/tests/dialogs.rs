@@ -155,7 +155,9 @@ fn the_role_is_alertdialog_only_if_destructive() {
 
 mod ask {
     use aval_desktop_core::decisions::{Choice, Face};
-    use aval_desktop_core::dialogs::ask::{Ask, Outcome, Press, Reply};
+    use aval_desktop_core::dialogs::ask::{
+        AcpReply, Ask, Outcome, PermKind, PermOption, Press, Reply,
+    };
     use serde_json::{Value, json};
 
     fn form(rev: u64, fields: Value) -> Ask {
@@ -176,6 +178,31 @@ mod ask {
             {"name": "commit", "type": "bool"},
             {"name": "env", "type": "choice", "options": ["dev", "prod"]}
         ])
+    }
+
+    fn permission() -> Ask {
+        let options = vec![
+            PermOption {
+                id: "a1".into(),
+                kind: PermKind::AllowOnce,
+            },
+            PermOption {
+                id: "a2".into(),
+                kind: PermKind::AllowAlways,
+            },
+            PermOption {
+                id: "r1".into(),
+                kind: PermKind::RejectOnce,
+            },
+        ];
+        Ask::permission(
+            "Claude Code",
+            "Claude Code quiere ejecutar los tests",
+            Some("para comprobar las esperas"),
+            Some("cargo test -p protocol"),
+            options,
+            0,
+        )
     }
 
     #[test]
@@ -274,6 +301,50 @@ mod ask {
     }
 
     #[test]
+    fn a_permission_answers_the_matching_option_and_cancelled_on_esc() {
+        for (choice, id, line) in [
+            (Choice::Once, "a1", "Permitido"),
+            (Choice::Always, "a2", "Permitido siempre en esta carpeta"),
+            (Choice::Deny, "r1", "No permitido"),
+        ] {
+            let mut ask = permission();
+            let press = ask.press(choice);
+            assert_eq!(
+                press,
+                Some(Press::Send(Reply::Acp(AcpReply::Selected(id.into()))))
+            );
+            ask.outcome(Outcome::Done);
+            assert_eq!(ask.card_view(0, false).line.as_deref(), Some(line));
+        }
+        let mut ask = permission();
+        assert_eq!(
+            ask.escape(),
+            Some(Press::Send(Reply::Acp(AcpReply::Cancelled)))
+        );
+    }
+
+    #[test]
+    fn a_permission_card_starts_on_no_permitir() {
+        let card = permission().card_view(0, false);
+        let labels: Vec<_> = card.buttons.iter().map(|b| b.label.as_str()).collect();
+        assert_eq!(
+            labels,
+            [
+                "No permitir",
+                "Permitir siempre en esta carpeta",
+                "Permitir"
+            ]
+        );
+        assert_eq!(card.focus, Some(Choice::Deny));
+        assert_eq!(card.headline, "Claude Code quiere ejecutar los tests");
+        assert_eq!(
+            card.why.as_deref(),
+            Some("Por qué: para comprobar las esperas")
+        );
+        assert_eq!(card.tool_label.as_deref(), Some("Lo que hará"));
+    }
+
+    #[test]
     fn an_unknown_kind_never_approves() {
         let payload = json!({"title": "claude · api quiere borrar datos de Docker sin usar"});
         let mut ask = Ask::shown("u3", 1, "guard_ask", &payload, "claude · api", 0);
@@ -324,6 +395,9 @@ mod ask {
         sent(ask.press(Choice::Once));
         ask.outcome(Outcome::Done);
         assert_eq!(ask.log_line(), "ask kind=form outcome=sent");
+        let mut ask = permission();
+        ask.escape();
+        assert_eq!(ask.log_line(), "ask kind=permission outcome=cancelled");
         let mut ask = Ask::shown("u3", 1, "guard_ask", &json!({}), "x", 0);
         ask.escape();
         assert_eq!(ask.log_line(), "ask kind=unknown outcome=deny");
