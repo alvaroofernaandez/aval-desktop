@@ -4,7 +4,7 @@
 
 use aval_desktop_core::hub::Load;
 use aval_desktop_core::hub_skills::{
-    self, Cost, Skill, SkillScope, SkillState, Skills, Tool, ToolScope, Tools, parse_mcp,
+    self, Cost, Skill, SkillScope, SkillState, Skills, Target, Tool, ToolScope, Tools, parse_mcp,
     parse_skills, percent, thousands,
 };
 use aval_desktop_core::i18n::{active_locale, t, t_with};
@@ -16,6 +16,8 @@ use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
 
+mod preview;
+
 const MONO: &str = "JetBrains Mono";
 
 /// The two tabs of the page.
@@ -25,11 +27,33 @@ pub enum Tab {
     Tools,
 }
 
+/// How Comprobar costes stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Probe {
+    Idle,
+    Running,
+    /// Measured: the button reads "Costes comprobados".
+    Done,
+    /// It failed; the previous table stays and a warn line says so.
+    Failed,
+}
+
+/// The line under the table after a switch or a probe.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Receipt {
+    pub text: String,
+    pub ok: bool,
+}
+
 /// What the page has read so far.
 pub struct SkillsPage {
     pub tab: Tab,
     pub skills: Load<Skills>,
     pub tools: Load<Tools>,
+    /// The item whose "¿Desactivar X?" preview is open.
+    pub pending: Option<Target>,
+    pub probe: Probe,
+    pub receipt: Option<Receipt>,
 }
 
 impl SkillsPage {
@@ -38,6 +62,9 @@ impl SkillsPage {
             tab: Tab::Skills,
             skills: Load::Loading,
             tools: Load::Loading,
+            pending: None,
+            probe: Probe::Idle,
+            receipt: None,
         }
     }
 }
@@ -121,6 +148,7 @@ impl HubView {
                     .child(tab_button("hub-skills-tab-mcp", Tab::Tools, tab, c, cx))
                     .child(div().text_color(c.muted).child(t(hint))),
             )
+            .children(self.skills_notice(c))
             .child(
                 div()
                     .id("hub-skills-body")
@@ -143,7 +171,11 @@ impl HubView {
             Load::Ready(s) => s,
         };
         let locale = active_locale();
-        let rows = skills.skills.iter().map(|s| skill_row(s, c));
+        let rows = skills
+            .skills
+            .iter()
+            .map(|s| skill_row(s, c, cx))
+            .collect::<Vec<_>>();
         let tokens = t_with(
             "hub.skills.total",
             &[("tokens", &thousands(locale, skills.total_tokens))],
@@ -186,23 +218,28 @@ impl HubView {
             "hub.skills.measured",
             &[("tokens", &thousands(locale, known))],
         );
-        let rows = tools.servers.iter().map(|s| tool_row(s, c));
+        let rows = tools
+            .servers
+            .iter()
+            .map(|s| tool_row(s, self.skills.probe == Probe::Done, c, cx))
+            .collect::<Vec<_>>();
         div()
             .flex()
             .flex_col()
+            .child(self.probe_row(c, cx))
             .child(header(c))
             .children(rows)
             .child(summary(percent(locale, known), measured, c))
             .child(div().text_color(c.muted).child(unknown))
-            .child(recommendations(tools, c))
+            .child(recommendations(tools, c, cx))
             .child(note(c))
     }
 }
 
 /// "Qué desactivar": the idle tools aval suggests, biggest saving first.
-fn recommendations(tools: &Tools, c: &'static Colors) -> Div {
+fn recommendations(tools: &Tools, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
     let locale = active_locale();
-    let rows: Vec<Div> = hub_skills::recommended(tools)
+    let rows: Vec<_> = hub_skills::recommended(tools)
         .into_iter()
         .map(|tool| {
             let tokens = match tool.cost {
@@ -210,9 +247,14 @@ fn recommendations(tools: &Tools, c: &'static Colors) -> Div {
                 Cost::NoData { .. } => 0,
             };
             let saves = t_with("hub.skills.saves", &[("pct", &percent(locale, tokens))]);
+            let target = Target::Tool(tool.name.clone());
             div()
+                .id(SharedString::from(format!("hub-rec-{}", tool.name)))
+                .role(Role::Button)
                 .flex()
                 .gap(px(12.))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_skill(target.clone(), cx)))
                 .child(div().font_family(MONO).child(tool.name.clone()))
                 .child(div().text_color(c.ok).child(saves))
         })
@@ -268,6 +310,7 @@ const SCOPE_W: f32 = 96.;
 const STATE_W: f32 = 120.;
 const SIZE_W: f32 = 140.;
 const USES_W: f32 = 56.;
+const SWITCH_W: f32 = 44.;
 
 /// Nombre, Proyectos, Estado, Ocupa, Usos.
 fn header(c: &'static Colors) -> Div {
@@ -292,6 +335,7 @@ fn header(c: &'static Colors) -> Div {
         .child(cell("hub.skills.col.state", Some(STATE_W)))
         .child(cell("hub.skills.col.size", Some(SIZE_W)))
         .child(cell("hub.skills.col.uses", Some(USES_W)))
+        .child(div().w(px(SWITCH_W)).flex_none())
 }
 
 /// What one row shows, apart from its colours.
@@ -305,6 +349,8 @@ struct Row {
     size: (String, String),
     uses: u32,
     dim: bool,
+    /// The switch; none for a row that is read-only text (`name-only`).
+    switch: Option<Stateful<Div>>,
 }
 
 fn row(r: Row, c: &'static Colors) -> Div {
@@ -359,9 +405,49 @@ fn row(r: Row, c: &'static Colors) -> Div {
                 .text_color(if r.uses > 0 { c.fg } else { c.muted })
                 .child(thousands(active_locale(), r.uses)),
         )
+        .child(div().w(px(SWITCH_W)).flex_none().flex().children(r.switch))
 }
 
-fn skill_row(s: &Skill, c: &'static Colors) -> Div {
+/// The switch of a row: on draws the knob to the right; a connector is locked.
+fn switch(
+    target: Target,
+    on: bool,
+    locked: bool,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Stateful<Div> {
+    let verb = t(if on {
+        "hub.skills.off"
+    } else {
+        "hub.skills.on"
+    });
+    let label = format!("{verb} {}", target.name());
+    let knob = div()
+        .size(px(14.))
+        .rounded_full()
+        .bg(if on { c.panel } else { c.strong });
+    let track = div()
+        .id(SharedString::from(format!("hub-switch-{}", target.name())))
+        .role(Role::Switch)
+        .aria_label(SharedString::from(label))
+        .w(px(32.))
+        .h(px(18.))
+        .px(px(2.))
+        .flex()
+        .items_center()
+        .when(on, |d| d.justify_end())
+        .rounded_full()
+        .bg(if on { c.fg } else { c.sel })
+        .child(knob);
+    if locked {
+        return track.opacity(0.5).cursor_not_allowed();
+    }
+    track
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, _, _, cx| this.toggle_skill(target.clone(), cx)))
+}
+
+fn skill_row(s: &Skill, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
     let locale = active_locale();
     let state = match s.state {
         SkillState::On => ("hub.skills.state.on", false),
@@ -384,16 +470,26 @@ fn skill_row(s: &Skill, c: &'static Colors) -> Div {
             size: (percent(locale, s.tokens), tokens),
             uses: s.calls,
             dim: s.state == SkillState::Off,
+            // A skill that loads only its name is shown as text, not as a switch.
+            switch: (s.state != SkillState::NameOnly).then(|| {
+                let on = s.state == SkillState::On;
+                switch(Target::Skill(s.name.clone()), on, false, c, cx)
+            }),
         },
         c,
     )
 }
 
-fn tool_row(s: &Tool, c: &'static Colors) -> Div {
+fn tool_row(s: &Tool, probed: bool, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
     let size = match &s.cost {
         Cost::Known { tokens, tools } => (
             percent(active_locale(), *tokens),
             counted("hub.skills.tool_count", *tools as usize),
+        ),
+        // aval cannot measure a claude.ai connector, whatever the probe does.
+        Cost::NoData { .. } if probed && s.scope == ToolScope::Connector => (
+            t("hub.skills.unmeasured.cell"),
+            t("hub.skills.unmeasurable"),
         ),
         // The reason when a probe said one; else the way to measure it.
         Cost::NoData { reason } => (
@@ -420,6 +516,13 @@ fn tool_row(s: &Tool, c: &'static Colors) -> Div {
             size,
             uses: s.calls,
             dim: !s.enabled,
+            switch: Some(switch(
+                Target::Tool(s.name.clone()),
+                s.enabled,
+                s.scope == ToolScope::Connector,
+                c,
+                cx,
+            )),
         },
         c,
     )

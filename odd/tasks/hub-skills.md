@@ -46,20 +46,20 @@ Chained PRs, each under 400 changed lines, each based on the previous.
 
 PR 1 `feat/hub-skills-01`: pure model in `hub_skills.rs`.
 
-- [ ] **T1** RED `skills_json_sample_parses`; GREEN `parse_skills`.
-- [ ] **T2** RED `mcp_json_sample_parses` (cost ok, no data with reason, connector); GREEN `parse_mcp`.
-- [ ] **T3** RED "1.157" and "0,6 %"; GREEN `thousands`, `percent`.
-- [ ] **T4** RED argument builders and the preview model (saved tokens, uses, recommend list); GREEN.
+- [x] **T1** RED `skills_json_sample_parses`; GREEN `parse_skills`.
+- [x] **T2** RED `mcp_json_sample_parses` (cost ok, no data with reason, connector); GREEN `parse_mcp`.
+- [x] **T3** RED "1.157" and "0,6 %"; GREEN `thousands`, `percent`.
+- [x] **T4** RED argument builders and the preview model (saved tokens, uses, recommend list); GREEN.
 
 PR 2 `feat/hub-skills-02`: the page, both tabs, empty and error states.
 
-- [ ] **T5** RED host case: opening reads both and lists rows; GREEN reads, page, nav on.
-- [ ] **T6** RED empty, error with Reintentar; GREEN.
+- [x] **T5** RED host case: opening reads both and lists rows; GREEN reads, page, nav on.
+- [x] **T6** RED empty, error with Reintentar; GREEN.
 
 PR 3 `feat/hub-skills-03`: preview, toggle, Comprobar costes.
 
-- [ ] **T7** RED host case: a toggle opens the preview and runs the CLI after confirm, then reads again; GREEN.
-- [ ] **T8** RED Comprobar costes runs `--probe`, a failure keeps the table; GREEN.
+- [x] **T7** RED host case: a toggle opens the preview and runs the CLI after confirm, then reads again; GREEN.
+- [x] **T8** RED Comprobar costes runs `--probe`, a failure keeps the table; GREEN.
 
 ## Not built
 

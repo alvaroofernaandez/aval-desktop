@@ -139,7 +139,7 @@ impl HubView {
             self.read_notes(cx);
         }
         if page == Page::Skills {
-            self.read_skills(cx);
+            self.show_skills(cx);
         }
         if page == Page::Decks {
             self.read_decks(cx);
@@ -181,6 +181,7 @@ impl Render for HubView {
                         // Esc closes the dialog first, the sheet after.
                         match this.dialog.is_some() {
                             true => this.close_dialog(cx),
+                            false if this.dismiss_skills_preview(cx) => {}
                             false => cx.emit(HubEvent::Close),
                         }
                     }
@@ -211,7 +212,8 @@ impl Render for HubView {
                         .child(nav(self.page, c, cx))
                         .child(self.main(window, c, cx)),
                 )
-                .children(self.dialog_layer(c, cx)),
+                .children(self.dialog_layer(c, cx))
+                .children(self.skills_preview(c, cx)),
         )
     }
 }
