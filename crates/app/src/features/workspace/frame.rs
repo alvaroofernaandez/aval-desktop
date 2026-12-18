@@ -21,6 +21,7 @@ mod actions;
 mod asks;
 mod checklist;
 mod closing;
+mod conversation;
 mod diagram;
 mod empty;
 mod folder;
@@ -465,6 +466,8 @@ pub struct FrameView {
     asks: asks::Slot,
     /// The kanban of agents (#13).
     kanban: kanban::Wiring,
+    /// The conversation over `aval acp` (#39).
+    conversation: conversation::Wiring,
     /// The hub sheet (#46) while it is open.
     hub: Option<Entity<crate::features::hub::shell::HubView>>,
     /// The reads the hub reads with; the real one unless a test sets it.
@@ -536,6 +539,7 @@ impl FrameView {
             table: Default::default(),
             asks: Default::default(),
             kanban: kanban::Wiring::default(),
+            conversation: conversation::Wiring::default(),
             hub: None,
             hub_reads: None,
             hub_runner: None,
@@ -1332,6 +1336,7 @@ impl FrameView {
             "review.open" => self.toggle_review(window, cx),
             "plan.open" => self.toggle_plan(window, cx),
             "kanban.open" => self.toggle_kanban(window, cx),
+            "conversation.open" => self.toggle_conversation(window, cx),
             hub if hub == aval_desktop_core::hub::OPEN => {
                 self.open_hub(aval_desktop_core::hub::Page::Overview, window, cx)
             }
@@ -1807,6 +1812,7 @@ impl Render for FrameView {
         };
         let review = self.review.as_ref().map(|m| m.view.clone());
         let board = self.kanban_view(cx);
+        let talk = self.conversation_view();
         let empty = self.empty_view(c, cx);
         let pins_bar = self.pins_bar(c, cx);
         let columns: Vec<_> = match &model.layout {
@@ -1889,11 +1895,14 @@ impl Render for FrameView {
                             .children(self.diagram.as_ref().map(diagram::Mount::panel))
                             .children(checklist)
                             .children(table)
-                            .children(match (review, board, empty) {
+                            .children(match (talk, review, board, empty) {
                                 (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
-                                (None, Some(view), _) => vec![div().flex_1().h_full().child(view)],
-                                (None, None, Some(empty)) => vec![empty],
-                                (None, None, None) => columns,
+                                (None, Some(view), ..) => vec![div().flex_1().h_full().child(view)],
+                                (None, None, Some(view), _) => {
+                                    vec![div().flex_1().h_full().child(view)]
+                                }
+                                (None, None, None, Some(empty)) => vec![empty],
+                                (None, None, None, None) => columns,
                             })
                             .children(ask)
                             .children(model.banner.as_ref().map(|b| {

@@ -4,7 +4,7 @@
 //! (or the `Agent` that holds it) ends the `aval acp` child. Nothing here logs:
 //! a log line must never carry a prompt, an answer or terminal bytes.
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread;
@@ -68,23 +68,25 @@ fn translate(line: Incoming, prompt: Option<u64>) -> Option<Event> {
 const NO_METHOD: i64 = -32601;
 const BAD_PARAMS: i64 = -32602;
 
-/// The answer to a request the window has no part in: the host's own, or a refusal
-/// so the agent never waits for nothing. Permission requests are the window's.
-fn answer<C: CoreTerminals>(
+/// Answers a request the window has no part in: the host's own, or a refusal so the
+/// agent never waits for nothing. `None` when the line is not one of those.
+fn answer<W: Write, C: CoreTerminals>(
+    client: &mut AcpClient<W>,
     host: &mut Host<C>,
     line: &Incoming,
-) -> Option<(Value, Result<Value, (i64, String)>)> {
+) -> Option<io::Result<()>> {
     let Incoming::Request { id, method, params } = line else {
         return None;
     };
+    // Permission requests are the window's.
     if method == "session/request_permission" {
         return None;
     }
-    let outcome = match host.handle(method, params) {
-        Some(done) => done.map_err(|e| (BAD_PARAMS, e)),
-        None => Err((NO_METHOD, format!("method not found: {method}"))),
-    };
-    Some((id.clone(), outcome))
+    Some(match host.handle(method, params) {
+        Some(Ok(result)) => client.respond(id, result),
+        Some(Err(e)) => client.respond_error(id, BAD_PARAMS, &e),
+        None => client.respond_error(id, NO_METHOD, &format!("method not found: {method}")),
+    })
 }
 
 /// Runs until the sender is dropped or the agent's stream ends.
@@ -113,11 +115,7 @@ pub fn run<W: Write, C: CoreTerminals>(
         }
         match client.poll(TICK) {
             Poll::Line(line) => {
-                if let Some((id, outcome)) = answer(host, &line) {
-                    let sent = match outcome {
-                        Ok(result) => client.respond(&id, result),
-                        Err((code, message)) => client.respond_error(&id, code, &message),
-                    };
+                if let Some(sent) = answer(client, host, &line) {
                     if sent.is_err() {
                         return emit(Event::Exited);
                     }

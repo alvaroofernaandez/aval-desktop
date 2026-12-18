@@ -226,6 +226,7 @@ pub const ACTIONS: &[Action] = &[
     a("review.open", Review, Some("cmd-shift-r"), Some("r"), Open),
     a("inbox.open", Review, None, Some("i"), Open),
     a("plan.open", Agents, Some("cmd-shift-l"), None, Open),
+    a("conversation.open", Agents, None, None, Open),
     a("kanban.open", Agents, Some("cmd-shift-b"), None, Open),
     a("app.palette", Settings, Some("cmd-k"), Some("k"), Open),
     a("git.open", Git, None, Some("g"), Open),

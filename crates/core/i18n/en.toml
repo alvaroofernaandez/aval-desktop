@@ -644,6 +644,8 @@
 "kanban.gh.silent" = "gh failed without a message"
 "kanban.read_failed" = "Could not read GitHub: {line}"
 "keys.action.kanban.open" = "Open the board"
+"keys.action.conversation.open" = "New conversation"
+"conversation.agent.claude" = "Claude Code"
 "kanban.move.title" = "Move #{n} to {column}"
 "kanban.move.body" = "This updates the issue on GitHub. Nothing changes until you press Move and update."
 "kanban.move.remove" = "- remove label {label}"

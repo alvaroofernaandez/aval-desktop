@@ -38,6 +38,7 @@ mod cases {
     pub mod asks;
     pub mod checklist;
     pub mod close;
+    pub mod conversation;
     pub mod diagram;
     pub mod git;
     pub mod hub;
@@ -2821,6 +2822,14 @@ fn main() {
             (
                 "a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog",
                 cases::hub::a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog,
+            ),
+            (
+                "the_conversation_opens_talks_and_closing_drops_the_driver",
+                cases::conversation::the_conversation_opens_talks_and_closing_drops_the_driver,
+            ),
+            (
+                "the_action_again_closes_the_conversation",
+                cases::conversation::the_action_again_closes_the_conversation,
             ),
             (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
