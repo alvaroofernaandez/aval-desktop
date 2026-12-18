@@ -2,9 +2,14 @@
 //! `notify.set` (aval#417).
 
 use std::path::Path;
+use std::thread;
 
-use aval_desktop_protocol::client::{ClientError, Connection};
+use futures::channel::mpsc::UnboundedReceiver;
+
+use aval_desktop_protocol::client::{ClientError, Connection, NO_TERMINAL};
+use aval_desktop_protocol::events::Event;
 use aval_desktop_protocol::notify::{NotifyGet, NotifySet, NotifySettings};
+use aval_desktop_protocol::types::Subscribe;
 
 /// What the Sonidos row shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -33,23 +38,52 @@ fn message(err: ClientError) -> String {
     }
 }
 
-/// `notify.get`, when core's `hello` lists both methods.
-pub fn read(socket: &Path) -> Read {
+/// `notify.get`, when core's `hello` lists both methods, and, when it lists
+/// `notify.changed`, the changes that follow. The subscribe goes first, so
+/// none falls between the get and the stream.
+pub fn read(socket: &Path) -> (Read, Option<UnboundedReceiver<NotifySettings>>) {
     let mut conn = match Connection::open(socket) {
         Ok(conn) => conn,
         Err(err) => {
             tracing::warn!("notify settings: {err}");
-            return Read::Unsupported;
+            return (Read::Unsupported, None);
         }
     };
     let served = |m: &str| conn.hello().methods.iter().any(|x| x == m);
     if !(served("notify.get") && served("notify.set")) {
-        return Read::Unsupported;
+        return (Read::Unsupported, None);
     }
-    match conn.call(&NotifyGet {}) {
+    let follow = conn.hello().events.iter().any(|e| e == "notify.changed");
+    if follow {
+        let sub = Subscribe {
+            terminals: vec![NO_TERMINAL.to_string()],
+            replay: false,
+        };
+        if let Err(err) = conn.call(&sub) {
+            return (Read::Failed(message(err)), None);
+        }
+    }
+    let read = match conn.call(&NotifyGet {}) {
         Ok(settings) => Read::Ready(settings),
-        Err(err) => Read::Failed(message(err)),
-    }
+        Err(err) => return (Read::Failed(message(err)), None),
+    };
+    (read, follow.then(|| changes(conn)))
+}
+
+/// Each `notify.changed` of the connection; ends with it, or when the receiver drops.
+fn changes(conn: Connection) -> UnboundedReceiver<NotifySettings> {
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let raw = conn.events();
+    thread::spawn(move || {
+        for value in raw {
+            if let Ok(Event::NotifyChanged { notify }) = serde_json::from_value(value)
+                && tx.unbounded_send(notify).is_err()
+            {
+                return;
+            }
+        }
+    });
+    rx
 }
 
 /// `notify.set`: a full replace; the result is what core stored.

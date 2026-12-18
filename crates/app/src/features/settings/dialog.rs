@@ -8,6 +8,7 @@ use aval_desktop_core::settings::Settings;
 use aval_desktop_protocol::link::LinkState;
 use aval_desktop_protocol::notify::NotifySettings;
 use aval_desktop_protocol::path::socket_path;
+use futures::StreamExt;
 use gpui::{
     App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
     Render, Role, SharedString, Window, div, prelude::*, px,
@@ -172,7 +173,7 @@ impl SettingsDialog {
         self.notify_socket = Some(socket.clone());
         let task = cx.background_spawn(async move { sounds::read(&socket) });
         cx.spawn(async move |this, cx| {
-            let read = task.await;
+            let (read, changes) = task.await;
             let _ = this.update(cx, |d, cx| {
                 d.reads += 1;
                 match read {
@@ -192,8 +193,31 @@ impl SettingsDialog {
                 }
                 cx.notify();
             });
+            let Some(mut changes) = changes else { return };
+            while let Some(settings) = changes.next().await {
+                if this
+                    .update(cx, |d, cx| d.notify_changed(settings, cx))
+                    .is_err()
+                {
+                    return;
+                }
+            }
         })
         .detach();
+    }
+
+    /// Core's `notify.changed`: the switch shows its value. A set in flight
+    /// stays in flight, so the switch still takes no toggle until it returns.
+    pub fn notify_changed(&mut self, settings: NotifySettings, cx: &mut Context<Self>) {
+        let on = settings.sound.enabled;
+        self.sounds = Sounds {
+            on,
+            enabled: true,
+            note: None,
+        };
+        self.notify = Some(settings);
+        cx.emit(SettingsEvent::Sounds(on));
+        cx.notify();
     }
 
     /// Sends the last settings with `sound.enabled` flipped; the switch shows what core stored.

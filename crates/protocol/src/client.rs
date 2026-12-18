@@ -51,7 +51,8 @@ impl From<io::Error> for ClientError {
 }
 
 /// A terminal id no terminal has: a `watch` subscription wants no output.
-const NO_TERMINAL: &str = "-";
+/// `subscribe` for no terminal: only the events that are not about one.
+pub const NO_TERMINAL: &str = "-";
 
 #[derive(Debug)]
 pub struct Connection {
@@ -77,14 +78,16 @@ impl Connection {
                 version: PROTOCOL,
                 build: None,
                 started: None,
-                methods: Vec::new(),                events: Vec::new(),
+                methods: Vec::new(),
+                events: Vec::new(),
             },
         };
         conn.hello = conn.call(&Hello {
             version: PROTOCOL,
             build: None,
             started: None,
-            methods: Vec::new(),            events: Vec::new(),
+            methods: Vec::new(),
+            events: Vec::new(),
         })?;
         Ok(conn)
     }

@@ -145,9 +145,7 @@ fn notify_changed_decodes_with_and_without_dnd() {
 
 #[test]
 fn hello_lists_the_events() {
-    let hello: aval_desktop_protocol::types::Hello = serde_json::from_str(
-        r#"{"version":1,"events":["agent.state","notify.changed"]}"#,
-    )
-    .unwrap();
+    let hello: aval_desktop_protocol::types::Hello =
+        serde_json::from_str(r#"{"version":1,"events":["agent.state","notify.changed"]}"#).unwrap();
     assert_eq!(hello.events, ["agent.state", "notify.changed"]);
 }

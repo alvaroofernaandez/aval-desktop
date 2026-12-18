@@ -244,7 +244,8 @@ fn subscribe_streams_the_six_events_in_order_then_ends() {
             Event::TerminalResync { .. } => "terminal.resync",
             Event::ModelChanged { .. } => "model.changed",
             Event::UiShown { .. } => "ui.shown",
-            Event::DiffChanged { .. } => "diff.changed",            Event::NotifyChanged { .. } => "notify.changed",
+            Event::DiffChanged { .. } => "diff.changed",
+            Event::NotifyChanged { .. } => "notify.changed",
             Event::Unknown => "unknown",
         })
         .collect();
