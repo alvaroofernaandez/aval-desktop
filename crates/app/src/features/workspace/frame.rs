@@ -18,6 +18,7 @@ use gpui::{
 use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 
 mod actions;
+mod asks;
 mod checklist;
 mod closing;
 mod empty;
@@ -454,6 +455,8 @@ pub struct FrameView {
     plan: plan::Slot,
     /// The agents' checklist panels (#11, view B).
     checklist: checklist::Slot,
+    /// What agents ask through core (#14), oldest first.
+    asks: asks::Slot,
     /// The kanban of agents (#13).
     kanban: kanban::Wiring,
     /// The hub sheet (#46) while it is open.
@@ -518,6 +521,7 @@ impl FrameView {
             review_opening: None,
             plan: Default::default(),
             checklist: Default::default(),
+            asks: Default::default(),
             kanban: kanban::Wiring::default(),
             hub: None,
             hub_reads: None,
@@ -1085,6 +1089,7 @@ impl FrameView {
     /// Core went away or came back: the answers follow.
     pub fn set_core_connected(&mut self, connected: bool, cx: &mut Context<Self>) {
         self.decisions.set_connected(connected);
+        self.asks.set_connected(connected);
         cx.notify();
     }
 
@@ -1423,6 +1428,7 @@ impl FrameView {
     pub fn with_core(mut self, socket: PathBuf, font_size: u8) -> Self {
         self.guard = Guard::over(socket.clone());
         self.checklist.over(socket.clone());
+        self.asks.over(socket.clone());
         self.review_socket = Some(socket.clone());
         self.reporter = Some(FocusReporter::new(socket.clone()));
         self.core = Some((socket, font_size));
@@ -1503,6 +1509,7 @@ impl FrameView {
         self.sync_decisions(items, now);
         let up = matches!(self.ws.link, LinkState::Ready);
         self.decisions.set_connected(up);
+        self.asks.set_connected(up);
         self.decisions
             .set_sendable(up && self.guard.answerer.is_some());
     }
@@ -1659,7 +1666,7 @@ impl FrameView {
     }
 
     fn show(&mut self, mut model: FrameModel, cx: &mut Context<Self>) {
-        model.titlebar.decisions = self.decisions.items().len() as u32;
+        model.titlebar.decisions = (self.decisions.items().len() + self.asks.waiting()) as u32;
         model.titlebar.bell = self.bell();
         model.titlebar.update = titlebar::update_pill(&self.update);
         self.apply_edit(&mut model);
@@ -1714,6 +1721,7 @@ impl Render for FrameView {
                 None => window.focus(&focus, cx),
             }
         }
+        self.focus_ask(window, cx);
         self.mount_welcome(window, cx);
         self.check_folder_card(window, cx);
         let agents =
@@ -1770,6 +1778,11 @@ impl Render for FrameView {
         };
         let docked = self.docked_card();
         let reduce = cx.reduce_motion();
+        // An ask names no pane: it docks over the main area, under a decision.
+        let ask = match (&docked, self.ask_card(), self.ask_parts()) {
+            (None, Some(view), Some(parts)) => Some(asks::dock(&view, &parts, reduce, c, cx)),
+            _ => None,
+        };
         let review = self.review.as_ref().map(|m| m.view.clone());
         let board = self.kanban_view(cx);
         let empty = self.empty_view(c, cx);
@@ -1858,6 +1871,7 @@ impl Render for FrameView {
                                 (None, None, Some(empty)) => vec![empty],
                                 (None, None, None) => columns,
                             })
+                            .children(ask)
                             .children(model.banner.as_ref().map(|b| {
                                 div()
                                     .absolute()

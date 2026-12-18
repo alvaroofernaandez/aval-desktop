@@ -55,8 +55,11 @@ impl Slot {
 }
 
 impl FrameView {
-    /// A panel from `ui.shown` or `ui.ls`; other kinds are not drawn here.
+    /// A panel from `ui.shown` or `ui.ls`; other kinds are agent asks.
     pub fn on_ui_shown(&mut self, ui: UiListed, cx: &mut Context<Self>) {
+        if ui.kind != "checklist" {
+            return self.on_ask_shown(ui, cx);
+        }
         let now = wall_now();
         let slot = &mut self.checklist;
         let before = slot.panels.get(&ui.id).map(Panel::rev);

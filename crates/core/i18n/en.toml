@@ -359,6 +359,7 @@
 "dialogs.ask.stale" = "The question changed; answer again"
 "dialogs.ask.reconnecting" = "Reconnecting to aval"
 "dialogs.ask.details" = "Show details"
+"dialogs.ask.agent" = "An agent"
 "dialogs.ask.deny" = "Do not allow"
 "dialogs.ask.receipt.deny" = "Not allowed"
 "dialogs.ask.receipt.allow" = "Allowed"

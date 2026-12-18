@@ -35,6 +35,7 @@ mod cases {
     use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
+    pub mod asks;
     pub mod checklist;
     pub mod close;
     pub mod git;
@@ -2236,6 +2237,22 @@ fn main() {
             (
                 "a_review_opens_off_the_ui_thread",
                 cases::a_review_opens_off_the_ui_thread,
+            ),
+            (
+                "an_unknown_ask_docks_with_the_focus_on_no_permitir",
+                cases::asks::an_unknown_ask_docks_with_the_focus_on_no_permitir,
+            ),
+            (
+                "esc_denies_an_ask_and_sends_nothing",
+                cases::asks::esc_denies_an_ask_and_sends_nothing,
+            ),
+            (
+                "two_asks_show_the_oldest_and_count_both",
+                cases::asks::two_asks_show_the_oldest_and_count_both,
+            ),
+            (
+                "a_checklist_is_not_an_ask",
+                cases::asks::a_checklist_is_not_an_ask,
             ),
             (
                 "a_shown_checklist_is_drawn_and_a_tick_counts",

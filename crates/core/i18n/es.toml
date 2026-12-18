@@ -366,6 +366,7 @@
 "dialogs.ask.stale" = "Ha cambiado la pregunta; responde otra vez"
 "dialogs.ask.reconnecting" = "Reconectando con aval"
 "dialogs.ask.details" = "Ver detalles"
+"dialogs.ask.agent" = "Un agente"
 "dialogs.ask.deny" = "No permitir"
 "dialogs.ask.receipt.deny" = "No permitido"
 "dialogs.ask.receipt.allow" = "Permitido"
