@@ -785,3 +785,6 @@
 "hub.nav" = "Secciones de aval hub"
 "hub.close" = "Cerrar"
 "hub.soon" = "Aún no disponible"
+"hub.dialog" = "aval hub"
+"hub.overview.desc" = "Cómo va aval en este equipo: versión, conexión, revisiones y hooks."
+"hub.open_label" = "Abrir aval hub"

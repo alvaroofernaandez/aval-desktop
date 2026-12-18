@@ -22,6 +22,7 @@ mod closing;
 mod empty;
 mod folder;
 mod git;
+mod hub;
 mod inbox;
 mod kanban;
 mod links;
@@ -452,6 +453,8 @@ pub struct FrameView {
     plan: plan::Slot,
     /// The kanban of agents (#13).
     kanban: kanban::Wiring,
+    /// The hub sheet (#46) while it is open.
+    hub: Option<Entity<crate::features::hub::shell::HubView>>,
     /// The bell's notices, what feeds them, and the toasts on screen (#10).
     inbox: Inbox,
     watch: Watch,
@@ -510,6 +513,7 @@ impl FrameView {
             review_opening: None,
             plan: Default::default(),
             kanban: kanban::Wiring::default(),
+            hub: None,
             inbox: Inbox::default(),
             watch: Watch::default(),
             toasts: Toasts::default(),
@@ -1237,7 +1241,12 @@ impl FrameView {
 
     /// Every key reaches here before the terminal; what is not a binding goes on.
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.palette.is_some() || self.host.is_open() || self.help_open() || self.usage_open() {
+        if self.palette.is_some()
+            || self.host.is_open()
+            || self.help_open()
+            || self.usage_open()
+            || self.hub_open()
+        {
             return;
         }
         if self.git_card_key(&ev.keystroke.key, window, cx) {
@@ -1281,6 +1290,14 @@ impl FrameView {
             "review.open" => self.toggle_review(window, cx),
             "plan.open" => self.toggle_plan(window, cx),
             "kanban.open" => self.toggle_kanban(window, cx),
+            hub if hub == aval_desktop_core::hub::OPEN => {
+                self.open_hub(aval_desktop_core::hub::Page::Overview, window, cx)
+            }
+            hub if aval_desktop_core::hub::Page::from_action(hub).is_some() => {
+                if let Some(page) = aval_desktop_core::hub::Page::from_action(hub) {
+                    self.open_hub(page, window, cx)
+                }
+            }
             "inbox.open" => self.show_inbox(window, cx),
             "git.open" => self.toggle_git(window, cx),
             "app.settings" => self.open_settings(window, cx),
@@ -1487,6 +1504,10 @@ impl FrameView {
             }
             Pick::NewSpace => {
                 self.run("space.new", window, cx);
+                false
+            }
+            Pick::Hub => {
+                self.run(aval_desktop_core::hub::OPEN, window, cx);
                 false
             }
         };
@@ -1831,6 +1852,7 @@ impl Render for FrameView {
             .children(self.palette.clone())
             .children(self.help_view())
             .children(self.usage_view())
+            .children(self.hub_view())
             .children(toast)
             .children(self.folder_notice().map(|text| folder::notice(text, c)))
             .children(self.water_layer(c, cx))

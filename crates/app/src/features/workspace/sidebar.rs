@@ -186,6 +186,8 @@ pub enum Pick {
     RenameSpace(String),
     /// The new space button.
     NewSpace,
+    /// The aval chip of the footer: opens the hub (#46).
+    Hub,
 }
 
 /// The sidebar, as the Sidebar board draws it: as big as its parent.
@@ -229,7 +231,7 @@ impl Render for SidebarView {
                 std::iter::once(space_row(i, apart, s, edit, c, cx).into_any_element()).chain(rows)
             }))
             .child(div().flex_1())
-            .child(footer_row(&m.footer, c))
+            .child(footer_row(&m.footer, c, cx))
     }
 }
 
@@ -425,7 +427,7 @@ fn tab_row(
         }))
 }
 
-fn footer_row(f: &Footer, c: &Colors) -> impl IntoElement {
+fn footer_row(f: &Footer, c: &Colors, cx: &mut Context<SidebarView>) -> impl IntoElement {
     div()
         .h(px(36.))
         .flex_none()
@@ -439,17 +441,31 @@ fn footer_row(f: &Footer, c: &Colors) -> impl IntoElement {
         .text_size(px(12.))
         .text_color(c.muted)
         .child(
+            // The aval chip: the link state, and the way into the hub.
             div()
-                .text_color(match f.tone {
-                    Tone::Ok => c.ok,
-                    Tone::Muted => c.muted,
-                    Tone::Warn => c.warn,
-                    Tone::Fail => c.fail,
-                })
-                .font_family("JetBrains Mono")
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(f.glyph),
+                .id("aval-chip")
+                .role(Role::Button)
+                .aria_label(SharedString::from(t("hub.open_label")))
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .hover(|s| s.text_color(c.fg))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(Pick::Hub)))
+                .child(
+                    div()
+                        .text_color(match f.tone {
+                            Tone::Ok => c.ok,
+                            Tone::Muted => c.muted,
+                            Tone::Warn => c.warn,
+                            Tone::Fail => c.fail,
+                        })
+                        .font_family("JetBrains Mono")
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(f.glyph),
+                )
+                .child(label(f.text.clone()).flex_1()),
         )
-        .child(label(f.text.clone()).flex_1())
         .child(small_button("settings", t("settings.title"), Icon::Gear, c))
 }

@@ -37,6 +37,7 @@ mod cases {
 
     pub mod close;
     pub mod git;
+    pub mod hub;
     pub mod kanban;
     pub mod plan;
     pub mod tabs;
@@ -1994,7 +1995,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 98] = [
+        let cases: [(&str, fn()); 103] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2324,6 +2325,26 @@ fn main() {
             (
                 "a_terminal_tab_in_a_missing_folder_shows_no_card",
                 cases::close::a_terminal_tab_in_a_missing_folder_shows_no_card,
+            ),
+            (
+                "the_hub_opens_on_its_action_and_esc_closes_it",
+                cases::hub::the_hub_opens_on_its_action_and_esc_closes_it,
+            ),
+            (
+                "the_aval_chip_opens_the_hub",
+                cases::hub::the_aval_chip_opens_the_hub,
+            ),
+            (
+                "esc_gives_the_focus_back_after_the_hub_closes",
+                cases::hub::esc_gives_the_focus_back_after_the_hub_closes,
+            ),
+            (
+                "esc_closes_the_hub_after_a_click_on_the_scrim",
+                cases::hub::esc_closes_the_hub_after_a_click_on_the_scrim,
+            ),
+            (
+                "only_the_resumen_entry_opens_a_page",
+                cases::hub::only_the_resumen_entry_opens_a_page,
             ),
             (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",

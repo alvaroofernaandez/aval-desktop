@@ -770,3 +770,6 @@
 "hub.nav" = "aval hub sections"
 "hub.close" = "Close"
 "hub.soon" = "Not available yet"
+"hub.dialog" = "aval hub"
+"hub.overview.desc" = "How aval is doing on this machine: version, connection, reviews and hooks."
+"hub.open_label" = "Open the aval hub"
