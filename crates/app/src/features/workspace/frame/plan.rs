@@ -190,9 +190,10 @@ impl FrameView {
         .detach();
     }
 
-    /// `runs.ls` from core: from now on the plan reads runs from core.
-    pub fn on_runs(&mut self, runs: Vec<RunInfo>, cx: &mut Context<Self>) {
-        self.plan.core_runs = Some(runs);
+    /// `runs.ls` from core: from now on the plan reads runs from core; `None`
+    /// (a core without it) hands the plan back to the run files.
+    pub fn on_runs(&mut self, runs: Option<Vec<RunInfo>>, cx: &mut Context<Self>) {
+        self.plan.core_runs = runs;
         self.plan_reload_open(cx);
     }
 

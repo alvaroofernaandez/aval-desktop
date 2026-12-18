@@ -127,9 +127,7 @@ pub fn run(mut core: SocketCore, send: impl Fn(Update)) {
             Ok(listed) => listed.into_iter().for_each(|ui| send(Update::Panel(ui))),
             Err(err) => tracing::warn!("panels not listed: {err}"),
         }
-        if let Some(runs) = runs_snapshot(&mut session.requests) {
-            send(Update::Runs(runs));
-        }
+        send(Update::Runs(runs_snapshot(&mut session.requests)));
         follow_with(
             session,
             total,
@@ -149,8 +147,8 @@ pub enum Update {
     Agents(Roster),
     /// A panel an agent shows; the window keeps it with the person's draft.
     Panel(UiListed),
-    /// `runs.ls`, after each (re)connect; none from a core without it.
-    Runs(Vec<RunInfo>),
+    /// `runs.ls`, after each (re)connect; `None` from a core without it.
+    Runs(Option<Vec<RunInfo>>),
     /// A `run.changed`; `run` is the last record when `removed`.
     RunChanged {
         run: RunInfo,
@@ -177,7 +175,7 @@ pub fn log(update: &Update) {
         }
         // The roster changes on every agent event: logging it would flood desktop.log.
         Update::Agents(_) => {}
-        Update::Runs(runs) => tracing::info!("core runs {}", runs.len()),
+        Update::Runs(runs) => tracing::info!("core runs {:?}", runs.as_ref().map(Vec::len)),
         Update::RunChanged { run, removed } => {
             tracing::info!(
                 "core run {} state={:?} removed={removed}",

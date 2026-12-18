@@ -2274,6 +2274,14 @@ fn main() {
                 cases::plan::the_plan_takes_runs_from_core_with_tests_and_follows_run_changed,
             ),
             (
+                "a_core_without_runs_ls_gives_the_plan_back_to_the_run_files",
+                cases::plan::a_core_without_runs_ls_gives_the_plan_back_to_the_run_files,
+            ),
+            (
+                "a_run_changed_does_not_notify_the_frame",
+                cases::plan::a_run_changed_does_not_notify_the_frame,
+            ),
+            (
                 "an_exited_tab_is_not_listed",
                 cases::tabs::an_exited_tab_is_not_listed,
             ),
