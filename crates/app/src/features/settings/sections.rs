@@ -7,6 +7,7 @@ use aval_desktop_core::settings::{
 };
 use aval_desktop_core::update::{Failure, Update};
 
+use super::sounds::Sounds;
 use aval_desktop_protocol::link::LinkState;
 
 use crate::assets::Icon;
@@ -89,7 +90,7 @@ pub enum Control {
         /// Per card: the palette has no light set, so it is disabled under the light theme.
         dark_only: Vec<bool>,
     },
-    /// `enabled: false` is drawn but inert (Sonidos).
+    /// `enabled: false` is drawn but inert (Sonidos, with a core that cannot set it).
     Switch {
         on: bool,
         enabled: bool,
@@ -228,6 +229,8 @@ pub struct Row {
     /// The settings each choice makes, in the control's order: one per option, the
     /// toggled settings for a switch, smaller then larger for the stepper.
     pub picks: Vec<Settings>,
+    /// The Sonidos switch: the dialog toggles it through core, not `desktop.toml`.
+    pub toggles_sounds: bool,
 }
 
 fn row(title: String, hint: String, (control, picks): (Control, Vec<Settings>)) -> Row {
@@ -236,6 +239,7 @@ fn row(title: String, hint: String, (control, picks): (Control, Vec<Settings>)) 
         hint,
         control,
         picks,
+        toggles_sounds: false,
     }
 }
 
@@ -307,12 +311,11 @@ const COLOUR_KEYS: [&str; 11] = [
 
 /// The rows of `section` showing `s`, with the sounds off.
 pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
-    rows_with_sounds(section, s, false)
+    rows_with_sounds(section, s, &Sounds::default())
 }
 
-/// `rows`, with the Sonidos switch showing `sounds`, the value of core's
-/// `notify.toml`. It stays disabled: core has no `notify.set` before G11.
-pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row> {
+/// `rows`, with the Sonidos switch as `sounds` says.
+pub fn rows_with_sounds(section: Section, s: &Settings, sounds: &Sounds) -> Vec<Row> {
     match section {
         Section::Appearance => {
             let px = s.terminal.font_size.get();
@@ -454,17 +457,23 @@ pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row
             ),
         ],
         Section::Notifications => vec![
-            row(
-                t("settings.notifications.sounds.title"),
-                t("settings.notifications.sounds.hint"),
-                (
-                    Control::Switch {
-                        on: sounds,
-                        enabled: false,
-                    },
-                    Vec::new(),
-                ),
-            ),
+            Row {
+                toggles_sounds: true,
+                ..row(
+                    t("settings.notifications.sounds.title"),
+                    sounds
+                        .note
+                        .clone()
+                        .unwrap_or_else(|| t("settings.notifications.sounds.hint")),
+                    (
+                        Control::Switch {
+                            on: sounds.on,
+                            enabled: sounds.enabled,
+                        },
+                        Vec::new(),
+                    ),
+                )
+            },
             row(
                 t("settings.notifications.toast_on_done.title"),
                 t("settings.notifications.toast_on_done.hint"),

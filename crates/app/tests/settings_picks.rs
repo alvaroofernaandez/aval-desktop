@@ -50,19 +50,35 @@ fn the_stepper_stops_at_its_bounds() {
 }
 
 #[test]
-fn the_sounds_switch_shows_notify_toml_and_stays_disabled() {
+fn the_sounds_switch_follows_its_state_and_has_no_picks() {
     use aval_desktop::features::settings::sections::{Control, rows_with_sounds};
+    use aval_desktop::features::settings::sounds::Sounds;
     let s = Settings::default();
-    for on in [false, true] {
-        let row = &rows_with_sounds(Section::Notifications, &s, on)[0];
-        assert_eq!(row.control, Control::Switch { on, enabled: false });
+    for (on, enabled) in [(false, false), (true, false), (true, true)] {
+        let sounds = Sounds {
+            on,
+            enabled,
+            note: None,
+        };
+        let row = &rows_with_sounds(Section::Notifications, &s, &sounds)[0];
+        assert_eq!(row.control, Control::Switch { on, enabled });
         assert!(row.picks.is_empty());
     }
-    assert_eq!(
-        rows(Section::Notifications, &s)[0].control,
-        Control::Switch {
-            on: false,
-            enabled: false
-        }
-    );
+    let note = Sounds {
+        note: Some("notify.toml: sound.blocked".into()),
+        ..Sounds::default()
+    };
+    let row = &rows_with_sounds(Section::Notifications, &s, &note)[0];
+    assert_eq!(row.hint, "notify.toml: sound.blocked");
+}
+
+#[test]
+fn only_the_sounds_row_toggles_sounds() {
+    let s = Settings::default();
+    let flags: Vec<bool> = rows(Section::Notifications, &s)
+        .iter()
+        .map(|r| r.toggles_sounds)
+        .collect();
+    assert!(flags[0]);
+    assert!(flags[1..].iter().all(|f| !f));
 }
