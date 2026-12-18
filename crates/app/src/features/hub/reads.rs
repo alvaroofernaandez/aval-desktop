@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aval_desktop_core::hub::{Check, HookCounts, Load, Status};
+use aval_desktop_core::hub::{Check, HookCounts, Load, Status, serves};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
 use aval_desktop_protocol::client::Connection;
@@ -22,18 +22,27 @@ pub struct Reads {
     /// The installed `aval` and the build core says in `hello`.
     pub version: Read<Installed>,
     pub doctor: Read<Vec<Check>>,
-    /// Core's `update.check`; none when it cannot answer, which only hides the banner.
-    pub update: Arc<dyn Fn() -> Option<Update> + Send + Sync>,
-    pub hooks: Read<HookCounts>,
+    /// Core's `update.check`; a read that fails only hides what it adds to the card.
+    pub update: Arc<dyn Fn() -> Update + Send + Sync>,
+    /// None when core does not serve `hooks.ls`.
+    pub hooks: Read<Option<HookCounts>>,
     /// When core started (RFC 3339); none for a core that does not say.
     pub started: Read<Option<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Update {
-    /// The newer version, when there is one.
-    pub latest: Option<String>,
-    pub channel: String,
+pub enum Update {
+    /// The read failed.
+    Hidden,
+    /// Core does not serve `update.check`.
+    NeedsNewerCore,
+    Known {
+        /// The newer version, when there is one.
+        latest: Option<String>,
+        channel: String,
+        /// RFC 3339 time of core's last check; none before the first.
+        checked: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,11 +57,7 @@ pub struct Installed {
 pub struct VersionCard {
     pub version: String,
     pub build: Option<String>,
-    pub update: Option<String>,
-    /// The release channel core says (`stable`, `prerelease`, `dev`).
-    pub channel: Option<String>,
-    /// Local `HH:MM` of this read.
-    pub checked: String,
+    pub update: Update,
 }
 
 /// The real reads: core at `socket`, `aval` from `PATH` (and the usual install folders,
@@ -106,20 +111,40 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
     });
     let o = open.clone();
     let update = Arc::new(move || {
-        let info = o().ok()?.call(&UpdateCheck {}).ok()?;
-        Some(Update {
-            latest: info.latest,
-            channel: info.channel,
-        })
+        let mut conn = match o() {
+            Ok(conn) => conn,
+            Err(err) => {
+                tracing::warn!("hub: update not read: {err}");
+                return Update::Hidden;
+            }
+        };
+        if !serves(&conn.hello().methods, "update.check") {
+            return Update::NeedsNewerCore;
+        }
+        match conn.call(&UpdateCheck {}) {
+            Ok(info) => Update::Known {
+                latest: info.latest,
+                channel: info.channel,
+                checked: info.checked,
+            },
+            Err(err) => {
+                tracing::warn!("hub: update not read: {err}");
+                Update::Hidden
+            }
+        }
     });
     let o = open.clone();
     let hooks = Arc::new(move || {
-        let rows = o()?
+        let mut conn = o()?;
+        if !serves(&conn.hello().methods, "hooks.ls") {
+            return Ok(None);
+        }
+        let rows = conn
             .call(&HooksLs { cwd: cwd.clone() })
             .map_err(|e| e.to_string())?;
-        Ok(HookCounts::from_sources(
+        Ok(Some(HookCounts::from_sources(
             rows.iter().map(|h| h.source.as_str()),
-        ))
+        )))
     });
     let started = Arc::new(move || Ok(open()?.hello().started.clone()));
     Reads {
@@ -134,17 +159,11 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
 /// The Versión card. A failed update check only hides the banner.
 pub fn version(reads: &Reads) -> Load<VersionCard> {
     match (reads.version)() {
-        Ok(Installed { version, build }) => {
-            let minutes = crate::features::water::local_minutes();
-            let update = (reads.update)();
-            Load::Ready(VersionCard {
-                version,
-                build,
-                channel: update.as_ref().map(|u| u.channel.clone()),
-                update: update.and_then(|u| u.latest),
-                checked: format!("{:02}:{:02}", minutes / 60, minutes % 60),
-            })
-        }
+        Ok(Installed { version, build }) => Load::Ready(VersionCard {
+            version,
+            build,
+            update: (reads.update)(),
+        }),
         Err(err) => {
             tracing::warn!("hub: version not read: {err}");
             Load::Failed(err)
@@ -166,7 +185,8 @@ pub fn doctor(reads: &Reads) -> Load<Vec<Check>> {
 /// The Hooks card.
 pub fn hooks(reads: &Reads) -> Load<HookCounts> {
     match (reads.hooks)() {
-        Ok(counts) => Load::Ready(counts),
+        Ok(Some(counts)) => Load::Ready(counts),
+        Ok(None) => Load::Unsupported,
         Err(err) => {
             tracing::warn!("hub: hooks not read: {err}");
             Load::Failed(err)
@@ -193,7 +213,7 @@ mod tests {
         Reads {
             version: Arc::new(move || Err(why.into())),
             doctor: Arc::new(move || Err(why.into())),
-            update: Arc::new(|| None),
+            update: Arc::new(|| Update::Hidden),
             hooks: Arc::new(move || Err(why.into())),
             started: Arc::new(move || Err(why.into())),
         }

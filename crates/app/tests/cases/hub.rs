@@ -118,18 +118,19 @@ fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
         }),
         update: Arc::new(move || {
             c3.lock().unwrap().push("update");
-            Some(Update {
+            Update::Known {
                 latest: Some("0.4.3".into()),
                 channel: "stable".into(),
-            })
+                checked: Some("2026-12-15T08:00:00Z".into()),
+            }
         }),
         hooks: Arc::new(move || {
             c4.lock().unwrap().push("hooks");
-            Ok(HookCounts {
+            Ok(Some(HookCounts {
                 user: 2,
                 project: 1,
                 local: 0,
-            })
+            }))
         }),
         started: Arc::new(move || {
             c5.lock().unwrap().push("started");
@@ -156,9 +157,11 @@ pub fn resumen_shows_what_aval_says() {
         Load::Ready(VersionCard {
             version: "0.4.2".into(),
             build: Some("main-8f7b3c5".into()),
-            update: Some("0.4.3".into()),
-            channel: Some("stable".into()),
-            checked: shown_clock(&shown),
+            update: Update::Known {
+                latest: Some("0.4.3".into()),
+                channel: "stable".into(),
+                checked: Some("2026-12-15T08:00:00Z".into()),
+            },
         })
     );
     let Load::Ready(checks) = shown.doctor else {
@@ -209,14 +212,6 @@ pub fn a_failed_card_says_so_and_retry_reads_it_again() {
     assert_eq!(doctors, 2);
 }
 
-/// The clock is read at run time; the card carries what was read.
-fn shown_clock(shown: &Overview) -> String {
-    match &shown.version {
-        Load::Ready(card) => card.checked.clone(),
-        other => panic!("the version did not load: {other:?}"),
-    }
-}
-
 /// A core that refuses `hooks.ls` fails that card alone; Reintentar reads it again.
 pub fn a_core_without_hooks_fails_its_card_and_retry_reads_it_again() {
     let (mut reads, calls) = reads(0);
@@ -228,7 +223,7 @@ pub fn a_core_without_hooks_fails_its_card_and_retry_reads_it_again() {
         if *n == 1 {
             return Err("core error bad_request: unknown method hooks.ls".into());
         }
-        Ok(HookCounts::default())
+        Ok(Some(HookCounts::default()))
     });
     let (mut cx, window, frame) = open();
     frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
@@ -259,4 +254,21 @@ pub fn a_missing_started_is_ready_with_no_uptime() {
     act(&mut cx, window, "hub.open");
     cx.run_until_parked();
     assert_eq!(overview(&frame, &cx).unwrap().conn, Load::Ready(None));
+}
+
+/// A core that does not serve `hooks.ls` or `update.check` says it needs a newer one.
+pub fn a_core_without_the_methods_says_it_needs_a_newer_one() {
+    let (mut reads, _) = reads(0);
+    reads.hooks = Arc::new(|| Ok(None));
+    reads.update = Arc::new(|| Update::NeedsNewerCore);
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    let shown = overview(&frame, &cx).unwrap();
+    assert_eq!(shown.hooks, Load::Unsupported);
+    let Load::Ready(card) = shown.version else {
+        panic!("the version did not load");
+    };
+    assert_eq!(card.update, Update::NeedsNewerCore);
 }

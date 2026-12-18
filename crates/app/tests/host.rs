@@ -2413,6 +2413,10 @@ fn main() {
                 cases::hub::a_core_without_hooks_fails_its_card_and_retry_reads_it_again,
             ),
             (
+                "a_core_without_the_methods_says_it_needs_a_newer_one",
+                cases::hub::a_core_without_the_methods_says_it_needs_a_newer_one,
+            ),
+            (
                 "a_missing_started_is_ready_with_no_uptime",
                 cases::hub::a_missing_started_is_ready_with_no_uptime,
             ),

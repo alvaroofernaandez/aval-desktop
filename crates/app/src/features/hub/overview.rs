@@ -1,13 +1,13 @@
 //! Resumen: the Versión, Doctor, Conexión and Hooks cards. Version and doctor are
 //! read off the UI thread; a card that cannot be read says so and offers Reintentar.
 
-use aval_desktop_core::hub::{Check, HookCounts, Load, Status, summary, uptime};
+use aval_desktop_core::hub::{Check, HookCounts, Load, Status, checked_ago, summary, uptime};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{
     Context, Div, FontWeight, IntoElement, Role, SharedString, Stateful, div, prelude::*, px,
 };
 
-use super::reads::{self, Reads, VersionCard};
+use super::reads::{self, Reads, Update, VersionCard};
 use super::shell::HubView;
 use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
@@ -106,6 +106,7 @@ impl HubView {
         match &self.overview.version {
             Load::Loading => placeholder(c),
             Load::Failed(why) => failed(Card::Version, why, c, cx),
+            Load::Unsupported => muted("hub.needs_newer", c),
             Load::Ready(card) => {
                 let mut body = div().flex().flex_col().gap(px(6.)).child(
                     div()
@@ -113,20 +114,23 @@ impl HubView {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(format!("aval {}", card.version)),
                 );
-                if let Some(next) = &card.update {
+                if let Update::Known {
+                    latest: Some(next), ..
+                } = &card.update
+                {
                     body = body.child(
                         div()
                             .text_color(c.warn)
                             .child(t_with("hub.update.available", &[("version", next)])),
                     );
                 }
-                if let Some(channel) = card.channel.as_ref().filter(|c| !c.is_empty()) {
-                    body = body.child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(c.muted)
-                            .child(t_with("hub.version.channel", &[("channel", channel)])),
-                    );
+                if let Update::Known { channel, .. } = &card.update
+                    && !channel.is_empty()
+                {
+                    body = body.child(small(
+                        t_with("hub.version.channel", &[("channel", channel)]),
+                        c,
+                    ));
                 }
                 if let Some(build) = &card.build {
                     body = body.child(
@@ -136,13 +140,17 @@ impl HubView {
                             .child(t_with("hub.version.build", &[("build", build)])),
                     );
                 }
-                if !card.checked.is_empty() {
-                    body = body.child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(c.muted)
-                            .child(t_with("hub.version.checked", &[("time", &card.checked)])),
-                    );
+                match &card.update {
+                    Update::Known { checked, .. } => {
+                        // The cache only refreshes with `aval install`: say how stale it is.
+                        let line = match checked_ago(checked.as_deref(), unix_now()) {
+                            Some(ago) => t_with("hub.version.checked", &[("time", &ago)]),
+                            None => t("hub.version.never"),
+                        };
+                        body = body.child(small(line, c));
+                    }
+                    Update::NeedsNewerCore => body = body.child(muted("hub.needs_newer", c)),
+                    Update::Hidden => {}
                 }
                 body
             }
@@ -153,6 +161,7 @@ impl HubView {
         match &self.overview.doctor {
             Load::Loading => placeholder(c),
             Load::Failed(why) => failed(Card::Doctor, why, c, cx),
+            Load::Unsupported => muted("hub.needs_newer", c),
             Load::Ready(checks) => {
                 let Some((ok, todo)) = summary(checks) else {
                     return muted("hub.doctor.empty", c);
@@ -186,6 +195,7 @@ impl HubView {
         let started = match &self.overview.conn {
             Load::Loading => return placeholder(c),
             Load::Failed(why) => return failed(Card::Conn, why, c, cx),
+            Load::Unsupported => return muted("hub.needs_newer", c),
             Load::Ready(started) => started,
         };
         let mut body = div()
@@ -216,6 +226,7 @@ impl HubView {
         let counts = match &self.overview.hooks {
             Load::Loading => return placeholder(c),
             Load::Failed(why) => return failed(Card::Hooks, why, c, cx),
+            Load::Unsupported => return muted("hub.needs_newer", c),
             Load::Ready(counts) => counts,
         };
         if counts.total() == 0 {
@@ -260,6 +271,10 @@ fn card(id: &'static str, title: &'static str, c: &'static Colors) -> Stateful<D
         .border_color(c.border)
         .bg(c.raised)
         .child(div().text_size(px(12.)).text_color(c.muted).child(t(title)))
+}
+
+fn small(text: String, c: &'static Colors) -> Div {
+    div().text_size(px(12.)).text_color(c.muted).child(text)
 }
 
 fn muted(key: &'static str, c: &'static Colors) -> Div {
