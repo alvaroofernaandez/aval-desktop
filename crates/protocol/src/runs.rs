@@ -9,8 +9,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::types::Request;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -39,6 +41,41 @@ pub struct Run {
     pub terminal: String,
     pub state: RunState,
     pub started: Value,
+}
+
+/// A run as `runs.ls` and `run.changed` carry it (aval docs/core-protocol.md).
+/// `started` is kept as the JSON it came as.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct RunInfo {
+    pub id: String,
+    pub file: String,
+    pub item: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub commit: Option<String>,
+    pub path: String,
+    pub branch: String,
+    pub terminal: String,
+    pub state: RunState,
+    pub started: Value,
+    #[serde(default)]
+    pub tests: Option<RunTests>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub struct RunTests {
+    pub passed: u32,
+    pub total: u32,
+}
+
+/// The run store, oldest first. `run.changed` is not replayed: call it after
+/// `subscribe`.
+#[derive(Clone, Debug, Serialize)]
+pub struct RunsLs {}
+impl Request for RunsLs {
+    const METHOD: &'static str = "runs.ls";
+    type Response = Vec<RunInfo>;
 }
 
 /// A plan file of `odd/tasks`; `text` is `None` when it cannot be read.

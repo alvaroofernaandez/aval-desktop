@@ -120,3 +120,53 @@ fn git_branch_is_the_checked_out_branch() {
     assert_eq!(git_branch(repo.path()).as_deref(), Some("feature"));
     assert_eq!(git_branch(Path::new("/no/such")), None);
 }
+
+#[test]
+fn runs_ls_decodes_a_run_with_and_without_the_optional_fields() {
+    let bare = r#"{"id":"r1","file":"odd/tasks/a.md","item":"T1","path":"/p","branch":"b","terminal":"t1","state":"running","started":"2026-12-18T10:00:00Z"}"#;
+    let full = r#"{"id":"r2","file":"odd/tasks/a.md","item":"T2","title":"Second","commit":"abc1234","path":"/p","branch":"c","terminal":"t2","state":"done","started":1,"tests":{"passed":6,"total":9}}"#;
+    let list: Vec<RunInfo> = serde_json::from_str(&format!("[{bare},{full}]")).unwrap();
+    assert_eq!(
+        (list[0].title.clone(), list[0].commit.clone(), list[0].tests),
+        (None, None, None)
+    );
+    assert_eq!(list[1].title.as_deref(), Some("Second"));
+    assert_eq!(list[1].commit.as_deref(), Some("abc1234"));
+    assert_eq!(
+        list[1].tests,
+        Some(RunTests {
+            passed: 6,
+            total: 9
+        })
+    );
+    assert_eq!(
+        <RunsLs as aval_desktop_protocol::types::Request>::METHOD,
+        "runs.ls"
+    );
+}
+
+#[test]
+fn run_changed_decodes_with_removed() {
+    use aval_desktop_protocol::events::Event;
+    let line = |removed: bool| {
+        format!(
+            r#"{{"event":"run.changed","removed":{removed},"run":{{"id":"r1","file":"f","item":"T1","path":"/p","branch":"b","terminal":"t","state":"stopped","started":1,"tests":{{"passed":1,"total":2}}}}}}"#
+        )
+    };
+    for removed in [false, true] {
+        match serde_json::from_str(&line(removed)).unwrap() {
+            Event::RunChanged { run, removed: got } => {
+                assert_eq!(got, removed);
+                assert_eq!(run.state, RunState::Stopped);
+                assert_eq!(
+                    run.tests,
+                    Some(RunTests {
+                        passed: 1,
+                        total: 2
+                    })
+                );
+            }
+            other => panic!("not run.changed: {other:?}"),
+        }
+    }
+}
