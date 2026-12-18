@@ -56,6 +56,13 @@ pub fn follow(view: WeakEntity<FrameView>, mut updates: UnboundedReceiver<Update
     cx.spawn(async move |cx| {
         let mut ws = Workspace::default();
         while let Some(update) = updates.next().await {
+            // A panel holds the person's draft: the frame keeps it, not `ws`.
+            if let Update::Panel(ui) = update {
+                if view.update(cx, |v, cx| v.on_ui_shown(ui, cx)).is_err() {
+                    break;
+                }
+                continue;
+            }
             ws.on(update);
             if view
                 .update(cx, |v, cx| v.set_workspace(ws.clone(), cx))

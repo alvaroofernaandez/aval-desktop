@@ -144,7 +144,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 5] = [
+        let cases: &[(&str, fn())] = &[
             ("enter_runs_the_selection", cases::enter_runs_the_selection),
             (
                 "j_and_k_move_until_something_is_typed",
@@ -164,7 +164,7 @@ fn main() {
             ),
         ];
         let mut failed = 0;
-        for (name, case) in cases {
+        for &(name, case) in cases {
             if std::panic::catch_unwind(case).is_ok() {
                 println!("test {name} ... ok");
             } else {

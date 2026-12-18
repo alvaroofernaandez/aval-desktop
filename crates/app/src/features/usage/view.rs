@@ -14,6 +14,7 @@ use gpui::{
 use super::source::Fetch;
 use super::state::{Model, Shown};
 use crate::features::keys::kbd;
+use crate::features::scrim::scrim;
 use crate::theme::colors::Colors;
 use crate::theme::palette;
 
@@ -104,9 +105,7 @@ impl Render for UsageView {
         let focus = self.focus.clone();
         let shown = self.model.shown();
         let billing = self.model.billing();
-        div()
-            .absolute()
-            .size_full()
+        scrim(&focus)
             .flex()
             .justify_center()
             .pt(px(TOP))
@@ -114,6 +113,7 @@ impl Render for UsageView {
             .child(
                 div()
                     .id("usage")
+                    .occlude()
                     .track_focus(&focus)
                     .on_key_down(cx.listener(|_, ev: &KeyDownEvent, _, cx| {
                         if ev.keystroke.key == "escape" {

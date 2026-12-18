@@ -158,7 +158,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 4] = [
+        let cases: &[(&str, fn())] = &[
             (
                 "a_destructive_dialog_opens_on_cancel_and_ignores_enter",
                 cases::a_destructive_dialog_opens_on_cancel_and_ignores_enter,
@@ -177,7 +177,7 @@ fn main() {
             ),
         ];
         let mut failed = 0;
-        for (name, case) in cases {
+        for &(name, case) in cases {
             if std::panic::catch_unwind(case).is_ok() {
                 println!("test {name} ... ok");
             } else {
