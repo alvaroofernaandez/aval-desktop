@@ -46,6 +46,29 @@ pub fn read(aval: &Path, env: &HashMap<String, String>) -> io::Result<AvalVersio
     capture(aval, env, &["version"], TIMEOUT).map(|text| parse(&text))
 }
 
+/// How long `aval update --check` may take: it asks the network.
+const UPDATE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// `aval update --check --channel stable`: the text it prints. An error when it
+/// did not end within ten seconds.
+pub fn update_check(aval: &Path, env: &HashMap<String, String>) -> io::Result<String> {
+    update_check_within(aval, env, UPDATE_TIMEOUT)
+}
+
+/// `update_check` with its own `timeout`.
+pub fn update_check_within(
+    aval: &Path,
+    env: &HashMap<String, String>,
+    timeout: Duration,
+) -> io::Result<String> {
+    capture(
+        aval,
+        env,
+        &["update", "--check", "--channel", "stable"],
+        timeout,
+    )
+}
+
 /// Runs `aval args` with `env` and returns its stdout; an error when it did
 /// not start, did not end within `timeout`, or exited non-zero.
 pub(crate) fn capture(

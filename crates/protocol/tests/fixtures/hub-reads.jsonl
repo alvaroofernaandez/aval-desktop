@@ -1,0 +1,4 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "build": "main-8f7b3c5"}}}
+{"recv": {"id": "@d", "method": "doctor.run", "params": {}}}
+{"send": {"id": "@d", "result": [{"id": "links", "status": "ok", "message": "41 links", "fixable": false}, {"id": "broken-links", "status": "warn", "message": "2 dangling links", "fixable": true}]}}
