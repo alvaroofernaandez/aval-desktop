@@ -101,6 +101,9 @@ impl PlanView {
                             .child(meta),
                     ),
             )
+            .when_some(row.tests, |d, tests| {
+                d.child(mono(tests.to_string()).text_color(c.muted))
+            })
             .child(mono(model.hash(row).unwrap_or_default().to_string()).text_color(c.muted))
     }
 

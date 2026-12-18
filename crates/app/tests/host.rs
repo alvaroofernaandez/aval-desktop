@@ -2270,6 +2270,10 @@ fn main() {
                 cases::plan::the_plan_opens_on_the_pane_folder_and_follows_the_file,
             ),
             (
+                "the_plan_takes_runs_from_core_with_tests_and_follows_run_changed",
+                cases::plan::the_plan_takes_runs_from_core_with_tests_and_follows_run_changed,
+            ),
+            (
                 "an_exited_tab_is_not_listed",
                 cases::tabs::an_exited_tab_is_not_listed,
             ),

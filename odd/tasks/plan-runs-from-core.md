@@ -14,9 +14,9 @@ counts; older cores keep the disk reader.
 
 ## Tasks
 
-- [ ] **T1** protocol: `RunInfo`, `RunTests`, `RunsLs`, `Event::RunChanged` + tests
-- [ ] **T2** core: `Run.tests`, `Row.tests` + tests
-- [ ] **T3** app: link forwards runs, frame keeps them, plan load and view use them + host cases
+- [x] **T1** protocol: `RunInfo`, `RunTests`, `RunsLs`, `Event::RunChanged` + tests
+- [x] **T2** core: `Run.tests`, `Row.tests` + tests
+- [x] **T3** app: link forwards runs, frame keeps them, plan load and view use them + host cases
 
 ## Out of scope
 

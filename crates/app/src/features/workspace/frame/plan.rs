@@ -2,17 +2,17 @@
 //! focused pane's folder and keeps it current while it is open. The plan file
 //! is only read.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use futures::StreamExt;
 use gpui::{AppContext, Context, Div, Entity, Subscription, Window, div, prelude::*, px};
 
 use super::FrameView;
-use crate::features::plan::load::{Loaded, find_root, load};
+use crate::features::plan::load::{Loaded, find_root, load, load_runs};
 use crate::features::plan::view::{PlanEvent, PlanView, WIDTH};
 use aval_desktop_protocol::path::runs_dir;
-use aval_desktop_protocol::runs::{Follow, follow};
+use aval_desktop_protocol::runs::{Follow, Run, RunInfo, follow};
 
 /// How often the plan file and the run files are looked at.
 const LOOK: Duration = Duration::from_millis(500);
@@ -35,6 +35,24 @@ pub(super) struct Slot {
     opening: Option<u64>,
     /// Where run files are read; the state directory when none is set.
     runs: Option<PathBuf>,
+    /// Core's `runs.ls`, kept by `run.changed`; `None` for a core without it,
+    /// and the run files are read.
+    core_runs: Option<Vec<RunInfo>>,
+}
+
+/// Where a load takes its runs from; owned, to cross to the background executor.
+enum Source {
+    Disk(PathBuf),
+    Core(Vec<Run>),
+}
+
+impl Source {
+    fn load(self, root: &Path, pick: Option<usize>) -> Loaded {
+        match self {
+            Source::Disk(dir) => load(root, &dir, pick),
+            Source::Core(runs) => load_runs(root, runs, pick),
+        }
+    }
 }
 
 impl Slot {
@@ -46,6 +64,13 @@ impl Slot {
 }
 
 impl Slot {
+    fn source(&self) -> Source {
+        match &self.core_runs {
+            Some(runs) => Source::Core(runs.iter().cloned().map(Run::from).collect()),
+            None => Source::Disk(self.runs()),
+        }
+    }
+
     fn runs(&self) -> PathBuf {
         self.runs
             .clone()
@@ -68,10 +93,10 @@ impl FrameView {
         self.plan.serial += 1;
         let id = self.plan.serial;
         self.plan.opening = Some(id);
-        let runs = self.plan.runs();
+        let source = self.plan.source();
         let task = cx.background_spawn(async move {
             let root = find_root(&cwd)?;
-            let loaded = load(&root, &runs, None);
+            let loaded = source.load(&root, None);
             Some((root, loaded))
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -149,8 +174,8 @@ impl FrameView {
             return;
         };
         let (root, pick) = (mount.root.clone(), mount.pick);
-        let runs = self.plan.runs();
-        let task = cx.background_spawn(async move { load(&root, &runs, pick) });
+        let source = self.plan.source();
+        let task = cx.background_spawn(async move { source.load(&root, pick) });
         cx.spawn(async move |this, cx| {
             let loaded = task.await;
             let _ = this.update(cx, |frame, cx| {
@@ -163,6 +188,36 @@ impl FrameView {
             });
         })
         .detach();
+    }
+
+    /// `runs.ls` from core: from now on the plan reads runs from core.
+    pub fn on_runs(&mut self, runs: Vec<RunInfo>, cx: &mut Context<Self>) {
+        self.plan.core_runs = Some(runs);
+        self.plan_reload_open(cx);
+    }
+
+    /// A `run.changed`: the run is added, replaced, or dropped when `removed`.
+    pub fn on_run_changed(&mut self, run: RunInfo, removed: bool, cx: &mut Context<Self>) {
+        // Before `runs.ls` there is nothing to change: the files are read.
+        let Some(runs) = self.plan.core_runs.as_mut() else {
+            return;
+        };
+        let at = runs.iter().position(|r| r.id == run.id);
+        match (at, removed) {
+            (Some(i), true) => {
+                runs.remove(i);
+            }
+            (Some(i), false) => runs[i] = run,
+            (None, false) => runs.push(run),
+            (None, true) => return,
+        }
+        self.plan_reload_open(cx);
+    }
+
+    fn plan_reload_open(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.plan.open.as_ref().map(|m| m.id) {
+            self.plan_reload(id, cx);
+        }
     }
 
     /// Where run files are read, instead of core's state directory.

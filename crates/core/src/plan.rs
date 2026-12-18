@@ -21,12 +21,27 @@ pub enum RunState {
     Stopped,
 }
 
+/// Go packages that passed of those the agent's last `go test` ran.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tests {
+    pub passed: u32,
+    pub total: u32,
+}
+
+impl std::fmt::Display for Tests {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}", self.passed, self.total)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     pub file: String,
     pub item: String,
     pub state: RunState,
     pub branch: String,
+    /// `None` until core has seen a test run, and from the disk reader.
+    pub tests: Option<Tests>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +62,8 @@ pub enum Status {
 pub struct Row {
     pub item: Item,
     pub status: Status,
+    /// The tests of the newest run on the item.
+    pub tests: Option<Tests>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -163,6 +180,11 @@ pub fn merge(items: &[Item], runs: &[Run]) -> Vec<Row> {
             Row {
                 item: item.clone(),
                 status,
+                tests: runs
+                    .iter()
+                    .rev()
+                    .find(|r| r.item == item.id)
+                    .and_then(|r| r.tests),
             }
         })
         .collect()

@@ -117,7 +117,14 @@ fn events_update_the_roster_with_no_agents_poll_and_usage_gives_the_total() {
     let total = usage_total(&mut session.requests).unwrap();
     assert_eq!(total, Some(4.84));
     let mut sent = Vec::new();
-    follow_with(session, total, |_| {}, |roster| sent.push(roster), |_| {});
+    follow_with(
+        session,
+        total,
+        |_| {},
+        |roster| sent.push(roster),
+        |_| {},
+        |_, _| {},
+    );
     core.finish().unwrap();
 
     let name = |t: &str| t.to_string();
@@ -163,7 +170,14 @@ fn a_shown_checklist_reaches_the_ui_as_unanswered() {
     let mut session = startup(core.socket(), &[], true).unwrap();
     let _ = aval_desktop::features::agents::link::usage_total(&mut session.requests);
     let mut panels = Vec::new();
-    follow_with(session, None, |_| {}, |_| {}, |ui| panels.push(ui));
+    follow_with(
+        session,
+        None,
+        |_| {},
+        |_| {},
+        |ui| panels.push(ui),
+        |_, _| {},
+    );
     core.finish().unwrap();
 
     let got: Vec<_> = panels

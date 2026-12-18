@@ -63,6 +63,16 @@ pub fn follow(view: WeakEntity<FrameView>, mut updates: UnboundedReceiver<Update
                 }
                 continue;
             }
+            let routed = match &update {
+                Update::Runs(runs) => view.update(cx, |v, cx| v.on_runs(runs.clone(), cx)),
+                Update::RunChanged { run, removed } => {
+                    view.update(cx, |v, cx| v.on_run_changed(run.clone(), *removed, cx))
+                }
+                _ => Ok(()),
+            };
+            if routed.is_err() {
+                break;
+            }
             ws.on(update);
             if view
                 .update(cx, |v, cx| v.set_workspace(ws.clone(), cx))
