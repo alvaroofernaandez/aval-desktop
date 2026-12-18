@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
-use aval_desktop::features::conversation::driver::{Command, Event, run};
-use aval_desktop_core::conversation::{Choice, StopReason, Update};
+use aval_desktop::features::conversation::driver::{Command, Event, reduce, run, spawn};
+use aval_desktop_core::conversation::{Choice, Item, Led, StopReason, Transcript, Update};
 use aval_desktop_protocol::acp::client::AcpClient;
 use aval_desktop_protocol::fake::{Script, acp::serve};
 
@@ -25,7 +25,7 @@ fn a_turn_streams_asks_and_finishes() {
     tx.send(Command::Prompt("hola".into())).unwrap();
     let mut tx = Some(tx);
     let mut events = Vec::new();
-    run(client, &session, rx, |e| {
+    run(&mut client, &session, rx, |e| {
         match &e {
             Event::Ask(p) => {
                 let (id, result) = (p.request_id.clone(), p.result(Choice::Once).unwrap());
@@ -57,11 +57,11 @@ fn an_agent_that_hangs_up_is_an_exit() {
     )
     .unwrap();
     let (stream, agent) = serve(script);
-    let client = AcpClient::new(stream.try_clone().unwrap(), stream);
+    let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
     let (tx, rx) = mpsc::channel();
     tx.send(Command::Prompt("hola".into())).unwrap();
     let mut events = Vec::new();
-    run(client, "s1", rx, |e| events.push(e));
+    run(&mut client, "s1", rx, |e| events.push(e));
     assert_eq!(events, vec![Event::Exited]);
     assert_eq!(agent.join().unwrap(), Ok(()));
 }
@@ -76,11 +76,60 @@ fn cancel_reaches_the_agent_as_a_notification() {
     )
     .unwrap();
     let (stream, agent) = serve(script);
-    let client = AcpClient::new(stream.try_clone().unwrap(), stream);
+    let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
     let (tx, rx) = mpsc::channel();
     tx.send(Command::Cancel).unwrap();
     let mut events = Vec::new();
-    run(client, "s1", rx, |e| events.push(e));
+    run(&mut client, "s1", rx, |e| events.push(e));
     assert_eq!(events.last(), Some(&Event::Exited));
     assert_eq!(agent.join().unwrap(), Ok(()));
+}
+
+#[test]
+fn events_reduce_into_the_transcript() {
+    let mut t = Transcript::default();
+    t.submit("hola".into(), 0);
+    reduce(
+        &mut t,
+        Event::Update(Update::Answer("Hola".into())),
+        10,
+        "Claude Code",
+    );
+    reduce(
+        &mut t,
+        Event::Finished(StopReason::EndTurn),
+        2_000,
+        "Claude Code",
+    );
+    assert!(matches!(t.items().last(), Some(Item::Footer(_))));
+    assert_eq!(t.led(), Led::Done);
+    reduce(&mut t, Event::Exited, 3_000, "Claude Code");
+    assert!(matches!(t.items().last(), Some(Item::Notice(_))));
+    assert_eq!(t.led(), Led::Error);
+}
+
+#[test]
+fn dropping_the_sender_ends_the_child() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+    let dir = tempfile::tempdir().unwrap();
+    let ended = dir.path().join("ended");
+    let script = dir.path().join("aval");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\ntrap 'touch {}' EXIT\nread l\necho '{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{{\"protocolVersion\":1}}}}'\nread l\necho '{{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{{\"sessionId\":\"s1\"}}}}'\ncat >/dev/null\n",
+            ended.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (tx, _events) = spawn(&script, "claude", dir.path());
+    tx.send(Command::Prompt("hola".into())).unwrap();
+    drop(tx);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !ended.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(ended.exists(), "the child kept running");
 }

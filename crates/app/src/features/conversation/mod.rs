@@ -1,10 +1,12 @@
 //! The native conversation over `aval acp` (issue #39): views over
-//! `aval_desktop_core::conversation`. The wiring to a live agent, the new
-//! conversation screen and the shell view are not built yet.
+//! `aval_desktop_core::conversation`, and the driver that runs the agent. Not
+//! built yet: the shell view, command and edit cards, helpers, markdown.
 
 pub mod driver;
+pub mod new_session;
 pub mod notice;
 pub mod permission;
+pub mod transcript;
 
 use aval_desktop_core::conversation::Led;
 

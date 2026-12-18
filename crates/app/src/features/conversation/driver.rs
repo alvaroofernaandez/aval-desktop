@@ -5,15 +5,20 @@
 //! a log line must never carry a prompt, an answer or terminal bytes.
 
 use std::io::Write;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::path::Path;
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::thread;
 use std::time::Duration;
 
 use aval_desktop_core::conversation::turn::stop_reason;
-use aval_desktop_core::conversation::{Permission, StopReason, Update, wire};
-use aval_desktop_protocol::acp::client::{AcpClient, Poll};
+use aval_desktop_core::conversation::{Permission, StopReason, Transcript, Update, wire};
+use aval_desktop_protocol::acp::client::{AcpClient, Agent, Poll};
 use aval_desktop_protocol::acp::messages::Incoming;
+use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use serde_json::Value;
 
+/// How long the child gets to end by itself once its stdin closes.
+const GRACE: Duration = Duration::from_secs(2);
 const TICK: Duration = Duration::from_millis(50);
 
 #[derive(Debug, PartialEq)]
@@ -56,7 +61,7 @@ fn translate(line: Incoming, prompt: Option<u64>) -> Option<Event> {
 
 /// Runs until the sender is dropped or the agent's stream ends.
 pub fn run<W: Write>(
-    mut client: AcpClient<W>,
+    client: &mut AcpClient<W>,
     session: &str,
     commands: Receiver<Command>,
     mut emit: impl FnMut(Event),
@@ -87,4 +92,44 @@ pub fn run<W: Write>(
             Poll::Closed => return emit(Event::Exited),
         }
     }
+}
+
+/// What an event does to the transcript, at `now` ms; `agent` names the child for its notice.
+pub fn reduce(transcript: &mut Transcript, event: Event, now: u64, agent: &str) {
+    match event {
+        Event::Update(u) => transcript.apply(u, now),
+        Event::Ask(p) => transcript.ask(p),
+        Event::Finished(reason) => transcript.finish(reason, now),
+        Event::Failed(_) | Event::Exited => transcript.exited(agent),
+    }
+}
+
+/// Starts `aval acp -- <agent>` in `cwd` on its own thread. The sender drives it
+/// and the receiver brings its events; dropping the sender ends the loop and
+/// the child. If the agent never starts, the receiver gets `Exited`.
+pub fn spawn(aval: &Path, agent: &str, cwd: &Path) -> (Sender<Command>, UnboundedReceiver<Event>) {
+    let (tx, commands) = mpsc::channel();
+    let (events, rx) = unbounded();
+    let (aval, cwd) = (aval.to_path_buf(), cwd.to_path_buf());
+    let args = ["acp".to_string(), "--".to_string(), agent.to_string()];
+    thread::spawn(move || {
+        let gone = |events: &UnboundedSender<Event>| {
+            let _ = events.unbounded_send(Event::Exited);
+        };
+        let Ok(mut child) = Agent::spawn(&aval, &args, &cwd, GRACE) else {
+            return gone(&events);
+        };
+        let cwd = cwd.to_string_lossy();
+        let started = child
+            .client
+            .initialize()
+            .and_then(|_| child.client.new_session(&cwd));
+        let Ok(session) = started else {
+            return gone(&events);
+        };
+        run(&mut child.client, &session, commands, |e| {
+            let _ = events.unbounded_send(e);
+        });
+    });
+    (tx, rx)
 }
