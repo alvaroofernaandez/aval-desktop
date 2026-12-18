@@ -60,16 +60,20 @@ pub struct VersionCard {
     pub update: Update,
 }
 
+/// `aval` from `PATH` and the usual install folders, since an app started from the
+/// Dock has a short `PATH`.
+pub fn aval_path() -> Result<PathBuf, String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let path = std::env::var("PATH").unwrap_or_default();
+    let path = format!("{path}:{home}/.local/bin:/opt/homebrew/bin:/usr/local/bin");
+    find_aval(None, &path).ok_or_else(|| "aval not found".to_string())
+}
+
 /// The real reads: core at `socket`, `aval` from `PATH` (and the usual install folders,
 /// since an app started from the Dock has a short one). `cwd` is the folder of the
 /// active workspace, for the project hooks.
 pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
-    let aval = Arc::new(|| -> Result<PathBuf, String> {
-        let home = std::env::var("HOME").unwrap_or_default();
-        let path = std::env::var("PATH").unwrap_or_default();
-        let path = format!("{path}:{home}/.local/bin:/opt/homebrew/bin:/usr/local/bin");
-        find_aval(None, &path).ok_or_else(|| "aval not found".to_string())
-    });
+    let aval = Arc::new(aval_path);
     let env: HashMap<String, String> = std::env::vars().collect();
     let socket = Arc::new(socket);
     let open = {
