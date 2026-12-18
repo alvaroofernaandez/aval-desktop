@@ -114,6 +114,16 @@ pub fn skip_hides_the_panel_and_sends_nothing() {
     assert!(sent.lock().unwrap().is_empty());
 }
 
+pub fn a_newer_revision_after_skip_shows_again() {
+    let (mut cx, _window, frame) = open();
+    frame.update(&mut cx, |v, cx| {
+        v.on_ui_shown(shown(1, two()), cx);
+        v.checklist_skip(cx);
+        v.on_ui_shown(shown(2, two()), cx);
+    });
+    assert_eq!(panel(&cx, &frame).unwrap().0, "Reintentos: 1 de 2 hechos");
+}
+
 pub fn a_newer_revision_replaces_the_rows_live() {
     let (mut cx, _window, frame) = open();
     frame.update(&mut cx, |v, cx| {

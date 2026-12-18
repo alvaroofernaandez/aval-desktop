@@ -2,7 +2,7 @@
 //! card "Lista de pasos"): core's `ui.shown` and `ui.ls` fill it, the person
 //! ticks and sends `{ticked: [ids]}` through `ui.answer`.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,7 +11,8 @@ use aval_desktop_core::checklist::{Answer, Outcome, Panel, Panels, State, WAIT_S
 use aval_desktop_core::i18n::t;
 use aval_desktop_protocol::types::UiListed;
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px,
+    ClickEvent, Context, Div, FontWeight, Role, SharedString, Stateful, Toggled, Window, div,
+    prelude::*, px,
 };
 
 use super::{FrameView, wall_now};
@@ -29,8 +30,9 @@ const ROW: f32 = 32.;
 #[derive(Default)]
 pub(super) struct Slot {
     panels: Panels,
-    /// Panels the person skipped: hidden in this window, never answered.
-    skipped: HashSet<String>,
+    /// Skipped panels by id and the rev skipped: hidden in this window until
+    /// the agent shows a newer rev, never answered.
+    skipped: HashMap<String, u64>,
     answerer: Option<Answerer>,
 }
 
@@ -41,9 +43,10 @@ impl Slot {
 
     /// The panel to draw: the oldest one still waiting for this person.
     fn shown(&self) -> Option<&Panel> {
-        self.panels
-            .iter()
-            .find(|p| p.state() != State::Answered && !self.skipped.contains(p.id()))
+        self.panels.iter().find(|p| {
+            p.state() != State::Answered
+                && self.skipped.get(p.id()).is_none_or(|&rev| p.rev() > rev)
+        })
     }
 
     fn shown_id(&self) -> Option<String> {
@@ -56,9 +59,15 @@ impl FrameView {
     pub fn on_ui_shown(&mut self, ui: UiListed, cx: &mut Context<Self>) {
         let now = wall_now();
         let slot = &mut self.checklist;
+        let before = slot.panels.get(&ui.id).map(Panel::rev);
         slot.panels
             .listed(&ui.id, ui.rev, &ui.kind, &ui.payload, ui.answered, now);
-        if slot.panels.get(&ui.id).is_none() {
+        let Some(rev) = slot.panels.get(&ui.id).map(Panel::rev) else {
+            return;
+        };
+        cx.notify();
+        // A re-show of the same rev already has its timer.
+        if before == Some(rev) {
             return;
         }
         // The agent stops waiting after WAIT_SECS: close the panel then.
@@ -75,7 +84,6 @@ impl FrameView {
             });
         })
         .detach();
-        cx.notify();
     }
 
     /// The panel drawn now, for tests and the window.
@@ -129,8 +137,9 @@ impl FrameView {
 
     /// "Omitir": hides the panel in this window; the agent gets no answer.
     pub fn checklist_skip(&mut self, cx: &mut Context<Self>) {
-        if let Some(id) = self.checklist.shown_id() {
-            self.checklist.skipped.insert(id);
+        if let Some(panel) = self.checklist.shown() {
+            let (id, rev) = (panel.id().to_string(), panel.rev());
+            self.checklist.skipped.insert(id, rev);
             cx.notify();
         }
     }

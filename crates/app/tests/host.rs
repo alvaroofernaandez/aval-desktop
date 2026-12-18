@@ -1995,7 +1995,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 104] = [
+        let cases: [(&str, fn()); 105] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2249,6 +2249,10 @@ fn main() {
             (
                 "skip_hides_the_panel_and_sends_nothing",
                 cases::checklist::skip_hides_the_panel_and_sends_nothing,
+            ),
+            (
+                "a_newer_revision_after_skip_shows_again",
+                cases::checklist::a_newer_revision_after_skip_shows_again,
             ),
             (
                 "a_newer_revision_replaces_the_rows_live",
