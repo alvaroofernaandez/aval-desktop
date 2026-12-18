@@ -368,6 +368,13 @@
 "dialogs.ask.details" = "Ver detalles"
 "dialogs.ask.deny" = "No permitir"
 "dialogs.ask.receipt.deny" = "No permitido"
+"dialogs.ask.secret.title" = "¿Guardar {name} para {env}?"
+"dialogs.ask.secret.note" = "Se guarda en el Llavero de macOS. El agente nunca ve el valor."
+"dialogs.ask.secret.generate" = "Generar 32 caracteres"
+"dialogs.ask.secret.later" = "Ahora no"
+"dialogs.ask.secret.save" = "Guardar"
+"dialogs.ask.secret.saved" = "{name} guardado"
+"dialogs.ask.secret.hidden" = "{env} · el valor no se muestra"
 
 # App life: quit guard and close (design/canvas/AppLife.dc.html, #37)
 "app_life.quit.title" = "¿Salir de aval desktop?"

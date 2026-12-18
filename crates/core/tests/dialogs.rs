@@ -155,7 +155,7 @@ fn the_role_is_alertdialog_only_if_destructive() {
 
 mod ask {
     use aval_desktop_core::decisions::{Choice, Face};
-    use aval_desktop_core::dialogs::ask::{Ask, Press, Reply};
+    use aval_desktop_core::dialogs::ask::{Ask, Outcome, Press, Reply};
     use serde_json::{Value, json};
 
     fn form(rev: u64, fields: Value) -> Ask {
@@ -176,6 +176,23 @@ mod ask {
             {"name": "commit", "type": "bool"},
             {"name": "env", "type": "choice", "options": ["dev", "prod"]}
         ])
+    }
+
+    #[test]
+    fn secret_answer_has_no_value() {
+        let payload = json!({"name": "STRIPE_SECRET_KEY", "env": "dev", "value": "sk_test_leak"});
+        let mut ask = Ask::shown("u1", 1, "secret", &payload, "codex · web", 0);
+        let reply = ask.secret_done(true).unwrap();
+        let answer = json!({"name": "STRIPE_SECRET_KEY", "saved": true});
+        assert_eq!(
+            reply,
+            Reply::Ui {
+                id: "u1".into(),
+                rev: 1,
+                answer
+            }
+        );
+        assert!(!format!("{ask:?}").contains("sk_test_leak"));
     }
 
     #[test]
@@ -216,6 +233,47 @@ mod ask {
     }
 
     #[test]
+    fn a_stale_answer_from_core_asks_again() {
+        let mut ask = form(1, fields());
+        ask.set_text("path", "x");
+        sent(ask.press(Choice::Once));
+        ask.outcome(Outcome::Stale);
+        let card = ask.card_view(0, false);
+        assert_eq!(card.face, Face::Pending);
+        assert_eq!(
+            card.line.as_deref(),
+            Some("Ha cambiado la pregunta; responde otra vez")
+        );
+        assert_eq!(sent(ask.press(Choice::Once))["path"], json!("x"));
+    }
+
+    #[test]
+    fn answered_elsewhere_is_a_receipt_not_an_error() {
+        for outcome in [Outcome::Done, Outcome::Taken] {
+            let mut ask = form(1, fields());
+            sent(ask.press(Choice::Once));
+            ask.outcome(outcome);
+            let card = ask.card_view(0, false);
+            assert_eq!(card.face, Face::Receipt { ok: true }, "{outcome:?}");
+            assert_eq!(card.line.as_deref(), Some("Respuesta enviada"));
+            assert!(ask.press(Choice::Once).is_none(), "one answer per revision");
+        }
+    }
+
+    #[test]
+    fn offline_keeps_the_card_and_says_it_reconnects() {
+        let mut ask = form(1, fields());
+        sent(ask.press(Choice::Once));
+        ask.outcome(Outcome::Offline);
+        let card = ask.card_view(0, true);
+        assert_eq!(card.face, Face::Pending);
+        assert_eq!(card.status.as_deref(), Some("Reconectando con aval"));
+        assert!(card.buttons.iter().all(|b| !b.enabled));
+        ask.outcome(Outcome::Gone);
+        assert!(!ask.shown_now());
+    }
+
+    #[test]
     fn an_unknown_kind_never_approves() {
         let payload = json!({"title": "claude · api quiere borrar datos de Docker sin usar"});
         let mut ask = Ask::shown("u3", 1, "guard_ask", &payload, "claude · api", 0);
@@ -234,12 +292,29 @@ mod ask {
     }
 
     #[test]
-    fn offline_keeps_the_card_and_says_it_reconnects() {
-        let ask = Ask::shown("u3", 1, "guard_ask", &json!({}), "claude · api", 0);
-        let card = ask.card_view(0, true);
-        assert_eq!(card.face, Face::Pending);
-        assert_eq!(card.status.as_deref(), Some("Reconectando con aval"));
-        assert!(card.buttons.iter().all(|b| !b.enabled));
+    fn a_secret_card_saves_in_the_terminal_and_never_holds_a_value() {
+        let payload = json!({"name": "SESSION_SECRET", "env": "dev", "why": "Para firmar las cookies.", "gen": true});
+        let mut ask = Ask::shown("u4", 1, "secret", &payload, "claude · api", 0);
+        let card = ask.card_view(0, false);
+        assert_eq!(card.headline, "¿Guardar SESSION_SECRET para dev?");
+        assert_eq!(
+            card.note.as_deref(),
+            Some("Se guarda en el Llavero de macOS. El agente nunca ve el valor.")
+        );
+        let labels: Vec<_> = card.buttons.iter().map(|b| b.label.as_str()).collect();
+        assert_eq!(labels, ["Ahora no", "Generar 32 caracteres", "Guardar"]);
+        assert_eq!(ask.press(Choice::Once), Some(Press::SaveSecret));
+        assert_eq!(ask.press(Choice::Always), Some(Press::GenerateSecret));
+        ask.secret_done(true);
+        ask.outcome(Outcome::Done);
+        let card = ask.card_view(0, false);
+        assert_eq!(card.line.as_deref(), Some("SESSION_SECRET guardado"));
+        assert_eq!(card.tool.as_deref(), Some("dev · el valor no se muestra"));
+        let mut later = Ask::shown("u5", 1, "secret", &payload, "claude · api", 0);
+        assert_eq!(
+            sent(later.press(Choice::Deny)),
+            json!({"name": "SESSION_SECRET", "saved": false})
+        );
     }
 
     #[test]
@@ -247,6 +322,7 @@ mod ask {
         let mut ask = form(1, fields());
         ask.set_text("path", "notas/privadas");
         sent(ask.press(Choice::Once));
+        ask.outcome(Outcome::Done);
         assert_eq!(ask.log_line(), "ask kind=form outcome=sent");
         let mut ask = Ask::shown("u3", 1, "guard_ask", &json!({}), "x", 0);
         ask.escape();

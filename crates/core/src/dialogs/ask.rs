@@ -2,6 +2,10 @@
 //! shows it, and the answer that goes back. Each ask maps its buttons onto
 //! the card's three roles: `Once` primary, `Always` secondary, `Deny`
 //! outlined.
+//!
+//! A secret ask holds the name only: the value is typed into an app-owned
+//! terminal that runs `aval secrets set`, and the answer says whether it was
+//! saved.
 
 use serde_json::{Map, Value, json};
 
@@ -19,10 +23,28 @@ pub enum Reply {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Press {
     Send(Reply),
+    /// Run `aval secrets set NAME` in an app-owned terminal.
+    SaveSecret,
+    /// Run `aval secrets gen NAME --length 32`.
+    GenerateSecret,
     /// Close the card; nothing goes back.
     Dismiss,
     /// Show or hide the payload of an unknown kind.
     Details,
+}
+
+/// What became of an answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Done,
+    /// `bad_request`: answered elsewhere first.
+    Taken,
+    /// `stale`: the question changed.
+    Stale,
+    /// `not_found`: the panel is gone.
+    Gone,
+    /// Core could not be reached.
+    Offline,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -61,7 +83,15 @@ pub struct Field {
 #[derive(Clone, Debug)]
 enum Body {
     Form(Vec<Field>),
-    Unknown { details: String, open: bool },
+    Secret {
+        name: String,
+        env: String,
+        generate: bool,
+    },
+    Unknown {
+        details: String,
+        open: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +114,7 @@ pub struct Ask {
     state: State,
     /// The question changed under the person's answer.
     changed: bool,
+    offline: bool,
     since: u64,
 }
 
@@ -141,6 +172,25 @@ impl Ask {
                 Some(fields) => (title, Body::Form(fields)),
                 None => (title, unknown()),
             },
+            "secret" => match text(payload, "name") {
+                Some(name) => {
+                    let env = text(payload, "env").unwrap_or_else(|| "dev".into());
+                    let headline = t_with(
+                        "dialogs.ask.secret.title",
+                        &[("name", &name), ("env", &env)],
+                    );
+                    let generate = payload.get("gen").and_then(Value::as_bool) == Some(true);
+                    (
+                        Some(headline),
+                        Body::Secret {
+                            name,
+                            env,
+                            generate,
+                        },
+                    )
+                }
+                None => (title, unknown()),
+            },
             _ => (title, unknown()),
         };
         Ask {
@@ -153,6 +203,7 @@ impl Ask {
             body,
             state: State::Open,
             changed: false,
+            offline: false,
             since: now,
         }
     }
@@ -190,6 +241,7 @@ impl Ask {
         }
         let kind = match self.body {
             Body::Form(_) => "form",
+            Body::Secret { .. } => "secret",
             _ => "",
         };
         let old = self.fields().to_vec();
@@ -251,7 +303,7 @@ impl Ask {
 
     /// A press on the button of role `choice`; none when that button is not there.
     pub fn press(&mut self, choice: Choice) -> Option<Press> {
-        if self.state != State::Open {
+        if self.state != State::Open || self.offline {
             return None;
         }
         let press = match (&mut self.body, choice) {
@@ -265,6 +317,14 @@ impl Ask {
             (Body::Form(_), Choice::Deny) => {
                 self.state = State::Gone;
                 return Some(Press::Dismiss);
+            }
+            (Body::Secret { .. }, Choice::Once) => return Some(Press::SaveSecret),
+            (Body::Secret { generate: true, .. }, Choice::Always) => {
+                return Some(Press::GenerateSecret);
+            }
+            (Body::Secret { .. }, Choice::Deny) => {
+                let reply = self.secret_done(false)?;
+                return Some(Press::Send(reply));
             }
             (Body::Unknown { open, .. }, Choice::Always) => {
                 *open = !*open;
@@ -285,16 +345,63 @@ impl Ask {
         self.press(Choice::Deny)
     }
 
+    /// The secret's terminal ended: the answer carries the name and whether it
+    /// was saved, never a value.
+    pub fn secret_done(&mut self, saved: bool) -> Option<Reply> {
+        let Body::Secret { name, .. } = &self.body else {
+            return None;
+        };
+        let reply = self.ui(json!({"name": name, "saved": saved}));
+        self.state = if saved {
+            State::Sent(Choice::Once)
+        } else {
+            State::Sent(Choice::Deny)
+        };
+        Some(reply)
+    }
+
+    /// What became of the answer that went out.
+    pub fn outcome(&mut self, outcome: Outcome) {
+        self.offline = outcome == Outcome::Offline;
+        let sent = match self.state {
+            State::Sent(choice) => choice,
+            State::Open if outcome == Outcome::Gone => Choice::Deny,
+            _ => return,
+        };
+        self.state = match outcome {
+            Outcome::Done | Outcome::Taken => match (&self.body, sent) {
+                // "Ahora no" leaves no receipt.
+                (Body::Secret { .. }, Choice::Deny) => State::Gone,
+                _ => State::Receipt(sent),
+            },
+            Outcome::Stale => {
+                self.changed = true;
+                State::Open
+            }
+            Outcome::Offline => State::Open,
+            Outcome::Gone => State::Gone,
+        };
+    }
+
+    /// Core went away or came back while the card is open.
+    pub fn set_connected(&mut self, connected: bool) {
+        self.offline = !connected;
+    }
+
     /// The `desktop.log` line: the kind and the outcome, nothing the person typed.
     pub fn log_line(&self) -> String {
         let kind = match self.body {
             Body::Form(_) => "form",
+            Body::Secret { .. } => "secret",
             Body::Unknown { .. } => "unknown",
         };
         let outcome = match (&self.body, self.state) {
             (_, State::Open) => "open",
             (_, State::Gone) => "closed",
             (Body::Form(_), _) => "sent",
+            (Body::Secret { .. }, State::Sent(c) | State::Receipt(c)) if c != Choice::Deny => {
+                "saved"
+            }
             (_, State::Sent(Choice::Deny) | State::Receipt(Choice::Deny)) => "deny",
             _ => "allow",
         };
@@ -307,6 +414,14 @@ impl Ask {
                 (Choice::Deny, "dialogs.ask.cancel"),
                 (Choice::Once, "dialogs.ask.send"),
             ],
+            Body::Secret { generate, .. } => {
+                let mut b = vec![(Choice::Deny, "dialogs.ask.secret.later")];
+                if *generate {
+                    b.push((Choice::Always, "dialogs.ask.secret.generate"));
+                }
+                b.push((Choice::Once, "dialogs.ask.secret.save"));
+                b
+            }
             Body::Unknown { .. } => vec![
                 (Choice::Deny, "dialogs.ask.deny"),
                 (Choice::Always, "dialogs.ask.details"),
@@ -317,6 +432,12 @@ impl Ask {
 
     fn receipt(&self, choice: Choice) -> (String, Option<String>) {
         let key = match (&self.body, choice) {
+            (Body::Secret { name, env, .. }, _) => {
+                return (
+                    t_with("dialogs.ask.secret.saved", &[("name", name)]),
+                    Some(t_with("dialogs.ask.secret.hidden", &[("env", env)])),
+                );
+            }
             (Body::Form(_), _) => "dialogs.ask.receipt.sent",
             (_, Choice::Once | Choice::Always) => "dialogs.ask.receipt.sent",
             (_, Choice::Deny) => "dialogs.ask.receipt.deny",
@@ -326,6 +447,7 @@ impl Ask {
 
     /// What the docked card shows now. `offline` is the link's state.
     pub fn card_view(&self, now: u64, offline: bool) -> CardView {
+        let offline = offline || self.offline;
         let pending = matches!(self.state, State::Open | State::Sent(_));
         let (face, line, tool) = match self.state {
             State::Receipt(choice) => {
@@ -384,7 +506,7 @@ impl Ask {
             status: (pending && offline).then(|| t("dialogs.ask.reconnecting")),
             buttons,
             focus: (pending && guards).then_some(Choice::Deny),
-            note: None,
+            note: matches!(self.body, Body::Secret { .. }).then(|| t("dialogs.ask.secret.note")),
             tool_label: None,
         }
     }
