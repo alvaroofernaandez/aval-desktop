@@ -159,6 +159,48 @@ pub fn parse_update(text: &str) -> Option<String> {
     tail.starts_with(' ').then(|| version.to_string())
 }
 
+/// How long core has run: `started` is its RFC 3339 start, `now` unix seconds. The units
+/// (`d`, `h`, `min`) read the same in every language. None when `started` does not
+/// read or is in the future.
+pub fn uptime(started: &str, now: u64) -> Option<String> {
+    let secs = now.checked_sub(crate::agents::epoch(started)?)?;
+    let (d, h, m) = (secs / 86_400, secs % 86_400 / 3600, secs % 3600 / 60);
+    Some(match (d, h, m) {
+        (0, 0, 0) => "<1 min".to_string(),
+        (0, 0, _) => format!("{m} min"),
+        (0, _, _) => format!("{h} h {m} min"),
+        _ => format!("{d} d {h} h"),
+    })
+}
+
+/// The hooks of each source (`user`, `project`, `local`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HookCounts {
+    pub user: usize,
+    pub project: usize,
+    pub local: usize,
+}
+
+impl HookCounts {
+    /// Counts one hook per source word; a source this client does not know is not counted.
+    pub fn from_sources<'a>(sources: impl IntoIterator<Item = &'a str>) -> Self {
+        let mut counts = HookCounts::default();
+        for source in sources {
+            match source {
+                "user" => counts.user += 1,
+                "project" => counts.project += 1,
+                "local" => counts.local += 1,
+                _ => {}
+            }
+        }
+        counts
+    }
+
+    pub fn total(&self) -> usize {
+        self.user + self.project + self.local
+    }
+}
+
 /// A card while it reads, once it has read and when the read failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Load<T> {
@@ -212,6 +254,34 @@ mod tests {
         assert_eq!(fixable(&checks), 2);
         assert_eq!(summary(&checks), Some((1, 2)));
         assert_eq!(summary(&[]), None, "an empty doctor has no summary");
+    }
+
+    #[test]
+    fn uptime_reads_the_largest_two_units() {
+        let at = |s| crate::agents::epoch(s).unwrap();
+        let start = "2026-12-18T08:00:00Z";
+        let up = |secs| uptime(start, at(start) + secs);
+        assert_eq!(up(20).as_deref(), Some("<1 min"));
+        assert_eq!(up(5 * 60 + 59).as_deref(), Some("5 min"));
+        assert_eq!(up(3 * 3600 + 12 * 60).as_deref(), Some("3 h 12 min"));
+        assert_eq!(up(2 * 86_400 + 3 * 3600 + 59 * 60).as_deref(), Some("2 d 3 h"));
+        assert_eq!(uptime(start, at(start) - 1), None, "a start in the future");
+        assert_eq!(uptime("yesterday", 10), None);
+    }
+
+    #[test]
+    fn hooks_are_counted_per_source() {
+        let counts = HookCounts::from_sources(["user", "local", "user", "weird"]);
+        assert_eq!(
+            counts,
+            HookCounts {
+                user: 2,
+                project: 0,
+                local: 1
+            }
+        );
+        assert_eq!(counts.total(), 3);
+        assert_eq!(HookCounts::from_sources([]).total(), 0);
     }
 
     #[test]
