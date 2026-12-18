@@ -1,11 +1,14 @@
 //! A window dialog over the scrim, and the focus back to its opener on close.
 
+use crate::features::scrim::scrim;
 use gpui::{AnyView, App, FocusHandle, Hsla, IntoElement, Window, div, prelude::*, px};
 
 struct Hosted {
     view: AnyView,
     /// What had the focus when the dialog opened.
     opener: FocusHandle,
+    /// The dialog's own handle: a click on the scrim gives the keys back to it.
+    focus: FocusHandle,
     /// The dialog's width and, if fixed, its height in px.
     size: (f32, Option<f32>),
     /// Hung at (top, right) px from the window's corner with no scrim; none is centred on the scrim.
@@ -72,6 +75,7 @@ impl Host {
         self.hosted = Some(Hosted {
             view,
             opener,
+            focus: focus.clone(),
             size,
             anchor,
         });
@@ -85,9 +89,13 @@ impl Host {
     }
 
     /// The scrim with the dialog centred on it; none while closed.
-    pub fn overlay(&self, scrim: Hsla) -> Option<impl IntoElement + use<>> {
+    pub fn overlay(&self, tint: Hsla) -> Option<impl IntoElement + use<>> {
         let Hosted {
-            view, size, anchor, ..
+            view,
+            size,
+            anchor,
+            focus,
+            ..
         } = self.hosted.as_ref()?;
         let sized = div()
             .w(px(size.0))
@@ -100,14 +108,12 @@ impl Host {
                 .right(px(right))
                 .child(sized)
                 .into_any_element(),
-            None => div()
-                .absolute()
-                .size_full()
+            None => scrim(focus)
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(scrim)
-                .child(sized)
+                .bg(tint)
+                .child(sized.occlude())
                 .into_any_element(),
         })
     }
