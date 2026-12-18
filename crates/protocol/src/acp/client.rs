@@ -64,12 +64,17 @@ impl<W: Write> AcpClient<W> {
         }
     }
 
-    /// Sends a request and waits for its answer; other lines wait in the backlog.
-    pub fn call(&mut self, method: &str, params: Value) -> Result<Value, AcpError> {
+    /// Sends a request without waiting; its answer is the `Response` with the returned id.
+    pub fn send(&mut self, method: &str, params: Value) -> io::Result<u64> {
         let id = self.next_id;
         self.next_id += 1;
-        self.write(&request(id, method, params))
-            .map_err(AcpError::Io)?;
+        self.write(&request(id, method, params))?;
+        Ok(id)
+    }
+
+    /// Sends a request and waits for its answer; other lines wait in the backlog.
+    pub fn call(&mut self, method: &str, params: Value) -> Result<Value, AcpError> {
+        let id = self.send(method, params).map_err(AcpError::Io)?;
         loop {
             let line = self.lines.recv().map_err(|_| AcpError::Closed)?;
             match line {
@@ -93,6 +98,14 @@ impl<W: Write> AcpClient<W> {
     /// The next line from the agent: what `call` set aside first, then the stream.
     pub fn recv(&mut self) -> Option<Incoming> {
         self.backlog.pop_front().or_else(|| self.lines.recv().ok())
+    }
+
+    /// As `recv`, but `None` too when nothing arrives within `wait`
+    /// (the prompt timeout of the conversation).
+    pub fn recv_timeout(&mut self, wait: Duration) -> Option<Incoming> {
+        self.backlog
+            .pop_front()
+            .or_else(|| self.lines.recv_timeout(wait).ok())
     }
 
     pub fn initialize(&mut self) -> Result<Initialized, AcpError> {
