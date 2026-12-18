@@ -10,6 +10,8 @@ mod support {
     #[cfg(target_os = "macos")]
     pub mod frame;
     #[cfg(target_os = "macos")]
+    pub mod hub;
+    #[cfg(target_os = "macos")]
     pub mod inbox;
     #[cfg(target_os = "macos")]
     pub mod onboarding;
@@ -1836,6 +1838,47 @@ fn captured_view_matches_and_shift_fails() -> Outcome {
     macos_only()
 }
 
+/// One hub page of one board view: `$page`'s data from `support::hub`, shot in `$theme`, set
+/// against the sheet of `$board`'s `$view` (docs/build.md, Visual check, Hub pages).
+macro_rules! hub_cases {
+    ($($name:ident => ($board:literal, $view:literal, $light:literal, $page:ident, $fill:ident, $limit:expr)),* $(,)?) => {
+        $(
+            #[cfg(target_os = "macos")]
+            fn $name() -> Outcome {
+                use aval_desktop_core::hub::Page;
+                let app = support::hub::shoot($light, Page::$page, support::hub::$fill);
+                support::hub::check($board, $view, &app, &[], $limit)
+            }
+            #[cfg(not(target_os = "macos"))]
+            fn $name() -> Outcome { macos_only() }
+        )*
+    };
+}
+
+/// The wrong theme is not a pass: a light sheet against the dark board differs on most of it.
+#[cfg(target_os = "macos")]
+fn hub_wrong_theme_fails() -> Outcome {
+    use aval_desktop_core::hub::Page;
+    shifted_must_fail("a light Guard sheet", || {
+        let app = support::hub::shoot(true, Page::Guard, support::hub::guard);
+        support::hub::check("HubGuard", "dark-table", &app, &[], 0.5)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn hub_wrong_theme_fails() -> Outcome {
+    macos_only()
+}
+
+hub_cases!(
+    hub_guard_dark => ("HubGuard", "dark-table", false, Guard, guard, 0.185),
+    hub_guard_light => ("HubGuard", "light-table", true, Guard, guard, 0.185),
+    hub_secrets_dark => ("HubSecrets", "dark", false, Secrets, secrets, 0.130),
+    hub_secrets_light => ("HubSecrets", "light", true, Secrets, secrets, 0.125),
+    hub_relay_dark => ("HubRelay", "dark", false, Relay, relay, 0.145),
+    hub_relay_light => ("HubRelay", "light", true, Relay, relay, 0.170),
+);
+
 #[cfg(not(target_os = "macos"))]
 fn macos_only() -> Outcome {
     Outcome::Skip("visual capture runs on macOS only (docs/build.md, Visual check)".into())
@@ -2085,6 +2128,13 @@ fn applife_wrong_state_fails() -> Outcome {
 }
 
 const CASES: &[Case] = &[
+    ("hub::wrong_theme_fails", hub_wrong_theme_fails),
+    ("hub::guard_dark", hub_guard_dark),
+    ("hub::guard_light", hub_guard_light),
+    ("hub::secrets_dark", hub_secrets_dark),
+    ("hub::secrets_light", hub_secrets_light),
+    ("hub::relay_dark", hub_relay_dark),
+    ("hub::relay_light", hub_relay_light),
     ("applife::pills_dark", applife_pills_dark),
     ("applife::pills_light", applife_pills_light),
     ("applife::wrong_state_fails", applife_wrong_state_fails),

@@ -37,3 +37,9 @@ Chained PRs, base `main` then the previous branch: `feat/hub-visual-01`
 ## Not covered
 
 Interactive scenes (dialogs, previews, hover) and the board's top search box.
+
+## Result (PR 1, feat/hub-visual-01)
+
+Harness plus Guard, Secretos and Relay in dark and light, with a wrong-theme
+guard. Limits are measured drift plus margin (see docs/build.md, Hub boards).
+Two small Relay fixes: the path on its own row, the Antes bar in the text colour.
