@@ -159,6 +159,11 @@ impl FrameView {
                 .id(SharedString::from(format!("checklist-{}", item.id)))
                 .role(Role::CheckBox)
                 .aria_label(SharedString::from(item.text.clone()))
+                .aria_toggled(if item.ticked {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
                 .when(open, |row| {
                     row.cursor_pointer().on_click(cx.listener(
                         move |this, _: &ClickEvent, _, cx| this.checklist_toggle(&id, cx),
