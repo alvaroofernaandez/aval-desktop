@@ -123,8 +123,9 @@ impl Session {
         let mut next = Action::None;
         match &event {
             Event::Update(Update::Commands(names)) => self.composer.set_commands(names.clone()),
-            Event::Finished(_) => next = self.composer.finished(),
-            Event::Failed(_) | Event::Exited => self.composer.set_running(false),
+            // A failed turn is over too: the queue goes on.
+            Event::Finished(_) | Event::Failed(_) => next = self.composer.finished(),
+            Event::Exited => self.composer.set_running(false),
             _ => {}
         }
         reduce(&mut self.transcript, event, now, &self.agent);
@@ -166,6 +167,8 @@ impl Session {
         };
         match action {
             Action::Send(text) if sent => self.transcript.submit(text, self.now()),
+            // Never left: the text goes back to the box instead of getting lost.
+            Action::Send(text) => self.composer.unsent(text),
             Action::TooLong => self.refused = true,
             _ => {}
         }

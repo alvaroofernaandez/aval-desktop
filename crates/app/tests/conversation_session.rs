@@ -181,6 +181,32 @@ mod cases {
         assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "b"));
     }
 
+    /// A prompt that cannot be sent keeps the text and leaves the box idle.
+    pub fn an_unsendable_prompt_returns_to_the_box() {
+        let mut o = open();
+        drop(o.commands);
+        o.cx.simulate_keystrokes(o.window.into(), "a enter");
+        o.cx.run_until_parked();
+        let (text, running) = o.view.read_with(&o.cx, |s, _| {
+            (s.composer().text().to_string(), s.composer().running())
+        });
+        assert_eq!(text, "a");
+        assert!(!running);
+    }
+
+    /// A turn that fails sends the next queued message, like one that ends.
+    pub fn a_failed_turn_sends_the_next_queued_message() {
+        let mut o = open();
+        o.cx.simulate_keystrokes(o.window.into(), "a enter b enter");
+        o.cx.run_until_parked();
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "a"));
+        o.events
+            .unbounded_send(Event::Failed("boom".into()))
+            .unwrap();
+        o.cx.run_until_parked();
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "b"));
+    }
+
     /// An open permission request ignores typing.
     pub fn a_permission_request_dims_and_ignores_input() {
         let mut o = open();
@@ -232,6 +258,14 @@ fn main() {
             (
                 "a_queued_message_goes_after_the_cancelled_turn",
                 cases::a_queued_message_goes_after_the_cancelled_turn,
+            ),
+            (
+                "an_unsendable_prompt_returns_to_the_box",
+                cases::an_unsendable_prompt_returns_to_the_box,
+            ),
+            (
+                "a_failed_turn_sends_the_next_queued_message",
+                cases::a_failed_turn_sends_the_next_queued_message,
             ),
             (
                 "a_permission_request_dims_and_ignores_input",
