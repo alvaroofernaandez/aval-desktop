@@ -1,10 +1,12 @@
 //! The message box under the transcript (issue #40): the rules are
 //! `aval_desktop_core::composer`; these are its keys and its views. Not built
-//! yet: the agent and model picker, the chips row.
+//! yet: the effort chip and the orbit.
 
+pub mod chips;
 pub mod files;
 pub mod input;
 pub mod mention_menu;
+pub mod picker_menu;
 pub mod queue_strip;
 pub mod slash_menu;
 
