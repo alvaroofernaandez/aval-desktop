@@ -111,11 +111,11 @@ fn item_view(item: &Item, reduce: bool, c: &'static Colors) -> AnyElement {
         Item::Step(step) => step_row(step, c),
         // `view` draws it: the card needs the clock and the workspace.
         Item::Command(_) => div().into_any_element(),
-        Item::Answer(text) => div()
+        Item::Answer(answer) => div()
             .text_size(px(14.))
             .line_height(px(22.))
             .text_color(c.fg)
-            .child(text.clone())
+            .child(answer.text.clone())
             .into_any_element(),
         Item::Footer(f) => footer(f, c),
         Item::Notice(n) => notice::view(n, c).into_any_element(),

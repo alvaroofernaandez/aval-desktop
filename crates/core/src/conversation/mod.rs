@@ -102,7 +102,7 @@ pub enum Item {
     Step(Step),
     /// A command the agent runs in a terminal of core.
     Command(Command),
-    Answer(String),
+    Answer(markdown::Answer),
     /// Drawn when `session/prompt` returned `end_turn`.
     Footer(Footer),
     Notice(Notice),
@@ -148,8 +148,8 @@ impl Transcript {
             Update::Answer(t) => {
                 self.fold_thought(now);
                 match self.items.last_mut() {
-                    Some(Item::Answer(prev)) => prev.push_str(&t),
-                    _ => self.items.push(Item::Answer(t)),
+                    Some(Item::Answer(prev)) => prev.push(&t),
+                    _ => self.items.push(Item::Answer(t.as_str().into())),
                 }
             }
             Update::Thought(t) => match self.items.last_mut() {

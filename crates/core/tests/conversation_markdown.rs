@@ -103,3 +103,30 @@ fn empty_text_has_no_blocks() {
     assert!(parse("").is_empty());
     assert!(parse("\n\n").is_empty());
 }
+
+#[test]
+fn an_answer_holds_the_blocks_of_the_text_so_far() {
+    use aval_desktop_core::conversation::{Item, Transcript, Update};
+    let mut t = Transcript::default();
+    t.apply(Update::Answer("Un `a`\n\n```rs\nlet".into()), 0);
+    t.apply(Update::Answer(" x;\n```".into()), 1);
+    let [Item::Answer(a)] = t.items() else {
+        panic!("one answer");
+    };
+    assert_eq!(a.text, "Un `a`\n\n```rs\nlet x;\n```");
+    assert_eq!(a.blocks, parse(&a.text));
+    assert_eq!(a.blocks.len(), 2);
+}
+
+#[test]
+fn unclosed_marks_cost_one_search_each_not_one_per_mark() {
+    let started = std::time::Instant::now();
+    for unit in ["[a", "[a](b", "[a]("] {
+        let src = unit.repeat(60_000);
+        // Nothing closes, so the text stays as typed.
+        assert_eq!(parse(&src), [paragraph(vec![text(&src)])], "{unit}");
+    }
+    let src = format!("`{} `a **b", "[x ".repeat(60_000));
+    assert_eq!(parse(&src).len(), 1);
+    assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
+}

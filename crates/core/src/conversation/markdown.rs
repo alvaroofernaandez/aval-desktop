@@ -102,16 +102,26 @@ fn spans(text: &str) -> Vec<Span> {
             out.push(Span::Text(std::mem::take(plain)));
         }
     };
+    // `rest` only shrinks, so a mark that found no closer once never will: [code, bold, link].
+    let mut dead = [false; 3];
     while let Some(c) = rest.chars().next() {
-        let marked = if let Some(r) = rest.strip_prefix('`') {
-            r.split_once('`')
-                .map(|(code, r)| (Span::Code(code.into()), r))
-        } else if let Some(r) = rest.strip_prefix("**") {
-            r.split_once("**").map(|(b, r)| (Span::Bold(b.into()), r))
-        } else if let Some(r) = rest.strip_prefix('[') {
-            r.split_once("](")
+        let marked = if let (Some(r), false) = (rest.strip_prefix('`'), dead[0]) {
+            let m = r
+                .split_once('`')
+                .map(|(code, r)| (Span::Code(code.into()), r));
+            dead[0] = m.is_none();
+            m
+        } else if let (Some(r), false) = (rest.strip_prefix("**"), dead[1]) {
+            let m = r.split_once("**").map(|(b, r)| (Span::Bold(b.into()), r));
+            dead[1] = m.is_none();
+            m
+        } else if let (Some(r), false) = (rest.strip_prefix('['), dead[2]) {
+            let m = r
+                .split_once("](")
                 .and_then(|(label, r)| Some((label, r.split_once(')')?.1)))
-                .map(|(label, r)| (Span::Text(label.into()), r))
+                .map(|(label, r)| (Span::Text(label.into()), r));
+            dead[2] = m.is_none();
+            m
         } else {
             None
         };
@@ -134,4 +144,26 @@ fn spans(text: &str) -> Vec<Span> {
     }
     push(&mut out, &mut plain);
     out
+}
+
+/// An answer and its blocks, parsed when a chunk arrives and not on every frame.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answer {
+    pub text: String,
+    pub blocks: Vec<Block>,
+}
+
+impl Answer {
+    pub fn push(&mut self, chunk: &str) {
+        self.text.push_str(chunk);
+        self.blocks = parse(&self.text);
+    }
+}
+
+impl From<&str> for Answer {
+    fn from(text: &str) -> Self {
+        let mut a = Answer::default();
+        a.push(text);
+        a
+    }
 }
