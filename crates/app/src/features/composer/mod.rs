@@ -1,9 +1,11 @@
 //! The message box under the transcript (issue #40): the rules are
 //! `aval_desktop_core::composer`; these are its keys and its views. Not built
-//! yet: the queue strip, the `/` menu, the `@` menu, the agent and model picker,
+//! yet: the `@` menu, the agent and model picker,
 //! the chips row.
 
 pub mod input;
+pub mod queue_strip;
+pub mod slash_menu;
 
 use aval_desktop_core::composer::{Action, Composer};
 use gpui::Keystroke;
@@ -17,6 +19,10 @@ pub fn apply(c: &mut Composer, ks: &Keystroke) -> Option<Action> {
         "escape" => Some(c.escape()),
         "backspace" => {
             c.backspace();
+            Some(Action::None)
+        }
+        "up" | "down" if !c.menu().is_empty() => {
+            c.select(if ks.key == "up" { -1 } else { 1 });
             Some(Action::None)
         }
         _ if m.control || m.platform || m.function => None,
