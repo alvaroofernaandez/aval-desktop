@@ -41,6 +41,7 @@ mod cases {
     pub mod diagram;
     pub mod git;
     pub mod hub;
+    pub mod hub_relay;
     pub mod kanban;
     pub mod overlays;
     pub mod plan;
@@ -2511,6 +2512,22 @@ fn main() {
             (
                 "only_the_resumen_entry_opens_a_page",
                 cases::hub::only_the_resumen_entry_opens_a_page,
+            ),
+            (
+                "relay_reads_the_status_each_time_it_opens",
+                cases::hub_relay::relay_reads_the_status_each_time_it_opens,
+            ),
+            (
+                "a_disabled_relay_still_loads",
+                cases::hub_relay::a_disabled_relay_still_loads,
+            ),
+            (
+                "a_failed_relay_read_says_so_and_retry_reads_again",
+                cases::hub_relay::a_failed_relay_read_says_so_and_retry_reads_again,
+            ),
+            (
+                "a_core_without_relay_status_needs_a_newer_one",
+                cases::hub_relay::a_core_without_relay_status_needs_a_newer_one,
             ),
             (
                 "reparar_runs_doctor_fix_and_reads_the_doctor_again",

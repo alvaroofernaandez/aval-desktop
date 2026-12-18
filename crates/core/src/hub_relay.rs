@@ -183,6 +183,26 @@ fn zone_secs(at: &str) -> Option<i64> {
     Some(sign * (h.parse::<i64>().ok()? * 3600 + m.parse::<i64>().ok()? * 60))
 }
 
+/// The agent's name as a person writes it; a runtime this client does not know shows as it came.
+pub fn runtime_name(runtime: &str) -> String {
+    match runtime {
+        "claude-code" => "Claude Code",
+        "codex" => "Codex",
+        other => other,
+    }
+    .to_string()
+}
+
+/// `path` with the `home` folder written `~`.
+pub fn tilde(path: &str, home: &str) -> String {
+    match path.strip_prefix(home) {
+        Some(rest) if !home.is_empty() && (rest.is_empty() || rest.starts_with('/')) => {
+            format!("~{rest}")
+        }
+        _ => path.to_string(),
+    }
+}
+
 /// The arguments of a write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Write {
@@ -330,6 +350,17 @@ mod tests {
         let now = epoch("2026-12-18T15:00:00+01:00").unwrap();
         assert_eq!(today(&log, now), 2);
         assert_eq!(today(&[], now), 0);
+    }
+
+    #[test]
+    fn a_runtime_and_a_project_read_the_way_people_write_them() {
+        assert_eq!(runtime_name("claude-code"), "Claude Code");
+        assert_eq!(runtime_name("codex"), "Codex");
+        assert_eq!(runtime_name("zed"), "zed");
+        assert_eq!(tilde("/h/code/aval", "/h"), "~/code/aval");
+        assert_eq!(tilde("/h", "/h"), "~");
+        assert_eq!(tilde("/hx/code", "/h"), "/hx/code");
+        assert_eq!(tilde("/h/code", ""), "/h/code");
     }
 
     #[test]

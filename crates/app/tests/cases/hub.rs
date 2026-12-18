@@ -86,7 +86,7 @@ pub fn esc_closes_the_hub_after_a_click_on_the_scrim() {
 }
 
 /// Fake reads: the doctor fails `doctor_fails` times first. Counts each read.
-fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
+pub(super) fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let left = Arc::new(Mutex::new(doctor_fails));
     let (c1, c2, c3, c4, c5) = (
@@ -139,6 +139,7 @@ fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
             c5.lock().unwrap().push("started");
             Ok(Some("2026-12-18T08:00:00Z".into()))
         }),
+        relay: Arc::new(|| Ok(None)),
     };
     (reads, calls)
 }

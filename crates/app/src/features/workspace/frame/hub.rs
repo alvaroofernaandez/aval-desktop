@@ -23,6 +23,21 @@ impl FrameView {
         self.hub.as_ref().map(|v| v.read(cx).overview.clone())
     }
 
+    /// What Relay shows now; none while the sheet is closed.
+    pub fn hub_relay(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<aval_desktop_core::hub::Load<aval_desktop_core::hub_relay::Relay>> {
+        self.hub.as_ref().map(|v| v.read(cx).relay.clone())
+    }
+
+    /// Reintentar on Relay.
+    pub fn hub_read_relay(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.read_relay(cx));
+        }
+    }
+
     /// Replaces the reads the sheet reads with (tests fake it).
     pub fn set_hub_reads(&mut self, reads: Reads) {
         self.hub_reads = Some(reads);
@@ -107,10 +122,7 @@ impl FrameView {
             return;
         }
         if let Some(view) = &self.hub {
-            view.update(cx, |v, cx| {
-                v.page = page;
-                cx.notify();
-            });
+            view.update(cx, |v, cx| v.show(page, cx));
             return;
         }
         let theme = self.theme;

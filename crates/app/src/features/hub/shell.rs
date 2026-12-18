@@ -1,7 +1,8 @@
 //! The sheet as the HubOverview board draws it: 1184x744 at (48, 56), a 52 px
 //! header, a 220 px nav and the page. Esc closes it; the window takes focus back.
 
-use aval_desktop_core::hub::{NAV, Page};
+use aval_desktop_core::hub::{Load, NAV, Page};
+use aval_desktop_core::hub_relay::Relay;
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
 use gpui::{
@@ -39,6 +40,8 @@ pub struct HubView {
     pub runner: Runner,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
+    /// What Relay reads; read when the page opens.
+    pub relay: Load<Relay>,
     /// The space's folder: where Preparar runs `aval init`.
     pub folder: Option<std::path::PathBuf>,
     focus: FocusHandle,
@@ -69,6 +72,7 @@ impl HubView {
             reads: reads.clone(),
             runner,
             dialog: None,
+            relay: Load::Loading,
             folder: None,
             focus: cx.focus_handle(),
         };
@@ -76,7 +80,17 @@ impl HubView {
         view.read(Card::Doctor, &reads, cx);
         view.read(Card::Hooks, &reads, cx);
         view.read(Card::Conn, &reads, cx);
+        view.show(page, cx);
         view
+    }
+
+    /// Shows `page`; Relay reads afresh each time.
+    pub fn show(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        if page == Page::Relay {
+            self.read_relay(cx);
+        }
+        cx.notify();
     }
 }
 
@@ -149,9 +163,15 @@ impl HubView {
                     .mb(px(16.))
                     .text_color(c.muted)
                     .line_height(px(20.))
-                    .child(t("hub.overview.desc")),
+                    .child(t(match self.page {
+                        Page::Relay => "hub.relay.desc",
+                        _ => "hub.overview.desc",
+                    })),
             )
-            .child(self.cards(c, cx))
+            .child(match self.page {
+                Page::Relay => self.relay_page(c, cx).into_any_element(),
+                _ => self.cards(c, cx).into_any_element(),
+            })
     }
 }
 
@@ -255,10 +275,7 @@ fn row(page: Page, current: bool, c: &'static Colors, cx: &mut Context<HubView>)
         .child(t(page.label_key()));
     if page.built() {
         row.hover(|s| s.bg(c.hover))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.page = page;
-                cx.notify();
-            }))
+            .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
     } else {
         row.opacity(0.5)
             .aria_description(SharedString::from(t("hub.soon")))
