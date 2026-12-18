@@ -6,18 +6,20 @@ use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, serves};
 use aval_desktop_core::hub_notes::{
-    Kind, Lesson, MAX_BODY, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, Verdict, add_args, days,
-    looks_secret, propose_args, proposed, test_args, test_payload, verdict,
+    Draft, Kind, Lesson, MAX_BODY, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, Problem, Verdict,
+    add_args, days, lesson_add_args, looks_secret, propose_args, proposed, test_args, test_payload,
+    verdict,
 };
 use aval_desktop_core::hub_run::Outcome;
-use aval_desktop_core::i18n::{active_locale, format_date, format_number, t, t_with};
+use aval_desktop_core::i18n::{Locale, active_locale, format_date, format_number, t, t_with};
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::types::{LessonsLs, NotesLs};
 use gpui::{
-    Context, Div, FocusHandle, FontWeight, Keystroke, Role, SharedString, Window, div, prelude::*,
-    px, relative,
+    Context, Div, FocusHandle, FontWeight, Keystroke, Role, SharedString, Stateful, Window, div,
+    prelude::*, px, relative,
 };
 
+use super::maintenance::counted;
 use super::overview::placeholder;
 use super::runner::Job;
 use super::shell::HubView;
@@ -50,6 +52,10 @@ pub struct NotesPage {
     pub verdict: Option<Verdict>,
     pub proposed: Option<usize>,
     pub test_focus: FocusHandle,
+    /// The lesson being written, its three fields' focus and why the last Guardar failed.
+    pub draft: Option<Draft>,
+    pub draft_focus: [FocusHandle; 3],
+    pub draft_error: Option<String>,
     /// The form: the kind picked, what is typed and why the last Añadir did not save.
     pub kind: Kind,
     pub text: String,
@@ -59,8 +65,15 @@ pub struct NotesPage {
 
 impl NotesPage {
     /// Nothing read yet; `open_hub` swaps in the real reads before the page shows.
-    pub fn unread(focus: FocusHandle, test_focus: FocusHandle) -> NotesPage {
+    pub fn unread(
+        focus: FocusHandle,
+        test_focus: FocusHandle,
+        draft_focus: [FocusHandle; 3],
+    ) -> NotesPage {
         NotesPage {
+            draft: None,
+            draft_focus,
+            draft_error: None,
             test_text: String::new(),
             verdict: None,
             proposed: None,
@@ -222,6 +235,222 @@ impl HubView {
         .detach();
     }
 
+    /// Lección nueva: opens an empty draft, or drops the one open.
+    pub fn toggle_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let n = &mut self.notes;
+        n.draft_error = None;
+        n.draft = match n.draft {
+            Some(_) => None,
+            None => {
+                window.focus(&n.draft_focus[0], cx);
+                Some(Draft::default())
+            }
+        };
+        cx.notify();
+    }
+
+    /// Guardar: `aval lesson add` with the body in a temp file; the CLI decides, and on
+    /// exit 0 the lessons are read again.
+    pub fn save_draft(&mut self, cx: &mut Context<Self>) {
+        let Some(draft) = self.notes.draft.clone().filter(Draft::ready) else {
+            return;
+        };
+        if looks_secret(&draft.body) {
+            self.notes.draft_error = Some(t("hub.notes.secret"));
+            return cx.notify();
+        }
+        self.notes.draft_error = None;
+        let runner = self.runner.clone();
+        let cwd = self.folder.clone();
+        let task = cx.background_spawn(async move {
+            let file = std::env::temp_dir().join(format!("aval-lesson-{}.md", std::process::id()));
+            std::fs::write(&file, &draft.body).map_err(|e| e.to_string())?;
+            let mut job = Job::plain(lesson_add_args(&draft, &file.to_string_lossy()));
+            job.cwd = cwd;
+            let out = runner(&job);
+            let _ = std::fs::remove_file(&file);
+            Ok::<_, String>(out)
+        });
+        cx.spawn(async move |this, cx| {
+            let out = task.await;
+            let _ = this.update(cx, |view, cx| {
+                match out {
+                    Ok(out) if out.ok() => {
+                        view.notes.draft = None;
+                        view.read_lessons(cx);
+                    }
+                    Ok(out) => {
+                        let why = out.stderr.trim();
+                        let why = if why.is_empty() {
+                            out.stdout.trim()
+                        } else {
+                            why
+                        };
+                        view.notes.draft_error = Some(why.to_string());
+                    }
+                    Err(why) => view.notes.draft_error = Some(why),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The draft card: its three fields, size meter, trigger chip, what is wrong and Guardar.
+    fn draft_card(
+        &self,
+        d: &Draft,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let problems = d.problems();
+        // Fields only while typing in one; otherwise the card is the summary the board draws.
+        let editing = self.notes.draft_focus.iter().any(|f| f.is_focused(window));
+        let over = problems.iter().any(|p| matches!(p, Problem::TooLong(_)));
+        let locale = active_locale();
+        let full = d.chars() as f32 / MAX_BODY as f32;
+        let tone = if problems.is_empty() { c.fg } else { c.fail };
+        let field = |id: &'static str, text: &str, hint: String, i: usize| {
+            div()
+                .id(SharedString::from(format!("{id}-box")))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.notes.draft_focus[i], cx)
+                }))
+                .h(px(28.))
+                .px(px(8.))
+                .flex()
+                .rounded(px(6.))
+                .border_1()
+                .border_color(c.border)
+                .child(line(id, text, &hint, &self.notes.draft_focus[i], window, c))
+        };
+        let alert = |text: String| div().text_size(px(12.)).text_color(c.fail).child(text);
+        div()
+            .id("lesson-draft")
+            .on_click(
+                cx.listener(|this, _, window, cx| window.focus(&this.notes.draft_focus[0], cx)),
+            )
+            .p(px(10.))
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .rounded(px(8.))
+            .border_1()
+            .border_dashed()
+            .border_color(c.muted)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(t("hub.lessons.new")),
+                    )
+                    .child(
+                        div()
+                            .h(px(20.))
+                            .px(px(6.))
+                            .flex()
+                            .items_center()
+                            .rounded(px(6.))
+                            .bg(c.warn_bg)
+                            .text_color(c.warn)
+                            .text_size(px(11.))
+                            .child(t("hub.lessons.draft")),
+                    )
+                    .child(
+                        div()
+                            .ml_auto()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .w(px(48.))
+                                    .h(px(4.))
+                                    .rounded(px(2.))
+                                    .bg(c.border)
+                                    .overflow_hidden()
+                                    .child(div().h(px(4.)).w(relative(full.min(1.))).bg(if over {
+                                        c.fail
+                                    } else {
+                                        c.fg
+                                    })),
+                            )
+                            .child(small(
+                                format!(
+                                    "{}/{}",
+                                    grouped(locale, d.chars()),
+                                    grouped(locale, MAX_BODY)
+                                ),
+                                c,
+                            )),
+                    ),
+            )
+            .when(editing, |b| {
+                b.child(field("draft-name", &d.name, t("hub.lessons.draft.name"), 0))
+                    .child(field(
+                        "draft-command",
+                        &d.command,
+                        t("hub.lessons.draft.command"),
+                        1,
+                    ))
+                    .child(field("draft-body", &d.body, t("hub.lessons.draft.body"), 2))
+            })
+            .when(!d.command.trim().is_empty(), |b| {
+                b.child(
+                    div().flex().child(
+                        mono(&format!("/{}/", d.command.trim()), c)
+                            .px(px(6.))
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(if problems.contains(&Problem::MatchesAll) {
+                                c.fail
+                            } else {
+                                c.border
+                            })
+                            .text_color(tone),
+                    ),
+                )
+            })
+            .children(problems.iter().map(|p| {
+                alert(match p {
+                    Problem::TooLong(n) => t_with(
+                        "hub.lessons.too_long",
+                        &[
+                            ("chars", &grouped(locale, *n)),
+                            ("max", &grouped(locale, MAX_BODY)),
+                        ],
+                    ),
+                    Problem::MatchesAll => t("hub.lessons.matches_all"),
+                })
+            }))
+            .children(self.notes.draft_error.clone().map(alert))
+            .when(editing, |b| {
+                b.child(
+                    div()
+                        .id("lesson-save")
+                        .role(Role::Button)
+                        .aria_label(SharedString::from(t("hub.lessons.save")))
+                        .h(px(28.))
+                        .px(px(10.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.))
+                        .bg(c.fg)
+                        .text_color(c.panel)
+                        .when(!d.ready(), |b| b.opacity(0.5))
+                        .on_click(cx.listener(|this, _, _, cx| this.save_draft(cx)))
+                        .child(t("hub.lessons.save")),
+                )
+            })
+    }
+
     /// Opens the lesson `name`, or closes it when it is the open one.
     pub fn toggle_lesson(&mut self, name: &str, cx: &mut Context<Self>) {
         let same = self.notes.open.as_deref() == Some(name);
@@ -267,10 +496,36 @@ impl HubView {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(t("hub.lessons.card")),
                     )
-                    .child(mono("~/.claude/lessons", c)),
+                    .child(mono("~/.claude/lessons", c))
+                    .child(
+                        div()
+                            .id("lesson-new")
+                            .role(Role::Button)
+                            .aria_label(SharedString::from(t("hub.lessons.new")))
+                            .ml_auto()
+                            .h(px(24.))
+                            .px(px(8.))
+                            .flex()
+                            .items_center()
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(c.border)
+                            .text_size(px(12.))
+                            .hover(|s| s.bg(c.hover))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.toggle_draft(window, cx)),
+                            )
+                            .child(t("hub.lessons.new")),
+                    ),
             )
             .child(self.insights_banner(c, cx))
             .child(body)
+            .children(
+                self.notes
+                    .draft
+                    .as_ref()
+                    .map(|d| self.draft_card(d, window, c, cx)),
+            )
     }
 
     /// "Probar con un comando": a field, Probar and what the CLI said.
@@ -357,19 +612,22 @@ impl HubView {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(t("hub.lessons.banner")),
-                    )
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(
+                        match self.notes.proposed {
+                            Some(n) if n > 0 => counted("hub.lessons.proposed", n),
+                            _ => t("hub.lessons.banner"),
+                        },
+                    ))
                     .child(small(t("hub.lessons.insights"), c))
                     .when(none, |d| d.child(small(t("hub.lessons.none"), c))),
             )
             .child(
                 div()
                     .id("lessons-review")
+                    .flex_none()
                     .role(Role::Button)
                     .aria_label(SharedString::from(t("hub.lessons.review")))
                     .h(px(28.))
@@ -448,8 +706,8 @@ impl HubView {
                     .child(small(
                         format!(
                             "{}/{}",
-                            format_number(locale, l.chars() as f64, 0),
-                            format_number(locale, MAX_BODY as f64, 0)
+                            grouped(locale, l.chars()),
+                            grouped(locale, MAX_BODY)
                         ),
                         c,
                     )),
@@ -516,6 +774,28 @@ impl HubView {
 
     /// A key in the form: Enter adds, Backspace and characters edit the text.
     pub fn notes_key(&mut self, ks: &Keystroke, window: &Window, cx: &mut Context<Self>) {
+        if let Some(i) = self
+            .notes
+            .draft_focus
+            .iter()
+            .position(|f| f.is_focused(window))
+        {
+            if ks.key == "enter" {
+                return self.save_draft(cx);
+            }
+            if let Some(d) = self.notes.draft.as_mut() {
+                let field = match i {
+                    0 => &mut d.name,
+                    1 => &mut d.command,
+                    _ => &mut d.body,
+                };
+                if edit(field, ks) {
+                    self.notes.draft_error = None;
+                    cx.notify();
+                }
+            }
+            return;
+        }
         if self.notes.test_focus.is_focused(window) {
             if ks.key == "enter" {
                 return self.test_lesson(cx);
@@ -684,6 +964,16 @@ impl HubView {
                     .child(self.notes_form(window, c, cx)),
             )
             .child(self.lessons_card(window, c, cx))
+    }
+}
+
+/// `n` grouped by thousands the way the board writes it (`1.200`): the es-ES rule of
+/// `format_number` leaves four digits alone, so the lesson limit would read `1200`.
+fn grouped(locale: Locale, n: usize) -> String {
+    let text = format_number(Locale::EnUs, n as f64, 0);
+    match locale {
+        Locale::EsEs => text.replace(',', "."),
+        Locale::EnUs => text,
     }
 }
 

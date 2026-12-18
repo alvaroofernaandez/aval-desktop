@@ -101,7 +101,11 @@ impl HubView {
             reads: reads.clone(),
             runner,
             backups: Backups::unread(),
-            notes: NotesPage::unread(cx.focus_handle(), cx.focus_handle()),
+            notes: NotesPage::unread(
+                cx.focus_handle(),
+                cx.focus_handle(),
+                [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
+            ),
             decks: Decks::unread(),
             memory: Memory::unread(),
             skills: SkillsPage::unread(),
@@ -173,7 +177,8 @@ impl Render for HubView {
                 .track_focus(&focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     let typing = this.notes.focus.is_focused(window)
-                        || this.notes.test_focus.is_focused(window);
+                        || this.notes.test_focus.is_focused(window)
+                        || this.notes.draft_focus.iter().any(|f| f.is_focused(window));
                     if typing && ev.keystroke.key != "escape" {
                         this.notes_key(&ev.keystroke, window, cx);
                     }

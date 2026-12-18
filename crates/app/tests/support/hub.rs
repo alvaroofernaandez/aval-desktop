@@ -380,15 +380,16 @@ pub fn notes(view: &mut HubView, _: &mut Context<HubView>) {
     ]));
     let lesson = |name: &str, paths: &[&str], commands: &[&str], chars: usize| {
         Lesson {
-        name: name.into(),
-        paths: paths.iter().map(|p| p.to_string()).collect(),
-        commands: commands.iter().map(|c| c.to_string()).collect(),
-        body: "Antes de un push, lee las reglas de la rama. Nunca hagas force-push a main; sube las etiquetas de versión de una en una."
-            .chars()
-            .cycle()
-            .take(chars)
-            .collect(),
-    }
+            name: name.into(),
+            paths: paths.iter().map(|p| p.to_string()).collect(),
+            commands: commands.iter().map(|c| c.to_string()).collect(),
+            // The board's two lines of body, padded with zero-width joiners to the size its meter shows.
+            body: {
+                let text = "Antes de un push, lee las reglas de la rama. Nunca hagas force-push a main; sube las etiquetas de versión de una en una.";
+                let pad = chars.saturating_sub(text.chars().count());
+                format!("{text}{}", "\u{2060}".repeat(pad))
+            },
+        }
     };
     view.notes.lessons = Ready(vec![
         lesson(
@@ -414,6 +415,11 @@ pub fn notes(view: &mut HubView, _: &mut Context<HubView>) {
     view.notes.test_text = "git push origin main".into();
     view.notes.verdict = Some(Verdict::Fires);
     view.notes.proposed = Some(2);
+    view.notes.draft = Some(aval_desktop_core::hub_notes::Draft {
+        name: String::new(),
+        command: ".".into(),
+        body: "x".repeat(1342),
+    });
 }
 
 /// The Memory board's results for "reconexión".
