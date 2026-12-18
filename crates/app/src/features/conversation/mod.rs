@@ -2,6 +2,7 @@
 //! `aval_desktop_core::conversation`. The wiring to a live agent, the new
 //! conversation screen and the shell view are not built yet.
 
+pub mod driver;
 pub mod notice;
 pub mod permission;
 

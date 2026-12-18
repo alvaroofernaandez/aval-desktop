@@ -1,0 +1,36 @@
+{
+  "title": "Conversation driver",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · conversation driver", "title": "Talk to a real agent from the window", "lede": "Until now the conversation was tested pieces. This slice connects them to a running agent and draws the first screens.", "note": "What changes for the person: they can start a conversation and see it."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A driver is the part that keeps the line open", "lede": "It starts the agent, listens to it, passes what it says to the screen and stops it when the window closes."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The pieces exist but nothing connects them", "items": [
+      {"title": "No agent runs", "text": "The client is only tested against a fake agent.", "tone": "warn"},
+      {"title": "Nothing to see", "text": "There is no screen to start or read a conversation.", "tone": "warn"},
+      {"title": "Orphan risk", "text": "A child process could outlive the window.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Four steps per turn", "items": [
+      {"title": "Person sends", "text": "The screen sends a command to the driver."},
+      {"title": "Agent streams", "text": "The driver reads each update from the agent."},
+      {"title": "Screen updates", "text": "Events reach the transcript, which draws them."},
+      {"title": "Turn ends", "text": "A footer or a notice closes it.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "The pieces and why they are split this way."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Screen, driver thread, agent", "items": [
+      {"title": "Transcript view", "text": "Owns the pure reducer and draws it."},
+      {"title": "Driver thread", "text": "Owns the ACP client; emits events.", "tone": "good"},
+      {"title": "aval acp child", "text": "Ends when stdin closes or on drop."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Transcript stays in the UI", "The reducer stays pure and single-owner", "A shared mutex"],
+      ["Driver takes an emit closure", "Test reads a Vec, window reads a channel", "Tying it to GPUI"],
+      ["Dropping the sender ends it", "Close and quit need no extra call", "A separate kill API"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Left out, said openly", "title": "Not in this slice", "items": [
+      {"title": "terminal and file requests", "text": "The driver does not answer them yet."},
+      {"title": "Command and edit cards", "text": "Later slice."},
+      {"title": "Real agent captures", "text": "Still blocked on core; wire shapes are hypothesis."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing driver test first", "lede": "Then the screens, as a second chained PR."}
+  ]
+}
