@@ -32,7 +32,7 @@ fn a_turn_streams_asks_and_finishes() {
     client.initialize().unwrap();
     let session = client.new_session("/work").unwrap();
     let (tx, rx) = mpsc::channel();
-    tx.send(Command::Prompt("hola".into())).unwrap();
+    tx.send(Command::Prompt("hola".into(), vec![])).unwrap();
     let mut tx = Some(tx);
     let mut events = Vec::new();
     run(&mut client, &session, rx, &mut host(), |e| {
@@ -69,7 +69,7 @@ fn an_agent_that_hangs_up_is_an_exit() {
     let (stream, agent) = serve(script);
     let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
     let (tx, rx) = mpsc::channel();
-    tx.send(Command::Prompt("hola".into())).unwrap();
+    tx.send(Command::Prompt("hola".into(), vec![])).unwrap();
     let mut events = Vec::new();
     run(&mut client, "s1", rx, &mut host(), |e| events.push(e));
     assert_eq!(events, vec![Event::Exited]);
@@ -135,7 +135,7 @@ fn dropping_the_sender_ends_the_child() {
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let (tx, _events) = spawn(&script, "claude", dir.path(), None);
-    tx.send(Command::Prompt("hola".into())).unwrap();
+    tx.send(Command::Prompt("hola".into(), vec![])).unwrap();
     drop(tx);
     let deadline = Instant::now() + Duration::from_secs(5);
     while !ended.exists() && Instant::now() < deadline {
@@ -162,7 +162,7 @@ fn the_agent_requests_are_answered_and_the_unknown_ones_refused() {
     let (stream, agent) = serve(script);
     let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
     let (tx, rx) = mpsc::channel();
-    tx.send(Command::Prompt("hola".into())).unwrap();
+    tx.send(Command::Prompt("hola".into(), vec![])).unwrap();
     let mut tx = Some(tx);
     let mut host = host();
     run(&mut client, "s1", rx, &mut host, |e| {
@@ -206,7 +206,7 @@ fn a_cancel_is_delivered_while_a_wait_for_exit_is_pending() {
     let (stream, agent) = serve(script);
     let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
     let (tx, rx) = mpsc::channel();
-    tx.send(Command::Prompt("hola".into())).unwrap();
+    tx.send(Command::Prompt("hola".into(), vec![])).unwrap();
     let canceller = tx.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(300));
@@ -263,7 +263,7 @@ fn a_command_of_the_agent_reaches_the_window_and_the_transcript() {
     let (stream, agent) = serve(script);
     let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
     let (tx, rx) = mpsc::channel();
-    tx.send(Command::Prompt("hola".into())).unwrap();
+    tx.send(Command::Prompt("hola".into(), vec![])).unwrap();
     let mut tx = Some(tx);
     let mut host = Host::new(Printing::default(), std::path::Path::new("/work"), 1024);
     let mut transcript = Transcript::default();
@@ -284,4 +284,24 @@ fn a_command_of_the_agent_reaches_the_window_and_the_transcript() {
         ("ls -l", "/work")
     );
     assert_eq!((card.lines(), card.exit), (vec!["hi".to_string()], Some(3)));
+}
+
+#[test]
+fn a_mentioned_file_goes_in_the_prompt_as_a_resource_link() {
+    let (stream, agent) = serve(fixture("acp-prompt-links"));
+    let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
+    let (tx, rx) = mpsc::channel();
+    let file = PathBuf::from("/work/src/main.rs");
+    tx.send(Command::Prompt("mira @src/main.rs".into(), vec![file]))
+        .unwrap();
+    let mut tx = Some(tx);
+    let mut events = Vec::new();
+    run(&mut client, "s1", rx, &mut host(), |e| {
+        if let Event::Finished(_) = e {
+            drop(tx.take());
+        }
+        events.push(e);
+    });
+    assert_eq!(events, [Event::Finished(StopReason::EndTurn)]);
+    assert_eq!(agent.join().unwrap(), Ok(()));
 }

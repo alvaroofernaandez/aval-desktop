@@ -79,7 +79,7 @@ mod cases {
         let mut o = open();
         o.cx.simulate_keystrokes(o.window.into(), "h o l a enter");
         o.cx.run_until_parked();
-        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "hola"));
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "hola"));
         let items = o.view.read_with(&o.cx, |s, _| s.transcript().items().len());
         assert_eq!(items, 1);
     }
@@ -162,7 +162,7 @@ mod cases {
         let mut o = open();
         o.cx.simulate_keystrokes(o.window.into(), "a enter b enter");
         o.cx.run_until_parked();
-        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "a"));
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "a"));
         assert!(
             o.commands.try_recv().is_err(),
             "the second goes to the queue"
@@ -178,7 +178,7 @@ mod cases {
             .unbounded_send(Event::Finished(StopReason::Cancelled))
             .unwrap();
         o.cx.run_until_parked();
-        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "b"));
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "b"));
     }
 
     /// A prompt that cannot be sent keeps the text and leaves the box idle.
@@ -199,12 +199,12 @@ mod cases {
         let mut o = open();
         o.cx.simulate_keystrokes(o.window.into(), "a enter b enter");
         o.cx.run_until_parked();
-        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "a"));
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "a"));
         o.events
             .unbounded_send(Event::Failed("boom".into()))
             .unwrap();
         o.cx.run_until_parked();
-        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "b"));
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "b"));
     }
 
     /// An open permission request ignores typing.
@@ -233,6 +233,30 @@ mod cases {
         o.cx.run_until_parked();
         assert_eq!(text(&o), "/review ");
         assert!(o.commands.try_recv().is_err());
+    }
+
+    /// `@` lists matching files; Enter writes the path, and sending carries the file as a link.
+    pub fn at_adds_a_file_and_the_prompt_carries_it() {
+        let mut o = open();
+        let files = vec!["README.md".to_string(), "src/main.rs".to_string()];
+        o.view.update(&mut o.cx, |s, cx| s.set_files(files, cx));
+        o.cx.simulate_keystrokes(o.window.into(), "m space @ m a i n");
+        o.cx.run_until_parked();
+        let menu = o
+            .view
+            .read_with(&o.cx, |s, _| s.composer().mention_menu().len());
+        assert_eq!(menu, 1);
+        o.cx.simulate_keystrokes(o.window.into(), "enter");
+        o.cx.run_until_parked();
+        assert_eq!(text(&o), "m @src/main.rs ");
+        assert!(o.commands.try_recv().is_err());
+        o.cx.simulate_keystrokes(o.window.into(), "enter");
+        o.cx.run_until_parked();
+        let Ok(Command::Prompt(t, files)) = o.commands.try_recv() else {
+            panic!("no prompt sent");
+        };
+        assert_eq!(t, "m @src/main.rs");
+        assert_eq!(files, [std::path::PathBuf::from("~/code/aval/src/main.rs")]);
     }
 
     /// Esc on a pending request answers `cancelled`.
@@ -292,6 +316,10 @@ fn main() {
             (
                 "slash_filters_the_agents_commands_and_enter_inserts",
                 cases::slash_filters_the_agents_commands_and_enter_inserts,
+            ),
+            (
+                "at_adds_a_file_and_the_prompt_carries_it",
+                cases::at_adds_a_file_and_the_prompt_carries_it,
             ),
         ];
         let mut failed = 0;
