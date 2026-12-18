@@ -130,8 +130,12 @@ pub fn run<W: Write, C: CoreTerminals>(
             Poll::Idle => {}
             Poll::Closed => return emit(Event::Exited),
         }
-        for (id, result) in host.ready() {
-            if client.respond(&id, result).is_err() {
+        for (id, answer) in host.ready() {
+            let sent = match answer {
+                Ok(result) => client.respond(&id, result),
+                Err(e) => client.respond_error(&id, BAD_PARAMS, &e),
+            };
+            if sent.is_err() {
                 return emit(Event::Exited);
             }
         }

@@ -36,7 +36,7 @@ impl<C: CoreTerminals> Host<C> {
     }
 
     /// The parked waits whose terminal has ended: the request id and its answer.
-    pub fn ready(&mut self) -> Vec<(Value, Value)> {
+    pub fn ready(&mut self) -> Vec<(Value, Result<Value, String>)> {
         self.pump();
         self.terminals.answered()
     }

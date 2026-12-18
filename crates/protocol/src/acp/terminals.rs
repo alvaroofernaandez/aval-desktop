@@ -96,21 +96,28 @@ impl<C: CoreTerminals> Terminals<C> {
         true
     }
 
-    /// The parked waits whose terminal has ended, with their answers.
-    pub fn answered(&mut self) -> Vec<(Value, Value)> {
-        let live = &self.live;
-        let (done, still): (Vec<_>, Vec<_>) = std::mem::take(&mut self.waiting)
-            .into_iter()
-            .partition(|(_, id)| live.get(id).is_none_or(|t| t.exit.is_some()));
+    /// The parked waits that can be answered: the exit code of a terminal that
+    /// ended, or an error for one that was released or killed first (ACP does not
+    /// say what a pending wait gets then; the agent must not wait forever).
+    pub fn answered(&mut self) -> Vec<(Value, Result<Value, String>)> {
+        let mut still = Vec::new();
+        let mut done = Vec::new();
+        for (req, id) in std::mem::take(&mut self.waiting) {
+            match self.live.get(&id) {
+                Some(t) => match t.exit {
+                    Some(code) => done.push((req, Ok(json!({"exitCode": code})))),
+                    None => still.push((req, id)),
+                },
+                None => done.push((req, Err(format!("terminal {id} was released")))),
+            }
+        }
         self.waiting = still;
-        done.into_iter()
-            .filter_map(|(req, id)| Some((req, json!({"exitCode": live.get(&id)?.exit?}))))
-            .collect()
+        done
     }
 
     /// Kills every terminal not released: the agent is gone.
+    /// Parked waits stay: `answered` refuses them, so none is left hanging.
     pub fn kill_all(&mut self) {
-        self.waiting.clear();
         for (id, _) in std::mem::take(&mut self.live) {
             let _ = self.core.kill(&id);
         }
@@ -189,6 +196,7 @@ impl<C: CoreTerminals> Terminals<C> {
 
 impl<C: CoreTerminals> Drop for Terminals<C> {
     fn drop(&mut self) {
+        // The agent is gone: its parked waits are dropped with it, nobody is left to answer.
         self.kill_all();
     }
 }

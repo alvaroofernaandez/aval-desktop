@@ -147,7 +147,7 @@ fn a_wait_on_a_running_terminal_is_parked_and_answered_when_it_ends() {
     assert!(h.ready().is_empty());
     assert!(!h.core().calls.iter().any(|c| c.starts_with("wait")));
     h.core_mut().seen = vec![("core-1".into(), Seen::Exit(3))];
-    assert_eq!(h.ready(), vec![(json!(7), json!({"exitCode": 3}))]);
+    assert_eq!(h.ready(), vec![(json!(7), Ok(json!({"exitCode": 3})))]);
     assert!(h.ready().is_empty());
 }
 
@@ -226,4 +226,34 @@ fn dropping_the_host_kills_them_too_but_not_the_released_ones() {
             .count(),
         1
     );
+}
+
+#[test]
+fn a_wait_on_a_terminal_released_before_it_ends_is_answered_with_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = host(dir.path());
+    h.handle("terminal/create", &json!({"command": "sleep"}));
+    let wait = json!({"terminalId": "core-1"});
+    assert!(h.defer(&json!(7), "terminal/wait_for_exit", &wait));
+    h.handle("terminal/release", &wait);
+    let answers = h.ready();
+    assert_eq!(answers.len(), 1, "{answers:?}");
+    assert_eq!(answers[0].0, json!(7));
+    assert!(answers[0].1.is_err());
+}
+
+#[test]
+fn closing_answers_the_parked_waits_with_an_error_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = host(dir.path());
+    h.handle("terminal/create", &json!({"command": "sleep"}));
+    assert!(h.defer(
+        &json!(8),
+        "terminal/wait_for_exit",
+        &json!({"terminalId": "core-1"})
+    ));
+    h.close();
+    let answers = h.ready();
+    assert_eq!(answers.len(), 1, "{answers:?}");
+    assert!(answers[0].1.is_err());
 }
