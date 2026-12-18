@@ -50,26 +50,31 @@ Chained PRs under 400 changed lines each, the first on `main`:
 - `feat/agent-forms-01`: this plan and its deck.
 - `feat/agent-forms-02` (core): `dialogs::ask::Ask` and its card view for a
   kind the app does not know. RED it offers only "No permitir" and "Ver
-  detalles", with the focus on "No permitir"; Esc denies. Pending decision
-  cards open on "No permitir" too.
+  detalles", with the focus on "No permitir". Esc denies. Decision cards keep
+  no focus ring, because they take no keys.
 - `feat/agent-forms-03` (core): the `form` kind. RED form fields answer by
-  name; a stale re-show keeps typed values of fields that still exist with
-  their type and says "Ha cambiado la pregunta; responde otra vez";
-  `bad_request` is a receipt, not an error; `stale` asks again.
-- `feat/agent-forms-04` (core): the `secret` kind. RED
-  `crates/core/tests/dialogs.rs::ask::secret_answer_has_no_value`; the card
-  saves in the terminal and its answer is `{name, saved}`.
-- `feat/agent-forms-05` (core): ACP permission content. RED options become
-  "Permitir", "Permitir siempre en esta carpeta", "No permitir"; the reply is
-  the `optionId`, `cancelled` on Esc.
-- `feat/agent-forms-06` (app, form): protocol fixtures `ui-form.jsonl`,
-  `ui-form-stale.jsonl`; `FrameView` keeps the asks, docks the oldest over the
-  focused pane, counts them in the title bar and answers through `ui.answer`
-  off the UI thread; view tests for focus, Esc, two asks, stale and unknown.
-- `feat/agent-forms-07` (app, secrets): `run` the echo-off wrapper, draw its
-  terminal in the card, `wait` for its exit, `kill`, answer `{name, saved}`;
-  "Generar 32 caracteres" runs `aval secrets gen NAME --length 32`. Tests over
-  the fake core and a log scan. `Closes #14`.
+  name. A stale re-show keeps the typed values of fields that still exist with
+  the same type, and says "Ha cambiado la pregunta; responde otra vez".
+- `feat/agent-forms-04` (core): answer outcomes and the `secret` kind. RED
+  `bad_request` is a receipt, not an error, and `stale` asks again. RED
+  `crates/core/tests/dialogs.rs::ask::secret_answer_has_no_value`: the answer
+  is `{name, saved}`.
+- `feat/agent-forms-05` (core): ACP permission content. RED the options
+  become "Permitir", "Permitir siempre en esta carpeta" and "No permitir". The
+  reply is the `optionId`, or `cancelled` on Esc.
+- `feat/agent-forms-06` (app): the `ui.answer` link over the fixtures
+  `ui-form.jsonl` and `ui-form-stale.jsonl`, and the card parts (tool label,
+  note, focus ring, body).
+- `feat/agent-forms-07` (app): `FrameView` keeps the asks and docks the oldest
+  over the main area. It counts them in the title bar and answers through
+  `ui.answer` off the UI thread. Host tests for focus, Esc, two asks and
+  checklist routing.
+- `feat/agent-forms-08` (app): the form fields and their keys (Tab, typing,
+  Space, Enter). Host tests for a typed answer and a stale re-show.
+- `feat/agent-forms-09` (app, secrets): `run` the echo-off wrapper, draw its
+  terminal in the card, `wait` for its exit, `kill` it, then answer
+  `{name, saved}`. "Generar 32 caracteres" runs
+  `aval secrets gen NAME --length 32`. Tests over the fake core. `Closes #14`.
 
 ## Not in this plan
 
