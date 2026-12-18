@@ -156,3 +156,75 @@ pub fn a_checklist_is_not_an_ask() {
     });
     assert!(frame.read_with(&cx, |v, _| v.ask_card()).is_none());
 }
+
+fn secret() -> UiListed {
+    let payload = json!({"name": "SESSION_SECRET", "env": "dev", "gen": true});
+    listed("u4", 1, "secret", payload)
+}
+
+type Ran = Arc<Mutex<Vec<Vec<String>>>>;
+
+/// A fake core terminal: records what it ran, ends with `exit`.
+fn running(cx: &mut VisualTestAppContext, frame: &Entity<FrameView>, exit: i32) -> Ran {
+    let ran: Ran = Arc::default();
+    let log = ran.clone();
+    frame.update(cx, |v, _| {
+        v.set_secret_runner(
+            Arc::new(move |argv: &[String], _cwd: &str| {
+                log.lock().unwrap().push(argv.to_vec());
+                Some("t9".into())
+            }),
+            Arc::new(move |id: &str| (id == "t9").then_some(exit)),
+        )
+    });
+    ran
+}
+
+pub fn save_runs_aval_secrets_set_and_answers_saved_without_a_value() {
+    let (mut cx, _window, frame) = open();
+    let sent = answering(&mut cx, &frame, Outcome::Done);
+    let ran = running(&mut cx, &frame, 0);
+    frame.update(&mut cx, |v, cx| v.on_ui_shown(secret(), cx));
+    frame.update(&mut cx, |v, cx| v.ask_press(Choice::Once, cx));
+    cx.run_until_parked();
+    let ran = ran.lock().unwrap().clone();
+    assert_eq!(ran.len(), 1);
+    assert_eq!(ran[0][..2], ["sh", "-c"]);
+    assert_eq!(ran[0].last().map(String::as_str), Some("SESSION_SECRET"));
+    let sent = sent.lock().unwrap().clone();
+    assert_eq!(
+        sent,
+        [(
+            "u4".into(),
+            1,
+            json!({"name": "SESSION_SECRET", "saved": true})
+        )]
+    );
+    let card = frame.read_with(&cx, |v, _| v.ask_card()).unwrap();
+    assert_eq!(card.line.as_deref(), Some("SESSION_SECRET guardado"));
+}
+
+pub fn a_secret_terminal_that_fails_answers_not_saved() {
+    let (mut cx, _window, frame) = open();
+    let sent = answering(&mut cx, &frame, Outcome::Done);
+    running(&mut cx, &frame, 1);
+    frame.update(&mut cx, |v, cx| v.on_ui_shown(secret(), cx));
+    frame.update(&mut cx, |v, cx| v.ask_press(Choice::Once, cx));
+    cx.run_until_parked();
+    let sent = sent.lock().unwrap().clone();
+    assert_eq!(sent[0].2, json!({"name": "SESSION_SECRET", "saved": false}));
+}
+
+pub fn generate_runs_aval_secrets_gen() {
+    let (mut cx, _window, frame) = open();
+    answering(&mut cx, &frame, Outcome::Done);
+    let ran = running(&mut cx, &frame, 0);
+    frame.update(&mut cx, |v, cx| v.on_ui_shown(secret(), cx));
+    frame.update(&mut cx, |v, cx| v.ask_press(Choice::Always, cx));
+    cx.run_until_parked();
+    let ran = ran.lock().unwrap().clone();
+    assert_eq!(
+        ran,
+        [["aval", "secrets", "gen", "SESSION_SECRET", "--length", "32"]]
+    );
+}

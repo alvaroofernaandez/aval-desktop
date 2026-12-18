@@ -412,6 +412,27 @@ impl Ask {
         self.press(Choice::Deny)
     }
 
+    /// The command a secret press runs in an app-owned terminal; none for any
+    /// other press or ask.
+    /// `set` reads the value from the terminal with echo off; the name goes as
+    /// `$1`, never through the shell's parser.
+    pub fn secret_command(&self, press: Press) -> Option<Vec<String>> {
+        let Body::Secret { name, .. } = &self.body else {
+            return None;
+        };
+        let argv: &[&str] = match press {
+            Press::SaveSecret => &["sh", "-c", "stty -echo; exec aval secrets set \"$1\"", "sh"],
+            Press::GenerateSecret => &["aval", "secrets", "gen"],
+            _ => return None,
+        };
+        let mut argv: Vec<String> = argv.iter().map(|a| a.to_string()).collect();
+        argv.push(name.clone());
+        if press == Press::GenerateSecret {
+            argv.extend(["--length".into(), "32".into()]);
+        }
+        Some(argv)
+    }
+
     /// The secret's terminal ended: the answer carries the name and whether it
     /// was saved, never a value.
     pub fn secret_done(&mut self, saved: bool) -> Option<Reply> {

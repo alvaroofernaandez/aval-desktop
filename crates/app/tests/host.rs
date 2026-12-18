@@ -2259,6 +2259,18 @@ fn main() {
                 cases::asks::two_asks_show_the_oldest_and_count_both,
             ),
             (
+                "save_runs_aval_secrets_set_and_answers_saved_without_a_value",
+                cases::asks::save_runs_aval_secrets_set_and_answers_saved_without_a_value,
+            ),
+            (
+                "a_secret_terminal_that_fails_answers_not_saved",
+                cases::asks::a_secret_terminal_that_fails_answers_not_saved,
+            ),
+            (
+                "generate_runs_aval_secrets_gen",
+                cases::asks::generate_runs_aval_secrets_gen,
+            ),
+            (
                 "a_checklist_is_not_an_ask",
                 cases::asks::a_checklist_is_not_an_ask,
             ),

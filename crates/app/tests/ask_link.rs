@@ -54,3 +54,19 @@ fn no_core_is_offline() {
     let got = ask::answer(&dir.path().join("none.sock"), "u2", 1, &answer());
     assert_eq!(got, Outcome::Offline);
 }
+
+#[test]
+fn a_secret_runs_in_a_core_terminal_and_its_exit_code_comes_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let scripts = ["secret-run", "secret-wait"].map(|f| Script::load(&fixture(f)).unwrap());
+    let core = FakeCore::serve(dir.path(), scripts.into()).unwrap();
+    let argv = ["aval", "secrets", "gen", "SESSION_SECRET", "--length", "32"].map(String::from);
+    let id = ask::run(core.socket(), &argv, "/w");
+    assert_eq!(id.as_deref(), Some("t9"));
+    assert_eq!(
+        ask::wait(core.socket(), "t9"),
+        Some(1),
+        "the terminal is removed after"
+    );
+    core.finish().unwrap();
+}

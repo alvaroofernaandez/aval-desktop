@@ -12,18 +12,26 @@ use aval_desktop_core::dialogs::ask::{Ask, Field, Input, Outcome, Press, Reply};
 use aval_desktop_core::i18n::t;
 use aval_desktop_protocol::types::UiListed;
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FocusHandle, KeyDownEvent, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, ClickEvent, Context, Div, Entity, FocusHandle, KeyDownEvent, SharedString, Window,
+    div, prelude::*, px,
 };
 use serde_json::Value;
 
 use super::{FrameView, wall_now};
 use crate::features::decisions::{ask as link, card};
 use crate::features::settings::field;
+use crate::features::terminal::view::TerminalView;
 use crate::theme::colors::Colors;
+
+mod secret;
 
 /// Sends `answer` to revision `rev` of panel `id`; runs off the UI thread.
 pub type AskAnswerer = Arc<dyn Fn(&str, u64, &Value) -> Outcome + Send + Sync>;
+
+/// Runs `argv` in a core terminal at `cwd`; gives the terminal's id.
+pub type SecretRun = Arc<dyn Fn(&[String], &str) -> Option<String> + Send + Sync>;
+/// Waits for terminal `id` to end and removes it; gives its exit code.
+pub type SecretWait = Arc<dyn Fn(&str) -> Option<i32> + Send + Sync>;
 
 #[derive(Default)]
 pub(super) struct Slot {
@@ -36,6 +44,11 @@ pub(super) struct Slot {
     /// The form field the keys type into.
     at: usize,
     offline: bool,
+    secrets: Option<(SecretRun, SecretWait)>,
+    /// A secret's terminal runs: its view while the value is typed there.
+    terminal: Option<Option<Entity<TerminalView>>>,
+    /// The next render moves the focus to that terminal.
+    focus_terminal: bool,
 }
 
 /// The ask's parts the dock draws besides its CardView.
@@ -44,13 +57,19 @@ pub(super) struct Parts {
     fields: Vec<Field>,
     at: usize,
     focus: FocusHandle,
+    terminal: Option<Entity<TerminalView>>,
 }
 
 impl Slot {
     pub(super) fn over(&mut self, socket: PathBuf) {
+        let (run, wait) = (socket.clone(), socket.clone());
         self.answerer = Some(Arc::new(move |id, rev, answer| {
             link::answer(&socket, id, rev, answer)
         }));
+        self.secrets = Some((
+            Arc::new(move |argv, cwd| link::run(&run, argv, cwd)),
+            Arc::new(move |id| link::wait(&wait, id)),
+        ));
     }
 
     pub(super) fn set_connected(&mut self, connected: bool) {
@@ -107,6 +126,7 @@ impl FrameView {
             fields: ask.fields().to_vec(),
             at: self.asks.at,
             focus: self.asks.focus.clone()?,
+            terminal: self.secret_view(),
         })
     }
 
@@ -119,7 +139,11 @@ impl FrameView {
 
     /// Takes the focus for a new ask; called from `render`.
     pub(super) fn focus_ask(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if std::mem::take(&mut self.asks.focus_now)
+        if std::mem::take(&mut self.asks.focus_terminal)
+            && let Some(view) = self.secret_view()
+        {
+            window.focus(&view.read(cx).focus_handle(), cx);
+        } else if std::mem::take(&mut self.asks.focus_now)
             && let Some(focus) = &self.asks.focus
         {
             window.focus(focus, cx);
@@ -131,8 +155,17 @@ impl FrameView {
         self.asks.answerer = Some(answerer);
     }
 
+    /// Runs a secret's terminals through `run` and `wait` instead of core's.
+    pub fn set_secret_runner(&mut self, run: SecretRun, wait: SecretWait) {
+        self.asks.secrets = Some((run, wait));
+    }
+
     /// A press on the card's button of role `choice`.
     pub fn ask_press(&mut self, choice: Choice, cx: &mut Context<Self>) {
+        // While a secret's terminal runs, the card waits for it to end.
+        if self.asks.terminal.is_some() {
+            return;
+        }
         let press = self.asks.shown().and_then(|a| a.press(choice));
         self.pressed(press, cx);
     }
@@ -149,7 +182,8 @@ impl FrameView {
                 tracing::info!("{}", ask.log_line());
                 self.close_later(id, cx);
             }
-            // The ACP wire (#39) and the secret's terminal come later.
+            Some(press @ (Press::SaveSecret | Press::GenerateSecret)) => self.run_secret(press, cx),
+            // The ACP wire (#39) comes later.
             Some(_) => {}
         }
         self.asks.list.retain(Ask::shown_now);
@@ -255,7 +289,10 @@ pub(super) fn dock(
     c: &'static Colors,
     cx: &mut Context<FrameView>,
 ) -> Div {
-    let body = (!parts.fields.is_empty()).then(|| fields(parts, c, cx));
+    let body = match &parts.terminal {
+        Some(view) => Some(div().h(px(96.)).child(view.clone()).into_any_element()),
+        None => (!parts.fields.is_empty()).then(|| fields(parts, c, cx)),
+    };
     let press = |choice| -> card::OnAnswer {
         Box::new(cx.listener(move |this, _, _, cx| this.ask_press(choice, cx)))
     };

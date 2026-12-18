@@ -389,6 +389,22 @@ mod ask {
     }
 
     #[test]
+    fn a_secret_runs_the_aval_cli_with_its_name_and_echo_off() {
+        let payload = json!({"name": "SESSION_SECRET", "gen": true});
+        let ask = Ask::shown("u4", 1, "secret", &payload, "claude · api", 0);
+        let set = ask.secret_command(Press::SaveSecret).unwrap();
+        assert_eq!(set[..2], ["sh", "-c"]);
+        assert!(set[2].starts_with("stty -echo; exec aval secrets set "));
+        assert_eq!(set[3..], ["sh", "SESSION_SECRET"]);
+        assert_eq!(
+            ask.secret_command(Press::GenerateSecret).unwrap(),
+            ["aval", "secrets", "gen", "SESSION_SECRET", "--length", "32"]
+        );
+        assert_eq!(ask.secret_command(Press::Dismiss), None);
+        assert_eq!(form(1, fields()).secret_command(Press::SaveSecret), None);
+    }
+
+    #[test]
     fn the_log_line_has_the_kind_and_outcome_only() {
         let mut ask = form(1, fields());
         ask.set_text("path", "notas/privadas");
