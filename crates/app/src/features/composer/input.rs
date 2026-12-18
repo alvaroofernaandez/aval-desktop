@@ -149,13 +149,11 @@ fn send(on: bool, c: &'static Colors, press: OnAnswer) -> impl IntoElement {
     match on {
         true => b
             .bg(c.fg)
-            .text_color(c.win)
             .on_click(press)
-            .child(Icon::ArrowUp.view(16.)),
+            .child(Icon::ArrowUp.view(16.).text_color(c.win)),
         false => b
             .bg(c.sel)
-            .text_color(c.muted)
-            .child(Icon::ArrowUp.view(16.)),
+            .child(Icon::ArrowUp.view(16.).text_color(c.muted)),
     }
 }
 
@@ -166,5 +164,5 @@ fn stop(c: &'static Colors, press: OnAnswer) -> impl IntoElement {
         .aria_label(SharedString::from(t("composer.stop")))
         .bg(c.fail)
         .on_click(press)
-        .child(div().size(px(10.)).rounded(px(2.)).bg(c.on_fail))
+        .child(div().size(px(10.)).rounded(px(2.)).bg(gpui::white()))
 }

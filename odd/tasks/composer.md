@@ -30,7 +30,7 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
 - [x] **T1** core `composer.rs` with tests. RED first: `composer::empty_text_does_not_send`.
 - [x] **T2** app box view: input, send, stop, newline, lock, paste limit; `composer.*` i18n.
 - [x] **T2b** queue strip and `/` menu (names only: `Update::Commands` carries no descriptions yet).
-- [ ] **T3** visual cases for the scenes built, per-case limits, docs/build.md numbers.
+- [x] **T3** visual cases for the scenes built, per-case limits, docs/build.md numbers.
 
 ## Out of scope
 

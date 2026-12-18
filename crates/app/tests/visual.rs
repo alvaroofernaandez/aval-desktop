@@ -75,6 +75,11 @@ const REVIEW_MASKS: [(u32, u32, u32, u32); 2] = [(682, 36, 320, 570), (96, 528, 
 /// edges and the board's syntax colours; an 8 px shift differs on 7.40%; see docs/build.md.
 const ANSWER_DIFF_RATIO: f64 = 0.055;
 const TRANSCRIPT_DIFF_RATIO: f64 = 0.065;
+/// Composer board (2026-12-18), measured + 1.5 points: 5.32%, 5.26%, 8.52% and 2.83%; see docs/build.md.
+const COMPOSER_IDLE: f64 = 0.069;
+const COMPOSER_TYPING: f64 = 0.068;
+const COMPOSER_RUNNING: f64 = 0.100;
+const COMPOSER_PERMISSION: f64 = 0.043;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -628,6 +633,49 @@ mod capture {
         }
     }
 
+    /// One scene of the Composer board: the box alone, 680 x 112.
+    pub struct ComposerScene(pub &'static str);
+
+    impl Render for ComposerScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::composer::input::{Handlers, State, view};
+            use aval_desktop_core::composer::Composer;
+            let mut c = Composer::default();
+            let typed = "Haz también que el tope se pueda cambiar en Ajustes";
+            let focused = matches!(self.0, "typing" | "running");
+            match self.0 {
+                "typing" => {
+                    c.insert(typed);
+                }
+                "running" => {
+                    for text in ["uno", "dos", "Añade también un poco de jitter"] {
+                        c.insert(text);
+                        if text != "Añade también un poco de jitter" {
+                            c.enter();
+                        }
+                    }
+                }
+                _ => {}
+            }
+            let on = Handlers {
+                send: Box::new(|_, _, _| {}),
+                stop: Box::new(|_, _, _| {}),
+                unqueue: Box::new(|_, _, _| {}),
+            };
+            let state = State {
+                running: c.running(),
+                locked: self.0 == "permission",
+                refused: false,
+                caret: focused,
+            };
+            // The board dims the box over its window colour, not the panel.
+            div()
+                .size_full()
+                .bg(DARK.win)
+                .child(view(&c, state, &DARK, on))
+        }
+    }
+
     /// The Toasts board's top two toasts, with the stack's 20 px margin around.
     pub struct ToastsScene;
 
@@ -1046,6 +1094,85 @@ fn transcript_answer_finished_dark() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn transcript_answer_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// One state of the Composer board, 680x112, dark. The chips row (attach, model, effort,
+/// mode, ring, cost) is not built: masked up to the send button.
+#[cfg(target_os = "macos")]
+fn composer_case(state: &'static str, dx: u32, limit: f64) -> Outcome {
+    let scene = capture::shoot_view(680, 112, capture::ComposerScene(state));
+    let region = Region {
+        crop: None,
+        masks: &[(0, 66, 636, 46)],
+    };
+    // The Composer shot of "permission" dims the box over the page's white: the box is
+    // taken from the ComposerStates sheet, at (28, 1018), where it dims over the window colour.
+    if state == "permission" {
+        let mut sheet = image::RgbaImage::from_pixel(1440, 1160, Rgba([0, 0, 0, 255]));
+        image::imageops::replace(&mut sheet, &scene, 28 + i64::from(dx), 1018);
+        let region = Region {
+            crop: Some((28, 1018, 680, 112)),
+            ..region
+        };
+        return assert_matches_board_in("ComposerStates", "dark", &sheet, region, limit);
+    }
+    let mut actual = image::RgbaImage::new(680 + dx, 112);
+    image::imageops::replace(&mut actual, &scene, i64::from(dx), 0);
+    let actual = image::imageops::crop_imm(&actual, 0, 0, 680, 112).to_image();
+    assert_matches_board_in("Composer", &format!("dark-{state}"), &actual, region, limit)
+}
+
+#[cfg(target_os = "macos")]
+fn composer_idle_dark() -> Outcome {
+    composer_case("idle", 0, COMPOSER_IDLE)
+}
+
+#[cfg(target_os = "macos")]
+fn composer_typing_dark() -> Outcome {
+    composer_case("typing", 0, COMPOSER_TYPING)
+}
+
+#[cfg(target_os = "macos")]
+fn composer_running_dark() -> Outcome {
+    composer_case("running", 0, COMPOSER_RUNNING)
+}
+
+#[cfg(target_os = "macos")]
+fn composer_permission_dark() -> Outcome {
+    composer_case("permission", 0, COMPOSER_PERMISSION)
+}
+
+/// The typing box 8 px to the right does not pass.
+#[cfg(target_os = "macos")]
+fn composer_shift_fails() -> Outcome {
+    shifted_must_fail("a composer 8 px off", || {
+        composer_case("typing", 8, COMPOSER_TYPING)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn composer_idle_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn composer_typing_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn composer_running_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn composer_permission_dark() -> Outcome {
+    macos_only()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn composer_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -2512,6 +2639,11 @@ const CASES: &[Case] = &[
         "transcript::answer_shift_fails",
         transcript_answer_shift_fails,
     ),
+    ("composer::idle_dark", composer_idle_dark),
+    ("composer::typing_dark", composer_typing_dark),
+    ("composer::running_dark", composer_running_dark),
+    ("composer::permission_dark", composer_permission_dark),
+    ("composer::shift_fails", composer_shift_fails),
     ("toasts::dark", toasts_dark),
     ("toasts::shift_fails", toasts_shift_fails),
     ("review::dark", review_dark),
