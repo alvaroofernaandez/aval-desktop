@@ -20,6 +20,7 @@ use aval_desktop_core::keys::{Context as KeysContext, terminal_bytes};
 mod actions;
 mod checklist;
 mod closing;
+mod diagram;
 mod empty;
 mod folder;
 mod git;
@@ -452,6 +453,8 @@ pub struct FrameView {
     /// The review being opened: its calls are on the background executor.
     review_opening: Option<u64>,
     plan: plan::Slot,
+    /// The Mermaid view of a Markdown file (#18).
+    diagram: Option<diagram::Mount>,
     /// The agents' checklist panels (#11, view B).
     checklist: checklist::Slot,
     /// The kanban of agents (#13).
@@ -517,6 +520,7 @@ impl FrameView {
             review_gen: 0,
             review_opening: None,
             plan: Default::default(),
+            diagram: None,
             checklist: Default::default(),
             kanban: kanban::Wiring::default(),
             hub: None,
@@ -1701,6 +1705,9 @@ impl Render for FrameView {
                 }
             }));
         }
+        if let Some(mount) = self.diagram.as_mut() {
+            mount.take_focus(window, cx);
+        }
         if std::mem::take(&mut self.focus_pending) {
             let focused = self
                 .model
@@ -1851,6 +1858,7 @@ impl Render for FrameView {
                             .flex()
                             .gap(px(6.))
                             .children(self.plan.panel())
+                            .children(self.diagram.as_ref().map(diagram::Mount::panel))
                             .children(checklist)
                             .children(match (review, board, empty) {
                                 (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
