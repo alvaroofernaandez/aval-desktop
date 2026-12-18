@@ -698,9 +698,9 @@ fn the_pin_action_has_a_chord_that_leaves_the_shell_its_keys() {
     assert_eq!(linux.action_for(&chord("ctrl-p")), None);
 }
 
-/// The hub opens on Cmd+Shift+A; only Resumen has a page, so only its entry is on.
+/// The hub opens on Cmd+Shift+A; only built pages have an entry on.
 #[test]
-fn the_hub_opens_on_a_chord_and_only_resumen_has_an_entry() {
+fn the_hub_opens_on_a_chord_and_only_the_built_pages_have_an_entry() {
     use aval_desktop_core::hub::{OPEN, Page};
     let keymap = Keymap::load("", true);
     assert_eq!(keymap.action_for(&chord("cmd-shift-a")), Some(OPEN));

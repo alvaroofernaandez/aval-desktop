@@ -33,7 +33,7 @@ pub fn the_hub_opens_on_its_action_and_esc_closes_it() {
 /// A palette entry of a page that is not built does nothing; Resumen's opens.
 pub fn only_the_resumen_entry_opens_a_page() {
     let (mut cx, window, frame) = open();
-    act(&mut cx, window, "hub.open_guard");
+    act(&mut cx, window, "hub.open_relay");
     assert_eq!(page(&frame, &cx), None);
     act(&mut cx, window, "hub.open_overview");
     assert_eq!(page(&frame, &cx), Some(Page::Overview));
@@ -86,7 +86,7 @@ pub fn esc_closes_the_hub_after_a_click_on_the_scrim() {
 }
 
 /// Fake reads: the doctor fails `doctor_fails` times first. Counts each read.
-fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
+pub(super) fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let left = Arc::new(Mutex::new(doctor_fails));
     let (c1, c2, c3, c4, c5) = (
@@ -139,6 +139,9 @@ fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
             c5.lock().unwrap().push("started");
             Ok(Some("2026-12-18T08:00:00Z".into()))
         }),
+        guard: Arc::new(|| Ok(None)),
+        secrets: Arc::new(|| Ok(None)),
+        task_rm: Arc::new(|_| Ok(false)),
     };
     (reads, calls)
 }
@@ -277,7 +280,7 @@ pub fn a_core_without_the_methods_says_it_needs_a_newer_one() {
 }
 
 /// A fake runner: records each job and ends it with `code` and `out`.
-fn runner(code: i32, out: &'static str) -> (Runner, Arc<Mutex<Vec<Job>>>) {
+pub(super) fn runner(code: i32, out: &'static str) -> (Runner, Arc<Mutex<Vec<Job>>>) {
     let jobs = Arc::new(Mutex::new(Vec::new()));
     let seen = jobs.clone();
     let run: Runner = Arc::new(move |job| {
@@ -518,4 +521,308 @@ pub fn lecciones_and_dokploy_run_what_they_were_opened_with() {
             Job::plain(dokploy(url, "app1", Some(Env::Prod))),
         ]
     );
+}
+
+/// Guard with three rules: one a user changes, one the project locks, one in the floor set.
+fn guard_reads(reads: &mut Reads) -> Arc<Mutex<usize>> {
+    use aval_desktop_core::hub_guard::{Layer, Level, Policy, Row};
+    let count = Arc::new(Mutex::new(0));
+    let seen = count.clone();
+    reads.guard = Arc::new(move || {
+        *seen.lock().unwrap() += 1;
+        let row = |id: &str, level, layer| Row {
+            id: id.into(),
+            level,
+            layer,
+        };
+        Ok(Some(Policy::new(vec![
+            row("docker-prune", Level::Ask, Layer::Global),
+            row("pipe-to-shell", Level::Deny, Layer::Project),
+            row("secret-read", Level::Deny, Layer::BuiltIn),
+        ])))
+    });
+    count
+}
+
+type OnGuard = (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<Job>>>,
+    Arc<Mutex<usize>>,
+);
+
+fn on_guard(code: i32) -> OnGuard {
+    let (mut reads, _) = reads(0);
+    let reads_done = guard_reads(&mut reads);
+    let (run, jobs) = runner(code, "");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_guard");
+    cx.run_until_parked();
+    (cx, window, frame, jobs, reads_done)
+}
+
+/// Loosening opens the dialog with Cancelar focused and runs nothing; the confirm runs
+/// the level write in a terminal and exit 0 reads the rules again.
+pub fn loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again() {
+    use aval_desktop_core::hub_guard::{Level, level_args};
+    let (mut cx, window, frame, jobs, reads_done) = on_guard(0);
+    assert_eq!(*reads_done.lock().unwrap(), 1, "the page read the rules");
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("docker-prune", Level::Allow, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Guard, Phase::Preview)));
+    assert!(
+        jobs.lock().unwrap().is_empty(),
+        "nothing runs before the confirm"
+    );
+    let focused = window
+        .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+        .unwrap();
+    assert!(focused, "Cancelar holds the focus");
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [Job::tty(level_args("docker-prune", Level::Allow))]
+    );
+    assert_eq!(dialog(&frame, &cx), None, "the dialog is done");
+    assert_eq!(
+        *reads_done.lock().unwrap(),
+        2,
+        "exit 0 reads the rules again"
+    );
+    let (_, receipt) = frame.read_with(&cx, |v, cx| v.hub_guard(cx)).unwrap();
+    assert_eq!(receipt, Some(Level::Allow));
+}
+
+/// Tightening needs no confirm.
+pub fn tightening_a_guard_rule_applies_at_once() {
+    use aval_desktop_core::hub_guard::{Level, level_args};
+    let (mut cx, _, frame, jobs, reads_done) = on_guard(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("docker-prune", Level::Deny, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [Job::tty(level_args("docker-prune", Level::Deny))]
+    );
+    assert_eq!(*reads_done.lock().unwrap(), 2);
+}
+
+/// A rule the project locks shows the dialog; its primary button runs nothing.
+pub fn a_project_locked_rule_opens_with_the_primary_disabled() {
+    use aval_desktop_core::hub_guard::Level;
+    let (mut cx, _, frame, jobs, _) = on_guard(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("pipe-to-shell", Level::Ask, cx)
+    });
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Guard, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(jobs.lock().unwrap().is_empty());
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Guard, Phase::Preview)));
+}
+
+/// The floor set opens no dialog for a level above its built-in one.
+pub fn a_floor_rule_cannot_be_loosened() {
+    use aval_desktop_core::hub_guard::Level;
+    let (mut cx, _, frame, jobs, _) = on_guard(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("secret-read", Level::Allow, cx)
+    });
+    assert_eq!(dialog(&frame, &cx), None);
+    assert!(jobs.lock().unwrap().is_empty());
+}
+
+/// Secretos with one asked-for and one stored name; counts each read.
+fn on_secrets(code: i32) -> OnGuard {
+    use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
+    let (mut reads, _) = reads(0);
+    let count = Arc::new(Mutex::new(0));
+    let seen = count.clone();
+    reads.secrets = Arc::new(move || {
+        *seen.lock().unwrap() += 1;
+        let entry = |name: &str, state| Entry {
+            name: name.into(),
+            state,
+            reason: None,
+        };
+        let entries = vec![
+            entry("STRIPE_KEY", State::Stored),
+            entry("JWT", State::Missing),
+        ];
+        Ok(Some(Secrets::new(vec!["STRIPE_KEY".into()], entries)))
+    });
+    let (run, jobs) = runner(code, "");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_secrets");
+    cx.run_until_parked();
+    (cx, window, frame, jobs, count)
+}
+
+/// The page lists names, asked-for first; Generar runs `secrets gen NAME` and exit 0 reads again.
+pub fn secretos_lists_names_and_generar_reads_again_after_exit_zero() {
+    use aval_desktop_core::hub::Load;
+    use aval_desktop_core::hub_secrets::gen_args;
+    let (mut cx, _, frame, jobs, reads_done) = on_secrets(0);
+    let Some(Load::Ready(list)) = frame.read_with(&cx, |v, cx| v.hub_secrets(cx)) else {
+        panic!("not ready");
+    };
+    let names: Vec<_> = list.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["JWT", "STRIPE_KEY"]);
+    assert_eq!(*reads_done.lock().unwrap(), 1);
+    frame.update(&mut cx, |v, cx| v.hub_gen("JWT", cx));
+    cx.run_until_parked();
+    assert_eq!(*jobs.lock().unwrap(), [Job::plain(gen_args("JWT"))]);
+    assert_eq!(dialog(&frame, &cx), None);
+    assert_eq!(
+        *reads_done.lock().unwrap(),
+        2,
+        "exit 0 reads the names again"
+    );
+}
+
+/// A failed Generar shows Falló and leaves the names as they were.
+pub fn a_failed_generar_shows_falló_and_reads_nothing_again() {
+    let (mut cx, _, frame, _, reads_done) = on_secrets(1);
+    frame.update(&mut cx, |v, cx| v.hub_gen("JWT", cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Secret, Phase::Failed(_)))
+    ));
+    assert_eq!(*reads_done.lock().unwrap(), 1);
+}
+
+/// Pasar un .env, once it exits 0, reads the names again.
+pub fn a_dot_env_import_reads_the_secrets_again() {
+    let (mut cx, _, frame, jobs, reads_done) = on_secrets(0);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(".env");
+    std::fs::write(&file, "A=1\n").unwrap();
+    frame.update(&mut cx, |v, cx| v.hub_import_env(&file, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(jobs.lock().unwrap().len(), 1);
+    assert_eq!(*reads_done.lock().unwrap(), 2);
+}
+
+/// Every no-undo dialog opens on Cancelar, runs nothing until the confirm, then runs its CLI.
+pub fn each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm() {
+    use aval_desktop_core::hub_destroy::Destroy;
+    for what in [
+        Destroy::Secret("JWT".into()),
+        Destroy::SandboxReset("t1".into()),
+        Destroy::SandboxRemove("t1".into()),
+        Destroy::Uninstall,
+        Destroy::Restore("20261218".into()),
+    ] {
+        let (mut cx, window, frame, jobs, _) = on_secrets(0);
+        let args = what.args();
+        frame.update(&mut cx, |v, cx| v.hub_destroy(what.clone(), cx));
+        cx.run_until_parked();
+        assert_eq!(dialog(&frame, &cx), Some((Kind::Destroy, Phase::Preview)));
+        assert!(
+            jobs.lock().unwrap().is_empty(),
+            "{what:?}: nothing before the confirm"
+        );
+        let focused = window
+            .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+            .unwrap();
+        assert!(focused, "{what:?}: Cancelar holds the focus");
+        frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+        cx.run_until_parked();
+        assert_eq!(*jobs.lock().unwrap(), [Job::tty(args)], "{what:?}");
+    }
+}
+
+/// A deleted secret closes the dialog and the names are read again.
+pub fn deleting_a_secret_reads_the_names_again() {
+    use aval_desktop_core::hub_destroy::Destroy;
+    let (mut cx, _, frame, _, reads_done) = on_secrets(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_destroy(Destroy::Secret("STRIPE_KEY".into()), cx)
+    });
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), None);
+    assert_eq!(*reads_done.lock().unwrap(), 2);
+}
+
+type RmAnswer = Result<bool, aval_desktop::features::hub::reads::TaskRmError>;
+
+/// A hub whose `task.rm` answers `answer`; the names it was asked about are collected.
+type OnTaskRm = (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<String>>>,
+);
+
+fn on_task_rm(answer: RmAnswer) -> OnTaskRm {
+    let (mut reads, _) = reads(0);
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    reads.task_rm = Arc::new(move |name| {
+        seen.lock().unwrap().push(name.to_string());
+        answer.clone()
+    });
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    (cx, window, frame, asked)
+}
+
+/// Nothing is asked of core before the confirm; the answer says if the branch stayed.
+pub fn removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed() {
+    let (mut cx, window, frame, asked) = on_task_rm(Ok(true));
+    frame.update(&mut cx, |v, cx| v.hub_task_rm("fix-login", cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), Some((Kind::TaskRm, Phase::Preview)));
+    assert!(
+        asked.lock().unwrap().is_empty(),
+        "nothing before the confirm"
+    );
+    let focused = window
+        .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+        .unwrap();
+    assert!(focused, "Cancelar holds the focus");
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(*asked.lock().unwrap(), ["fix-login"]);
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_task_result(cx)),
+        Some((None, true))
+    );
+}
+
+/// `dirty` and `has_children` each keep the copy and say why.
+pub fn a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog() {
+    use aval_desktop::features::hub::reads::TaskRmError;
+    for error in [TaskRmError::Dirty, TaskRmError::HasChildren] {
+        let (mut cx, _, frame, _) = on_task_rm(Err(error.clone()));
+        frame.update(&mut cx, |v, cx| v.hub_task_rm("fix-login", cx));
+        frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+        cx.run_until_parked();
+        assert!(matches!(
+            dialog(&frame, &cx),
+            Some((Kind::TaskRm, Phase::Failed(_)))
+        ));
+        assert_eq!(
+            frame.read_with(&cx, |v, cx| v.hub_task_result(cx)),
+            Some((Some(error), false))
+        );
+    }
 }

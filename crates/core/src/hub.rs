@@ -70,7 +70,10 @@ impl Page {
 
     /// Whether the page ships; each page issue turns its row on.
     pub fn built(self) -> bool {
-        self == Page::Overview
+        matches!(
+            self,
+            Page::Overview | Page::Backups | Page::Guard | Page::Secrets
+        )
     }
 }
 
@@ -234,11 +237,14 @@ mod tests {
     }
 
     #[test]
-    fn the_nav_lists_every_page_once_and_only_resumen_is_built() {
+    fn the_nav_lists_every_page_once_and_only_the_built_ones_are_on() {
         let listed: Vec<Page> = NAV.iter().flat_map(|g| g.pages.iter().copied()).collect();
         assert_eq!(listed, Page::ALL);
         let built: Vec<Page> = Page::ALL.into_iter().filter(|p| p.built()).collect();
-        assert_eq!(built, [Page::Overview]);
+        assert_eq!(
+            built,
+            [Page::Overview, Page::Backups, Page::Guard, Page::Secrets]
+        );
     }
 
     #[test]

@@ -3,6 +3,8 @@
 //! exit 0 reads the page's cards again, any other exit shows Falló and the output.
 
 use aval_desktop_core::hub::{Load, Status, fixable};
+use aval_desktop_core::hub_destroy::Destroy;
+use aval_desktop_core::hub_guard;
 use aval_desktop_core::hub_run::{self, InitPlan, Phase, UpdateOp, UpdateResult, parse_update};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
@@ -13,8 +15,12 @@ use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
 
+mod destroy;
+mod guard;
 mod project;
+mod restore;
 mod secrets;
+mod task;
 
 const MONO: &str = "JetBrains Mono";
 
@@ -37,6 +43,14 @@ pub enum Kind {
     Lessons,
     /// Enviar secretos a Dokploy: `aval secrets push dokploy`.
     Dokploy,
+    /// A Guard level change: the CLI write `hub_guard::level_args`.
+    Guard,
+    /// Generar: `aval secrets gen NAME`, run at once.
+    Secret,
+    /// A no-undo action of `hub_destroy`: Cancelar has the focus.
+    Destroy,
+    /// Quitar una copia de trabajo: `task.rm` over the socket.
+    TaskRm,
 }
 
 impl Kind {
@@ -45,7 +59,14 @@ impl Kind {
         match self {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
-            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => &[],
+            Kind::Init
+            | Kind::ImportEnv
+            | Kind::Lessons
+            | Kind::Dokploy
+            | Kind::Guard
+            | Kind::Secret
+            | Kind::Destroy
+            | Kind::TaskRm => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -64,10 +85,24 @@ pub struct Dialog {
     extra: secrets::Extra,
     /// The job it was opened with, if not its kind's own.
     job: Option<Job>,
+    /// What Restaurar names it will overwrite.
+    restore: Option<restore::Info>,
+    /// The Guard level change this dialog confirms.
+    guard: Option<hub_guard::Plan>,
+    /// The destruction a Destroy dialog confirms.
+    destroy: Option<Destroy>,
+    /// The copy a TaskRm dialog removes, and what core answered.
+    task: Option<task::Copy>,
+}
+
+/// A Destroy whose result stays on screen: Restaurar and the environments say what they did;
+/// the others close at exit 0.
+fn keeps_result(what: &Destroy) -> bool {
+    !matches!(what, Destroy::Secret(_) | Destroy::Uninstall)
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
-fn counted(key: &str, n: usize) -> String {
+pub(super) fn counted(key: &str, n: usize) -> String {
     let n_text = n.to_string();
     match n {
         1 => t_with(&format!("{key}.one"), &[("count", &n_text)]),
@@ -96,6 +131,10 @@ impl HubView {
             plan: Load::Loading,
             extra: secrets::Extra::default(),
             job: None,
+            restore: None,
+            guard: None,
+            destroy: None,
+            task: None,
         });
         if kind == Kind::Init {
             self.preview_init(cx);
@@ -164,7 +203,13 @@ impl HubView {
             }
             Kind::Sync => Job::plain(hub_run::sync()),
             // These carry the job they were opened with.
-            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => Job::plain(Vec::new()),
+            Kind::ImportEnv
+            | Kind::Lessons
+            | Kind::Dokploy
+            | Kind::Guard
+            | Kind::Secret
+            | Kind::Destroy
+            | Kind::TaskRm => Job::plain(Vec::new()),
         }
     }
 
@@ -178,7 +223,13 @@ impl HubView {
             None => self.job(kind),
         };
         let ready = |d: &&mut Dialog| d.kind != Kind::Init || matches!(d.plan, Load::Ready(_));
+        if kind == Kind::TaskRm {
+            return self.confirm_task(cx);
+        }
         let preview = |d: &&mut Dialog| d.phase == Phase::Preview;
+        if self.guard_blocked() {
+            return;
+        }
         let Some(dialog) = self.dialog.as_mut().filter(preview).filter(ready) else {
             return;
         };
@@ -198,11 +249,31 @@ impl HubView {
             return;
         };
         dialog.phase = std::mem::replace(&mut dialog.phase, Phase::Preview).finish(out);
+        if dialog.phase.rereads() && dialog.kind == Kind::Guard {
+            return self.guard_done(cx);
+        }
+        let (kind, rereads) = (dialog.kind, dialog.phase.rereads());
+        let deleted = self.deleted_secret();
+        let keeps = self
+            .dialog
+            .as_ref()
+            .and_then(|d| d.destroy.as_ref())
+            .is_some_and(keeps_result);
+        if rereads && (kind == Kind::Secret || (kind == Kind::Destroy && !keeps)) {
+            self.dialog = None;
+        }
+        if rereads && (deleted || matches!(kind, Kind::Secret | Kind::ImportEnv | Kind::Dokploy)) {
+            self.read_secrets(cx);
+        }
+        let Some(dialog) = &self.dialog else {
+            return cx.notify();
+        };
         if dialog.phase.rereads() {
             let reads = self.reads.clone();
-            for &card in dialog.kind.rereads() {
+            for &card in kind.rereads() {
                 self.read(card, &reads, cx);
             }
+            self.reread_destroyed(cx);
         }
         cx.notify();
     }
@@ -213,7 +284,10 @@ impl HubView {
         let card = div()
             .id("hub-dialog")
             .occlude()
-            .role(Role::Dialog)
+            .role(match dialog.guard.as_ref().map(|p| p.change) {
+                Some(hub_guard::Change::Loosen) => Role::AlertDialog,
+                _ => Role::Dialog,
+            })
             .w(px(if dialog.kind == Kind::Repair {
                 640.
             } else {
@@ -243,6 +317,20 @@ impl HubView {
     fn dialog_body(&self, d: &Dialog, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let body = div().flex().flex_col().gap(px(12.));
         match (&d.phase, d.kind) {
+            (Phase::Preview, Kind::Guard) => match &d.guard {
+                Some(plan) => self.guard_preview(body, plan, c, cx),
+                None => body,
+            },
+            (_, Kind::TaskRm) if d.task.is_some() => self.task_body(body, d, c, cx),
+            (Phase::Preview, Kind::Destroy) => match &d.destroy {
+                Some(what) => self.destroy_preview(body, d, what, c, cx),
+                None => body,
+            },
+            (Phase::Done(_), Kind::Destroy) if d.destroy.as_ref().is_some_and(keeps_result) => {
+                self.destroy_done(body, d, c, cx)
+            }
+            (Phase::Running, Kind::Secret) => body.child(title(t("hub.secrets.generating"))),
+            (Phase::Running, Kind::Guard) => body.child(title(t("hub.guard.saving"))),
             (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
                 self.init_body(body, d, c, cx)
             }
@@ -483,24 +571,37 @@ fn button(id: &'static str, label: String, primary: bool, c: &'static Colors) ->
 
 /// esc, Cancelar and the confirm button, right-aligned.
 fn buttons(confirm: String, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
+    ringed(confirm, None, c, cx)
+}
+
+/// `buttons` with a focus ring: `Some(true)` on the confirm, `Some(false)` on Cancelar.
+fn ringed(
+    confirm: String,
+    focus: Option<bool>,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Div {
     let esc = div()
         .text_size(px(12.))
         .text_color(c.muted)
         .child(t("hub.run.esc"));
+    let ring = |b: Stateful<Div>, on: bool| b.when(on, |b| b.border_color(c.fg).border_2());
     div()
         .flex()
         .gap(px(8.))
         .items_center()
         .justify_end()
         .child(esc)
-        .child(
+        .child(ring(
             button("hub-run-cancel", t("hub.run.cancel"), false, c)
                 .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
-        )
-        .child(
+            focus == Some(false),
+        ))
+        .child(ring(
             button("hub-run-confirm", confirm, true, c)
                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
-        )
+            focus == Some(true),
+        ))
 }
 
 /// Cerrar, and before it a button that runs `then` (Volver a, Reintentar).
