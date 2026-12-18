@@ -3,7 +3,7 @@
 //! exit 0 reads the page's cards again, any other exit shows Falló and the output.
 
 use aval_desktop_core::hub::{Load, Status, fixable};
-use aval_desktop_core::hub_run::{self, Phase, UpdateOp, UpdateResult, parse_update};
+use aval_desktop_core::hub_run::{self, InitPlan, Phase, UpdateOp, UpdateResult, parse_update};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 
@@ -12,6 +12,8 @@ use super::reads::Update;
 use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
+
+mod project;
 
 const MONO: &str = "JetBrains Mono";
 
@@ -24,6 +26,10 @@ pub enum Kind {
     Update,
     /// «Volver a …»: `aval update --rollback`.
     Rollback,
+    /// Preparar: `aval init --dry-run`, then `aval init` with the yes.
+    Init,
+    /// Aplicar ajustes: `aval sync`, inline in Resumen.
+    Sync,
 }
 
 impl Kind {
@@ -32,6 +38,8 @@ impl Kind {
         match self {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
+            Kind::Init => &[],
+            Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
 }
@@ -43,6 +51,8 @@ pub struct Dialog {
     fixes: usize,
     /// "Ver detalles" is open.
     details: bool,
+    /// Preparar's dry run.
+    plan: Load<InitPlan>,
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
@@ -72,7 +82,11 @@ impl HubView {
             phase: Phase::Preview,
             fixes,
             details: false,
+            plan: Load::Loading,
         });
+        if kind == Kind::Init {
+            self.preview_init(cx);
+        }
         cx.notify();
     }
 
@@ -120,6 +134,14 @@ impl HubView {
             Kind::Repair => Job::tty(hub_run::repair()),
             Kind::Update => Job::tty(hub_run::update(UpdateOp::Install, channel)),
             Kind::Rollback => Job::tty(hub_run::update(UpdateOp::Rollback, channel)),
+            Kind::Init => {
+                let job = Job::tty(hub_run::init(false)).answer("y\n");
+                match &self.folder {
+                    Some(folder) => job.cwd(folder),
+                    None => job,
+                }
+            }
+            Kind::Sync => Job::plain(hub_run::sync()),
         }
     }
 
@@ -129,7 +151,9 @@ impl HubView {
             return;
         };
         let job = self.job(kind);
-        let Some(dialog) = self.dialog.as_mut().filter(|d| d.phase == Phase::Preview) else {
+        let ready = |d: &&mut Dialog| d.kind != Kind::Init || matches!(d.plan, Load::Ready(_));
+        let preview = |d: &&mut Dialog| d.phase == Phase::Preview;
+        let Some(dialog) = self.dialog.as_mut().filter(preview).filter(ready) else {
             return;
         };
         dialog.phase = Phase::Running;
@@ -159,7 +183,7 @@ impl HubView {
 
     /// The open dialog over the sheet, with its own scrim.
     pub(super) fn dialog_layer(&self, c: &'static Colors, cx: &mut Context<Self>) -> Option<Div> {
-        let dialog = self.dialog.as_ref()?;
+        let dialog = self.dialog.as_ref().filter(|d| d.kind != Kind::Sync)?;
         let card = div()
             .id("hub-dialog")
             .occlude()
@@ -193,6 +217,9 @@ impl HubView {
     fn dialog_body(&self, d: &Dialog, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let body = div().flex().flex_col().gap(px(12.));
         match (&d.phase, d.kind) {
+            (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
+                self.init_body(body, d, c, cx)
+            }
             (Phase::Preview, Kind::Repair) => {
                 let (fix, total) = (d.fixes.to_string(), self.checks_len());
                 let lede = t_with("hub.repair.lede", &[("fixable", &fix), ("total", &total)]);

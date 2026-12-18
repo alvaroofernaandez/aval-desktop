@@ -87,7 +87,12 @@ impl HubView {
 
     pub(super) fn cards(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
         let column = || div().flex_1().min_w_0().flex().flex_col().gap(px(16.));
-        div()
+        let mut actions = div().flex().gap(px(8.));
+        if self.folder.is_some() {
+            actions = actions.child(action("hub-init", t("hub.init.open"), Kind::Init, c, cx));
+        }
+        let actions = actions.child(action("hub-sync", t("hub.sync.open"), Kind::Sync, c, cx));
+        let grid = div()
             .flex()
             .items_start()
             .gap(px(16.))
@@ -100,7 +105,14 @@ impl HubView {
                 column()
                     .child(card("hub-conn", "hub.conn.title", c).child(self.conn(c, cx)))
                     .child(card("hub-hooks", "hub.hooks.title", c).child(self.hooks(c, cx))),
-            )
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .child(grid)
+            .child(actions)
+            .children(self.sync_card(c, cx))
     }
 
     fn version(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {

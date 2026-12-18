@@ -39,6 +39,8 @@ pub struct HubView {
     pub runner: Runner,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
+    /// The space's folder: where Preparar runs `aval init`.
+    pub folder: Option<std::path::PathBuf>,
     focus: FocusHandle,
 }
 
@@ -67,6 +69,7 @@ impl HubView {
             reads: reads.clone(),
             runner,
             dialog: None,
+            folder: None,
             focus: cx.focus_handle(),
         };
         view.read(Card::Version, &reads, cx);

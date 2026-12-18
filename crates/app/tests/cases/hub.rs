@@ -395,3 +395,60 @@ pub fn actualizar_installs_on_the_channel_and_offers_the_way_back() {
         ]
     );
 }
+
+/// Preparar previews with a plain `aval init --dry-run` as it opens, then writes
+/// with `aval init` in a terminal that answers its `[y/N]` with the confirm.
+pub fn preparar_previews_with_a_dry_run_and_writes_with_the_answer() {
+    use aval_desktop::features::hub::runner::Mode;
+    use aval_desktop_core::hub_run::init;
+    let (reads, _) = reads(0);
+    let (run, jobs) = runner(0, "--- /dev/null\n+++ b/CLAUDE.md\n@@ -0,0 +1 @@\n+# x\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Init, cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Init, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Init, Phase::Done(_)))
+    ));
+    let jobs = jobs.lock().unwrap();
+    let seen: Vec<_> = jobs
+        .iter()
+        .map(|j| (j.args.clone(), j.mode, j.input.clone()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (init(true), Mode::Plain, vec![]),
+            (init(false), Mode::Tty, b"y\n".to_vec()),
+        ]
+    );
+}
+
+/// Aplicar ajustes runs `aval sync` and reads Salud and Hooks again.
+pub fn aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again() {
+    use aval_desktop_core::hub_run::sync;
+    let (reads, calls) = reads(0);
+    let (run, jobs) = runner(0, "ok\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Sync, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(*jobs.lock().unwrap(), [Job::plain(sync())]);
+    let count = |name| calls.lock().unwrap().iter().filter(|c| **c == name).count();
+    assert_eq!((count("doctor"), count("hooks")), (2, 2), "both read again");
+}

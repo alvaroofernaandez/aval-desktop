@@ -2488,6 +2488,14 @@ fn main() {
                 cases::hub::actualizar_installs_on_the_channel_and_offers_the_way_back,
             ),
             (
+                "preparar_previews_with_a_dry_run_and_writes_with_the_answer",
+                cases::hub::preparar_previews_with_a_dry_run_and_writes_with_the_answer,
+            ),
+            (
+                "aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again",
+                cases::hub::aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

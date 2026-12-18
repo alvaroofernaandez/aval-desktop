@@ -84,9 +84,13 @@ impl FrameView {
         let reads = self
             .hub_reads
             .clone()
-            .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder));
+            .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder.clone()));
         let runner = self.hub_runner.clone().unwrap_or_else(runner::real);
-        let view = cx.new(|cx| HubView::new(page, theme, reads, runner, cx));
+        let view = cx.new(|cx| {
+            let mut view = HubView::new(page, theme, reads, runner, cx);
+            view.folder = folder.map(Into::into);
+            view
+        });
         window.focus(&view.read(cx).focus_handle(cx), cx);
         cx.subscribe_in(&view, window, |this, _, _: &HubEvent, _, cx| {
             this.hub = None;
