@@ -1,0 +1,25 @@
+{
+  "title": "Hub: search, badges and build",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub shell", "title": "The hub finds pages and tells you what needs you", "lede": "Three things the design boards draw on every hub page and the app still lacks."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The hub is quieter than its design", "items": [
+      {"title": "No search", "text": "The header box the boards draw is missing.", "tone": "warn"},
+      {"title": "No badges", "text": "Nav rows do not say what needs attention.", "tone": "warn"},
+      {"title": "Version without the core", "text": "Only the app version shows, not the core build.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Four small steps", "items": [
+      {"title": "Test first", "text": "Pure rules for filtering and counting fail on an assertion."},
+      {"title": "Rules in core", "text": "Filter pages by label; count from data already read."},
+      {"title": "Draw it", "text": "Search field, pills and the build in the header."},
+      {"title": "Check boards", "text": "Shoot the hub boards and run every gate.", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Count only from loaded data", "No extra core calls on open", "Reading every page at open"],
+      ["Skip the Guard badge", "Nothing Guard reads says what waits", "Inventing a count"],
+      ["Cmd-F focuses search", "Cmd-K already opens the palette", "Stealing Cmd-K"],
+      ["Show 0.0.0 as is", "Release bumps Cargo.toml to the tag", "Hiding the version"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the failing tests", "lede": "Then the minimum code to pass them."}
+  ]
+}
