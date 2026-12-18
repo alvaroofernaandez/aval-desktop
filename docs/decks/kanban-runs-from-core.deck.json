@@ -1,0 +1,25 @@
+{
+  "title": "Kanban runs from core",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "kanban · #233", "title": "Task cards show how many tests pass", "lede": "The board asks core for its runs and shows 6/9 on the card.", "note": "What changes for the person: a test count on each agent task."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "The board reads run files by itself", "items": [
+      {"title": "Files on disk", "text": "The terminal of a task comes from files core leaves behind.", "tone": "warn"},
+      {"title": "No test counts", "text": "A card cannot say how many tests pass.", "tone": "warn"}
+    ]},
+    {"layout": "compare", "eyebrow": "The idea", "title": "Ask core, keep the files for old cores", "items": [
+      {"tag": "today", "title": "Run files", "text": "Read from disk.", "tone": "muted"},
+      {"tag": "with this plan", "title": "runs.ls", "text": "Terminal and tests from core.", "tone": "good"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Three steps", "items": [
+      {"title": "Load asks", "text": "On the same connection, calls runs.ls if core lists it."},
+      {"title": "Card matches", "text": "The newest run on the task branch gives terminal and tests."},
+      {"title": "Card shows", "text": "A card with tests shows passed/total."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Same connection as task.ls", "No new thread or socket", "A second reader"],
+      ["Gate on hello.methods", "Older cores keep working", "Trying and failing"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Failing tests first", "lede": "Then the load and the card."}
+  ]
+}

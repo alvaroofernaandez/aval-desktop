@@ -60,6 +60,7 @@ fn loaded(gh: Result<aval_desktop::features::kanban::gh::Fetched, GhError>) -> L
             terminal: None,
             issue: None,
             closed: false,
+            tests: None,
         }]),
     }
 }

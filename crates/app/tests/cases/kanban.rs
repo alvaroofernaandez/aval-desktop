@@ -4,7 +4,9 @@
 
 use super::*;
 use aval_desktop::features::kanban::gh::{Gh, GhError};
-use aval_desktop_core::kanban::Column;
+use aval_desktop::features::kanban::tasks;
+use aval_desktop_core::agents::Roster;
+use aval_desktop_core::kanban::{Board, Column, Tab, Task};
 
 /// A `gh` with one issue, #21; an `issue edit` that adds `status:in-progress`
 /// changes what the next `issue list` says, as GitHub would. Records every call.
@@ -217,4 +219,56 @@ pub fn esc_cancels_the_confirm_after_a_click_on_its_scrim() {
     assert!(frame.read_with(&cx, |v, cx| v.kanban_pending(cx)).is_some());
     super::overlays::click_scrim_then_esc(&mut cx, window, (700., 120.));
     assert_eq!(frame.read_with(&cx, |v, cx| v.kanban_pending(cx)), None);
+}
+
+const TASK: &str = r#"[{"name": "issue-21", "path": "/wt/issue-21", "branch": "issue-21", "port": 3100, "workspace": "w1"}]"#;
+const RUN: &str = r#"{"id": "r1", "file": "odd/tasks/a.md", "item": "T1", "path": "/wt/issue-21", "branch": "issue-21", "terminal": "t7", "state": "running", "started": "2026-12-18T10:00:00Z", "tests": {"passed": 6, "total": 9}}"#;
+
+/// The first card of the task tab after `load` against a core that follows `script`.
+fn loaded_card(script: String, runs_dir: Option<&std::path::Path>) -> (Task, FakeCoreEnd) {
+    use aval_desktop_protocol::fake::{FakeCore, Script};
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![Script::parse("tasks", &script).unwrap()]).unwrap();
+    let mut tasks = tasks::load(core.socket(), "/repo", runs_dir).expect("core answers");
+    (tasks.remove(0), FakeCoreEnd(core.finish()))
+}
+
+struct FakeCoreEnd(Result<(), String>);
+
+fn task_ls(methods: &str, runs: &str) -> String {
+    format!(
+        r#"{{"recv": {{"id": "@h", "method": "hello"}}}}
+{{"send": {{"id": "@h", "result": {{"version": 1, "methods": {methods}}}}}}}
+{{"recv": {{"id": "@ls", "method": "task.ls"}}}}
+{{"send": {{"id": "@ls", "result": {TASK}}}}}
+{runs}"#
+    )
+}
+
+/// A core that lists `runs.ls` gives the card its terminal and `6/9`.
+pub fn a_task_card_takes_terminal_and_tests_from_core_runs() {
+    let runs = format!(
+        r#"{{"recv": {{"id": "@r", "method": "runs.ls", "params": {{}}}}}}
+{{"send": {{"id": "@r", "result": [{RUN}]}}}}"#
+    );
+    let (task, end) = loaded_card(task_ls(r#"["hello", "task.ls", "runs.ls"]"#, &runs), None);
+    assert_eq!(end.0, Ok(()), "core saw task.ls, then runs.ls");
+    assert_eq!(task.terminal.as_deref(), Some("t7"));
+    let board = Board {
+        tasks: vec![task],
+        ..Board::default()
+    };
+    let columns = board.columns(Tab::Tasks, &Roster::default(), 0);
+    let card = columns.iter().flat_map(|c| &c.cards).next().unwrap();
+    assert_eq!(card.tests.map(|t| t.to_string()), Some("6/9".to_string()));
+}
+
+/// A core without `runs.ls` in hello is not asked; the run files give the terminal.
+pub fn a_core_without_runs_ls_leaves_the_terminal_to_the_run_files() {
+    let files = tempfile::tempdir().unwrap();
+    std::fs::write(files.path().join("r1.json"), RUN).unwrap();
+    let (task, end) = loaded_card(task_ls(r#"["hello", "task.ls"]"#, ""), Some(files.path()));
+    assert_eq!(end.0, Ok(()), "no runs.ls step in the script");
+    assert_eq!(task.terminal.as_deref(), Some("t7"));
+    assert_eq!(task.tests, None);
 }
