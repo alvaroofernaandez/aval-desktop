@@ -1,8 +1,10 @@
-//! Relay (#49) as HubRelay draws it. Estado here; the thresholds, levels and tiers and the
-//! history are the next cards.
+//! Relay (#49) as HubRelay draws it: Estado, Cuándo actúa and Si algo falla on the left, the
+//! tiers on the right. The history is the next card.
 
 use aval_desktop_core::hub::Load;
-use aval_desktop_core::hub_relay::{self as model, Relay, State, fill_pct, percent};
+use aval_desktop_core::hub_relay::{
+    self as model, MARKS, Relay, State, Status, Tone, fill_pct, level_of, percent, tier_index,
+};
 use aval_desktop_core::i18n::{active_locale, t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, div, prelude::*, px, relative};
 
@@ -79,12 +81,24 @@ impl HubView {
     }
 
     fn relay_ready(&self, relay: &Relay, c: &'static Colors) -> Div {
-        div()
+        let last_level = relay.status.last.as_ref().and_then(|l| level_of(&l.action));
+        let left = div()
             .w(px(452.))
+            .flex_none()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(state_card(relay, c))
+            .child(thresholds_card(c))
+            .child(levels_card(last_level, c));
+        let right = div()
+            .w(px(452.))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(tiers_card(&relay.status, c));
+        div().flex().gap(px(12.)).child(left).child(right)
     }
 }
 
@@ -317,4 +331,158 @@ fn note_switch(c: &'static Colors) -> Div {
                 .border_color(c.strong)
                 .child(div().size(px(12.)).rounded(px(6.)).bg(c.strong)),
         )
+}
+
+fn thresholds_card(c: &'static Colors) -> Div {
+    let tone = |tone| match tone {
+        Tone::Ok => c.ok,
+        Tone::Warn => c.warn,
+        Tone::Fail => c.fail,
+    };
+    let frac = |at: u8| relative(f32::from(at) / 100.);
+    let ticks = MARKS.iter().map(|m| {
+        div()
+            .absolute()
+            .left(frac(m.at))
+            .top(px(11.))
+            .w(px(2.))
+            .h(px(16.))
+            .ml(px(-1.))
+            .rounded(px(1.))
+            .bg(tone(m.tone))
+    });
+    // The two warnings sit above the bar, the rest below it.
+    let labels = MARKS.iter().map(|m| {
+        let above = matches!(m.at, 50 | 80);
+        div()
+            .absolute()
+            .left(frac(m.at))
+            .top(px(if above { 0. } else { 28. }))
+            .text_size(px(11.))
+            .text_color(c.muted)
+            .whitespace_nowrap()
+            .child(t(m.key))
+    });
+    let bar = div()
+        .relative()
+        .mt(px(8.))
+        .h(px(44.))
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .top(px(14.))
+                .w_full()
+                .h(px(10.))
+                .rounded(px(5.))
+                .bg(c.sel)
+                .overflow_hidden()
+                .child(
+                    div()
+                        .absolute()
+                        .left(frac(50))
+                        .w(frac(30))
+                        .h(px(10.))
+                        .bg(c.warn_bg),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(frac(80))
+                        .w(frac(20))
+                        .h(px(10.))
+                        .bg(c.fail_bg),
+                ),
+        )
+        .children(ticks)
+        .children(labels);
+    card(tr("when"), Some(tr("when.sub")), c).child(bar)
+}
+
+fn levels_card(current: Option<u8>, c: &'static Colors) -> Div {
+    let rows = (0..=4u8).map(|n| {
+        let on = current == Some(n);
+        div()
+            .h(px(24.))
+            .mx(px(-8.))
+            .px(px(8.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .rounded(px(6.))
+            .when(on, |d| d.bg(c.sel))
+            .child(
+                div()
+                    .w(px(52.))
+                    .flex_none()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr_with("level", &[("n", &n.to_string())])),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_size(px(12.))
+                    .when(!on, |d| d.text_color(c.muted))
+                    .child(tr(&format!("level.{n}"))),
+            )
+            .child(
+                div()
+                    .w(px(120.))
+                    .flex_none()
+                    .text_right()
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(tr(&format!("why.{n}"))),
+            )
+    });
+    card(tr("fails"), Some(tr("fails.sub")), c).children(rows)
+}
+
+fn tiers_card(st: &Status, c: &'static Colors) -> Div {
+    let now = tier_index(&st.tier);
+    let rows = (0..=4u8).map(|n| {
+        let on = now == Some(n);
+        div()
+            .h(px(28.))
+            .mx(px(-8.))
+            .px(px(8.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .rounded(px(6.))
+            .when(on, |d| d.bg(c.sel))
+            .child(
+                div()
+                    .size(px(20.))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(c.border)
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(n.to_string()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_size(px(12.))
+                    .when(!on, |d| d.text_color(c.muted))
+                    .child(tr(&format!("tier.{n}"))),
+            )
+            .children(on.then(|| {
+                div()
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(tr("tier.now"))
+            }))
+    });
+    card(tr("tiers"), Some(tr("tiers.sub")), c).children(rows)
 }
