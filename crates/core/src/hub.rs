@@ -135,6 +135,12 @@ pub fn tally(checks: &[Check]) -> (usize, usize) {
     (ok, checks.len() - ok)
 }
 
+/// `(good, to fix)` for the card's summary line; none for an empty list, which has
+/// nothing to summarise (core has no source to check).
+pub fn summary(checks: &[Check]) -> Option<(usize, usize)> {
+    (!checks.is_empty()).then(|| tally(checks))
+}
+
 /// The checks `aval doctor --fix` can repair.
 pub fn fixable(checks: &[Check]) -> usize {
     checks
@@ -204,6 +210,8 @@ mod tests {
         let checks = [check(Status::Ok), check(Status::Warn), check(Status::Fail)];
         assert_eq!(tally(&checks), (1, 2));
         assert_eq!(fixable(&checks), 2);
+        assert_eq!(summary(&checks), Some((1, 2)));
+        assert_eq!(summary(&[]), None, "an empty doctor has no summary");
     }
 
     #[test]

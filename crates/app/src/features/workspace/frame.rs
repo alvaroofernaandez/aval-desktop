@@ -455,6 +455,8 @@ pub struct FrameView {
     kanban: kanban::Wiring,
     /// The hub sheet (#46) while it is open.
     hub: Option<Entity<crate::features::hub::shell::HubView>>,
+    /// The reads the hub reads with; the real one unless a test sets it.
+    hub_reads: Option<crate::features::hub::reads::Reads>,
     /// The bell's notices, what feeds them, and the toasts on screen (#10).
     inbox: Inbox,
     watch: Watch,
@@ -514,6 +516,7 @@ impl FrameView {
             plan: Default::default(),
             kanban: kanban::Wiring::default(),
             hub: None,
+            hub_reads: None,
             inbox: Inbox::default(),
             watch: Watch::default(),
             toasts: Toasts::default(),

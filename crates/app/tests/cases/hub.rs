@@ -3,7 +3,9 @@
 //! reach the window again afterwards.
 
 use super::*;
-use aval_desktop_core::hub::Page;
+use aval_desktop::features::hub::overview::{Card, Overview};
+use aval_desktop::features::hub::reads::{Installed, Reads, VersionCard};
+use aval_desktop_core::hub::{Check, Load, Page, Status};
 use gpui::{Modifiers, point, px};
 
 fn page(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Page> {
@@ -78,4 +80,104 @@ pub fn esc_closes_the_hub_after_a_click_on_the_scrim() {
     cx.simulate_keystrokes(window.into(), "escape");
     cx.run_until_parked();
     assert_eq!(page(&frame, &cx), None);
+}
+
+/// Fake reads: the doctor fails `doctor_fails` times first. Counts each read.
+fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let left = Arc::new(Mutex::new(doctor_fails));
+    let (c1, c2, c3) = (calls.clone(), calls.clone(), calls.clone());
+    let reads = Reads {
+        version: Arc::new(move || {
+            c1.lock().unwrap().push("version");
+            Ok(Installed {
+                version: "0.4.2".into(),
+                build: Some("main-8f7b3c5".into()),
+            })
+        }),
+        doctor: Arc::new(move || {
+            c2.lock().unwrap().push("doctor");
+            let mut left = left.lock().unwrap();
+            if *left > 0 {
+                *left -= 1;
+                return Err("boom".into());
+            }
+            let check = |status, fixable| Check {
+                id: "x".into(),
+                status,
+                message: "a check".into(),
+                fixable,
+            };
+            Ok(vec![check(Status::Ok, false), check(Status::Warn, true)])
+        }),
+        update: Arc::new(move || {
+            c3.lock().unwrap().push("update");
+            Some("0.4.3".into())
+        }),
+    };
+    (reads, calls)
+}
+
+fn overview(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Overview> {
+    frame.read_with(cx, |v, cx| v.hub_overview(cx))
+}
+
+/// Resumen reads the version, the update and the doctor when it opens, and shows them.
+pub fn resumen_shows_what_aval_says() {
+    let (reads, calls) = reads(0);
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    assert_eq!(overview(&frame, &cx), None);
+    act(&mut cx, window, "hub.open");
+    let shown = overview(&frame, &cx).unwrap();
+    assert_eq!(
+        shown.version,
+        Load::Ready(VersionCard {
+            version: "0.4.2".into(),
+            build: Some("main-8f7b3c5".into()),
+            update: Some("0.4.3".into()),
+            checked: shown_clock(&shown),
+        })
+    );
+    let Load::Ready(checks) = shown.doctor else {
+        panic!("the doctor did not load");
+    };
+    assert_eq!(aval_desktop_core::hub::tally(&checks), (1, 1));
+    assert_eq!(calls.lock().unwrap().len(), 3, "version, update, doctor");
+}
+
+/// A failed read says so on its own card and leaves the other; Reintentar reads it again.
+pub fn a_failed_card_says_so_and_retry_reads_it_again() {
+    let (reads, calls) = reads(1);
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    let shown = overview(&frame, &cx).unwrap();
+    assert_eq!(shown.doctor, Load::Failed("boom".into()));
+    assert!(
+        matches!(shown.version, Load::Ready(_)),
+        "the other card is fine"
+    );
+    frame.update(&mut cx, |v, cx| v.hub_retry(Card::Doctor, cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        overview(&frame, &cx).unwrap().doctor,
+        Load::Ready(_)
+    ));
+    let doctors = calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|c| **c == "doctor")
+        .count();
+    assert_eq!(doctors, 2);
+}
+
+/// The clock is read at run time; the card carries what was read.
+fn shown_clock(shown: &Overview) -> String {
+    match &shown.version {
+        Load::Ready(card) => card.checked.clone(),
+        other => panic!("the version did not load: {other:?}"),
+    }
 }
