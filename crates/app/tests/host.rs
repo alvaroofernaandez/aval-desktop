@@ -2501,6 +2501,22 @@ fn main() {
                 "a_second_toggle_while_a_set_is_in_flight_is_ignored",
                 cases::sounds::a_second_toggle_while_a_set_is_in_flight_is_ignored,
             ),
+            (
+                "a_notify_changed_event_flips_the_switch_without_reopening",
+                cases::sounds::a_notify_changed_event_flips_the_switch_without_reopening,
+            ),
+            (
+                "a_core_without_the_event_gets_no_subscription",
+                cases::sounds::a_core_without_the_event_gets_no_subscription,
+            ),
+            (
+                "an_event_during_a_set_does_not_reopen_the_switch",
+                cases::sounds::an_event_during_a_set_does_not_reopen_the_switch,
+            ),
+            (
+                "closing_settings_closes_the_event_connection",
+                cases::sounds::closing_settings_closes_the_event_connection,
+            ),
         ];
         let mut failed = 0;
         for &(name, case) in cases {

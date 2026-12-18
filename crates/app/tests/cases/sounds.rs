@@ -4,6 +4,7 @@
 use super::*;
 use aval_desktop::features::settings::dialog::SettingsDialog;
 use aval_desktop::features::settings::sounds::Sounds;
+use aval_desktop_protocol::notify::{NotifySettings, Sound};
 
 const BOTH: &str = r#"{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
 {"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "notify.get", "notify.set"]}}}
@@ -39,6 +40,21 @@ fn open_settings(
     Entity<FrameView>,
     Entity<SettingsDialog>,
 ) {
+    let (core, cx, _, frame, dialog) = open_settings_in(dir, scripts);
+    (core, cx, frame, dialog)
+}
+
+/// As `open_settings`, with the window the dialog is shown in.
+fn open_settings_in(
+    dir: &std::path::Path,
+    scripts: Vec<Script>,
+) -> (
+    FakeCore,
+    VisualTestAppContext,
+    gpui::AnyWindowHandle,
+    Entity<FrameView>,
+    Entity<SettingsDialog>,
+) {
     let core = FakeCore::serve(dir, scripts).unwrap();
     let (mut cx, window, frame) = open();
     frame.update(&mut cx, |v, _| {
@@ -47,7 +63,7 @@ fn open_settings(
     act(&mut cx, window, "layout.toggle_right");
     act(&mut cx, window, "app.settings");
     let dialog = frame.read_with(&cx, |v, _| v.settings_dialog()).unwrap();
-    (core, cx, frame, dialog)
+    (core, cx, window.into(), frame, dialog)
 }
 
 /// Waits for the background call to land in the dialog.
@@ -169,4 +185,94 @@ pub fn a_second_toggle_while_a_set_is_in_flight_is_ignored() {
         }
     );
     assert_eq!(core.finish(), Ok(()), "one get and one set");
+}
+
+const EVENTS: &str = r#"{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "notify.get", "notify.set"], "events": ["notify.changed"]}}}
+{"recv": {"id": "@sub", "method": "subscribe", "params": {"terminals": ["-"]}}}
+{"send": {"id": "@sub", "result": {}}}
+"#;
+const CHANGED_ON: &str = r#"{"send": {"event": "notify.changed", "notify": {"sound": {"enabled": true, "blocked": "Ping", "done": "Glass"}, "dnd": null, "path": "/c/aval/notify.toml"}}}
+"#;
+
+/// A `notify.changed` while Settings is open flips the switch with no reopen.
+pub fn a_notify_changed_event_flips_the_switch_without_reopening() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, mut cx, frame, dialog) =
+        open_settings(dir.path(), vec![script(&[EVENTS, GET, CHANGED_ON])]);
+    settle(&mut cx, &dialog, |s| s.on);
+    assert_eq!(
+        shown(&cx, &dialog),
+        Sounds {
+            on: true,
+            enabled: true,
+            note: None
+        }
+    );
+    assert_eq!(frame.read_with(&cx, |v, _| v.footer_sounds()), Some(true));
+    assert_eq!(core.finish(), Ok(()), "hello, subscribe, get");
+}
+
+/// A core whose `hello.events` lacks `notify.changed` is never asked to subscribe.
+pub fn a_core_without_the_event_gets_no_subscription() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, mut cx, _, dialog) = open_settings(dir.path(), vec![script(&[BOTH, GET])]);
+    settle(&mut cx, &dialog, |s| s.enabled);
+    assert!(shown(&cx, &dialog).enabled);
+    assert_eq!(core.finish(), Ok(()), "hello and get only");
+}
+
+/// An event during a set shows core's value, but the switch takes no second
+/// toggle until the set returns: one set only.
+pub fn an_event_during_a_set_does_not_reopen_the_switch() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, mut cx, _, dialog) =
+        open_settings(dir.path(), vec![script(&[BOTH, GET]), script(&[BOTH, SET])]);
+    settle(&mut cx, &dialog, |s| s.enabled);
+    let event = NotifySettings {
+        sound: Sound {
+            enabled: true,
+            blocked: "Ping".into(),
+            done: "Glass".into(),
+        },
+        ..NotifySettings::default()
+    };
+    dialog.update(&mut cx, |d, cx| {
+        d.toggle_sounds(cx);
+        d.notify_changed(event, cx);
+        assert!(d.sounds().on, "the event shows core's value at once");
+        d.toggle_sounds(cx);
+    });
+    settle(&mut cx, &dialog, |s| s.on && s.note.is_none());
+    assert_eq!(core.finish(), Ok(()), "one get and one set");
+}
+
+/// The event connection must not outlive the dialog: core sees it close.
+pub fn closing_settings_closes_the_event_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    // Core waits for a line that only a live connection could send.
+    let wait = r#"{"recv": {"id": "@never", "method": "never"}}
+"#;
+    let (core, mut cx, window, _, dialog) =
+        open_settings_in(dir.path(), vec![script(&[EVENTS, GET, wait])]);
+    settle(&mut cx, &dialog, |s| s.enabled);
+    cx.simulate_keystrokes(window, "escape");
+    drop(dialog);
+    cx.run_until_parked();
+    // The window keeps the views of its last two frames: draw twice to let go of the dialog.
+    for _ in 0..2 {
+        cx.update_window(window, |_, w, _| w.refresh()).unwrap();
+        cx.run_until_parked();
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(core.finish()).unwrap());
+    for _ in 0..100 {
+        cx.run_until_parked();
+        if let Ok(done) = rx.recv_timeout(Duration::from_millis(30)) {
+            let why = done.expect_err("core was left waiting");
+            assert!(why.contains("connection closed"), "{why}");
+            return;
+        }
+    }
+    panic!("the connection stayed open after Settings closed");
 }

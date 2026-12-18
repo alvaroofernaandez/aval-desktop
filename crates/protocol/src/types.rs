@@ -99,6 +99,9 @@ pub struct Hello {
     /// Every method core serves, sorted; empty for a core that does not say.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub methods: Vec<String>,
+    /// Every event core sends, sorted; empty for a core that does not say.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<String>,
 }
 request!(Hello, "hello", Hello);
 

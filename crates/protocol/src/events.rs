@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::framing::b64;
+use crate::notify::NotifySettings;
 use crate::types::{AgentState, BlockKind, TerminalState};
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -54,6 +55,10 @@ pub enum Event {
     ModelChanged { change: Box<ModelEvent> },
     #[serde(rename = "ui.shown")]
     UiShown { ui: UiPanel },
+    /// notify.toml changed (`notify.set` of any client, or a hand edit);
+    /// `notify` is what `notify.get` would return.
+    #[serde(rename = "notify.changed")]
+    NotifyChanged { notify: NotifySettings },
     /// The uncommitted changes of the repository at `root` (as Git prints
     /// it) changed; only to a connection that called `review.watch`.
     #[serde(rename = "diff.changed")]
