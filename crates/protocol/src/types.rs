@@ -237,8 +237,25 @@ pub struct RelayState {
     pub relays: u64,
     #[serde(default)]
     pub last: Option<RelayLast>,
+    /// `"on"` or `"off"` (aval#493); an older core does not send it.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 request!(RelayStatus, "relay.status", RelayState);
+
+/// `relay.note.set` (aval#493): switches the handoff note; `on` is required. An older core
+/// answers `bad_request: unknown method`.
+#[derive(Clone, Debug, Serialize)]
+pub struct RelayNoteSet {
+    pub on: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct RelayNote {
+    /// `"on"` or `"off"`.
+    pub note: String,
+}
+request!(RelayNoteSet, "relay.note.set", RelayNote);
 
 /// `relay.log` (aval#476): the rows of `aval relay log --json`, oldest first; with `cwd`,
 /// only the relays of the repository holding it.

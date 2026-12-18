@@ -142,6 +142,7 @@ pub(super) fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>
         relay: Arc::new(|| Ok(None)),
         guard: Arc::new(|| Ok(None)),
         secrets: Arc::new(|| Ok(None)),
+        relay_note: Arc::new(|_| Ok(())),
         task_rm: Arc::new(|_| Ok(false)),
     };
     (reads, calls)

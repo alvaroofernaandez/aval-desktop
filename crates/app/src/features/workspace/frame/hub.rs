@@ -57,6 +57,13 @@ impl FrameView {
         }
     }
 
+    /// The handoff note's switch of Relay.
+    pub fn hub_relay_note(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.relay_note_toggle(cx));
+        }
+    }
+
     /// Reintentar on Relay.
     pub fn hub_read_relay(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
