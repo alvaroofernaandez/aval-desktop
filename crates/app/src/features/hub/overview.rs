@@ -119,11 +119,19 @@ impl HubView {
                     latest: Some(next), ..
                 } = &card.update
                 {
-                    body = body.child(
-                        div()
-                            .text_color(c.warn)
-                            .child(t_with("hub.update.available", &[("version", next)])),
-                    );
+                    body = body
+                        .child(
+                            div()
+                                .text_color(c.warn)
+                                .child(t_with("hub.update.available", &[("version", next)])),
+                        )
+                        .child(action(
+                            "hub-update",
+                            t("hub.update.open"),
+                            Kind::Update,
+                            c,
+                            cx,
+                        ));
                 }
                 if let Update::Known { channel, .. } = &card.update
                     && !channel.is_empty()
@@ -334,7 +342,7 @@ fn failed(card: Card, why: &str, c: &'static Colors, cx: &mut Context<HubView>) 
         )
 }
 
-/// A card button that opens the dialog `kind` (Arreglar N).
+/// A card button that opens the dialog `kind` (Arreglar N, Actualizar).
 fn action(
     id: &'static str,
     label: String,

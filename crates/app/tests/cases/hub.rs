@@ -354,3 +354,44 @@ pub fn a_failed_run_shows_its_output_and_reads_nothing_again() {
     assert_eq!(dialog(&frame, &cx), None);
     assert_eq!(page(&frame, &cx), Some(Page::Overview), "the sheet stays");
 }
+
+/// Actualizar installs on the card's channel and reads Versión and Salud again;
+/// «Volver a 0.4.2» then runs `aval update --rollback`.
+pub fn actualizar_installs_on_the_channel_and_offers_the_way_back() {
+    use aval_desktop_core::hub_run::{UpdateOp, update};
+    let (reads, calls) = reads(0);
+    let (run, jobs) = runner(
+        0,
+        "Updated 0.4.2 \u{2192} 0.4.3. Undo with: aval update --rollback\n",
+    );
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Update, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Update, Phase::Done(_)))
+    ));
+    let count = |name| calls.lock().unwrap().iter().filter(|c| **c == name).count();
+    assert_eq!(
+        (count("version"), count("doctor")),
+        (2, 2),
+        "both read again"
+    );
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Rollback, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [
+            Job::tty(update(UpdateOp::Install, "stable")),
+            Job::tty(update(UpdateOp::Rollback, "stable")),
+        ]
+    );
+}

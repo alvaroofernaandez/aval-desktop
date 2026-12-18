@@ -2484,6 +2484,10 @@ fn main() {
                 cases::hub::a_failed_run_shows_its_output_and_reads_nothing_again,
             ),
             (
+                "actualizar_installs_on_the_channel_and_offers_the_way_back",
+                cases::hub::actualizar_installs_on_the_channel_and_offers_the_way_back,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

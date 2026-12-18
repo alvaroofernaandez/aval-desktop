@@ -3,11 +3,12 @@
 //! exit 0 reads the page's cards again, any other exit shows Falló and the output.
 
 use aval_desktop_core::hub::{Load, Status, fixable};
-use aval_desktop_core::hub_run::{self, Phase};
+use aval_desktop_core::hub_run::{self, Phase, UpdateOp, UpdateResult, parse_update};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 
 use super::overview::Card;
+use super::reads::Update;
 use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
@@ -19,6 +20,10 @@ const MONO: &str = "JetBrains Mono";
 pub enum Kind {
     /// Reparar: `aval doctor --fix`.
     Repair,
+    /// Actualizar: `aval update --channel …`.
+    Update,
+    /// «Volver a …»: `aval update --rollback`.
+    Rollback,
 }
 
 impl Kind {
@@ -26,6 +31,7 @@ impl Kind {
     fn rereads(self) -> &'static [Card] {
         match self {
             Kind::Repair => &[Card::Doctor],
+            Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
         }
     }
 }
@@ -48,6 +54,13 @@ fn counted(key: &str, n: usize) -> String {
     }
 }
 
+/// What the Versión card knows: installed, newer and channel.
+struct Versions {
+    installed: String,
+    latest: String,
+    channel: String,
+}
+
 impl HubView {
     pub fn open_dialog(&mut self, kind: Kind, cx: &mut Context<Self>) {
         let fixes = match &self.overview.doctor {
@@ -63,6 +76,12 @@ impl HubView {
         cx.notify();
     }
 
+    /// Opens `kind` and runs it at once (Volver a, Reintentar).
+    fn run_now(&mut self, kind: Kind, cx: &mut Context<Self>) {
+        self.open_dialog(kind, cx);
+        self.confirm(cx);
+    }
+
     /// Closes the dialog; a running one stays until its command ends.
     pub fn close_dialog(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.dialog.as_ref().map(|d| &d.phase), Some(Phase::Running)) {
@@ -71,9 +90,45 @@ impl HubView {
         }
     }
 
+    fn versions(&self) -> Versions {
+        let mut v = Versions {
+            installed: String::new(),
+            latest: String::new(),
+            channel: String::new(),
+        };
+        if let Load::Ready(card) = &self.overview.version {
+            v.installed = card.version.clone();
+            if let Update::Known {
+                latest, channel, ..
+            } = &card.update
+            {
+                v.latest = latest.clone().unwrap_or_default();
+                v.channel = channel.clone();
+            }
+        }
+        v
+    }
+
+    fn job(&self, kind: Kind) -> Job {
+        let channel = self.versions().channel;
+        let channel = if channel.is_empty() {
+            "stable"
+        } else {
+            &channel
+        };
+        match kind {
+            Kind::Repair => Job::tty(hub_run::repair()),
+            Kind::Update => Job::tty(hub_run::update(UpdateOp::Install, channel)),
+            Kind::Rollback => Job::tty(hub_run::update(UpdateOp::Rollback, channel)),
+        }
+    }
+
     /// The confirm button: runs the dialog's command off the UI thread.
     pub fn confirm(&mut self, cx: &mut Context<Self>) {
-        let job = Job::tty(hub_run::repair());
+        let Some(kind) = self.dialog.as_ref().map(|d| d.kind) else {
+            return;
+        };
+        let job = self.job(kind);
         let Some(dialog) = self.dialog.as_mut().filter(|d| d.phase == Phase::Preview) else {
             return;
         };
@@ -147,20 +202,88 @@ impl HubView {
                     .child(muted(t("hub.repair.note"), c))
                     .child(buttons(counted("hub.repair.confirm", d.fixes), c, cx))
             }
-            (Phase::Running, _) => {
-                body.child(title(t("hub.repair.running")))
-                    .child(self.repair_steps(c))
-                    .child(div().flex().justify_end().child(
+            (Phase::Preview, _) => self.update_preview(body, c, cx),
+            (Phase::Running, kind) => body
+                .child(title(match kind {
+                    Kind::Repair => t("hub.repair.running"),
+                    _ => t("hub.update.confirm"),
+                }))
+                .children((kind == Kind::Repair).then(|| self.repair_steps(c)))
+                .child(
+                    div().flex().justify_end().child(
                         button("hub-run-cancel", t("hub.run.cancel"), false, c).opacity(0.5),
-                    ))
-            }
-            (Phase::Done(_), _) => body
+                    ),
+                ),
+            (Phase::Done(_), Kind::Repair) => body
                 .child(title(counted("hub.repair.done", d.fixes)))
-                .child(close_row(c, cx)),
-            (Phase::Failed(out), _) => body
+                .child(close_row(None, c, cx)),
+            (Phase::Done(out) | Phase::Failed(out), _) => {
+                self.result(body, d, &out.output(), c, cx)
+            }
+        }
+    }
+
+    fn update_preview(&self, body: Div, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let v = self.versions();
+        let channel = match v.channel.as_str() {
+            "" | "stable" => t("hub.update.stable"),
+            other => other.to_string(),
+        };
+        let aval = |version: &str| t_with("hub.update.aval", &[("version", version)]);
+        body.child(title(t_with("hub.update.title", &[("version", &v.latest)])))
+            .child(muted(t("hub.update.lede"), c))
+            .child(field(t("hub.update.channel"), channel, c))
+            .child(field(t("hub.update.installed"), aval(&v.installed), c))
+            .child(field(t("hub.update.latest"), aval(&v.latest), c))
+            .child(muted(t("hub.update.note"), c))
+            .child(buttons(t("hub.update.confirm"), c, cx))
+    }
+
+    /// What a run said: the update variants by its output, else Falló.
+    fn result(
+        &self,
+        body: Div,
+        d: &Dialog,
+        output: &str,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let v = self.versions();
+        let failed = matches!(d.phase, Phase::Failed(_));
+        let with = |key, version: &str| t_with(key, &[("version", version)]);
+        match (failed, d.kind, parse_update(output)) {
+            (false, Kind::Update, UpdateResult::Updated { from, to }) => {
+                let back = (with("hub.update.back", &from), Kind::Rollback);
+                body.child(title(with("hub.update.done", &to)))
+                    .child(muted(t("hub.update.done_lede"), c))
+                    .child(muted(with("hub.update.saved", &from), c))
+                    .child(close_row(Some(back), c, cx))
+            }
+            (false, _, UpdateResult::RollbackDone { version }) => body
+                .child(title(with("hub.update.done", &version)))
+                .child(close_row(None, c, cx)),
+            (true, Kind::Update, UpdateResult::Mismatch) => body
+                .child(title(with("hub.update.mismatch", &v.latest)))
+                .child(muted(t("hub.update.mismatch_lede"), c))
+                .child(details(output, d.details, c, cx))
+                .child(close_row(Some((t("hub.retry"), Kind::Update)), c, cx)),
+            (true, Kind::Update, UpdateResult::RolledBack) => body
+                .child(title(t("hub.update.rolled_back")))
+                .child(muted(with("hub.update.rolled_back_lede", &v.installed), c))
+                .child(muted(t("hub.update.rolled_back_why"), c))
+                .child(close_row(None, c, cx)),
+            (true, Kind::Update, UpdateResult::DirtyTree) => body
+                .child(title(t("hub.update.dirty")))
+                .child(muted(t("hub.update.dirty_lede"), c))
+                .child(close_row(None, c, cx)),
+            (true, ..) => body
                 .child(div().text_color(c.fail).child(title(t("hub.run.failed"))))
-                .child(details(&out.output(), d.details, c, cx))
-                .child(close_row(c, cx)),
+                .child(details(output, d.details, c, cx))
+                .child(close_row(None, c, cx)),
+            (false, ..) => body
+                .child(title(t("hub.update.confirm")))
+                .child(mono(output.to_string(), c))
+                .child(close_row(None, c, cx)),
         }
     }
 
@@ -241,6 +364,21 @@ fn mono(text: String, c: &'static Colors) -> Div {
         .child(text)
 }
 
+/// A label and its value on one line (Canal, Instalada, Disponible).
+fn field(label: String, value: String, c: &'static Colors) -> Div {
+    div()
+        .flex()
+        .gap(px(10.))
+        .child(
+            div()
+                .w(px(96.))
+                .flex_none()
+                .text_color(c.muted)
+                .child(label),
+        )
+        .child(value)
+}
+
 /// Ver detalles, and the output under it when open.
 fn details(output: &str, open: bool, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
     let label = match open {
@@ -306,8 +444,13 @@ fn buttons(confirm: String, c: &'static Colors, cx: &mut Context<HubView>) -> Di
         )
 }
 
-fn close_row(c: &'static Colors, cx: &mut Context<HubView>) -> Div {
-    div().flex().justify_end().child(
+/// Cerrar, and before it a button that runs `then` (Volver a, Reintentar).
+fn close_row(then: Option<(String, Kind)>, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
+    let then = then.map(|(label, kind)| {
+        button("hub-run-then", label, false, c)
+            .on_click(cx.listener(move |this, _, _, cx| this.run_now(kind, cx)))
+    });
+    div().flex().gap(px(8.)).justify_end().children(then).child(
         button("hub-run-close", t("hub.run.close"), true, c)
             .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
     )
