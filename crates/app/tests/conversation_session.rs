@@ -8,7 +8,7 @@ mod cases {
 
     use aval_desktop::features::conversation::driver::{Command, Event};
     use aval_desktop::features::conversation::session::Session;
-    use aval_desktop_core::conversation::{Item, Permission};
+    use aval_desktop_core::conversation::{Item, Permission, StopReason};
     use aval_desktop_core::settings::Theme;
     use futures::channel::mpsc::{UnboundedSender, unbounded};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -142,6 +142,55 @@ mod cases {
         assert_eq!(*asked.borrow(), ["core-1"]);
     }
 
+    fn text(o: &Open) -> String {
+        o.view
+            .read_with(&o.cx, |s, _| s.composer().text().to_string())
+    }
+
+    /// Shift+Enter inserts a newline and sends nothing.
+    pub fn shift_enter_inserts_a_newline() {
+        let mut o = open();
+        o.cx.simulate_keystrokes(o.window.into(), "a shift-enter b");
+        o.cx.run_until_parked();
+        assert_eq!(text(&o), "a\nb");
+        assert!(o.commands.try_recv().is_err());
+    }
+
+    /// While a turn runs a message queues; Esc twice cancels; the cancelled
+    /// turn's end sends the queued message.
+    pub fn a_queued_message_goes_after_the_cancelled_turn() {
+        let mut o = open();
+        o.cx.simulate_keystrokes(o.window.into(), "a enter b enter");
+        o.cx.run_until_parked();
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "a"));
+        assert!(
+            o.commands.try_recv().is_err(),
+            "the second goes to the queue"
+        );
+        assert_eq!(
+            o.view.read_with(&o.cx, |s, _| s.composer().queue().len()),
+            1
+        );
+        o.cx.simulate_keystrokes(o.window.into(), "escape escape");
+        o.cx.run_until_parked();
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Cancel)));
+        o.events
+            .unbounded_send(Event::Finished(StopReason::Cancelled))
+            .unwrap();
+        o.cx.run_until_parked();
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t)) if t == "b"));
+    }
+
+    /// An open permission request ignores typing.
+    pub fn a_permission_request_dims_and_ignores_input() {
+        let mut o = open();
+        o.events.unbounded_send(ask()).unwrap();
+        o.cx.run_until_parked();
+        o.cx.simulate_keystrokes(o.window.into(), "a b");
+        o.cx.run_until_parked();
+        assert_eq!(text(&o), "");
+    }
+
     /// Esc on a pending request answers `cancelled`.
     pub fn escape_cancels_a_pending_request() {
         let mut o = open();
@@ -175,6 +224,18 @@ fn main() {
             (
                 "escape_cancels_a_pending_request",
                 cases::escape_cancels_a_pending_request,
+            ),
+            (
+                "shift_enter_inserts_a_newline",
+                cases::shift_enter_inserts_a_newline,
+            ),
+            (
+                "a_queued_message_goes_after_the_cancelled_turn",
+                cases::a_queued_message_goes_after_the_cancelled_turn,
+            ),
+            (
+                "a_permission_request_dims_and_ignores_input",
+                cases::a_permission_request_dims_and_ignores_input,
             ),
         ];
         let mut failed = 0;

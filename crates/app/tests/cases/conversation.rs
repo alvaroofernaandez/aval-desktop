@@ -46,8 +46,8 @@ pub fn the_conversation_opens_talks_and_closing_drops_the_driver() {
     cx.simulate_keystrokes(window.into(), "h o l a enter");
     cx.run_until_parked();
     assert!(matches!(commands.try_recv(), Ok(Command::Prompt(t)) if t == "hola"));
-    // Esc while the turn runs cancels it; once it ends, Esc closes.
-    cx.simulate_keystrokes(window.into(), "escape");
+    // Esc twice while the turn runs cancels it; once it ends, Esc closes.
+    cx.simulate_keystrokes(window.into(), "escape escape");
     cx.run_until_parked();
     assert!(matches!(commands.try_recv(), Ok(Command::Cancel)));
     assert!(frame.read_with(&cx, |v, _| v.conversation_open()));

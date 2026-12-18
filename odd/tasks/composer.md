@@ -28,7 +28,7 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
 ## Tasks (one PR each, under 400 lines)
 
 - [x] **T1** core `composer.rs` with tests. RED first: `composer::empty_text_does_not_send`.
-- [ ] **T2** app box view: input, queue strip, slash menu, wired to the driver; `composer.*` i18n.
+- [x] **T2** app box view: input, queue strip, slash menu, wired to the driver; `composer.*` i18n.
 - [ ] **T3** visual cases for the scenes built, per-case limits, docs/build.md numbers.
 
 ## Out of scope
