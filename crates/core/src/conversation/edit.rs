@@ -23,8 +23,9 @@ pub struct Row {
 const CONTEXT: usize = 2;
 /// The middle of a diff is compared line by line up to this many pairs; past
 /// it the whole middle counts as replaced.
-const LIMIT: usize = 4_000_000;
+const LIMIT: usize = 1_000_000;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditCard {
     pub path: String,
     rows: Vec<Row>,
@@ -67,12 +68,6 @@ impl EditCard {
             n => Some(t_with("conversation.edit.more", &[("n", &n.to_string())])),
         }
     }
-}
-
-/// Lines added and removed by `diff`.
-pub fn counts(diff: &Diff) -> (usize, usize) {
-    let c = EditCard::new(diff);
-    (c.added(), c.removed())
 }
 
 fn rows(old: &str, new: &str) -> Vec<Row> {

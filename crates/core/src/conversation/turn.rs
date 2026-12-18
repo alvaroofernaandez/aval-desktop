@@ -188,17 +188,16 @@ impl Transcript {
     fn footer(&self, elapsed_ms: u64) -> Footer {
         let mut paths = BTreeSet::new();
         let (mut added, mut removed) = (0, 0);
-        let edits = self.items[self.turn_from.min(self.items.len())..]
+        let cards = self.items[self.turn_from.min(self.items.len())..]
             .iter()
             .filter_map(|i| match i {
-                Item::Step(s) if s.call.kind == StepKind::Edit => s.call.diff.as_ref(),
+                Item::Step(s) => s.edit.as_ref(),
                 _ => None,
             });
-        for d in edits {
-            paths.insert(d.path.as_str());
-            let (a, r) = super::edit::counts(d);
-            added += a;
-            removed += r;
+        for card in cards {
+            paths.insert(card.path.as_str());
+            added += card.added();
+            removed += card.removed();
         }
         Footer {
             files: paths.len(),

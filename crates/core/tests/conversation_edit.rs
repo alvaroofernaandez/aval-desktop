@@ -110,3 +110,93 @@ fn an_edit_step_with_a_diff_is_drawn_as_a_card_and_leaves_the_group() {
         .collect();
     assert_eq!(kinds, ["item", "edit", "item"]);
 }
+
+fn edit_call(diff: Option<Diff>) -> ToolCall {
+    ToolCall {
+        id: "e1".into(),
+        title: "e1".into(),
+        kind: StepKind::Edit,
+        state: StepState::Working,
+        diff,
+        parent: None,
+    }
+}
+
+fn diff_of(old: &str, new: &str) -> Diff {
+    Diff {
+        path: "a.rs".into(),
+        old: old.into(),
+        new: new.into(),
+    }
+}
+
+fn stored(t: &Transcript) -> Option<(usize, usize)> {
+    t.items().iter().find_map(|i| match i {
+        Item::Step(s) => s.edit.as_ref().map(|c| (c.added(), c.removed())),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_card_is_built_when_the_diff_arrives_and_only_a_new_diff_rebuilds_it() {
+    let mut t = Transcript::default();
+    t.apply(Update::Call(edit_call(None)), 0);
+    assert_eq!(stored(&t), None);
+    t.apply(
+        Update::Patch(ToolPatch {
+            id: "e1".into(),
+            title: None,
+            state: None,
+            diff: Some(diff_of("a", "b\nc")),
+        }),
+        1,
+    );
+    assert_eq!(stored(&t), Some((2, 1)));
+    // A patch without a diff leaves the card as it is.
+    t.apply(
+        Update::Patch(ToolPatch {
+            id: "e1".into(),
+            title: None,
+            state: Some(StepState::Done),
+            diff: None,
+        }),
+        2,
+    );
+    assert_eq!(stored(&t), Some((2, 1)));
+    t.apply(
+        Update::Patch(ToolPatch {
+            id: "e1".into(),
+            title: None,
+            state: None,
+            diff: Some(diff_of("a", "a\nb")),
+        }),
+        3,
+    );
+    assert_eq!(stored(&t), Some((1, 0)));
+}
+
+#[test]
+fn a_call_that_arrives_with_its_diff_has_its_card() {
+    let mut t = Transcript::default();
+    t.apply(Update::Call(edit_call(Some(diff_of("", "x")))), 0);
+    assert_eq!(stored(&t), Some((1, 0)));
+}
+
+#[test]
+fn a_huge_replacement_is_not_compared_line_by_line() {
+    let side = |p: &str| {
+        (0..1100)
+            .map(|n| format!("{p}{n}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let c = card(&side("a"), &side("b"));
+    assert_eq!((c.added(), c.removed()), (1100, 1100));
+    // Past the limit the middle counts as replaced even where lines are shared.
+    let shared: Vec<String> = (0..1100).map(|n| format!("l{n}")).collect();
+    let mut new = shared.clone();
+    new[0] = "first".into();
+    new[1099] = "last".into();
+    let c = card(&shared.join("\n"), &new.join("\n"));
+    assert_eq!((c.added(), c.removed()), (1100, 1100));
+}

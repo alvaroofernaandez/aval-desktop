@@ -84,6 +84,8 @@ pub enum Update {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
     pub call: ToolCall,
+    /// The edit card, built when the diff arrives and not on every frame.
+    pub edit: Option<edit::EditCard>,
     pub started: u64,
     pub ended: Option<u64>,
 }
@@ -162,7 +164,12 @@ impl Transcript {
             Update::Call(call) => {
                 self.fold_thought(now);
                 let ended = finished(call.state).then_some(now);
+                let edit = match (call.kind, &call.diff) {
+                    (StepKind::Edit, Some(d)) => Some(edit::EditCard::new(d)),
+                    _ => None,
+                };
                 self.items.push(Item::Step(Step {
+                    edit,
                     call,
                     started: now,
                     ended,
@@ -182,6 +189,9 @@ impl Transcript {
                         if finished(state) && s.ended.is_none() {
                             s.ended = Some(now);
                         }
+                    }
+                    if let (StepKind::Edit, Some(d)) = (s.call.kind, &p.diff) {
+                        s.edit = Some(edit::EditCard::new(d));
                     }
                     s.call.diff = p.diff.or(s.call.diff.take());
                 }
@@ -210,7 +220,7 @@ impl Transcript {
         for item in &self.items {
             match item {
                 Item::Step(s) if s.call.parent.is_some() => {}
-                Item::Step(s) if s.call.kind == StepKind::Edit && s.call.diff.is_some() => {
+                Item::Step(s) if s.edit.is_some() => {
                     flush(&mut lines, &mut run);
                     lines.push(Line::Edit(s));
                 }

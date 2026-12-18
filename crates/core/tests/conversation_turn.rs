@@ -196,6 +196,7 @@ fn a_thought_is_live_until_it_folds_with_its_duration() {
 fn a_group_takes_the_time_of_its_steps() {
     use aval_desktop_core::conversation::turn::group_elapsed;
     let step = |id: &str, started, ended| Step {
+        edit: None,
         call: ToolCall {
             id: id.into(),
             title: id.into(),
