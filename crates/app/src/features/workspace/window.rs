@@ -63,15 +63,18 @@ pub fn follow(view: WeakEntity<FrameView>, mut updates: UnboundedReceiver<Update
                 }
                 continue;
             }
-            let routed = match &update {
-                Update::Runs(runs) => view.update(cx, |v, cx| v.on_runs(runs.clone(), cx)),
+            // Run updates are the plan view's: the window is not rebuilt for them.
+            let run = match &update {
+                Update::Runs(runs) => Some(view.update(cx, |v, cx| v.on_runs(runs.clone(), cx))),
                 Update::RunChanged { run, removed } => {
-                    view.update(cx, |v, cx| v.on_run_changed(run.clone(), *removed, cx))
+                    Some(view.update(cx, |v, cx| v.on_run_changed(run.clone(), *removed, cx)))
                 }
-                _ => Ok(()),
+                _ => None,
             };
-            if routed.is_err() {
-                break;
+            match run {
+                Some(Ok(())) => continue,
+                Some(Err(_)) => break,
+                None => {}
             }
             ws.on(update);
             if view

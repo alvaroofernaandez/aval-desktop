@@ -1,0 +1,21 @@
+{
+  "title": "Plan view: no stale runs",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · fix #232", "title": "The plan shows the right runs after a reconnect", "lede": "Two small fixes: drop runs from a core that no longer serves them, and redraw only the plan when a run changes."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Two things go wrong today", "items": [
+      {"title": "Stale runs", "text": "After a reconnect to a core without runs.ls, the plan keeps the old runs.", "tone": "warn"},
+      {"title": "Whole-window redraw", "text": "Each run.changed rebuilds the entire window, not just the plan.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The fix", "title": "Three steps", "items": [
+      {"title": "Write the failing tests", "text": "One per behaviour, failing on an assertion."},
+      {"title": "Runs update carries an option", "text": "None means core has no runs.ls: read the disk again.", "tone": "good"},
+      {"title": "Route run updates to the plan only", "text": "The window follow loop skips the full rebuild.", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Option inside Update::Runs", "One variant says core's runs or none", "A second NoRuns variant"],
+      ["Skip set_workspace for run updates", "Workspace ignores them already", "A render-narrowing refactor"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Write the RED tests", "lede": "Then the minimum code, the gates, and one PR."}
+  ]
+}

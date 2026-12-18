@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use super::*;
 use aval_desktop::features::plan::load::{Loaded, Shown};
+use aval_desktop::features::workspace::link::Update;
 use aval_desktop_core::plan::{RunState, Status, Tests};
 use aval_desktop_protocol::runs::RunInfo;
 
@@ -133,7 +134,7 @@ pub fn the_plan_takes_runs_from_core_with_tests_and_follows_run_changed() {
     fs::write(tasks.join("a.md"), "- [ ] **T1** one\n- [ ] **T2** two\n").unwrap();
     let (mut cx, window, frame) = in_folder(repo.path(), state.path());
     frame.update(&mut cx, |v, cx| {
-        v.on_runs(vec![info("running", Some((6, 9)))], cx)
+        v.on_runs(Some(vec![info("running", Some((6, 9)))]), cx)
     });
     act(&mut cx, window, "plan.open");
     let tests = Some(Tests {
@@ -166,4 +167,56 @@ pub fn the_plan_takes_runs_from_core_with_tests_and_follows_run_changed() {
         "a removed run is gone: {:?}",
         rows(&cx, &frame)
     );
+}
+
+/// A reconnect to a core without `runs.ls` hands the plan back to the run files.
+pub fn a_core_without_runs_ls_gives_the_plan_back_to_the_run_files() {
+    let repo = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let tasks = repo.path().join("odd/tasks");
+    fs::create_dir_all(&tasks).unwrap();
+    fs::write(tasks.join("a.md"), "- [ ] **T1** one\n").unwrap();
+    fs::write(
+        state.path().join("r1.json"),
+        r#"{"id":"r1","file":"odd/tasks/a.md","item":"T1","path":"/p","branch":"nope","terminal":"t","state":"running","started":1}"#,
+    )
+    .unwrap();
+    let (mut cx, window, frame) = in_folder(repo.path(), state.path());
+    frame.update(&mut cx, |v, cx| {
+        v.on_runs(Some(vec![info("blocked", None)]), cx)
+    });
+    act(&mut cx, window, "plan.open");
+    assert!(
+        until_rows(&mut cx, &frame, &[(Status::Run(RunState::Blocked), None)]),
+        "core's run first: {:?}",
+        rows(&cx, &frame)
+    );
+    frame.update(&mut cx, |v, cx| v.on_runs(None, cx));
+    assert!(
+        until_rows(&mut cx, &frame, &[(Status::Run(RunState::Running), None)]),
+        "the disk run after a core without runs.ls: {:?}",
+        rows(&cx, &frame)
+    );
+}
+
+/// A `run.changed` through the window's follow loop redraws the plan, not the frame.
+pub fn a_run_changed_does_not_notify_the_frame() {
+    let repo = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let (mut cx, _window, frame) = in_folder(repo.path(), state.path());
+    let notified = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = notified.clone();
+    let _sub = cx.update(|app| app.observe(&frame, move |_, _| seen.set(seen.get() + 1)));
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    cx.update(|app| aval_desktop::features::workspace::window::follow(frame.downgrade(), rx, app));
+    cx.run_until_parked();
+    let before = notified.get();
+    let run = Update::RunChanged {
+        run: info("running", None),
+        removed: false,
+    };
+    tx.unbounded_send(Update::Runs(Some(vec![]))).unwrap();
+    tx.unbounded_send(run).unwrap();
+    cx.run_until_parked();
+    assert_eq!(notified.get(), before, "no frame redraw for run updates");
 }
