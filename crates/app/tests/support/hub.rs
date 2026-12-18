@@ -8,12 +8,14 @@ use std::path::Path;
 use aval_desktop::features::hub::overview::Overview;
 use aval_desktop::features::hub::reads::{Reads, Update};
 use aval_desktop::features::hub::shell::HubView;
-use aval_desktop_core::hub::Page;
+use aval_desktop::theme::palette;
+use aval_desktop_core::hub::{Load, Page};
 use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
+use aval_desktop_core::hub_memory::Chip;
 use aval_desktop_core::hub_run::Outcome;
 use aval_desktop_core::hub_secrets::{Entry, Secrets, State, Target};
 use aval_desktop_core::settings::Theme;
-use gpui::{Context, Entity, IntoElement, Render, Window, div, prelude::*};
+use gpui::{Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
 use image::{GenericImageView, RgbaImage};
 
 use super::visual::{Crop, Outcome as Case, compare_masked};
@@ -79,6 +81,52 @@ impl Render for HubScene {
             })
         });
         div().relative().size_full().child(hub.clone())
+    }
+}
+
+/// The Memory board's sidebar panel: the memory column at 242 px, where the board puts it
+/// (the search field at (1023, 119) of the 1280x820 page), on the panel colour.
+pub struct MemoryScene {
+    chip: Chip,
+    hub: Option<Entity<HubView>>,
+}
+
+impl MemoryScene {
+    pub fn new(chip: Chip) -> Self {
+        MemoryScene { chip, hub: None }
+    }
+}
+
+impl Render for MemoryScene {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let chip = self.chip;
+        let hub = self.hub.get_or_insert_with(|| {
+            cx.new(|cx| {
+                let runner = std::sync::Arc::new(|_: &_| Outcome {
+                    code: Some(1),
+                    stdout: String::new(),
+                    stderr: "fixture".into(),
+                });
+                let mut view = HubView::new(Page::Memory, Theme::Dark, silent(), runner, cx);
+                memory(&mut view, cx);
+                view.memory.chip = chip;
+                if let (Some(kind), Load::Ready(hits)) =
+                    (chip.core_type(), &mut view.memory.results)
+                {
+                    hits.retain(|h| h.kind == kind);
+                }
+                view
+            })
+        });
+        let c = palette(Theme::Dark, window.appearance()).colors;
+        let column = hub.update(cx, |view, cx| view.memory_column(242., window, c, cx));
+        div()
+            .relative()
+            .size_full()
+            .bg(c.panel)
+            .text_color(c.fg)
+            .text_size(px(12.))
+            .child(div().absolute().left(px(1023.)).top(px(119.)).child(column))
     }
 }
 
@@ -784,6 +832,28 @@ pub fn shoot(light: bool, page: Page, fill: Fill) -> RgbaImage {
 /// Sets the sheet against `design/out/<board>/<view>.png` and writes the app image and the diff to
 /// `target/visual/<board>/`; fails above `limit`. `masks` are rectangles of the sheet.
 pub fn check(board: &str, view: &str, app: &RgbaImage, masks: &[Crop], limit: f64) -> Case {
+    check_crop(board, view, app, SHEET, masks, limit)
+}
+
+/// The Memory board's results column: 242x620 at (1023, 119) of the page.
+pub const MEMORY_COLUMN: Crop = (1023, 119, 242, 620);
+
+/// `chip`'s results column as the app draws it, cropped to [`MEMORY_COLUMN`].
+pub fn shoot_memory(chip: Chip) -> RgbaImage {
+    let full = capture::shoot_tiled(1280, 820, || MemoryScene::new(chip));
+    let (x, y, w, h) = MEMORY_COLUMN;
+    full.view(x, y, w, h).to_image()
+}
+
+/// [`check`] for an app image cropped to `crop` of the board's page.
+pub fn check_crop(
+    board: &str,
+    view: &str,
+    app: &RgbaImage,
+    crop: Crop,
+    masks: &[Crop],
+    limit: f64,
+) -> Case {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let reference = root.join(format!("design/out/{board}/{view}.png"));
     if !reference.is_file() {
@@ -793,7 +863,7 @@ pub fn check(board: &str, view: &str, app: &RgbaImage, masks: &[Crop], limit: f6
         ));
     }
     let board_png = image::open(&reference).unwrap().into_rgba8();
-    let (x, y, w, h) = SHEET;
+    let (x, y, w, h) = crop;
     let sheet = board_png.view(x, y, w, h).to_image();
     let diff = compare_masked(&sheet, app, masks).unwrap();
     let dir = root.join("target/visual").join(board);

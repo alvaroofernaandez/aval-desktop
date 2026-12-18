@@ -1872,6 +1872,53 @@ macro_rules! hub_observed {
     };
 }
 
+/// The Memory board's results column, one case per filter, in dark. The board has no light
+/// scene, so light has no reference and is not compared.
+macro_rules! memory_cases {
+    ($($name:ident => ($view:literal, $chip:ident, $limit:expr)),* $(,)?) => {
+        $(
+            #[cfg(target_os = "macos")]
+            fn $name() -> Outcome {
+                use aval_desktop_core::hub_memory::Chip;
+                let app = support::hub::shoot_memory(Chip::$chip);
+                support::hub::check_crop("Memory", $view, &app, support::hub::MEMORY_COLUMN, &[], $limit)
+            }
+            #[cfg(not(target_os = "macos"))]
+            fn $name() -> Outcome { macos_only() }
+        )*
+    };
+}
+
+memory_cases!(
+    memory_all => ("all", All, 0.131),
+    memory_decision => ("decision", Decision, 0.100),
+    memory_bug => ("bug", Bug, 0.082),
+    memory_pattern => ("pattern", Pattern, 0.076),
+    memory_discovery => ("discovery", Discovery, 0.075),
+);
+
+/// A filter drawn against another's board is not a pass.
+#[cfg(target_os = "macos")]
+fn memory_wrong_filter_fails() -> Outcome {
+    use aval_desktop_core::hub_memory::Chip;
+    shifted_must_fail("the error filter against the all board", || {
+        let app = support::hub::shoot_memory(Chip::Bug);
+        support::hub::check_crop(
+            "Memory",
+            "all",
+            &app,
+            support::hub::MEMORY_COLUMN,
+            &[],
+            0.131,
+        )
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn memory_wrong_filter_fails() -> Outcome {
+    macos_only()
+}
+
 hub_observed!(
     hub_memory_dark => ("hub-dark", false),
     hub_memory_light => ("hub-light", true),
@@ -2207,6 +2254,12 @@ const CASES: &[Case] = &[
     ("hub::preview_used_dark", hub_preview_used_dark),
     ("hub::preview_used_light", hub_preview_used_light),
     ("hub::preview_missing_fails", hub_preview_missing_fails),
+    ("memory::all", memory_all),
+    ("memory::decision", memory_decision),
+    ("memory::bug", memory_bug),
+    ("memory::pattern", memory_pattern),
+    ("memory::discovery", memory_discovery),
+    ("memory::wrong_filter_fails", memory_wrong_filter_fails),
     ("applife::pills_dark", applife_pills_dark),
     ("applife::pills_light", applife_pills_light),
     ("applife::wrong_state_fails", applife_wrong_state_fails),
