@@ -147,7 +147,7 @@ pub enum Update {
     Agents(Roster),
     /// A panel an agent shows; the window keeps it with the person's draft.
     Panel(UiListed),
-    /// `runs.ls`, after each (re)connect; `None` from a core without it.
+    /// `runs.ls`, after each (re)connect; `None` when core lacks it or the call fails.
     Runs(Option<Vec<RunInfo>>),
     /// A `run.changed`; `run` is the last record when `removed`.
     RunChanged {
