@@ -46,23 +46,31 @@ values never reach core's socket or `desktop.log`.
 
 ## Tasks
 
-PR 1 `feat/hub-runner-01`: plan, deck, `crates/core/src/hub_run.rs`.
+Chained PRs, each under 400 changed lines, each based on the previous.
 
-- [ ] **T1** RED `hub_run::tests` argument builders per dialog; GREEN `Dialog`, `args`.
-- [ ] **T2** RED saved-sample parses: doctor JSON, update outcome, init dry-run, env names; GREEN parsers.
-- [ ] **T3** RED phase model: preview, running, done (re-read) or failed (output); GREEN `Phase`.
+PR 1 `feat/hub-runner-01`: plan, deck, `crates/core/src/hub_run.rs` builders and phases.
 
-PR 2 `feat/hub-runner-02`: `crates/app/src/features/hub/runner.rs`.
+- [ ] **T1** RED `hub_run::tests` argument builders per dialog; GREEN the builders.
+- [ ] **T2** RED phase model: preview, running, done (re-read) or failed (output); GREEN `Phase`, `Outcome`.
+
+PR 2 `feat/hub-runner-02`: the parsers in `hub_run.rs`.
+
+- [ ] **T3** RED saved-sample parses: doctor JSON, update outcome, init dry-run, env names, terminal text; GREEN parsers.
+
+PR 3 `feat/hub-runner-03`: `crates/app/src/features/hub/runner.rs`.
 
 - [ ] **T4** RED Plain captures stdout and exit code; Tty runs in a PTY and takes the answer.
 - [ ] **T5** RED a secret written to a Tty run is in neither its output nor the captured log.
 
-PR 3 `feat/hub-runner-03`: dialog frame, Reparar, Actualizar, Preparar.
+PR 4 `feat/hub-runner-04`: dialog frame in `maintenance.rs` and Reparar from Resumen.
 
 - [ ] **T6** RED host case: Reparar runs `doctor --fix`; exit 0 re-reads the doctor, exit 1 shows Falló and the output.
-- [ ] **T7** Actualizar and Preparar; Resumen buttons Arreglar N and Actualizar.
 
-PR 4 `feat/hub-runner-04`: Aplicar ajustes card, Pasar un .env, Aplicar lecciones, Dokploy. `Closes #46`.
+PR 5 `feat/hub-runner-05`: Actualizar, Preparar, Aplicar ajustes from Resumen.
+
+- [ ] **T7** RED host cases: the args each runs, the update variants, the init preview.
+
+PR 6 `feat/hub-runner-06`: Pasar un .env, Aplicar lecciones, Dokploy (opened by a `HubView` method). `Closes #46`.
 
 - [ ] **T8** RED host cases per dialog: the args they run and the re-read.
 
