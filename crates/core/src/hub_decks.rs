@@ -80,6 +80,88 @@ pub fn join(plans: Vec<Plan>, decks: Vec<Deck>) -> Vec<Row> {
         .collect()
 }
 
+/// How a deck item is toned; the board colours the card edge or bullet with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    Good,
+    Warn,
+    Muted,
+    Plain,
+}
+
+impl Tone {
+    pub fn parse(tone: Option<&str>) -> Tone {
+        match tone {
+            Some("good") => Tone::Good,
+            Some("warn") => Tone::Warn,
+            Some("muted") => Tone::Muted,
+            _ => Tone::Plain,
+        }
+    }
+}
+
+/// One card, step or row of a slide; an absent field is empty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlideItem {
+    pub title: String,
+    pub text: String,
+    pub tone: Tone,
+}
+
+/// One slide as `decks.get` sends it; an absent field is empty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Slide {
+    pub layout: String,
+    pub title: String,
+    pub lede: String,
+    pub items: Vec<SlideItem>,
+}
+
+/// What `decks.get` said of a deck.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Preview {
+    Slides(Vec<Slide>),
+    /// The spec fails validation: core's message, to show next to a pointer to Revisar.
+    Invalid(String),
+}
+
+/// How the preview draws a slide: the board's cover, statement and closing, cards, steps, and
+/// a list for every other layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Cover,
+    Statement,
+    Closing,
+    Cards,
+    Steps,
+    List,
+}
+
+pub fn look(layout: &str) -> Look {
+    match layout {
+        "cover" => Look::Cover,
+        "statement" => Look::Statement,
+        "closing" => Look::Closing,
+        "cards" => Look::Cards,
+        "steps" => Look::Steps,
+        _ => Look::List,
+    }
+}
+
+/// The blocks of a thumbnail: whether they sit in a row, and each one's width and height in px.
+pub fn thumb_shape(layout: &str) -> (bool, &'static [(f32, f32)]) {
+    match layout {
+        "cover" | "closing" => (false, &[(30., 4.), (20., 2.)]),
+        "statement" => (false, &[(44., 4.), (36., 4.)]),
+        "cards" => (true, &[(16., 12.); 3]),
+        "compare" => (true, &[(26., 14.); 2]),
+        "timeline" => (true, &[(8., 14.); 5]),
+        "table" => (false, &[(50., 3.); 4]),
+        "checklist" => (false, &[(40., 3.); 4]),
+        _ => (false, &[(44., 3.); 4]),
+    }
+}
+
 /// The program that opens a PDF in the system viewer (D11), for `std::env::consts::OS`.
 pub fn viewer(os: &str) -> &'static str {
     match os {
@@ -267,6 +349,19 @@ mod tests {
         assert_eq!(relative("/r/docs/decks/a.pdf", "/r"), "docs/decks/a.pdf");
         assert_eq!(relative("/x/a.pdf", "/r"), "/x/a.pdf");
         assert_eq!(relative("/rr/a.pdf", "/r"), "/rr/a.pdf");
+    }
+
+    #[test]
+    fn a_slide_is_drawn_as_its_layout_says_and_every_layout_has_a_thumbnail() {
+        assert_eq!(look("cover"), Look::Cover);
+        assert_eq!(look("cards"), Look::Cards);
+        assert_eq!(look("tree"), Look::List);
+        assert_eq!(thumb_shape("cards"), (true, &[(16., 12.); 3][..]));
+        for layout in LAYOUTS {
+            assert!(!thumb_shape(layout).1.is_empty(), "{layout}");
+        }
+        assert_eq!(Tone::parse(Some("warn")), Tone::Warn);
+        assert_eq!(Tone::parse(None), Tone::Plain);
     }
 
     #[test]

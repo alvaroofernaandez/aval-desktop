@@ -401,6 +401,48 @@ pub struct DeckFile {
 }
 request!(DecksLs, "decks.ls", Vec<DeckFile>);
 
+/// `decks.get`: one deck of `decks.ls` with its slides, validated as `aval deck build` reads
+/// them. An unknown `name` is `not_found`; a spec that fails validation is `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DecksGet {
+    pub cwd: String,
+    pub name: String,
+}
+
+/// Empty fields are absent; speaker notes, tables and chips are not sent.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DeckSlideItem {
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub tag: Option<String>,
+    /// `good`, `warn` or `muted`.
+    #[serde(default)]
+    pub tone: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DeckSlide {
+    pub layout: String,
+    #[serde(default)]
+    pub eyebrow: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub lede: Option<String>,
+    #[serde(default)]
+    pub items: Vec<DeckSlideItem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DeckDetail {
+    pub name: String,
+    pub slides: Vec<DeckSlide>,
+}
+request!(DecksGet, "decks.get", DeckDetail);
+
 /// `memory.search` (aval#416): the entries of core's memory store, newest first. `query` must
 /// not be blank, else `bad_request`; `limit` is 1 to 100 (core's default is 20).
 #[derive(Clone, Debug, Default, Serialize)]

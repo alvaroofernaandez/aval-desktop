@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["decks.get", "hello"]}}}
+{"recv": {"id": "@g", "method": "decks.get", "params": {"cwd": "/work/repo", "name": "a"}}}
+{"send": {"id": "@g", "result": {"name": "a", "spec": "/work/repo/docs/decks/a.deck.json", "pdf": "/work/repo/docs/decks/a.pdf", "stale": false, "built": "2026-12-18T10:00:00Z", "slides": [{"layout": "cover", "title": "Plan", "lede": "One line"}, {"layout": "cards", "eyebrow": "Why", "title": "Three", "items": [{"title": "A", "text": "a", "tone": "good"}, {"title": "B", "tag": "t"}]}]}}}
+{"recv": {"id": "@b", "method": "decks.get", "params": {"cwd": "/work/repo", "name": "bad"}}}
+{"send": {"id": "@b", "error": {"code": "bad_request", "message": "slide 1 must be a cover"}}}

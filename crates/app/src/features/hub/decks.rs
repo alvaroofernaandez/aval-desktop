@@ -8,13 +8,17 @@ use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, checked_ago, serves};
 use aval_desktop_core::hub_decks::{
-    self, Chip, Deck, LAYOUTS, Plan, PlanDeck, Row, relative, viewer,
+    self, Chip, Deck, LAYOUTS, Plan, PlanDeck, Preview, Row, Slide, SlideItem, Tone, relative,
+    viewer,
 };
 use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_protocol::client::ClientError;
 use aval_desktop_protocol::client::Connection;
-use aval_desktop_protocol::types::{DecksLs, PlanLs};
+use aval_desktop_protocol::errors::ErrorCode;
+use aval_desktop_protocol::types::{DecksGet, DecksLs, PlanLs};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 
+use super::deck_preview;
 use super::maintenance::Kind;
 use super::shell::HubView;
 use crate::features::app_life::updater::unix_now;
@@ -23,6 +27,7 @@ use crate::theme::colors::Colors;
 const MONO: &str = "JetBrains Mono";
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
+type Slides = Arc<dyn Fn(&str) -> Result<Option<Preview>, String> + Send + Sync>;
 type Open = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 
 /// The reads and the one effect of the page.
@@ -30,6 +35,8 @@ type Open = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 pub struct DeckReads {
     /// The plans joined to their decks; none when core serves neither `decks.ls` nor `plan.ls`.
     pub rows: Read<Option<Vec<Row>>>,
+    /// The slides of a deck by name; none when core does not serve `decks.get`.
+    pub slides: Slides,
     /// Opens a PDF in the system viewer.
     pub open: Open,
 }
@@ -49,6 +56,10 @@ pub struct Decks {
     /// The plan whose deck the right side shows.
     pub picked: usize,
     pub tab: DeckTab,
+    /// The slides of the picked plan's built deck, under the name they were asked for.
+    pub slides: Option<(String, Load<Preview>)>,
+    /// The slide the preview shows.
+    pub slide: usize,
 }
 
 impl Decks {
@@ -57,17 +68,21 @@ impl Decks {
         Decks {
             reads: DeckReads {
                 rows: Arc::new(|| Err("no reads".to_string())),
+                slides: Arc::new(|_| Err("no reads".to_string())),
                 open: Arc::new(|_| Err("no reads".to_string())),
             },
             rows: Load::Loading,
             picked: 0,
             tab: DeckTab::Deck,
+            slides: None,
+            slide: 0,
         }
     }
 }
 
 /// The real reads: core at `socket`, for the repository holding `cwd`.
 pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
+    let (socket2, cwd2) = (socket.clone(), cwd.clone());
     let rows = Arc::new(move || {
         let sock = socket.as_deref().ok_or("no-socket")?;
         let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
@@ -98,6 +113,28 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
         });
         Ok(Some(hub_decks::join(plans.collect(), decks.collect())))
     });
+    let slides = Arc::new(move |name: &str| {
+        let sock = socket2.as_deref().ok_or("no-socket")?;
+        let mut conn = Connection::open(sock).map_err(|e| e.to_string())?;
+        if !serves(&conn.hello().methods, "decks.get") {
+            return Ok(None);
+        }
+        let cwd = cwd2.clone().ok_or("no-folder")?;
+        let req = DecksGet {
+            cwd,
+            name: name.to_string(),
+        };
+        match conn.call(&req) {
+            Ok(deck) => Ok(Some(Preview::Slides(
+                deck.slides.into_iter().map(slide).collect(),
+            ))),
+            // The spec fails validation: core's message is the preview.
+            Err(ClientError::Core(e)) if e.code == ErrorCode::BadRequest => {
+                Ok(Some(Preview::Invalid(e.message)))
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    });
     let open = Arc::new(|pdf: &str| {
         let status = Command::new(viewer(std::env::consts::OS))
             .arg(pdf)
@@ -106,7 +143,24 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> DeckReads {
             .map_err(|e| e.to_string())?;
         status.success().then_some(()).ok_or(status.to_string())
     });
-    DeckReads { rows, open }
+    DeckReads { rows, slides, open }
+}
+
+fn slide(s: aval_desktop_protocol::types::DeckSlide) -> Slide {
+    Slide {
+        layout: s.layout,
+        title: s.title.unwrap_or_default(),
+        lede: s.lede.unwrap_or_default(),
+        items: s
+            .items
+            .into_iter()
+            .map(|i| SlideItem {
+                title: i.title.unwrap_or_default(),
+                text: i.text.unwrap_or_default(),
+                tone: Tone::parse(i.tone.as_deref()),
+            })
+            .collect(),
+    }
 }
 
 impl HubView {
@@ -127,6 +181,7 @@ impl HubView {
                     }
                 };
                 view.decks.picked = 0;
+                view.read_slides(cx);
                 cx.notify();
             });
         })
@@ -136,7 +191,54 @@ impl HubView {
 
     pub fn pick_plan(&mut self, index: usize, cx: &mut Context<Self>) {
         self.decks.picked = index;
+        self.read_slides(cx);
         cx.notify();
+    }
+
+    pub fn pick_slide(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.decks.slide = index;
+        cx.notify();
+    }
+
+    /// Asks core for the slides of the picked plan's built deck; a plan without a PDF has none.
+    fn read_slides(&mut self, cx: &mut Context<Self>) {
+        self.decks.slide = 0;
+        let name = match &self.decks.rows {
+            Load::Ready(rows) => rows
+                .get(self.decks.picked)
+                .and_then(|r| r.deck.as_ref())
+                .filter(|d| d.pdf.is_some())
+                .map(|d| d.name.clone()),
+            _ => None,
+        };
+        let Some(name) = name else {
+            self.decks.slides = None;
+            return;
+        };
+        self.decks.slides = Some((name.clone(), Load::Loading));
+        let read = self.decks.reads.slides.clone();
+        let asked = name.clone();
+        let task = cx.background_spawn(async move { read(&asked) });
+        cx.spawn(async move |this, cx| {
+            let read = task.await;
+            let _ = this.update(cx, |view, cx| {
+                // Another plan was picked meanwhile: its answer is not for this one.
+                let Some((_, slides)) = view.decks.slides.as_mut().filter(|(n, _)| *n == name)
+                else {
+                    return;
+                };
+                *slides = match read {
+                    Ok(Some(preview)) => Load::Ready(preview),
+                    Ok(None) => Load::Unsupported,
+                    Err(why) => {
+                        tracing::warn!("hub: slides not read: {why}");
+                        Load::Failed(why)
+                    }
+                };
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     pub fn pick_deck_tab(&mut self, tab: DeckTab, cx: &mut Context<Self>) {
@@ -249,7 +351,7 @@ impl HubView {
                     .child(name.clone()),
             );
         let body = match row.deck.as_ref().filter(|d| d.pdf.is_some()) {
-            Some(deck) => self.pdf_facts(row, deck, c, cx),
+            Some(deck) => self.preview_and_facts(row, deck, c, cx),
             None => div()
                 .h(px(200.))
                 .flex()
@@ -351,6 +453,46 @@ impl HubView {
             true => this.build_deck(cx),
             false => this.check_deck(cx),
         }))
+    }
+
+    /// The preview and its thumbnails (or why the spec is invalid), then the file facts.
+    fn preview_and_facts(
+        &self,
+        row: &Row,
+        deck: &Deck,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let shown = match &self.decks.slides {
+            Some((name, Load::Ready(preview))) if *name == deck.name => Some(preview),
+            _ => None,
+        };
+        let top = match shown {
+            Some(Preview::Slides(slides)) if !slides.is_empty() => {
+                let at = self.decks.slide.min(slides.len() - 1);
+                Some(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .child(deck_preview::slide_card(
+                            &slides[at],
+                            at,
+                            slides.len(),
+                            &row.stem,
+                        ))
+                        .child(deck_preview::thumbs(slides, at, c, cx)),
+                )
+            }
+            Some(Preview::Invalid(why)) => Some(deck_preview::invalid(why, c, cx)),
+            _ => None,
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .children(top)
+            .child(self.pdf_facts(row, deck, c, cx))
     }
 
     /// Where the PDF is, when it was made, what it comes from, and Abrir PDF.

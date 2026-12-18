@@ -7,7 +7,7 @@ use aval_desktop::features::hub::decks::DeckReads;
 use aval_desktop::features::hub::maintenance::Kind;
 use aval_desktop::features::hub::runner::Job;
 use aval_desktop_core::hub::{Load, Page};
-use aval_desktop_core::hub_decks::{Chip, Deck, Row};
+use aval_desktop_core::hub_decks::{Chip, Deck, Preview, Row, Slide};
 use aval_desktop_core::hub_decks::{build_args, check_args};
 use aval_desktop_core::hub_run::Phase;
 
@@ -46,6 +46,7 @@ fn fake(rows: Vec<Row>, fail: usize) -> (DeckReads, Arc<Mutex<usize>>, Opened) {
             }
             Ok(Some(rows.clone()))
         }),
+        slides: Arc::new(|_| Ok(None)),
         open: Arc::new(move |pdf| {
             o.lock().unwrap().push(pdf.to_string());
             Ok(())
@@ -223,4 +224,61 @@ pub fn the_tabs_switch_and_keep_their_place_between_plans() {
     frame.update(&mut cx, |v, cx| v.hub_pick_deck_tab(DeckTab::Review, cx));
     frame.update(&mut cx, |v, cx| v.hub_pick_plan(1, cx));
     assert_eq!(tab(&cx), Some(DeckTab::Review));
+}
+
+fn slide(layout: &str, title: &str) -> Slide {
+    Slide {
+        layout: layout.into(),
+        title: title.into(),
+        lede: String::new(),
+        items: vec![],
+    }
+}
+
+fn preview(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<(Load<Preview>, usize)> {
+    frame.read_with(cx, |v, cx| v.hub_preview(cx))
+}
+
+/// Picking a plan with a built deck asks core for its slides by name; a thumbnail picks the
+/// slide; a plan without a PDF asks for nothing.
+pub fn a_built_deck_reads_its_slides_and_a_thumbnail_picks_one() {
+    let (mut deck_reads, _, _) = fake(vec![row("a", Chip::Fresh), row("b", Chip::Missing)], 0);
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let a = asked.clone();
+    let slides = vec![slide("cover", "One"), slide("cards", "Two")];
+    let ready = Preview::Slides(slides);
+    let r = ready.clone();
+    deck_reads.slides = Arc::new(move |name| {
+        a.lock().unwrap().push(name.to_string());
+        Ok(Some(r.clone()))
+    });
+    let (mut cx, _, frame) = open_page(deck_reads);
+    assert_eq!(preview(&frame, &cx), Some((Load::Ready(ready), 0)));
+    frame.update(&mut cx, |v, cx| v.hub_pick_slide(1, cx));
+    assert_eq!(preview(&frame, &cx).unwrap().1, 1);
+    frame.update(&mut cx, |v, cx| v.hub_pick_plan(1, cx));
+    assert_eq!(preview(&frame, &cx), None, "no PDF, no preview");
+    frame.update(&mut cx, |v, cx| v.hub_pick_plan(0, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        preview(&frame, &cx).unwrap().1,
+        0,
+        "back on the first slide"
+    );
+    assert_eq!(*asked.lock().unwrap(), ["a", "a"]);
+}
+
+/// A spec core rejects keeps its message; an older core without `decks.get` leaves the page as
+/// it was.
+pub fn an_invalid_spec_keeps_core_message_and_an_old_core_shows_no_preview() {
+    let (mut deck_reads, _, _) = fake(vec![row("a", Chip::Fresh)], 0);
+    deck_reads.slides = Arc::new(|_| Ok(Some(Preview::Invalid("slide 1 must be a cover".into()))));
+    let (cx, _, frame) = open_page(deck_reads);
+    assert_eq!(
+        preview(&frame, &cx).unwrap().0,
+        Load::Ready(Preview::Invalid("slide 1 must be a cover".into()))
+    );
+    let (old, _, _) = fake(vec![row("a", Chip::Fresh)], 0);
+    let (cx, _, frame) = open_page(old);
+    assert_eq!(preview(&frame, &cx).unwrap().0, Load::Unsupported);
 }
