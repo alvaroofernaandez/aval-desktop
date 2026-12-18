@@ -1,12 +1,15 @@
-//! Relay (#49) as HubRelay draws it: Estado, Cuándo actúa and Si algo falla on the left, the
-//! tiers on the right. The history is the next card.
+//! Relay (#49) as HubRelay draws it: Estado, Cuándo actúa and Si algo falla on the left,
+//! the tiers and the history on the right. Read-only here; the writes are `relay_write.rs`.
 
 use aval_desktop_core::hub::Load;
 use aval_desktop_core::hub_relay::{
-    self as model, MARKS, Relay, State, Status, Tone, fill_pct, level_of, percent, tier_index,
+    self as model, Entry, MARKS, Relay, State, Status, Tone, fill_pct, level_of, percent,
+    tier_index,
 };
 use aval_desktop_core::i18n::{active_locale, t, t_with};
-use gpui::{Context, Div, FontWeight, Role, SharedString, div, prelude::*, px, relative};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, Role, SharedString, div, prelude::*, px, relative,
+};
 
 use super::reads;
 use super::shell::HubView;
@@ -14,6 +17,8 @@ use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
 
 const MONO: &str = "JetBrains Mono";
+/// The rows of the history the board draws.
+const SHOWN: usize = 6;
 
 fn tr(key: &str) -> String {
     t(&format!("hub.relay.{key}"))
@@ -81,6 +86,7 @@ impl HubView {
     }
 
     fn relay_ready(&self, relay: &Relay, c: &'static Colors) -> Div {
+        let history = model::history(&relay.log);
         let last_level = relay.status.last.as_ref().and_then(|l| level_of(&l.action));
         let left = div()
             .w(px(452.))
@@ -91,13 +97,16 @@ impl HubView {
             .child(state_card(relay, c))
             .child(thresholds_card(c))
             .child(levels_card(last_level, c));
-        let right = div()
+        let mut right = div()
             .w(px(452.))
             .flex_none()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(tiers_card(&relay.status, c));
+        if !history.is_empty() {
+            right = right.child(history_card(&history, relay.status.window, c));
+        }
         div().flex().gap(px(12.)).child(left).child(right)
     }
 }
@@ -485,4 +494,143 @@ fn tiers_card(st: &Status, c: &'static Colors) -> Div {
             }))
     });
     card(tr("tiers"), Some(tr("tiers.sub")), c).children(rows)
+}
+
+fn history_card(history: &[Entry], window: u64, c: &'static Colors) -> Div {
+    let locale = active_locale();
+    let sub = tr_with(
+        "history.sub",
+        &[
+            ("shown", &history.len().min(SHOWN).to_string()),
+            ("total", &history.len().to_string()),
+        ],
+    );
+    let cols = div()
+        .h(px(20.))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .text_size(px(11.))
+        .text_color(c.muted)
+        .child(div().w(px(40.)).flex_none().child(tr("col.time")))
+        .child(div().flex_1().child(tr("col.reason")))
+        .child(
+            div()
+                .w(px(44.))
+                .flex_none()
+                .text_right()
+                .child(tr("col.took")),
+        )
+        .child(
+            div()
+                .w(px(104.))
+                .flex_none()
+                .text_right()
+                .child(tr("col.size")),
+        )
+        .child(
+            div()
+                .w(px(36.))
+                .flex_none()
+                .text_right()
+                .child(tr("col.level")),
+        );
+    let pct = |tokens| {
+        fill_pct(tokens, window).map_or_else(|| "—".to_string(), |p| percent(locale, f64::from(p)))
+    };
+    let rows = history.iter().take(SHOWN).map(|e| {
+        let reason = model::reason_key(&e.trigger).map(t).unwrap_or_default();
+        let took = e
+            .relay_ms
+            .map(|ms| model::took(locale, ms))
+            .unwrap_or_default();
+        let level = level_of(&e.action).map_or_else(|| "—".to_string(), |n| n.to_string());
+        let line = div()
+            .h(px(34.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(
+                div()
+                    .w(px(40.))
+                    .flex_none()
+                    .font_family(MONO)
+                    .text_size(px(12.))
+                    .text_color(c.muted)
+                    .child(model::clock(&e.at).unwrap_or_default()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_size(px(12.))
+                    .child(reason),
+            )
+            .child(
+                div()
+                    .w(px(44.))
+                    .flex_none()
+                    .text_right()
+                    .text_size(px(12.))
+                    .child(took),
+            )
+            .child(
+                div()
+                    .w(px(104.))
+                    .flex_none()
+                    .text_right()
+                    .text_size(px(12.))
+                    .child(format!(
+                        "{} → {}",
+                        pct(e.tokens_before),
+                        pct(e.tokens_after)
+                    )),
+            )
+            .child(
+                div()
+                    .w(px(36.))
+                    .flex_none()
+                    .text_right()
+                    .text_size(px(12.))
+                    .child(level),
+            );
+        div()
+            .border_t_1()
+            .border_color(c.border)
+            .child(line)
+            .children(
+                e.quality
+                    .map(|(rereads, repeats)| after_line(rereads, repeats, c)),
+            )
+    });
+    card(tr("history"), Some(sub), c).child(cols).children(rows)
+}
+
+fn after_line(rereads: u32, repeats: u32, c: &'static Colors) -> AnyElement {
+    let n = |count: u32| count.to_string();
+    let pick = |zero: &str, one: &str, many: &str, count: u32| match count {
+        0 => tr(zero),
+        1 => tr(one),
+        _ => tr_with(many, &[("count", &n(count))]),
+    };
+    let text = tr_with(
+        "after.line",
+        &[
+            (
+                "rereads",
+                &pick("reread.0", "reread.1", "reread.n", rereads),
+            ),
+            (
+                "repeats",
+                &pick("repeat.0", "repeat.1", "repeat.n", repeats),
+            ),
+        ],
+    );
+    div()
+        .pb(px(6.))
+        .text_size(px(11.))
+        .text_color(c.muted)
+        .child(text)
+        .into_any_element()
 }
