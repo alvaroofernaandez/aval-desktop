@@ -3,6 +3,7 @@
 //! exit 0 reads the page's cards again, any other exit shows Falló and the output.
 
 use aval_desktop_core::hub::{Load, Status, fixable};
+use aval_desktop_core::hub_guard;
 use aval_desktop_core::hub_run::{self, InitPlan, Phase, UpdateOp, UpdateResult, parse_update};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
@@ -13,6 +14,7 @@ use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
 
+mod guard;
 mod project;
 mod secrets;
 
@@ -37,6 +39,8 @@ pub enum Kind {
     Lessons,
     /// Enviar secretos a Dokploy: `aval secrets push dokploy`.
     Dokploy,
+    /// A Guard level change: the CLI write `hub_guard::level_args`.
+    Guard,
 }
 
 impl Kind {
@@ -45,7 +49,7 @@ impl Kind {
         match self {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
-            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => &[],
+            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Guard => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -64,6 +68,8 @@ pub struct Dialog {
     extra: secrets::Extra,
     /// The job it was opened with, if not its kind's own.
     job: Option<Job>,
+    /// The Guard level change this dialog confirms.
+    guard: Option<hub_guard::Plan>,
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
@@ -96,6 +102,7 @@ impl HubView {
             plan: Load::Loading,
             extra: secrets::Extra::default(),
             job: None,
+            guard: None,
         });
         if kind == Kind::Init {
             self.preview_init(cx);
@@ -164,7 +171,7 @@ impl HubView {
             }
             Kind::Sync => Job::plain(hub_run::sync()),
             // These carry the job they were opened with.
-            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => Job::plain(Vec::new()),
+            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Guard => Job::plain(Vec::new()),
         }
     }
 
@@ -179,6 +186,9 @@ impl HubView {
         };
         let ready = |d: &&mut Dialog| d.kind != Kind::Init || matches!(d.plan, Load::Ready(_));
         let preview = |d: &&mut Dialog| d.phase == Phase::Preview;
+        if self.guard_blocked() {
+            return;
+        }
         let Some(dialog) = self.dialog.as_mut().filter(preview).filter(ready) else {
             return;
         };
@@ -198,6 +208,9 @@ impl HubView {
             return;
         };
         dialog.phase = std::mem::replace(&mut dialog.phase, Phase::Preview).finish(out);
+        if dialog.phase.rereads() && dialog.kind == Kind::Guard {
+            return self.guard_done(cx);
+        }
         if dialog.phase.rereads() {
             let reads = self.reads.clone();
             for &card in dialog.kind.rereads() {
@@ -213,7 +226,10 @@ impl HubView {
         let card = div()
             .id("hub-dialog")
             .occlude()
-            .role(Role::Dialog)
+            .role(match dialog.guard.as_ref().map(|p| p.change) {
+                Some(hub_guard::Change::Loosen) => Role::AlertDialog,
+                _ => Role::Dialog,
+            })
             .w(px(if dialog.kind == Kind::Repair {
                 640.
             } else {
@@ -243,6 +259,11 @@ impl HubView {
     fn dialog_body(&self, d: &Dialog, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let body = div().flex().flex_col().gap(px(12.));
         match (&d.phase, d.kind) {
+            (Phase::Preview, Kind::Guard) => match &d.guard {
+                Some(plan) => self.guard_preview(body, plan, c, cx),
+                None => body,
+            },
+            (Phase::Running, Kind::Guard) => body.child(title(t("hub.guard.saving"))),
             (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
                 self.init_body(body, d, c, cx)
             }

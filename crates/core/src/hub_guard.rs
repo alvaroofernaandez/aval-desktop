@@ -116,6 +116,85 @@ pub fn level_args(rule: &str, level: Level) -> Vec<String> {
         .to_vec()
 }
 
+/// One rule as core reports it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    pub id: String,
+    pub level: Level,
+    pub layer: Layer,
+}
+
+/// The last denied command.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Last {
+    /// RFC 3339.
+    pub time: String,
+    pub command: String,
+    pub rule: String,
+}
+
+/// What `guard.levels` said, the rules in the board's order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Policy {
+    pub rows: Vec<Row>,
+    /// `strict`, `balanced` or `relaxed`; none when no preset matches.
+    pub preset: Option<String>,
+    pub protected: Vec<String>,
+    pub allowed: Vec<String>,
+    pub last: Option<Last>,
+}
+
+impl Policy {
+    /// Puts `rows` in the board's order; a rule the board does not draw goes last.
+    pub fn new(mut rows: Vec<Row>) -> Policy {
+        rows.sort_by_key(|r| {
+            RULES
+                .iter()
+                .position(|s| s.id == r.id)
+                .unwrap_or(RULES.len())
+        });
+        Policy {
+            rows,
+            ..Policy::default()
+        }
+    }
+}
+
+/// `path` with the home folder written as `~`.
+pub fn tilde(path: &str, home: &str) -> String {
+    match path.strip_prefix(home) {
+        Some(rest) if !home.is_empty() && (rest.is_empty() || rest.starts_with('/')) => {
+            format!("~{rest}")
+        }
+        _ => path.to_string(),
+    }
+}
+
+/// A level change the person asked for, as the dialog shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    pub rule: String,
+    pub from: Level,
+    pub to: Level,
+    pub layer: Layer,
+    pub change: Change,
+    /// Set when the dialog opens with its primary button disabled.
+    pub blocked: Option<Block>,
+}
+
+/// The change of `row` to `to`; none when it already has that level.
+pub fn plan(row: &Row, to: Level) -> Option<Plan> {
+    let change = classify(row.level, to);
+    (change != Change::Same).then(|| Plan {
+        rule: row.id.clone(),
+        from: row.level,
+        to,
+        layer: row.layer,
+        change,
+        blocked: blocked(&row.id, row.layer, to),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,6 +226,47 @@ mod tests {
             Some(Block::Locked)
         );
         assert_eq!(blocked("pipe-to-shell", Layer::Global, Level::Ask), None);
+    }
+
+    fn row(id: &str, level: Level, layer: Layer) -> Row {
+        Row {
+            id: id.into(),
+            level,
+            layer,
+        }
+    }
+
+    #[test]
+    fn the_policy_lists_rules_in_the_board_order_and_unknown_ones_last() {
+        let rows = vec![
+            row("guard-write", Level::Deny, Layer::BuiltIn),
+            row("future-rule", Level::Ask, Layer::Global),
+            row("rm-outside-roots", Level::Deny, Layer::BuiltIn),
+        ];
+        let ids: Vec<_> = Policy::new(rows).rows.into_iter().map(|r| r.id).collect();
+        assert_eq!(ids, ["rm-outside-roots", "guard-write", "future-rule"]);
+    }
+
+    #[test]
+    fn a_plan_says_what_changes_and_whether_the_dialog_may_confirm() {
+        let docker = row("docker-prune", Level::Ask, Layer::Global);
+        let loosen = plan(&docker, Level::Allow).unwrap();
+        assert_eq!((loosen.change, loosen.blocked), (Change::Loosen, None));
+        assert_eq!(plan(&docker, Level::Deny).unwrap().change, Change::Tighten);
+        assert_eq!(plan(&docker, Level::Ask), None);
+        let locked = row("pipe-to-shell", Level::Deny, Layer::Project);
+        let p = plan(&locked, Level::Ask).unwrap();
+        assert_eq!(p.blocked, Some(Block::Locked));
+    }
+
+    #[test]
+    fn the_home_folder_shows_as_a_tilde() {
+        let at = |p| tilde(p, "/work/home");
+        assert_eq!(at("/work/home/.config/aval/**"), "~/.config/aval/**");
+        assert_eq!(at("/work/home"), "~");
+        assert_eq!(at("/work/homer/x"), "/work/homer/x");
+        assert_eq!(at("**/.env*"), "**/.env*");
+        assert_eq!(tilde("/x", ""), "/x");
     }
 
     #[test]

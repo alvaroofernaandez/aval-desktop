@@ -8,11 +8,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aval_desktop_core::hub::{Check, HookCounts, Load, Status, serves};
+use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::spawn::find_aval;
-use aval_desktop_protocol::types::{DoctorRun, HooksLs, UpdateCheck};
+use aval_desktop_protocol::types::{DoctorRun, GuardLevels, HooksLs, UpdateCheck};
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 
@@ -28,6 +29,8 @@ pub struct Reads {
     pub hooks: Read<Option<HookCounts>>,
     /// When core started (RFC 3339); none for a core that does not say.
     pub started: Read<Option<String>>,
+    /// Core's `guard.levels`; none when core does not serve it.
+    pub guard: Read<Option<Policy>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,6 +140,36 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
             }
         }
     });
+    let (o, guard_cwd) = (open.clone(), cwd.clone());
+    let guard = Arc::new(move || {
+        let mut conn = o()?;
+        if !serves(&conn.hello().methods, "guard.levels") {
+            return Ok(None);
+        }
+        let got = conn
+            .call(&GuardLevels {
+                cwd: guard_cwd.clone(),
+            })
+            .map_err(|e| e.to_string())?;
+        // A rule or level this client does not know is left out, never guessed.
+        let rows = got.rules.iter().filter_map(|r| {
+            Some(Row {
+                id: r.rule.clone(),
+                level: Level::parse(&r.level)?,
+                layer: Layer::parse(&r.layer)?,
+            })
+        });
+        let mut policy = Policy::new(rows.collect());
+        policy.preset = got.preset;
+        policy.protected = got.protected.into_iter().map(|p| p.glob).collect();
+        policy.allowed = got.allowed;
+        policy.last = got.last.map(|l| Last {
+            time: l.time,
+            command: l.command,
+            rule: l.rule,
+        });
+        Ok(Some(policy))
+    });
     let o = open.clone();
     let hooks = Arc::new(move || {
         let mut conn = o()?;
@@ -157,6 +190,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         update,
         hooks,
         started,
+        guard,
     }
 }
 
@@ -198,6 +232,18 @@ pub fn hooks(reads: &Reads) -> Load<HookCounts> {
     }
 }
 
+/// The Guard page.
+pub fn guard(reads: &Reads) -> Load<Policy> {
+    match (reads.guard)() {
+        Ok(Some(policy)) => Load::Ready(policy),
+        Ok(None) => Load::Unsupported,
+        Err(err) => {
+            tracing::warn!("hub: guard not read: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
 /// The Conexión card: when core started.
 pub fn conn(reads: &Reads) -> Load<Option<String>> {
     match (reads.started)() {
@@ -220,6 +266,7 @@ mod tests {
             update: Arc::new(|| Update::Hidden),
             hooks: Arc::new(move || Err(why.into())),
             started: Arc::new(move || Err(why.into())),
+            guard: Arc::new(move || Err(why.into())),
         }
     }
 
@@ -230,5 +277,6 @@ mod tests {
         assert_eq!(version(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(hooks(&reads), Load::Failed("no-aval-repo".into()));
         assert_eq!(conn(&reads), Load::Failed("no-aval-repo".into()));
+        assert_eq!(guard(&reads), Load::Failed("no-aval-repo".into()));
     }
 }

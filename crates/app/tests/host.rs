@@ -2541,6 +2541,22 @@ fn main() {
                 cases::hub::lecciones_and_dokploy_run_what_they_were_opened_with,
             ),
             (
+                "loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again",
+                cases::hub::loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again,
+            ),
+            (
+                "tightening_a_guard_rule_applies_at_once",
+                cases::hub::tightening_a_guard_rule_applies_at_once,
+            ),
+            (
+                "a_project_locked_rule_opens_with_the_primary_disabled",
+                cases::hub::a_project_locked_rule_opens_with_the_primary_disabled,
+            ),
+            (
+                "a_floor_rule_cannot_be_loosened",
+                cases::hub::a_floor_rule_cannot_be_loosened,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

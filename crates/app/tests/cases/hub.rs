@@ -33,7 +33,7 @@ pub fn the_hub_opens_on_its_action_and_esc_closes_it() {
 /// A palette entry of a page that is not built does nothing; Resumen's opens.
 pub fn only_the_resumen_entry_opens_a_page() {
     let (mut cx, window, frame) = open();
-    act(&mut cx, window, "hub.open_guard");
+    act(&mut cx, window, "hub.open_relay");
     assert_eq!(page(&frame, &cx), None);
     act(&mut cx, window, "hub.open_overview");
     assert_eq!(page(&frame, &cx), Some(Page::Overview));
@@ -139,6 +139,7 @@ fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
             c5.lock().unwrap().push("started");
             Ok(Some("2026-12-18T08:00:00Z".into()))
         }),
+        guard: Arc::new(|| Ok(None)),
     };
     (reads, calls)
 }
@@ -518,4 +519,122 @@ pub fn lecciones_and_dokploy_run_what_they_were_opened_with() {
             Job::plain(dokploy(url, "app1", Some(Env::Prod))),
         ]
     );
+}
+
+/// Guard with three rules: one a user changes, one the project locks, one in the floor set.
+fn guard_reads(reads: &mut Reads) -> Arc<Mutex<usize>> {
+    use aval_desktop_core::hub_guard::{Layer, Level, Policy, Row};
+    let count = Arc::new(Mutex::new(0));
+    let seen = count.clone();
+    reads.guard = Arc::new(move || {
+        *seen.lock().unwrap() += 1;
+        let row = |id: &str, level, layer| Row {
+            id: id.into(),
+            level,
+            layer,
+        };
+        Ok(Some(Policy::new(vec![
+            row("docker-prune", Level::Ask, Layer::Global),
+            row("pipe-to-shell", Level::Deny, Layer::Project),
+            row("secret-read", Level::Deny, Layer::BuiltIn),
+        ])))
+    });
+    count
+}
+
+type OnGuard = (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<Job>>>,
+    Arc<Mutex<usize>>,
+);
+
+fn on_guard(code: i32) -> OnGuard {
+    let (mut reads, _) = reads(0);
+    let reads_done = guard_reads(&mut reads);
+    let (run, jobs) = runner(code, "");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_guard");
+    cx.run_until_parked();
+    (cx, window, frame, jobs, reads_done)
+}
+
+/// Loosening opens the dialog with Cancelar focused and runs nothing; the confirm runs
+/// the level write in a terminal and exit 0 reads the rules again.
+pub fn loosening_a_guard_rule_asks_first_with_cancelar_focused_and_reads_again() {
+    use aval_desktop_core::hub_guard::{Level, level_args};
+    let (mut cx, window, frame, jobs, reads_done) = on_guard(0);
+    assert_eq!(*reads_done.lock().unwrap(), 1, "the page read the rules");
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("docker-prune", Level::Allow, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Guard, Phase::Preview)));
+    assert!(
+        jobs.lock().unwrap().is_empty(),
+        "nothing runs before the confirm"
+    );
+    let focused = window
+        .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+        .unwrap();
+    assert!(focused, "Cancelar holds the focus");
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [Job::tty(level_args("docker-prune", Level::Allow))]
+    );
+    assert_eq!(dialog(&frame, &cx), None, "the dialog is done");
+    assert_eq!(
+        *reads_done.lock().unwrap(),
+        2,
+        "exit 0 reads the rules again"
+    );
+    let (_, receipt) = frame.read_with(&cx, |v, cx| v.hub_guard(cx)).unwrap();
+    assert_eq!(receipt, Some(Level::Allow));
+}
+
+/// Tightening needs no confirm.
+pub fn tightening_a_guard_rule_applies_at_once() {
+    use aval_desktop_core::hub_guard::{Level, level_args};
+    let (mut cx, _, frame, jobs, reads_done) = on_guard(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("docker-prune", Level::Deny, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [Job::tty(level_args("docker-prune", Level::Deny))]
+    );
+    assert_eq!(*reads_done.lock().unwrap(), 2);
+}
+
+/// A rule the project locks shows the dialog; its primary button runs nothing.
+pub fn a_project_locked_rule_opens_with_the_primary_disabled() {
+    use aval_desktop_core::hub_guard::Level;
+    let (mut cx, _, frame, jobs, _) = on_guard(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("pipe-to-shell", Level::Ask, cx)
+    });
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Guard, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(jobs.lock().unwrap().is_empty());
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Guard, Phase::Preview)));
+}
+
+/// The floor set opens no dialog for a level above its built-in one.
+pub fn a_floor_rule_cannot_be_loosened() {
+    use aval_desktop_core::hub_guard::Level;
+    let (mut cx, _, frame, jobs, _) = on_guard(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("secret-read", Level::Allow, cx)
+    });
+    assert_eq!(dialog(&frame, &cx), None);
+    assert!(jobs.lock().unwrap().is_empty());
 }

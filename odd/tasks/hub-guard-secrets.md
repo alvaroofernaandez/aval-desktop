@@ -49,8 +49,8 @@ PR 1 `feat/hub-guard-01`: plan, deck, `crates/core/src/hub_guard.rs`, `GuardLeve
 
 PR 2 `feat/hub-guard-02`: Guard page, levels, the loosen dialog.
 
-- [ ] **T5** RED host case: loosening opens the dialog with Cancelar focused; the CLI runs only on confirm; exit 0 re-reads `guard.levels`.
-- [ ] **T6** RED host case: a project-locked rule opens the dialog with the primary disabled and runs nothing.
+- [x] **T5** RED host case: loosening opens the dialog with Cancelar focused; the CLI runs only on confirm; exit 0 re-reads `guard.levels`.
+- [x] **T6** RED host case: a project-locked rule opens the dialog with the primary disabled and runs nothing.
 
 PR 3 `feat/hub-secrets-01`: `hub_secrets.rs`, `SecretsLs`, the Secretos page, Definir, Generar, Pasar un .env.
 
