@@ -93,3 +93,33 @@ pub(crate) fn capture(
     }
     Ok(text)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// `read` leans on `capture`'s deadline: a hanging `aval version` must not hang the card.
+    #[test]
+    fn capture_gives_up_at_its_timeout_and_reads_what_ends_in_time() {
+        let dir = std::env::temp_dir().join(format!("aval-capture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = |name: &str, body: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        let env = HashMap::new();
+        let slow = script("slow", "exec sleep 30");
+        let started = Instant::now();
+        let err = capture(&slow, &env, &["version"], Duration::from_millis(300))
+            .expect_err("a command that hangs is an error");
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let quick = script("quick", r#"echo "$@""#);
+        let out = capture(&quick, &env, &["version"], Duration::from_secs(5)).unwrap();
+        assert_eq!(out.trim(), "version");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
