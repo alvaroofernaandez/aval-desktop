@@ -1155,3 +1155,7 @@
 "hub.notes.ignored" = "fuera de git"
 "hub.notes.lede" = "Los agentes las leen al empezar cada conversación."
 "hub.notes.empty" = "Aún no hay notas."
+"hub.notes.limit.count" = "{count} de {max} notas"
+"hub.notes.limit.bytes" = "{kb} de 2 KB"
+"hub.notes.limit.age" = "Más antigua: {days} de {max} días"
+"hub.notes.stale" = "Si el archivo de una nota desaparece, la nota se borra sola."

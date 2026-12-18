@@ -5,14 +5,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aval_desktop_core::hub::{Load, serves};
-use aval_desktop_core::hub_notes::{Kind, Notes, days};
-use aval_desktop_core::i18n::{active_locale, format_date, t};
+use aval_desktop_core::hub_notes::{Kind, MAX_BYTES, MAX_DAYS, MAX_NOTES, Notes, days};
+use aval_desktop_core::i18n::{active_locale, format_date, format_number, t, t_with};
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::types::NotesLs;
-use gpui::{Context, Div, FontWeight, div, prelude::*, px};
+use gpui::{Context, Div, FontWeight, div, prelude::*, px, relative};
 
 use super::overview::placeholder;
 use super::shell::HubView;
+use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
 
 const MONO: &str = "JetBrains Mono";
@@ -99,7 +100,8 @@ impl HubView {
                 .flex()
                 .flex_col()
                 .gap(px(4.))
-                .children(Kind::ALL.map(|kind| group(list, kind, c))),
+                .children(Kind::ALL.map(|kind| group(list, kind, c)))
+                .child(limits(list, c)),
         };
         div().flex().child(
             div()
@@ -208,4 +210,67 @@ fn group(list: &Notes, kind: Kind, c: &'static Colors) -> Div {
                 .child(small(notes.len().to_string(), c)),
         )
         .children(rows)
+}
+
+/// How full the file is: notes, bytes and the age of the oldest, each with its bar.
+fn limits(list: &Notes, c: &'static Colors) -> Div {
+    let today = (unix_now() / 86_400) as i64;
+    let l = list.limits(today);
+    let locale = active_locale();
+    let kib = format_number(locale, l.bytes as f64 / 1024., 1);
+    let mut cols = vec![
+        (
+            t_with(
+                "hub.notes.limit.count",
+                &[
+                    ("count", &l.count.to_string()),
+                    ("max", &MAX_NOTES.to_string()),
+                ],
+            ),
+            l.count as f32 / MAX_NOTES as f32,
+        ),
+        (
+            t_with("hub.notes.limit.bytes", &[("kb", &kib)]),
+            l.bytes as f32 / MAX_BYTES as f32,
+        ),
+    ];
+    if let Some(age) = l.oldest {
+        cols.push((
+            t_with(
+                "hub.notes.limit.age",
+                &[("days", &age.to_string()), ("max", &MAX_DAYS.to_string())],
+            ),
+            age as f32 / MAX_DAYS as f32,
+        ));
+    }
+    let cols = cols.into_iter().map(|(text, full)| {
+        // Past two thirds the bar turns warn: the CLI is about to drop the oldest.
+        let fill = if full >= 2. / 3. { c.warn } else { c.fg };
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .whitespace_nowrap()
+                    .child(text),
+            )
+            .child(
+                div()
+                    .mt(px(3.))
+                    .h(px(4.))
+                    .rounded(px(2.))
+                    .bg(c.border)
+                    .overflow_hidden()
+                    .child(div().h(px(4.)).w(relative(full.min(1.))).bg(fill)),
+            )
+    });
+    div()
+        .mt(px(6.))
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(div().flex().gap(px(12.)).children(cols))
+        .child(small(t("hub.notes.stale"), c))
 }
