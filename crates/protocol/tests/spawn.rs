@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use aval_desktop_protocol::aval_version;
 use aval_desktop_protocol::path::desktop_dir;
 use aval_desktop_protocol::spawn::{find_aval, login_env, start_core};
 
@@ -127,4 +128,19 @@ fn core_starts_detached_with_its_output_appended_to_the_log() {
     // The client kept no handle: core outlives it.
     assert!(alive(&pid));
     Command::new("kill").arg(&pid).status().unwrap();
+}
+
+#[test]
+fn the_update_check_gives_up_at_its_timeout_and_reads_its_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let env = HashMap::new();
+    let slow = script(dir.path(), "slow", "exec sleep 30");
+    let started = Instant::now();
+    let err = aval_version::update_check_within(&slow, &env, Duration::from_millis(300))
+        .expect_err("a check that hangs is an error");
+    assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    let quick = script(dir.path(), "quick", r#"echo "$@""#);
+    let out = aval_version::update_check_within(&quick, &env, Duration::from_secs(5)).unwrap();
+    assert_eq!(out.trim(), "update --check --channel stable");
 }

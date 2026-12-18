@@ -1,0 +1,253 @@
+//! The sheet as the HubOverview board draws it: 1184x744 at (48, 56), a 52 px
+//! header, a 220 px nav and the page. Esc closes it; the window takes focus back.
+
+use aval_desktop_core::hub::{NAV, Page};
+use aval_desktop_core::i18n::{t, t_with};
+use aval_desktop_core::settings::Theme;
+use gpui::{
+    App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
+    MouseButton, Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
+};
+
+use super::overview::{Card, Overview};
+use super::reads::Reads;
+use crate::assets::Icon;
+use crate::theme::colors::Colors;
+use crate::theme::palette;
+
+const LEFT: f32 = 48.;
+const TOP: f32 = 56.;
+const WIDTH: f32 = 1184.;
+const HEIGHT: f32 = 744.;
+/// The board's sheet radius (D8): the token `radius.panel` is 12, the board's 14 wins.
+const RADIUS: f32 = 14.;
+
+/// What the sheet asks of the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HubEvent {
+    Close,
+}
+
+pub struct HubView {
+    pub page: Page,
+    pub theme: Theme,
+    pub overview: Overview,
+    pub reads: Reads,
+    focus: FocusHandle,
+}
+
+impl EventEmitter<HubEvent> for HubView {}
+
+impl Focusable for HubView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl HubView {
+    /// Opens on `page` and starts reading what Resumen shows with `reads`.
+    pub fn new(page: Page, theme: Theme, reads: Reads, cx: &mut Context<Self>) -> Self {
+        let mut view = HubView {
+            page,
+            theme,
+            overview: Overview::loading(),
+            reads: reads.clone(),
+            focus: cx.focus_handle(),
+        };
+        view.read(Card::Version, &reads, cx);
+        view.read(Card::Doctor, &reads, cx);
+        view
+    }
+}
+
+impl Render for HubView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = palette(self.theme, window.appearance()).colors;
+        let focus = self.focus.clone();
+        div()
+            .absolute()
+            .size_full()
+            .bg(c.scrim)
+            // A click outside the sheet must not hand the keys to the window: Esc closes it.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    // The window's own click-to-focus would take it back.
+                    window.prevent_default();
+                }),
+            )
+            .child(
+                div()
+                    .id("hub")
+                    .track_focus(&focus)
+                    .on_key_down(cx.listener(|_, ev: &KeyDownEvent, _, cx| {
+                        if ev.keystroke.key == "escape" {
+                            cx.emit(HubEvent::Close);
+                        }
+                        cx.stop_propagation();
+                    }))
+                    .role(Role::Dialog)
+                    .aria_label(SharedString::from(t("hub.dialog")))
+                    .absolute()
+                    .left(px(LEFT))
+                    .top(px(TOP))
+                    .w(px(WIDTH))
+                    .h(px(HEIGHT))
+                    .flex()
+                    .flex_col()
+                    .rounded(px(RADIUS))
+                    .border_1()
+                    .border_color(c.border)
+                    .bg(c.panel)
+                    .text_size(px(13.))
+                    .text_color(c.fg)
+                    .overflow_hidden()
+                    .child(header(c, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .child(nav(self.page, c, cx))
+                            .child(self.main(c, cx)),
+                    ),
+            )
+    }
+}
+
+impl HubView {
+    fn main(&self, c: &'static Colors, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_w_0()
+            .p(px(24.))
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(px(20.))
+                    .line_height(px(28.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(t(self.page.label_key())),
+            )
+            .child(
+                div()
+                    .mb(px(16.))
+                    .text_color(c.muted)
+                    .line_height(px(20.))
+                    .child(t("hub.overview.desc")),
+            )
+            .child(self.cards(c, cx))
+    }
+}
+
+fn header(c: &'static Colors, cx: &mut Context<HubView>) -> impl IntoElement {
+    let version = env!("CARGO_PKG_VERSION");
+    div()
+        .h(px(52.))
+        .flex_none()
+        .px(px(16.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .border_b_1()
+        .border_color(c.border)
+        .child(
+            div()
+                .text_size(px(15.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t("hub.title")),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(c.muted)
+                .child(t_with("hub.version_line", &[("version", version)])),
+        )
+        .child(div().flex_1())
+        .child(
+            div()
+                .id("hub-close")
+                .role(Role::Button)
+                .aria_label(SharedString::from(t("hub.close")))
+                .h(px(30.))
+                .px(px(6.))
+                .flex()
+                .items_center()
+                .rounded(px(8.))
+                .text_color(c.muted)
+                .hover(|s| s.bg(c.hover))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(HubEvent::Close)))
+                .child(Icon::X.view(16.).text_color(c.muted)),
+        )
+}
+
+fn nav(current: Page, c: &'static Colors, cx: &mut Context<HubView>) -> impl IntoElement {
+    let mut groups = Vec::new();
+    for group in NAV {
+        let mut rows = Vec::new();
+        for &page in group.pages {
+            rows.push(row(page, page == current, c, cx));
+        }
+        groups.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .px(px(8.))
+                        .pt(px(12.))
+                        .pb(px(4.))
+                        .text_size(px(11.))
+                        .line_height(px(16.))
+                        .text_color(c.muted)
+                        .child(t(group.key)),
+                )
+                .children(rows),
+        );
+    }
+    div()
+        .id("hub-nav")
+        .role(Role::Navigation)
+        .aria_label(SharedString::from(t("hub.nav")))
+        .w(px(220.))
+        .flex_none()
+        .px(px(8.))
+        .py(px(12.))
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .border_r_1()
+        .border_color(c.border)
+        .children(groups)
+}
+
+/// One nav row; a page that does not ship is drawn dim and does nothing.
+fn row(page: Page, current: bool, c: &'static Colors, cx: &mut Context<HubView>) -> Stateful<Div> {
+    let row = div()
+        .id(page.action())
+        .role(Role::Button)
+        .aria_label(SharedString::from(t(page.label_key())))
+        .h(px(32.))
+        .w_full()
+        .px(px(8.))
+        .flex()
+        .items_center()
+        .rounded(px(8.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(if current { c.fg } else { c.muted })
+        .when(current, |d| d.bg(c.sel))
+        .child(t(page.label_key()));
+    if page.built() {
+        row.hover(|s| s.bg(c.hover))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.page = page;
+                cx.notify();
+            }))
+    } else {
+        row.opacity(0.5)
+            .aria_description(SharedString::from(t("hub.soon")))
+    }
+}

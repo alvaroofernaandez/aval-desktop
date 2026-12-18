@@ -35,8 +35,10 @@ mod cases {
     use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
+    pub mod checklist;
     pub mod close;
     pub mod git;
+    pub mod hub;
     pub mod kanban;
     pub mod plan;
     pub mod tabs;
@@ -1994,7 +1996,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 98] = [
+        let cases: [(&str, fn()); 105] = [
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2234,6 +2236,34 @@ fn main() {
                 cases::a_review_opens_off_the_ui_thread,
             ),
             (
+                "a_shown_checklist_is_drawn_and_a_tick_counts",
+                cases::checklist::a_shown_checklist_is_drawn_and_a_tick_counts,
+            ),
+            (
+                "sending_answers_the_ticked_ids_and_closes_the_panel",
+                cases::checklist::sending_answers_the_ticked_ids_and_closes_the_panel,
+            ),
+            (
+                "a_stale_answer_drops_the_draft_and_says_so",
+                cases::checklist::a_stale_answer_drops_the_draft_and_says_so,
+            ),
+            (
+                "skip_hides_the_panel_and_sends_nothing",
+                cases::checklist::skip_hides_the_panel_and_sends_nothing,
+            ),
+            (
+                "a_newer_revision_after_skip_shows_again",
+                cases::checklist::a_newer_revision_after_skip_shows_again,
+            ),
+            (
+                "a_newer_revision_replaces_the_rows_live",
+                cases::checklist::a_newer_revision_replaces_the_rows_live,
+            ),
+            (
+                "a_panel_listed_as_answered_says_so",
+                cases::checklist::a_panel_listed_as_answered_says_so,
+            ),
+            (
                 "the_plan_opens_on_the_pane_folder_and_follows_the_file",
                 cases::plan::the_plan_opens_on_the_pane_folder_and_follows_the_file,
             ),
@@ -2324,6 +2354,34 @@ fn main() {
             (
                 "a_terminal_tab_in_a_missing_folder_shows_no_card",
                 cases::close::a_terminal_tab_in_a_missing_folder_shows_no_card,
+            ),
+            (
+                "the_hub_opens_on_its_action_and_esc_closes_it",
+                cases::hub::the_hub_opens_on_its_action_and_esc_closes_it,
+            ),
+            (
+                "the_aval_chip_opens_the_hub",
+                cases::hub::the_aval_chip_opens_the_hub,
+            ),
+            (
+                "esc_gives_the_focus_back_after_the_hub_closes",
+                cases::hub::esc_gives_the_focus_back_after_the_hub_closes,
+            ),
+            (
+                "esc_closes_the_hub_after_a_click_on_the_scrim",
+                cases::hub::esc_closes_the_hub_after_a_click_on_the_scrim,
+            ),
+            (
+                "resumen_shows_what_aval_says",
+                cases::hub::resumen_shows_what_aval_says,
+            ),
+            (
+                "a_failed_card_says_so_and_retry_reads_it_again",
+                cases::hub::a_failed_card_says_so_and_retry_reads_it_again,
+            ),
+            (
+                "only_the_resumen_entry_opens_a_page",
+                cases::hub::only_the_resumen_entry_opens_a_page,
             ),
             (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",

@@ -1,0 +1,183 @@
+//! Host cases for the hub sheet (#46): the action and the palette actions
+//! open it, a page that ships no view stays shut, Esc closes it, and the keys
+//! reach the window again afterwards.
+
+use super::*;
+use aval_desktop::features::hub::overview::{Card, Overview};
+use aval_desktop::features::hub::reads::{Installed, Reads, VersionCard};
+use aval_desktop_core::hub::{Check, Load, Page, Status};
+use gpui::{Modifiers, point, px};
+
+fn page(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Page> {
+    frame.read_with(cx, |v, cx| v.hub_page(cx))
+}
+
+/// `hub.open` shows Resumen and takes the keys; Esc closes it, and the action
+/// opens it again. (The chord itself is checked on the registry: a window with
+/// no terminal has no focus for a chord to travel through.)
+pub fn the_hub_opens_on_its_action_and_esc_closes_it() {
+    let (mut cx, window, frame) = open();
+    assert_eq!(page(&frame, &cx), None);
+    act(&mut cx, window, "hub.open");
+    assert_eq!(page(&frame, &cx), Some(Page::Overview));
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(page(&frame, &cx), None);
+    act(&mut cx, window, "hub.open");
+    assert_eq!(page(&frame, &cx), Some(Page::Overview));
+}
+
+/// A palette entry of a page that is not built does nothing; Resumen's opens.
+pub fn only_the_resumen_entry_opens_a_page() {
+    let (mut cx, window, frame) = open();
+    act(&mut cx, window, "hub.open_guard");
+    assert_eq!(page(&frame, &cx), None);
+    act(&mut cx, window, "hub.open_overview");
+    assert_eq!(page(&frame, &cx), Some(Page::Overview));
+}
+
+/// The aval chip of the sidebar footer opens the hub.
+pub fn the_aval_chip_opens_the_hub() {
+    use aval_desktop::features::workspace::sidebar::Pick;
+    let (mut cx, _window, frame) = open();
+    let side = frame.read_with(&cx, |v, _| v.sidebar_entity().unwrap());
+    cx.update(|cx| side.update(cx, |_, cx| cx.emit(Pick::Hub)));
+    cx.run_until_parked();
+    assert_eq!(page(&frame, &cx), Some(Page::Overview));
+}
+
+fn on_frame(cx: &mut VisualTestAppContext, window: WindowHandle<FrameView>) -> bool {
+    window
+        .update(cx, |view, window, cx| {
+            view.opener_focus(cx).is_focused(window)
+        })
+        .unwrap()
+}
+
+/// The sheet takes the focus and Esc gives it back to where it was.
+pub fn esc_gives_the_focus_back_after_the_hub_closes() {
+    let (mut cx, window, _) = open();
+    window
+        .update(&mut cx, |view, window, cx| {
+            let focus = view.opener_focus(cx);
+            window.focus(&focus, cx);
+        })
+        .unwrap();
+    assert!(on_frame(&mut cx, window));
+    act(&mut cx, window, "hub.open");
+    assert!(!on_frame(&mut cx, window), "the sheet holds the focus");
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert!(on_frame(&mut cx, window), "the focus is back");
+}
+
+/// A click on the scrim, outside the sheet, must not take the keys from it: Esc still closes.
+pub fn esc_closes_the_hub_after_a_click_on_the_scrim() {
+    let (mut cx, window, frame) = open();
+    act(&mut cx, window, "hub.open");
+    cx.simulate_click(window.into(), point(px(10.), px(300.)), Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(page(&frame, &cx), None);
+}
+
+/// Fake reads: the doctor fails `doctor_fails` times first. Counts each read.
+fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let left = Arc::new(Mutex::new(doctor_fails));
+    let (c1, c2, c3) = (calls.clone(), calls.clone(), calls.clone());
+    let reads = Reads {
+        version: Arc::new(move || {
+            c1.lock().unwrap().push("version");
+            Ok(Installed {
+                version: "0.4.2".into(),
+                build: Some("main-8f7b3c5".into()),
+            })
+        }),
+        doctor: Arc::new(move || {
+            c2.lock().unwrap().push("doctor");
+            let mut left = left.lock().unwrap();
+            if *left > 0 {
+                *left -= 1;
+                return Err("boom".into());
+            }
+            let check = |status, fixable| Check {
+                id: "x".into(),
+                status,
+                message: "a check".into(),
+                fixable,
+            };
+            Ok(vec![check(Status::Ok, false), check(Status::Warn, true)])
+        }),
+        update: Arc::new(move || {
+            c3.lock().unwrap().push("update");
+            Some("0.4.3".into())
+        }),
+    };
+    (reads, calls)
+}
+
+fn overview(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Overview> {
+    frame.read_with(cx, |v, cx| v.hub_overview(cx))
+}
+
+/// Resumen reads the version, the update and the doctor when it opens, and shows them.
+pub fn resumen_shows_what_aval_says() {
+    let (reads, calls) = reads(0);
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    assert_eq!(overview(&frame, &cx), None);
+    act(&mut cx, window, "hub.open");
+    let shown = overview(&frame, &cx).unwrap();
+    assert_eq!(
+        shown.version,
+        Load::Ready(VersionCard {
+            version: "0.4.2".into(),
+            build: Some("main-8f7b3c5".into()),
+            update: Some("0.4.3".into()),
+            checked: shown_clock(&shown),
+        })
+    );
+    let Load::Ready(checks) = shown.doctor else {
+        panic!("the doctor did not load");
+    };
+    assert_eq!(aval_desktop_core::hub::tally(&checks), (1, 1));
+    assert_eq!(calls.lock().unwrap().len(), 3, "version, update, doctor");
+}
+
+/// A failed read says so on its own card and leaves the other; Reintentar reads it again.
+pub fn a_failed_card_says_so_and_retry_reads_it_again() {
+    let (reads, calls) = reads(1);
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    let shown = overview(&frame, &cx).unwrap();
+    assert_eq!(shown.doctor, Load::Failed("boom".into()));
+    assert!(
+        matches!(shown.version, Load::Ready(_)),
+        "the other card is fine"
+    );
+    frame.update(&mut cx, |v, cx| v.hub_retry(Card::Doctor, cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        overview(&frame, &cx).unwrap().doctor,
+        Load::Ready(_)
+    ));
+    let doctors = calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|c| **c == "doctor")
+        .count();
+    assert_eq!(doctors, 2);
+}
+
+/// The clock is read at run time; the card carries what was read.
+fn shown_clock(shown: &Overview) -> String {
+    match &shown.version {
+        Load::Ready(card) => card.checked.clone(),
+        other => panic!("the version did not load: {other:?}"),
+    }
+}
