@@ -67,7 +67,10 @@ fn setup(sum: Option<&str>) -> Setup {
     let bytes = fs::read(&archive).unwrap();
 
     let asset = asset_name("0.6.0");
-    let real = format!("{:x}", Sha256::digest(&bytes));
+    let real = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
     let sums = format!("{}  {asset}\n", sum.unwrap_or(&real));
     let base = "/o/r/releases/download/v0.6.0";
     let routes = HashMap::from([

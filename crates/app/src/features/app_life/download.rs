@@ -128,7 +128,7 @@ fn download(
         return Err(curl_failure(status.code()));
     }
     emit(Event::Progress(100));
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// Unpacks the archive under `work/extract` and returns the bundle in it.

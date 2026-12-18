@@ -14,7 +14,10 @@ fn dir() -> PathBuf {
 fn every_font_hash_equals_sources() {
     let sources = fs::read_to_string(dir().join("SOURCES.md")).expect("SOURCES.md");
     for (name, bytes) in FILES {
-        let hash = format!("{:x}", Sha256::digest(bytes));
+        let hash = Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
         let line = sources
             .lines()
             .find(|l| l.contains(&format!("`{name}`")))
