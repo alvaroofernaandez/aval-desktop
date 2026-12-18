@@ -77,12 +77,14 @@ impl Connection {
                 version: PROTOCOL,
                 build: None,
                 started: None,
+                methods: Vec::new(),
             },
         };
         conn.hello = conn.call(&Hello {
             version: PROTOCOL,
             build: None,
             started: None,
+            methods: Vec::new(),
         })?;
         Ok(conn)
     }

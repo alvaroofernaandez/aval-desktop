@@ -1,6 +1,6 @@
 {"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
-{"send": {"id": "@h", "result": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["doctor.run", "hello"]}}}
 {"recv": {"id": "@u", "method": "update.check", "params": {}}}
-{"send": {"id": "@u", "error": {"code": "bad_request", "message": "unknown method update.check"}}}
+{"send": {"id": "@u", "error": {"code": "bad_request", "message": "unknown method \"update.check\""}}}
 {"recv": {"id": "@k", "method": "hooks.ls", "params": {}}}
-{"send": {"id": "@k", "error": {"code": "bad_request", "message": "unknown method hooks.ls"}}}
+{"send": {"id": "@k", "error": {"code": "bad_request", "message": "unknown method \"hooks.ls\""}}}

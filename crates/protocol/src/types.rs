@@ -96,6 +96,9 @@ pub struct Hello {
     /// When core started (RFC 3339, UTC); an older core does not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started: Option<String>,
+    /// Every method core serves, sorted; empty for a core that does not say.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub methods: Vec<String>,
 }
 request!(Hello, "hello", Hello);
 

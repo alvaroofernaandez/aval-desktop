@@ -1,5 +1,5 @@
 {"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
-{"send": {"id": "@h", "result": {"version": 1, "started": "2026-12-18T08:00:00Z"}}}
+{"send": {"id": "@h", "result": {"version": 1, "started": "2026-12-18T08:00:00Z", "methods": ["doctor.run", "hello", "hooks.ls", "update.check"]}}}
 {"recv": {"id": "@u", "method": "update.check", "params": {}}}
 {"send": {"id": "@u", "result": {"current": "0.7.0", "latest": "0.8.0", "channel": "stable", "checked": "2026-12-18T09:30:00Z"}}}
 {"recv": {"id": "@k", "method": "hooks.ls", "params": {"cwd": "/work/repo"}}}
