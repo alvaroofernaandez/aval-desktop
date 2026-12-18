@@ -16,6 +16,7 @@ pub mod hub_notes;
 pub mod hub_relay;
 pub mod hub_run;
 pub mod hub_secrets;
+pub mod hub_skills;
 pub mod i18n;
 pub mod inbox;
 pub mod kanban;
