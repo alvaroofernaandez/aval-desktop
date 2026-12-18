@@ -1,10 +1,12 @@
 //! The transcript reducer: ACP updates in, transcript lines out. No I/O and
 //! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
+pub mod helpers;
 pub mod permission;
 pub mod turn;
 pub mod wire;
 
+pub use helpers::{Helper, HelperState};
 pub use permission::{Choice, Permission};
 pub use turn::{Footer, Led, Notice, StopReason};
 
@@ -115,6 +117,7 @@ pub struct Transcript {
     pub mode: Option<String>,
     pub usage: Option<(u64, u64)>,
     pub pending: Option<Permission>,
+    pub(crate) stopped: Vec<String>,
     pub(crate) led: Led,
     pub(crate) turn_from: usize,
     pub(crate) turn_start: Option<u64>,
@@ -199,6 +202,7 @@ impl Transcript {
         let mut run: Vec<&Item> = Vec::new();
         for item in &self.items {
             match item {
+                Item::Step(s) if s.call.parent.is_some() => {}
                 Item::Step(s) if s.call.state == StepState::Done => run.push(item),
                 other => {
                     flush(&mut lines, &mut run);

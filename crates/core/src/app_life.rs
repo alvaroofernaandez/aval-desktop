@@ -78,7 +78,7 @@ fn button(id: &str, role: Role) -> Button {
 }
 
 /// A destructive confirm: Cancel first and focused, the primary last.
-fn confirm(id: &str, primary: &str, opener: &str) -> Request {
+pub(crate) fn confirm(id: &str, primary: &str, opener: &str) -> Request {
     Request {
         id: id.into(),
         destructive: true,
