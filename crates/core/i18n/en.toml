@@ -1025,6 +1025,7 @@
 "composer.queue.many" = "{n} queued · sent when this turn ends"
 "composer.queue.remove" = "Remove the queued message"
 "composer.menu.commands" = "Commands"
+"composer.menu.files" = "Files"
 "composer.menu.close" = "Esc to close"
 "composer.hint.stop" = "Esc to stop"
 "composer.too_long" = "That text is too long to send"
