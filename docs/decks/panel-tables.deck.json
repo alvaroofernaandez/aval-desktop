@@ -1,0 +1,24 @@
+{
+  "title": "Tablas en los paneles",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · #15", "title": "Las tablas del agente, ordenables y ligeras", "lede": "Cuando un agente te enseña una tabla, la lees, la ordenas por cualquier columna y fijas la fila que importa.", "note": "Solo lectura: nunca se envía una respuesta."},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "De la tabla del agente a tu pantalla", "items": [
+      {"title": "El agente la muestra", "text": "Columnas y filas llegan por ui.shown."},
+      {"title": "La ventana la dibuja", "text": "Solo se construyen las filas visibles."},
+      {"title": "Ordenas", "text": "Clic o flechas y Enter: sube, baja, original."},
+      {"title": "Llega una versión nueva", "text": "Sustituye el contenido y mantiene tu orden.", "tone": "good"}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Comparar por columna entera", "Mezclar números y texto rompe el orden", "Comparar celda a celda"],
+      ["Recordar la columna por nombre", "Las columnas pueden cambiar de sitio", "Recordar su posición"],
+      ["Ignorar una versión vieja", "No deshace una tabla más nueva", "Aplicar el último evento"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Tres PRs pequeños, cada uno con su test en rojo", "items": [
+      {"title": "T1 modelo", "text": "Unidades, orden estable, nulos al final.", "tone": "warn"},
+      {"title": "T2 ventana", "text": "Tarjeta, ordenar con ratón y teclado, Sin filas, Cerrar."},
+      {"title": "T3 fijar y medida", "text": "Fijar fila o tabla, y 10.000 filas a 16,7 ms.", "tone": "good"}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Primero, el test del orden por unidad que falla", "lede": "Fuera de alcance: convertir la salida de tests en tabla, filtrar, exportar."}
+  ]
+}

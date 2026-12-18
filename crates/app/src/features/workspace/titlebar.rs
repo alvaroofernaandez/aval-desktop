@@ -284,6 +284,15 @@ pub struct Tip {
     c: &'static Colors,
 }
 
+impl Tip {
+    pub fn new(text: impl Into<SharedString>, c: &'static Colors) -> Self {
+        Tip {
+            text: text.into(),
+            c,
+        }
+    }
+}
+
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let c = self.c;

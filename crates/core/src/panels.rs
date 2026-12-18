@@ -312,6 +312,7 @@ impl Graph {
 }
 
 mod layout;
+pub mod table;
 pub use layout::{Layout, Metrics, Point, Rect, Route, layout};
 
 use std::collections::BTreeMap;

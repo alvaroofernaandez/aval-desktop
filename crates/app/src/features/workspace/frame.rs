@@ -32,6 +32,7 @@ pub mod onboarding;
 mod plan;
 mod review;
 mod shell;
+mod table;
 mod tabs;
 mod terminal;
 mod usage;
@@ -457,6 +458,8 @@ pub struct FrameView {
     diagram: Option<diagram::Mount>,
     /// The agents' checklist panels (#11, view B).
     checklist: checklist::Slot,
+    /// The agents' table panels (#15).
+    table: table::Slot,
     /// The kanban of agents (#13).
     kanban: kanban::Wiring,
     /// The hub sheet (#46) while it is open.
@@ -522,6 +525,7 @@ impl FrameView {
             plan: Default::default(),
             diagram: None,
             checklist: Default::default(),
+            table: Default::default(),
             kanban: kanban::Wiring::default(),
             hub: None,
             hub_reads: None,
@@ -1690,6 +1694,7 @@ impl Render for FrameView {
         let focus = self.opener_focus(cx);
         let c = palette(self.theme, window.appearance()).colors;
         let checklist = self.checklist_card(window, cx);
+        let table = self.table_card(window, cx);
         if self.appearance.is_none() && self.theme == Theme::System {
             // Every view reads the palette in `render`; a refresh redraws them all.
             self.appearance = Some(window.observe_window_appearance(|window, _| window.refresh()));
@@ -1860,6 +1865,7 @@ impl Render for FrameView {
                             .children(self.plan.panel())
                             .children(self.diagram.as_ref().map(diagram::Mount::panel))
                             .children(checklist)
+                            .children(table)
                             .children(match (review, board, empty) {
                                 (Some(view), ..) => vec![div().flex_1().h_full().child(view)],
                                 (None, Some(view), _) => vec![div().flex_1().h_full().child(view)],

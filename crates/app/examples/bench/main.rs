@@ -8,6 +8,7 @@ mod idle;
 mod keys;
 mod palette;
 mod screen;
+mod table;
 mod terminal;
 mod view;
 
@@ -56,6 +57,8 @@ fn main() {
         Scenario::Idle => idle::run(),
         // The roster is in memory: no core, no terminal.
         Scenario::AgentEvent => agent_event::run(),
+        // The table is in memory: no core, no terminal.
+        Scenario::Table10000 => table::run(),
         Scenario::Launch => {
             connect();
             write(launch());
