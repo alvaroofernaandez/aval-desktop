@@ -66,12 +66,18 @@ PR 4 `feat/hub-runner-04`: dialog frame in `maintenance.rs` and the Reparar phas
 
 - [ ] **T6** RED host case: Reparar runs `doctor --fix`; exit 0 re-reads the doctor, exit 1 shows Falló and the output.
 
-PR 5 `feat/hub-runner-05`: Arreglar N on the Doctor card, the Reparar rows and Ver detalles; Actualizar, Preparar, Aplicar ajustes from Resumen.
+PR 5 `feat/hub-runner-05`: Arreglar N on the Doctor card, the Reparar rows, steps and Ver detalles (rendering on the PR 4 model; no new test).
 
-- [ ] **T7** RED host cases: the args each runs, the update variants, the init preview.
+PR 6 `feat/hub-runner-06`: Actualizar from the Versión card, its result variants and «Volver a».
 
-PR 6 `feat/hub-runner-06`: Pasar un .env, Aplicar lecciones, Dokploy (opened by a `HubView` method). `Closes #46`.
+- [ ] **T7** RED host case: Actualizar runs `update --channel` and re-reads Versión and Salud; Volver a runs `--rollback`.
 
-- [ ] **T8** RED host cases per dialog: the args they run and the re-read.
+PR 7 `feat/hub-runner-07`: Preparar and Aplicar ajustes.
+
+- [ ] **T8** RED host cases: the init preview then `init` with the answer; `sync`.
+
+PR 8 `feat/hub-runner-08`: Pasar un .env, Aplicar lecciones, Dokploy (opened by a `HubView` method). `Closes #46`.
+
+- [ ] **T9** RED host cases per dialog: the args they run and the re-read.
 
 Gates per push: fmt, clippy `-D warnings`, `cargo test --workspace`, `scripts/check-docs.sh`.

@@ -7,6 +7,7 @@ use gpui::{
     Context, Div, FontWeight, IntoElement, Role, SharedString, Stateful, div, prelude::*, px,
 };
 
+use super::maintenance::Kind;
 use super::reads::{self, Reads, Update, VersionCard};
 use super::shell::HubView;
 use crate::features::app_life::updater::unix_now;
@@ -172,6 +173,11 @@ impl HubView {
                         &[("ok", &ok.to_string()), ("todo", &todo.to_string())],
                     )),
                 );
+                let fix = aval_desktop_core::hub::fixable(checks);
+                if fix > 0 {
+                    let label = t_with("hub.doctor.fix", &[("count", &fix.to_string())]);
+                    body = body.child(action("hub-doctor-fix", label, Kind::Repair, c, cx));
+                }
                 for check in checks {
                     let (tone, key) = match check.status {
                         Status::Ok => (c.ok, "hub.doctor.ok"),
@@ -326,4 +332,30 @@ fn failed(card: Card, why: &str, c: &'static Colors, cx: &mut Context<HubView>) 
                 }))
                 .child(t("hub.retry")),
         )
+}
+
+/// A card button that opens the dialog `kind` (Arreglar N).
+fn action(
+    id: &'static str,
+    label: String,
+    kind: Kind,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Div {
+    div().flex().child(
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(SharedString::from(label.clone()))
+            .h(px(28.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .rounded(px(8.))
+            .border_1()
+            .border_color(c.border)
+            .hover(|s| s.bg(c.hover))
+            .on_click(cx.listener(move |this, _, _, cx| this.open_dialog(kind, cx)))
+            .child(label),
+    )
 }
