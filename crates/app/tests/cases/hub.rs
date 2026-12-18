@@ -3,9 +3,12 @@
 //! reach the window again afterwards.
 
 use super::*;
+use aval_desktop::features::hub::maintenance::Kind;
 use aval_desktop::features::hub::overview::{Card, Overview};
 use aval_desktop::features::hub::reads::{Installed, Reads, Update, VersionCard};
+use aval_desktop::features::hub::runner::{Job, Runner};
 use aval_desktop_core::hub::{Check, HookCounts, Load, Page, Status};
+use aval_desktop_core::hub_run::{Outcome, Phase, repair};
 use gpui::{Modifiers, point, px};
 
 fn page(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Page> {
@@ -271,4 +274,83 @@ pub fn a_core_without_the_methods_says_it_needs_a_newer_one() {
         panic!("the version did not load");
     };
     assert_eq!(card.update, Update::NeedsNewerCore);
+}
+
+/// A fake runner: records each job and ends it with `code` and `out`.
+fn runner(code: i32, out: &'static str) -> (Runner, Arc<Mutex<Vec<Job>>>) {
+    let jobs = Arc::new(Mutex::new(Vec::new()));
+    let seen = jobs.clone();
+    let run: Runner = Arc::new(move |job| {
+        seen.lock().unwrap().push(job.clone());
+        Outcome {
+            code: Some(code),
+            stdout: out.into(),
+            stderr: String::new(),
+        }
+    });
+    (run, jobs)
+}
+
+fn doctors(calls: &Arc<Mutex<Vec<&'static str>>>) -> usize {
+    calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|c| **c == "doctor")
+        .count()
+}
+
+fn dialog(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<(Kind, Phase)> {
+    frame.read_with(cx, |v, cx| v.hub_dialog(cx))
+}
+
+/// Reparar runs `aval doctor --fix` in the Tty runner; exit 0 reads the doctor again.
+pub fn reparar_runs_doctor_fix_and_reads_the_doctor_again() {
+    let (reads, calls) = reads(0);
+    let (run, jobs) = runner(0, "removed broken link /x\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Repair, cx));
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Repair, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(*jobs.lock().unwrap(), [Job::tty(repair())]);
+    let done = Outcome {
+        code: Some(0),
+        stdout: "removed broken link /x\n".into(),
+        stderr: String::new(),
+    };
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Repair, Phase::Done(done))));
+    assert_eq!(doctors(&calls), 2, "exit 0 reads the doctor again");
+}
+
+/// A non-zero exit shows Falló with the output and reads nothing; Esc closes the
+/// dialog and leaves the sheet open.
+pub fn a_failed_run_shows_its_output_and_reads_nothing_again() {
+    let (reads, calls) = reads(0);
+    let (run, _) = runner(1, "error: cannot fix\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_open_dialog(Kind::Repair, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    let Some((Kind::Repair, Phase::Failed(out))) = dialog(&frame, &cx) else {
+        panic!("not failed: {:?}", dialog(&frame, &cx));
+    };
+    assert_eq!(out.output(), "error: cannot fix\n");
+    assert_eq!(doctors(&calls), 1, "a failure reads nothing again");
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), None);
+    assert_eq!(page(&frame, &cx), Some(Page::Overview), "the sheet stays");
 }

@@ -62,11 +62,11 @@ PR 3 `feat/hub-runner-03`: `crates/app/src/features/hub/runner.rs`.
 - [ ] **T4** RED Plain captures stdout and exit code; Tty runs in a PTY and takes the answer.
 - [ ] **T5** RED a secret written to a Tty run is in neither its output nor the captured log.
 
-PR 4 `feat/hub-runner-04`: dialog frame in `maintenance.rs` and Reparar from Resumen.
+PR 4 `feat/hub-runner-04`: dialog frame in `maintenance.rs` and the Reparar phases.
 
 - [ ] **T6** RED host case: Reparar runs `doctor --fix`; exit 0 re-reads the doctor, exit 1 shows Falló and the output.
 
-PR 5 `feat/hub-runner-05`: Actualizar, Preparar, Aplicar ajustes from Resumen.
+PR 5 `feat/hub-runner-05`: Arreglar N on the Doctor card, the Reparar rows and Ver detalles; Actualizar, Preparar, Aplicar ajustes from Resumen.
 
 - [ ] **T7** RED host cases: the args each runs, the update variants, the init preview.
 

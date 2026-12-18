@@ -5,9 +5,12 @@ use aval_desktop_core::hub::Page;
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 
 use super::FrameView;
+use crate::features::hub::maintenance::Kind;
 use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
+use crate::features::hub::runner::{self, Runner};
 use crate::features::hub::shell::{HubEvent, HubView};
+use aval_desktop_core::hub_run::Phase;
 
 impl FrameView {
     /// The page of the open sheet; none while it is closed.
@@ -23,6 +26,30 @@ impl FrameView {
     /// Replaces the reads the sheet reads with (tests fake it).
     pub fn set_hub_reads(&mut self, reads: Reads) {
         self.hub_reads = Some(reads);
+    }
+
+    /// Replaces the runner the dialogs run with (tests fake it).
+    pub fn set_hub_runner(&mut self, runner: Runner) {
+        self.hub_runner = Some(runner);
+    }
+
+    /// The open maintenance dialog and its phase.
+    pub fn hub_dialog(&self, cx: &gpui::App) -> Option<(Kind, Phase)> {
+        let view = self.hub.as_ref()?.read(cx);
+        view.dialog.as_ref().map(|d| (d.kind, d.phase.clone()))
+    }
+
+    pub fn hub_open_dialog(&mut self, kind: Kind, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_dialog(kind, cx));
+        }
+    }
+
+    /// The dialog's confirm button.
+    pub fn hub_confirm(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.confirm(cx));
+        }
     }
 
     pub fn hub_retry(&mut self, card: Card, cx: &mut Context<Self>) {
@@ -58,7 +85,8 @@ impl FrameView {
             .hub_reads
             .clone()
             .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder));
-        let view = cx.new(|cx| HubView::new(page, theme, reads, cx));
+        let runner = self.hub_runner.clone().unwrap_or_else(runner::real);
+        let view = cx.new(|cx| HubView::new(page, theme, reads, runner, cx));
         window.focus(&view.read(cx).focus_handle(cx), cx);
         cx.subscribe_in(&view, window, |this, _, _: &HubEvent, _, cx| {
             this.hub = None;
