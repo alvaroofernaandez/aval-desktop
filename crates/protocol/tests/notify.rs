@@ -119,3 +119,35 @@ fn hello_lists_the_methods_and_both_calls_round_trip() {
     assert!(stored.sound.enabled);
     assert_eq!(core.finish(), Ok(()));
 }
+
+#[test]
+fn notify_changed_decodes_with_and_without_dnd() {
+    use aval_desktop_protocol::events::Event;
+    let sound = r#"{"enabled":true,"blocked":"Ping","done":"Glass"}"#;
+    let with: Event = serde_json::from_str(&format!(
+        r#"{{"event":"notify.changed","notify":{{"sound":{sound},"dnd":{{"start":"22:00","end":"07:30"}},"path":"/c/notify.toml"}}}}"#
+    ))
+    .unwrap();
+    let Event::NotifyChanged { notify } = with else {
+        panic!("not a notify.changed: {with:?}");
+    };
+    assert!(notify.sound.enabled);
+    assert_eq!(notify.dnd.map(|d| d.end), Some("07:30".to_string()));
+    let without: Event = serde_json::from_str(&format!(
+        r#"{{"event":"notify.changed","notify":{{"sound":{sound},"dnd":null,"path":"/c/notify.toml"}}}}"#
+    ))
+    .unwrap();
+    let Event::NotifyChanged { notify } = without else {
+        panic!("not a notify.changed: {without:?}");
+    };
+    assert_eq!((notify.dnd, notify.path.as_str()), (None, "/c/notify.toml"));
+}
+
+#[test]
+fn hello_lists_the_events() {
+    let hello: aval_desktop_protocol::types::Hello = serde_json::from_str(
+        r#"{"version":1,"events":["agent.state","notify.changed"]}"#,
+    )
+    .unwrap();
+    assert_eq!(hello.events, ["agent.state", "notify.changed"]);
+}
