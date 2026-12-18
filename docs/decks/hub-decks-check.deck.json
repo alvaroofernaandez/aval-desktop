@@ -1,0 +1,28 @@
+{
+ "title": "Decks: Revisar lists every problem",
+ "lang": "en",
+ "slides": [
+  {"layout": "cover", "eyebrow": "plan · hub decks check", "title": "Revisar shows every problem of a deck, with a way to the slide", "lede": "Core's new check answers with a list; the app draws it and jumps to the slide that fails."},
+  {"layout": "cards", "eyebrow": "The problem", "title": "Today checking a deck is a raw terminal output", "items": [
+   {"title": "No list", "text": "Revisar runs a command and shows its text.", "tone": "warn"},
+   {"title": "No way to the slide", "text": "You read a slide number and find it yourself.", "tone": "warn"},
+   {"title": "Preview waits", "text": "The slides only show once a PDF exists.", "tone": "warn"}
+  ]},
+  {"layout": "steps", "eyebrow": "How it works", "title": "Open Revisar, read the list, jump", "items": [
+   {"title": "Open Revisar", "text": "The app asks core to check the deck."},
+   {"title": "Read the list", "text": "Each problem has its slide and its text."},
+   {"title": "Ir a la N", "text": "Back on Deck, with slide N selected."}
+  ]},
+  {"layout": "table", "eyebrow": "Decisions", "title": "What we decided and why", "columns": ["We decided", "Because", "Instead of"], "rows": [
+   ["Old core keeps the runner button", "Nothing breaks on an older core", "Hiding Revisar"],
+   ["Ask decks.get from the spec", "It works without a PDF", "Waiting for a build"],
+   ["No JSON path per problem", "Core sends only slide and text", "Inventing one"]
+  ]},
+  {"layout": "checklist", "eyebrow": "Safety", "title": "What stays true", "items": [
+   {"title": "Old core", "text": "Same runner button as today", "tone": "good"},
+   {"title": "Tests first", "text": "Protocol fixture and host cases", "tone": "good"},
+   {"title": "Not verified", "text": "Core PR 495 may not be merged yet", "tone": "warn"}
+  ]},
+  {"layout": "closing", "title": "Write the tests, then the list", "lede": "Next step: protocol fixture, then the Revisar view."}
+ ]
+}

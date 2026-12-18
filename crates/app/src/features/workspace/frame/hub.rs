@@ -317,6 +317,21 @@ impl FrameView {
         }
     }
 
+    /// The problems Revisar read for the picked plan.
+    pub fn hub_check(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<Load<Vec<aval_desktop_core::hub_decks::Problem>>> {
+        Some(self.hub.as_ref()?.read(cx).decks.check.as_ref()?.1.clone())
+    }
+
+    /// "Ir a la N" of a problem in Revisar.
+    pub fn hub_jump_to_slide(&mut self, slide: u32, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.jump_to_slide(slide, cx));
+        }
+    }
+
     /// The tab Decks shows.
     pub fn hub_deck_tab(&self, cx: &gpui::App) -> Option<crate::features::hub::decks::DeckTab> {
         Some(self.hub.as_ref()?.read(cx).decks.tab)

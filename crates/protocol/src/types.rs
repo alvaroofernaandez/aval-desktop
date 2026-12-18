@@ -443,6 +443,29 @@ pub struct DeckDetail {
 }
 request!(DecksGet, "decks.get", DeckDetail);
 
+/// `decks.check`: every problem of one deck's spec at once. An unknown `name` is `not_found`, a
+/// path in `name` is `bad_request`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DecksCheck {
+    pub cwd: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DeckProblem {
+    /// 1-based; 0 is the whole deck.
+    #[serde(default)]
+    pub slide: u32,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct DeckCheck {
+    /// Empty when the spec is valid.
+    pub problems: Vec<DeckProblem>,
+}
+request!(DecksCheck, "decks.check", DeckCheck);
+
 /// `memory.search` (aval#416): the entries of core's memory store, newest first. `query` must
 /// not be blank, else `bad_request`; `limit` is 1 to 100 (core's default is 20).
 #[derive(Clone, Debug, Default, Serialize)]

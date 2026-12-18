@@ -4,8 +4,9 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksGet, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch,
-    MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs, UpdateCheck,
+    BackupsLs, DecksCheck, DecksGet, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs,
+    MemorySearch, MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs,
+    UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -308,6 +309,33 @@ fn decks_get_decodes_the_slides_with_absent_fields_and_a_bad_spec_is_bad_request
     };
     assert_eq!(e.code, ErrorCode::BadRequest);
     assert_eq!(e.message, "slide 1 must be a cover");
+}
+
+#[test]
+fn decks_check_decodes_the_problems_a_valid_deck_and_an_unknown_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-decks-check")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let ask = |name: &str| DecksCheck {
+        cwd: "/work/repo".into(),
+        name: name.into(),
+    };
+    let found = conn.call(&ask("bad")).unwrap().problems;
+    assert_eq!(
+        found
+            .iter()
+            .map(|p| (p.slide, p.text.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (0, "title is empty"),
+            (4, "steps: 6 items, the maximum is 5")
+        ]
+    );
+    assert!(conn.call(&ask("good")).unwrap().problems.is_empty());
+    let ClientError::Core(e) = conn.call(&ask("nope")).unwrap_err() else {
+        panic!("expected a core error");
+    };
+    assert_eq!(e.code, ErrorCode::NotFound);
 }
 
 #[test]
