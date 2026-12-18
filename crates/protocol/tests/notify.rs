@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 
-use aval_desktop_protocol::notify::{Dnd, notify_path, parse_dnd, read_dnd};
+use aval_desktop_protocol::client::Connection;
+use aval_desktop_protocol::fake::{FakeCore, Script};
+use aval_desktop_protocol::notify::{
+    Dnd, NotifyGet, NotifySet, NotifySettings, Sound, notify_path, parse_dnd, read_dnd,
+};
 
 const SAMPLE: &str = include_str!("fixtures/notify.toml");
 
@@ -55,4 +59,63 @@ fn the_file_sits_in_the_config_home() {
         notify_path(rel),
         Some(PathBuf::from("/h/.config/aval/notify.toml"))
     );
+}
+
+fn fixture(name: &str) -> Script {
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/{name}.jsonl"));
+    Script::load(&path).unwrap()
+}
+
+#[test]
+fn notify_settings_decode_with_and_without_dnd() {
+    let with: NotifySettings = serde_json::from_str(
+        r#"{"sound":{"enabled":true,"blocked":"Ping","done":"Glass"},"dnd":{"start":"22:00","end":"07:30"},"path":"/c/notify.toml"}"#,
+    )
+    .unwrap();
+    assert!(with.sound.enabled);
+    assert_eq!(
+        (with.sound.blocked.as_str(), with.sound.done.as_str()),
+        ("Ping", "Glass")
+    );
+    assert_eq!(with.dnd.map(|d| d.end), Some("07:30".to_string()));
+    assert_eq!(with.path, "/c/notify.toml");
+    let without: NotifySettings = serde_json::from_str(
+        r#"{"sound":{"enabled":false,"blocked":"a","done":"b"},"dnd":null,"path":"p"}"#,
+    )
+    .unwrap();
+    assert_eq!(without.dnd, None);
+    assert!(!without.sound.enabled);
+}
+
+#[test]
+fn notify_set_encodes_a_null_dnd_when_absent() {
+    let settings = NotifySettings {
+        sound: Sound {
+            enabled: true,
+            blocked: "Ping".into(),
+            done: "Glass".into(),
+        },
+        dnd: None,
+        path: String::new(),
+    };
+    let json = serde_json::to_value(NotifySet(settings)).unwrap();
+    assert_eq!(json["sound"]["enabled"], true);
+    assert_eq!(json["sound"]["blocked"], "Ping");
+    assert!(json["dnd"].is_null() && json.get("dnd").is_some());
+}
+
+#[test]
+fn hello_lists_the_methods_and_both_calls_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("notify")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    assert_eq!(conn.hello().methods, ["hello", "notify.get", "notify.set"]);
+    let mut got = conn.call(&NotifyGet {}).unwrap();
+    assert_eq!(got.dnd.as_ref().map(|d| d.start.as_str()), Some("22:00"));
+    got.sound.enabled = true;
+    got.dnd = None;
+    let stored = conn.call(&NotifySet(got)).unwrap();
+    assert!(stored.sound.enabled);
+    assert_eq!(core.finish(), Ok(()));
 }
