@@ -1,0 +1,40 @@
+{
+  "title": "Formularios del agente: permisos y secretos",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · formularios del agente", "title": "Lo que pregunta un agente se responde en su tarjeta", "lede": "Formularios, permisos y secretos usan la tarjeta acoplada que ya existe. El agente nunca ve el valor de un secreto."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy solo se dibujan las listas de pasos", "items": [
+      {"title": "Formularios sin tarjeta", "text": "Core ya envía el tipo form y la app lo ignora.", "tone": "warn"},
+      {"title": "Secretos sin camino", "text": "No hay forma segura de guardar uno desde la app.", "tone": "warn"},
+      {"title": "Tipos desconocidos", "text": "Nada impide que uno nuevo se apruebe por error.", "tone": "warn"}
+    ]},
+    {"layout": "flow", "eyebrow": "El camino", "title": "De ui.shown a la respuesta", "items": [
+      {"title": "Core muestra", "text": "Un panel form o secret llega por ui.shown o ui.ls."},
+      {"title": "La tarjeta pregunta", "text": "La misma de las decisiones, sobre el panel enfocado.", "tone": "good"},
+      {"title": "La app responde", "text": "ui.answer con el objeto por campo, o nombre y guardado."}
+    ]},
+    {"layout": "steps", "eyebrow": "Tras este plan, cinco PR", "title": "Cada uno con sus pruebas y bajo 400 líneas", "items": [
+      {"title": "02 · Formulario en core", "text": "Respuesta por campo, pregunta cambiada, tipo desconocido."},
+      {"title": "03 · Tarjeta y secreto en core", "text": "Líneas de la tarjeta, foco en No permitir, nombre y guardado."},
+      {"title": "04 · Permiso ACP en core", "text": "El optionId elegido, cancelled con Esc."},
+      {"title": "05 · Tarjeta en la app", "text": "Campos, Esc y ui.answer sobre el core falso."},
+      {"title": "06 · Secretos en la app", "text": "Terminal propia con aval secrets set y sin eco.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Lo que se garantiza", "title": "El valor de un secreto no sale de la terminal", "items": [
+      {"title": "Sin valor en la respuesta", "text": "El tipo del secreto no tiene dónde guardarlo."},
+      {"title": "Sin eco", "text": "stty -echo antes de aval secrets set."},
+      {"title": "Sin log", "text": "Solo el tipo y el resultado."},
+      {"title": "Nunca se aprueba solo", "text": "Un tipo desconocido solo ofrece No permitir."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones tomadas", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Reusar la tarjeta de #36", "Una tarjeta, un recibo", "Otro componente"],
+      ["Escribir el secreto en una terminal propia", "La app nunca lo tiene", "Un campo enmascarado"],
+      ["Acoplar al panel enfocado", "Core no dice quién pregunta", "Adivinar el agente"]
+    ]},
+    {"layout": "compare", "eyebrow": "Fuera de este plan", "title": "Lo que espera a core", "items": [
+      {"tag": "propuesto", "title": "guard_ask, plan_gate, choice", "text": "Core no los envía; muestran la tarjeta de reserva.", "tone": "warn"},
+      {"tag": "#39", "title": "El cable ACP", "text": "El contenido del permiso se prueba en core.", "tone": "muted"}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por el secreto sin valor", "lede": "La primera prueba que falla: la respuesta de un secreto no lleva su valor."}
+  ]
+}
