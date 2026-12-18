@@ -1,0 +1,4 @@
+{"recv":{"id":1,"method":"session/prompt"}}
+{"recv":{"method":"session/cancel","params":{"sessionId":"s1"}}}
+{"send":{"jsonrpc":"2.0","id":1,"result":{"stopReason":"cancelled"}}}
+{"close":true}
