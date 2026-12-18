@@ -140,6 +140,7 @@ fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>>) {
             Ok(Some("2026-12-18T08:00:00Z".into()))
         }),
         guard: Arc::new(|| Ok(None)),
+        secrets: Arc::new(|| Ok(None)),
     };
     (reads, calls)
 }
@@ -637,4 +638,81 @@ pub fn a_floor_rule_cannot_be_loosened() {
     });
     assert_eq!(dialog(&frame, &cx), None);
     assert!(jobs.lock().unwrap().is_empty());
+}
+
+/// Secretos with one asked-for and one stored name; counts each read.
+fn on_secrets(code: i32) -> OnGuard {
+    use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
+    let (mut reads, _) = reads(0);
+    let count = Arc::new(Mutex::new(0));
+    let seen = count.clone();
+    reads.secrets = Arc::new(move || {
+        *seen.lock().unwrap() += 1;
+        let entry = |name: &str, state| Entry {
+            name: name.into(),
+            state,
+            reason: None,
+        };
+        let entries = vec![
+            entry("STRIPE_KEY", State::Stored),
+            entry("JWT", State::Missing),
+        ];
+        Ok(Some(Secrets::new(vec!["STRIPE_KEY".into()], entries)))
+    });
+    let (run, jobs) = runner(code, "");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_secrets");
+    cx.run_until_parked();
+    (cx, window, frame, jobs, count)
+}
+
+/// The page lists names, asked-for first; Generar runs `secrets gen NAME` and exit 0 reads again.
+pub fn secretos_lists_names_and_generar_reads_again_after_exit_zero() {
+    use aval_desktop_core::hub::Load;
+    use aval_desktop_core::hub_secrets::gen_args;
+    let (mut cx, _, frame, jobs, reads_done) = on_secrets(0);
+    let Some(Load::Ready(list)) = frame.read_with(&cx, |v, cx| v.hub_secrets(cx)) else {
+        panic!("not ready");
+    };
+    let names: Vec<_> = list.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["JWT", "STRIPE_KEY"]);
+    assert_eq!(*reads_done.lock().unwrap(), 1);
+    frame.update(&mut cx, |v, cx| v.hub_gen("JWT", cx));
+    cx.run_until_parked();
+    assert_eq!(*jobs.lock().unwrap(), [Job::plain(gen_args("JWT"))]);
+    assert_eq!(dialog(&frame, &cx), None);
+    assert_eq!(
+        *reads_done.lock().unwrap(),
+        2,
+        "exit 0 reads the names again"
+    );
+}
+
+/// A failed Generar shows Falló and leaves the names as they were.
+pub fn a_failed_generar_shows_falló_and_reads_nothing_again() {
+    let (mut cx, _, frame, _, reads_done) = on_secrets(1);
+    frame.update(&mut cx, |v, cx| v.hub_gen("JWT", cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::Secret, Phase::Failed(_)))
+    ));
+    assert_eq!(*reads_done.lock().unwrap(), 1);
+}
+
+/// Pasar un .env, once it exits 0, reads the names again.
+pub fn a_dot_env_import_reads_the_secrets_again() {
+    let (mut cx, _, frame, jobs, reads_done) = on_secrets(0);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(".env");
+    std::fs::write(&file, "A=1\n").unwrap();
+    frame.update(&mut cx, |v, cx| v.hub_import_env(&file, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(jobs.lock().unwrap().len(), 1);
+    assert_eq!(*reads_done.lock().unwrap(), 2);
 }

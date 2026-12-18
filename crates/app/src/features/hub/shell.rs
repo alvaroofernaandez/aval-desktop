@@ -3,6 +3,7 @@
 
 use aval_desktop_core::hub::{Load, NAV, Page};
 use aval_desktop_core::hub_guard::{Level, Policy};
+use aval_desktop_core::hub_secrets::Secrets;
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Theme;
 use gpui::{
@@ -44,6 +45,8 @@ pub struct HubView {
     pub guard: Load<Policy>,
     /// What the last Guard write set, until the page is left.
     pub guard_receipt: Option<Level>,
+    /// What Secretos reads; read when the page opens.
+    pub secrets: Load<Secrets>,
     /// The safe button of a destructive dialog; it takes the focus as the dialog opens.
     pub cancel: FocusHandle,
     pub focus_cancel: bool,
@@ -80,6 +83,7 @@ impl HubView {
             dialog: None,
             guard: Load::Loading,
             guard_receipt: None,
+            secrets: Load::Loading,
             cancel: cx.focus_handle(),
             focus_cancel: false,
             cancel_focused: false,
@@ -102,6 +106,9 @@ impl HubView {
         if page == Page::Guard {
             self.guard_receipt = None;
             self.read_guard(cx);
+        }
+        if page == Page::Secrets {
+            self.read_secrets(cx);
         }
         cx.notify();
     }
@@ -182,11 +189,13 @@ impl HubView {
                     .line_height(px(20.))
                     .child(t(match self.page {
                         Page::Guard => "hub.guard.desc",
+                        Page::Secrets => "hub.secrets.desc",
                         _ => "hub.overview.desc",
                     })),
             )
             .child(match self.page {
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
+                Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),
             })
     }

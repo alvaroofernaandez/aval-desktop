@@ -41,6 +41,8 @@ pub enum Kind {
     Dokploy,
     /// A Guard level change: the CLI write `hub_guard::level_args`.
     Guard,
+    /// Generar: `aval secrets gen NAME`, run at once.
+    Secret,
 }
 
 impl Kind {
@@ -49,7 +51,12 @@ impl Kind {
         match self {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
-            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Guard => &[],
+            Kind::Init
+            | Kind::ImportEnv
+            | Kind::Lessons
+            | Kind::Dokploy
+            | Kind::Guard
+            | Kind::Secret => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -171,7 +178,9 @@ impl HubView {
             }
             Kind::Sync => Job::plain(hub_run::sync()),
             // These carry the job they were opened with.
-            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Guard => Job::plain(Vec::new()),
+            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Guard | Kind::Secret => {
+                Job::plain(Vec::new())
+            }
         }
     }
 
@@ -211,6 +220,16 @@ impl HubView {
         if dialog.phase.rereads() && dialog.kind == Kind::Guard {
             return self.guard_done(cx);
         }
+        let (kind, rereads) = (dialog.kind, dialog.phase.rereads());
+        if rereads && kind == Kind::Secret {
+            self.dialog = None;
+        }
+        if rereads && matches!(kind, Kind::Secret | Kind::ImportEnv | Kind::Dokploy) {
+            self.read_secrets(cx);
+        }
+        let Some(dialog) = &self.dialog else {
+            return cx.notify();
+        };
         if dialog.phase.rereads() {
             let reads = self.reads.clone();
             for &card in dialog.kind.rereads() {
@@ -263,6 +282,7 @@ impl HubView {
                 Some(plan) => self.guard_preview(body, plan, c, cx),
                 None => body,
             },
+            (Phase::Running, Kind::Secret) => body.child(title(t("hub.secrets.generating"))),
             (Phase::Running, Kind::Guard) => body.child(title(t("hub.guard.saving"))),
             (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
                 self.init_body(body, d, c, cx)

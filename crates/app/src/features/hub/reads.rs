@@ -9,11 +9,12 @@ use std::sync::Arc;
 
 use aval_desktop_core::hub::{Check, HookCounts, Load, Status, serves};
 use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
+use aval_desktop_core::hub_secrets::{Entry, Secrets, State};
 use aval_desktop_core::onboarding::{Version, parse_semver, version_check};
 use aval_desktop_protocol::aval_version;
 use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::spawn::find_aval;
-use aval_desktop_protocol::types::{DoctorRun, GuardLevels, HooksLs, UpdateCheck};
+use aval_desktop_protocol::types::{DoctorRun, GuardLevels, HooksLs, SecretsLs, UpdateCheck};
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 
@@ -31,6 +32,8 @@ pub struct Reads {
     pub started: Read<Option<String>>,
     /// Core's `guard.levels`; none when core does not serve it.
     pub guard: Read<Option<Policy>>,
+    /// Core's `secrets.ls`: names and states, never a value; none when core lacks it.
+    pub secrets: Read<Option<Secrets>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -170,6 +173,27 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         });
         Ok(Some(policy))
     });
+    let (o, secrets_cwd) = (open.clone(), cwd.clone());
+    let secrets = Arc::new(move || {
+        let mut conn = o()?;
+        if !serves(&conn.hello().methods, "secrets.ls") {
+            return Ok(None);
+        }
+        let got = conn
+            .call(&SecretsLs {
+                cwd: secrets_cwd.clone(),
+            })
+            .map_err(|e| e.to_string())?;
+        // A state this client does not know is left out, never guessed.
+        let entries = got.entries.into_iter().filter_map(|e| {
+            Some(Entry {
+                name: e.name,
+                state: State::parse(&e.state)?,
+                reason: e.reason,
+            })
+        });
+        Ok(Some(Secrets::new(got.names, entries.collect())))
+    });
     let o = open.clone();
     let hooks = Arc::new(move || {
         let mut conn = o()?;
@@ -191,6 +215,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         hooks,
         started,
         guard,
+        secrets,
     }
 }
 
@@ -244,6 +269,18 @@ pub fn guard(reads: &Reads) -> Load<Policy> {
     }
 }
 
+/// The Secretos page.
+pub fn secrets(reads: &Reads) -> Load<Secrets> {
+    match (reads.secrets)() {
+        Ok(Some(list)) => Load::Ready(list),
+        Ok(None) => Load::Unsupported,
+        Err(err) => {
+            tracing::warn!("hub: secrets not read: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
 /// The Conexión card: when core started.
 pub fn conn(reads: &Reads) -> Load<Option<String>> {
     match (reads.started)() {
@@ -267,6 +304,7 @@ mod tests {
             hooks: Arc::new(move || Err(why.into())),
             started: Arc::new(move || Err(why.into())),
             guard: Arc::new(move || Err(why.into())),
+            secrets: Arc::new(move || Err(why.into())),
         }
     }
 

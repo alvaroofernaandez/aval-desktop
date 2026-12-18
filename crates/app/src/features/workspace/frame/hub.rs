@@ -76,6 +76,21 @@ impl FrameView {
         Some((v.guard.clone(), v.guard_receipt))
     }
 
+    /// What Secretos shows now.
+    pub fn hub_secrets(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<aval_desktop_core::hub::Load<aval_desktop_core::hub_secrets::Secrets>> {
+        Some(self.hub.as_ref()?.read(cx).secrets.clone())
+    }
+
+    /// Generar on `name` (the button of its row).
+    pub fn hub_gen(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_gen(name, cx));
+        }
+    }
+
     /// Whether the safe button of the open dialog holds the focus.
     pub fn hub_cancel_focused(&self, window: &Window, cx: &gpui::App) -> bool {
         let view = self.hub.as_ref().map(|v| v.read(cx));

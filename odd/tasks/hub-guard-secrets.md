@@ -54,8 +54,8 @@ PR 2 `feat/hub-guard-02`: Guard page, levels, the loosen dialog.
 
 PR 3 `feat/hub-secrets-01`: `hub_secrets.rs`, `SecretsLs`, the Secretos page, Definir, Generar, Pasar un .env.
 
-- [ ] **T7** RED `hub_secrets` rows model: entries else names as Guardado; sections.
-- [ ] **T8** RED host case: Definir runs `secrets set NAME` in a Tty job; exit 0 re-reads `secrets.ls`.
+- [x] **T7** RED `hub_secrets` rows model: entries else names as Guardado; sections.
+- [x] **T8** RED host case: Definir runs `secrets set NAME` in a Tty job; exit 0 re-reads `secrets.ls`.
 
 PR 4 `feat/hub-destructive-01`: delete secret, sandbox reset and remove, uninstall, restore.
 
@@ -71,3 +71,4 @@ Gates per push: fmt, clippy `-D warnings`, `cargo test --workspace --no-fail-fas
 
 - Presets, "Probar un comando", Añadir a archivos protegidos, "Permitir este comando exacto": no write is in scope.
 - Último uso and Usados en el código: no source (aval#467).
+- Definir and Enviar a Dokploy on the Secretos page: the runner has no way to type a value, and a value must not pass through the UI; Dokploy needs a server URL and app id no source gives.

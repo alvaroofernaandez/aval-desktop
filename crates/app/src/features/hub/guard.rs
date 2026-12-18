@@ -66,7 +66,9 @@ impl HubView {
         let muted = |key: &str| div().text_color(c.muted).child(t(key));
         let policy = match &self.guard {
             Load::Loading => return div().text_color(c.muted).child("…"),
-            Load::Failed(why) => return self.guard_failed(why, c, cx),
+            Load::Failed(why) => {
+                return self.read_failed(why, "hub-retry-guard", Self::read_guard, c, cx);
+            }
             Load::Unsupported => return muted("hub.needs_newer"),
             Load::Ready(policy) if policy.rows.is_empty() => return muted("hub.guard.nodata"),
             Load::Ready(policy) => policy,
@@ -121,7 +123,15 @@ impl HubView {
             )
     }
 
-    fn guard_failed(&self, why: &str, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+    /// The read failed: what core said and a Reintentar that reads again.
+    pub(super) fn read_failed(
+        &self,
+        why: &str,
+        id: &'static str,
+        retry: fn(&mut Self, &mut Context<Self>),
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
         div()
             .flex()
             .flex_col()
@@ -135,7 +145,7 @@ impl HubView {
             )
             .child(
                 div()
-                    .id("hub-retry-guard")
+                    .id(id)
                     .role(Role::Button)
                     .aria_label(SharedString::from(t("hub.retry")))
                     .h(px(28.))
@@ -147,7 +157,7 @@ impl HubView {
                     .border_1()
                     .border_color(c.border)
                     .hover(|s| s.bg(c.hover))
-                    .on_click(cx.listener(|this, _, _, cx| this.read_guard(cx)))
+                    .on_click(cx.listener(move |this, _, _, cx| retry(this, cx)))
                     .child(t("hub.retry")),
             )
     }

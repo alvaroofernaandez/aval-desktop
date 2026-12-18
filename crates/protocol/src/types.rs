@@ -206,6 +206,34 @@ pub struct GuardPolicy {
 }
 request!(GuardLevels, "guard.levels", GuardPolicy);
 
+/// `secrets.ls` (aval#467): the names in the keychain; `entries` only with a manifest.
+/// A value is never part of it.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct SecretsLs {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+/// `state` is `pending`, `missing` or `stored`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct SecretEntry {
+    pub name: String,
+    pub var: String,
+    #[serde(default)]
+    pub env: Option<String>,
+    pub state: String,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct SecretsList {
+    pub names: Vec<String>,
+    #[serde(default)]
+    pub entries: Vec<SecretEntry>,
+}
+request!(SecretsLs, "secrets.ls", SecretsList);
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Ls {}
 request!(Ls, "ls", Vec<TerminalInfo>);

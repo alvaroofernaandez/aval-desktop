@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
-use aval_desktop_protocol::types::{DoctorRun, GuardLevels, HooksLs, UpdateCheck};
+use aval_desktop_protocol::types::{DoctorRun, GuardLevels, HooksLs, SecretsLs, UpdateCheck};
 
 fn fixture(name: &str) -> Script {
     let path =
@@ -100,4 +100,24 @@ fn guard_levels_decodes_the_rules_and_every_optional_field() {
     let bare = conn.call(&GuardLevels::default()).unwrap();
     assert_eq!(bare.rules.len(), 1);
     assert!(bare.preset.is_none() && bare.protected.is_empty() && bare.last.is_none());
+}
+
+#[test]
+fn secrets_ls_decodes_entries_and_names_without_a_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-secrets")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let s = conn
+        .call(&SecretsLs {
+            cwd: Some("/work/repo".into()),
+        })
+        .unwrap();
+    assert_eq!(s.entries.len(), 2);
+    assert_eq!(s.entries[0].env.as_deref(), Some("prod"));
+    assert_eq!(s.entries[1].reason.as_deref(), Some("agent asked"));
+    let bare = conn.call(&SecretsLs::default()).unwrap();
+    assert_eq!(
+        (bare.names.as_slice(), bare.entries.len()),
+        (&["A".to_string()][..], 0)
+    );
 }

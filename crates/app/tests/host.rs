@@ -2557,6 +2557,18 @@ fn main() {
                 cases::hub::a_floor_rule_cannot_be_loosened,
             ),
             (
+                "secretos_lists_names_and_generar_reads_again_after_exit_zero",
+                cases::hub::secretos_lists_names_and_generar_reads_again_after_exit_zero,
+            ),
+            (
+                "a_failed_generar_shows_falló_and_reads_nothing_again",
+                cases::hub::a_failed_generar_shows_falló_and_reads_nothing_again,
+            ),
+            (
+                "a_dot_env_import_reads_the_secrets_again",
+                cases::hub::a_dot_env_import_reads_the_secrets_again,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

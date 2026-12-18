@@ -9,6 +9,7 @@ pub mod git;
 pub mod hub;
 pub mod hub_guard;
 pub mod hub_run;
+pub mod hub_secrets;
 pub mod i18n;
 pub mod inbox;
 pub mod kanban;
