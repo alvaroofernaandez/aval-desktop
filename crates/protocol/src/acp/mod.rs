@@ -7,3 +7,4 @@
 pub mod client;
 pub mod hypothesis;
 pub mod messages;
+pub mod terminals;
