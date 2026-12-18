@@ -1,11 +1,13 @@
 //! The transcript reducer: ACP updates in, transcript lines out. No I/O and
 //! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
+pub mod command;
 pub mod helpers;
 pub mod permission;
 pub mod turn;
 pub mod wire;
 
+pub use command::Command;
 pub use helpers::{Helper, HelperState};
 pub use permission::{Choice, Permission};
 pub use turn::{Footer, Led, Notice, StopReason};
@@ -94,6 +96,8 @@ pub enum Item {
         ended: Option<u64>,
     },
     Step(Step),
+    /// A command the agent runs in a terminal of core.
+    Command(Command),
     Answer(String),
     /// Drawn when `session/prompt` returned `end_turn`.
     Footer(Footer),

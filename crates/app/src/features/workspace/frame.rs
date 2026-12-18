@@ -1514,6 +1514,7 @@ impl FrameView {
         self.report_focus();
         self.feed_decisions();
         self.feed_inbox(cx);
+        self.feed_conversation(cx);
         self.rebuild(cx);
     }
 

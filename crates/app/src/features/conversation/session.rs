@@ -2,8 +2,9 @@
 //! permission dock, and the channel pair of the driver thread. The transcript
 //! lives here (the reducer is pure); the thread owns the ACP client.
 
+use std::collections::HashSet;
 use std::sync::mpsc::Sender;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use aval_desktop_core::conversation::{Choice, Led, Transcript};
 use aval_desktop_core::i18n::t;
@@ -25,7 +26,12 @@ use crate::theme::palette;
 pub enum SessionEvent {
     /// Esc with nothing to cancel or answer.
     Close,
+    /// "Abrir en la terminal": show the pane of this core terminal.
+    OpenTerminal(String),
 }
+
+/// How often the clock of a working command card is redrawn.
+const TICK: Duration = Duration::from_millis(100);
 
 impl EventEmitter<SessionEvent> for Session {}
 
@@ -39,6 +45,9 @@ pub struct Session {
     folder: String,
     commands: Option<Sender<Command>>,
     clock: Instant,
+    /// The core terminals the workspace can show, for "Abrir en la terminal".
+    openable: HashSet<String>,
+    ticking: bool,
 }
 
 impl Session {
@@ -53,6 +62,8 @@ impl Session {
             folder: folder.into(),
             commands: None,
             clock: Instant::now(),
+            openable: HashSet::new(),
+            ticking: false,
         }
     }
 
@@ -79,6 +90,23 @@ impl Session {
         &self.transcript
     }
 
+    /// The terminals the workspace holds; a command card links only to those.
+    pub fn set_openable(&mut self, terminals: HashSet<String>, cx: &mut Context<Self>) {
+        self.openable = terminals;
+        cx.notify();
+    }
+
+    pub fn can_open(&self, terminal: &str) -> bool {
+        self.openable.contains(terminal)
+    }
+
+    /// Asks the window to show `terminal`; nothing if it cannot.
+    pub fn open_terminal(&mut self, terminal: &str, cx: &mut Context<Self>) {
+        if self.can_open(terminal) {
+            cx.emit(SessionEvent::OpenTerminal(terminal.to_string()));
+        }
+    }
+
     fn now(&self) -> u64 {
         self.clock.elapsed().as_millis() as u64
     }
@@ -87,7 +115,30 @@ impl Session {
         let now = self.now();
         reduce(&mut self.transcript, event, now, &self.agent);
         self.scroll.scroll_to_bottom();
+        self.tick(cx);
         cx.notify();
+    }
+
+    /// While a command works its seconds run: redraw until none does.
+    fn tick(&mut self, cx: &mut Context<Self>) {
+        if self.ticking || !self.transcript.commands_working() {
+            return;
+        }
+        self.ticking = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(TICK).await;
+                let go = this.update(cx, |s, cx| {
+                    s.ticking = s.transcript.commands_working();
+                    cx.notify();
+                    s.ticking
+                });
+                if !go.unwrap_or(false) {
+                    return;
+                }
+            }
+        })
+        .detach();
     }
 
     fn send(&mut self, text: String, cx: &mut Context<Self>) {
@@ -183,7 +234,20 @@ impl Render for Session {
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
                     .py(px(16.))
-                    .child(transcript::view(&self.transcript, reduce, c))
+                    .child(transcript::view(
+                        &self.transcript,
+                        self.now(),
+                        |terminal| -> Option<OnAnswer> {
+                            let id = terminal.to_string();
+                            self.can_open(terminal).then(|| -> OnAnswer {
+                                Box::new(
+                                    cx.listener(move |this, _, _, cx| this.open_terminal(&id, cx)),
+                                )
+                            })
+                        },
+                        reduce,
+                        c,
+                    ))
                     .into_any_element(),
             })
             .children(self.transcript.pending.as_ref().map(|p| {

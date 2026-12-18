@@ -16,7 +16,7 @@ use aval_desktop_protocol::acp::client::{AcpClient, Agent, Poll};
 use aval_desktop_protocol::acp::host::Host;
 use aval_desktop_protocol::acp::messages::Incoming;
 use aval_desktop_protocol::acp::socket_terminals::SocketTerminals;
-use aval_desktop_protocol::acp::terminals::CoreTerminals;
+use aval_desktop_protocol::acp::terminals::{CoreTerminals, Observed};
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use serde_json::Value;
 
@@ -31,6 +31,8 @@ pub enum Event {
     Update(Update),
     Ask(Permission),
     Finished(StopReason),
+    /// What a terminal of the agent did.
+    Terminal(Observed),
     /// The agent answered the prompt with a JSON-RPC error.
     Failed(String),
     /// The agent's stream ended.
@@ -139,6 +141,9 @@ pub fn run<W: Write, C: CoreTerminals>(
                 return emit(Event::Exited);
             }
         }
+        for seen in host.observed() {
+            emit(Event::Terminal(seen));
+        }
     }
 }
 
@@ -148,7 +153,13 @@ pub fn reduce(transcript: &mut Transcript, event: Event, now: u64, agent: &str) 
         Event::Update(u) => transcript.apply(u, now),
         Event::Ask(p) => transcript.ask(p),
         Event::Finished(reason) => transcript.finish(reason, now),
-        Event::Failed(_) | Event::Exited => transcript.exited(agent),
+        Event::Terminal(Observed::Started { id, command, cwd }) => {
+            transcript.command_started(&id, &command, &cwd, now)
+        }
+        Event::Terminal(Observed::Output { id, bytes }) => transcript.command_output(&id, &bytes),
+        Event::Terminal(Observed::Exit { id, code }) => transcript.command_exited(&id, code, now),
+        Event::Terminal(Observed::Stopped { id }) => transcript.command_stopped(&id, now),
+        Event::Failed(_) | Event::Exited => transcript.exited(agent, now),
     }
 }
 

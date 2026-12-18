@@ -133,7 +133,7 @@ fn the_light_follows_the_traffic() {
     assert_eq!(t.led(), Led::Tool);
     t.finish(StopReason::EndTurn, 3);
     assert_eq!(t.led(), Led::Done);
-    t.exited("Claude Code");
+    t.exited("Claude Code", 0);
     assert_eq!(t.led(), Led::Error);
     assert_eq!(
         t.items().last(),

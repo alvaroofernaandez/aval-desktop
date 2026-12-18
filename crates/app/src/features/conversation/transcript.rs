@@ -1,14 +1,15 @@
 //! The transcript as Transcript.dc.html draws it: 680 px column, the user's
 //! bubble on the right, thought, step and group lines, the answer, the turn
-//! footer, notices and receipts. Markdown, edit and command cards come later.
+//! footer, notices, receipts and command cards. Markdown and edit cards come later.
 
 use aval_desktop_core::conversation::turn::{duration, group_elapsed, group_summary, kind_key};
 use aval_desktop_core::conversation::{Footer, Item, Line, Step, StepKind, StepState, Transcript};
 use aval_desktop_core::i18n::t;
 use gpui::{AnyElement, Div, IntoElement, Role, SharedString, Stateful, div, prelude::*, px};
 
-use super::notice;
+use super::{command_card, notice};
 use crate::assets::Icon;
+use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
 use crate::theme::led::{LedSize, LedState, led};
 
@@ -33,7 +34,15 @@ pub fn step_label(step: &Step) -> String {
     format!("{kind}: {}", step.call.title)
 }
 
-pub fn view(transcript: &Transcript, reduce: bool, c: &'static Colors) -> Stateful<Div> {
+/// `now` is the session clock in ms; `open` gives the click that opens a terminal
+/// in the workspace, or none when it cannot.
+pub fn view(
+    transcript: &Transcript,
+    now: u64,
+    open: impl Fn(&str) -> Option<OnAnswer>,
+    reduce: bool,
+    c: &'static Colors,
+) -> Stateful<Div> {
     div()
         .id("log")
         .role(Role::Log)
@@ -44,6 +53,9 @@ pub fn view(transcript: &Transcript, reduce: bool, c: &'static Colors) -> Statef
         .flex_col()
         .gap(px(16.))
         .children(transcript.lines().into_iter().map(|line| match line {
+            Line::Item(Item::Command(card)) => {
+                command_card::view(card, now, open(&card.terminal), reduce, c)
+            }
             Line::Item(item) => item_view(item, reduce, c),
             Line::Group(steps) => group(&steps, c),
         }))
@@ -108,6 +120,8 @@ fn item_view(item: &Item, reduce: bool, c: &'static Colors) -> AnyElement {
                 })
                 .into_any_element()
         }
+        // `view` draws it: the card needs the clock and the workspace.
+        Item::Command(_) => div().into_any_element(),
         Item::Answer(text) => div()
             .text_size(px(14.))
             .line_height(px(22.))

@@ -213,7 +213,12 @@ impl Transcript {
     }
 
     /// The `aval acp` child ended.
-    pub fn exited(&mut self, agent: &str) {
+    pub fn exited(&mut self, agent: &str, now: u64) {
+        for item in &mut self.items {
+            if let Item::Command(c) = item {
+                c.stop(now);
+            }
+        }
         self.items.push(Item::Notice(Notice::AgentClosed {
             agent: agent.into(),
         }));

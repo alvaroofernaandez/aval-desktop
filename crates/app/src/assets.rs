@@ -45,10 +45,13 @@ pub enum Icon {
     Clock,
     Info,
     ArrowRight,
+    LoaderCircle,
+    CircleX,
+    ExternalLink,
 }
 
 /// In `Icon` order: file name and bytes.
-const ICONS: [(&str, &[u8]); 36] = [
+const ICONS: [(&str, &[u8]); 39] = [
     ("gear", include_bytes!("../assets/ui/gear.svg")),
     ("search", include_bytes!("../assets/ui/search.svg")),
     ("x", include_bytes!("../assets/ui/x.svg")),
@@ -118,10 +121,19 @@ const ICONS: [(&str, &[u8]); 36] = [
         "arrow-right",
         include_bytes!("../assets/ui/arrow-right.svg"),
     ),
+    (
+        "loader-circle",
+        include_bytes!("../assets/ui/loader-circle.svg"),
+    ),
+    ("circle-x", include_bytes!("../assets/ui/circle-x.svg")),
+    (
+        "external-link",
+        include_bytes!("../assets/ui/external-link.svg"),
+    ),
 ];
 
 impl Icon {
-    pub const ALL: [Icon; 36] = [
+    pub const ALL: [Icon; 39] = [
         Icon::Gear,
         Icon::Search,
         Icon::X,
@@ -158,6 +170,9 @@ impl Icon {
         Icon::Clock,
         Icon::Info,
         Icon::ArrowRight,
+        Icon::LoaderCircle,
+        Icon::CircleX,
+        Icon::ExternalLink,
     ];
 
     pub fn path(self) -> SharedString {

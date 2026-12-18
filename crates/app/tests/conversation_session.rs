@@ -106,6 +106,42 @@ mod cases {
         assert!(matches!(last, Some(Item::Receipt(_))));
     }
 
+    /// A command card links to the terminal only if the workspace holds it, and
+    /// asks the window to show it.
+    pub fn a_command_card_opens_only_a_terminal_the_workspace_holds() {
+        use aval_desktop::features::conversation::session::SessionEvent;
+        use aval_desktop_protocol::acp::terminals::Observed;
+        let mut o = open();
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let sink = asked.clone();
+        let _sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| {
+                if let SessionEvent::OpenTerminal(id) = ev {
+                    sink.borrow_mut().push(id.clone());
+                }
+            })
+        });
+        let started = Observed::Started {
+            id: "core-1".into(),
+            command: "ls".into(),
+            cwd: "/work".into(),
+        };
+        o.events.unbounded_send(Event::Terminal(started)).unwrap();
+        o.cx.run_until_parked();
+        let (view, mut cx) = (o.view.clone(), o.cx);
+        view.update(&mut cx, |s, cx| s.open_terminal("core-1", cx));
+        assert!(
+            asked.borrow().is_empty(),
+            "the workspace has no such terminal"
+        );
+        view.update(&mut cx, |s, cx| {
+            s.set_openable(["core-1".to_string()].into(), cx);
+            assert!(s.can_open("core-1") && !s.can_open("core-2"));
+            s.open_terminal("core-1", cx);
+        });
+        assert_eq!(*asked.borrow(), ["core-1"]);
+    }
+
     /// Esc on a pending request answers `cancelled`.
     pub fn escape_cancels_a_pending_request() {
         let mut o = open();
@@ -131,6 +167,10 @@ fn main() {
             (
                 "a_permission_request_answers_with_its_key",
                 cases::a_permission_request_answers_with_its_key,
+            ),
+            (
+                "a_command_card_opens_only_a_terminal_the_workspace_holds",
+                cases::a_command_card_opens_only_a_terminal_the_workspace_holds,
             ),
             (
                 "escape_cancels_a_pending_request",

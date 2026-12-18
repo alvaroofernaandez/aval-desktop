@@ -2828,6 +2828,10 @@ fn main() {
                 cases::conversation::the_conversation_opens_talks_and_closing_drops_the_driver,
             ),
             (
+                "opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent",
+                cases::conversation::opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent,
+            ),
+            (
                 "the_action_again_closes_the_conversation",
                 cases::conversation::the_action_again_closes_the_conversation,
             ),
