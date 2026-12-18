@@ -49,7 +49,7 @@ the `aval` CLI reads, in dark and light.
 PR 1 `feat/hub-01-shell`
 
 1. Plan and deck. Commit `docs(plan): hub shell`.
-2. RED `hub::tests::nav_has_four_groups_and_nine_pages`, then GREEN `hub.rs`
+2. RED `hub::tests::nav_has_four_groups_and_ten_pages`, then GREEN `hub.rs`
    (`Page`, `NAV`, action ids). RED a keys test: `hub.open` is `cmd-shift-a`,
    `hub.open_overview` open, the others pending. GREEN registry + `hub.*` /
    `keys.action.hub.*` in es.toml and en.toml.

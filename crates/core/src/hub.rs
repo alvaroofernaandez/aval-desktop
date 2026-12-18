@@ -106,7 +106,7 @@ mod tests {
 
     /// The board's nav: 4 groups; the issue lists 10 page ids (its "nine" is a miscount).
     #[test]
-    fn nav_has_four_groups_and_nine_pages() {
+    fn nav_has_four_groups_and_ten_pages() {
         assert_eq!(NAV.len(), 4);
         let pages: usize = NAV.iter().map(|g| g.pages.len()).sum();
         assert_eq!(pages, 10);
