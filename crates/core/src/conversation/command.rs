@@ -20,6 +20,8 @@ pub enum Phase {
     Working,
     Done,
     Failed,
+    /// Released or killed, or the agent went away, before an exit arrived.
+    Stopped,
 }
 
 /// The most output lines the card shows (Transcript board: 160 px at 18 px a line).
@@ -64,8 +66,16 @@ impl Command {
         self.ended.get_or_insert(now);
     }
 
+    /// The terminal was released, killed or lost without an exit: the card stops.
+    pub fn stop(&mut self, now: u64) {
+        if self.exit.is_none() {
+            self.ended.get_or_insert(now);
+        }
+    }
+
     pub fn phase(&self) -> Phase {
         match self.exit {
+            None if self.ended.is_some() => Phase::Stopped,
             None => Phase::Working,
             Some(0) => Phase::Done,
             Some(_) => Phase::Failed,
@@ -91,6 +101,7 @@ impl Command {
             Phase::Working => "conversation.command.working",
             Phase::Done => "conversation.command.done",
             Phase::Failed => "conversation.command.failed",
+            Phase::Stopped => "conversation.command.stopped",
         })
     }
 
@@ -167,6 +178,13 @@ impl Transcript {
     }
 
     /// Whether a card is still working: the view keeps its clock ticking.
+    /// The terminal went away without an exit event.
+    pub fn command_stopped(&mut self, terminal: &str, now: u64) {
+        if let Some(c) = self.command_mut(terminal) {
+            c.stop(now);
+        }
+    }
+
     pub fn commands_working(&self) -> bool {
         let mut cards = self.items.iter().filter_map(|i| match i {
             Item::Command(c) => Some(c),

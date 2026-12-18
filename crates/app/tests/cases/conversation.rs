@@ -69,3 +69,29 @@ pub fn the_action_again_closes_the_conversation() {
     assert!(!frame.read_with(&cx, |v, _| v.conversation_open()));
     assert_eq!(commands.try_recv().err(), Some(TryRecvError::Disconnected));
 }
+
+/// "Abrir en la terminal" shows the terminal and hides the conversation, but the
+/// driver and the agent keep running: dropping the sender would kill that terminal.
+pub fn opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent() {
+    let (mut cx, window, frame, commands, _events, spawns) = opened();
+    act(&mut cx, window, "conversation.open");
+    let session = frame
+        .read_with(&cx, |v, _| v.conversation_session())
+        .expect("open");
+    session.update(&mut cx, |s, cx| {
+        s.set_openable(["t9".to_string()].into(), cx);
+        s.open_terminal("t9", cx);
+    });
+    // This handle would keep the session, and its sender, alive by itself.
+    drop(session);
+    cx.run_until_parked();
+    assert!(
+        !frame.read_with(&cx, |v, _| v.conversation_open()),
+        "hidden"
+    );
+    assert_eq!(commands.try_recv().err(), Some(TryRecvError::Empty));
+    // The action brings the same conversation back: no second agent.
+    act(&mut cx, window, "conversation.open");
+    assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
+    assert_eq!(*spawns.lock().unwrap(), 1);
+}

@@ -1,6 +1,7 @@
 //! The conversation over the pane area (#39): opened on the focused pane's folder,
 //! it starts `aval acp` through the driver. Closing drops the `Session`, which drops
-//! the driver's sender and with it the child.
+//! the driver's sender and with it the child. "Open in terminal" only hides it: the
+//! agent keeps running, and so does the terminal it shows.
 
 use std::path::Path;
 use std::sync::mpsc::Sender;
@@ -29,6 +30,7 @@ pub(super) struct Wiring {
 
 struct Open {
     view: Entity<Session>,
+    hidden: bool,
     _events: Subscription,
 }
 
@@ -56,11 +58,17 @@ impl FrameView {
     }
 
     pub fn conversation_open(&self) -> bool {
-        self.conversation.open.is_some()
+        self.conversation.open.as_ref().is_some_and(|o| !o.hidden)
     }
 
     /// `conversation.open`: a new conversation in the focused pane's folder, or closes it.
     pub(super) fn toggle_conversation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(open) = self.conversation.open.as_mut().filter(|o| o.hidden) {
+            open.hidden = false;
+            window.focus(&open.view.read(cx).focus_handle(cx), cx);
+            cx.notify();
+            return;
+        }
         if self.conversation.open.take().is_some() {
             self.focus_pending = true;
             cx.notify();
@@ -86,12 +94,15 @@ impl FrameView {
                 cx.notify();
             }
             SessionEvent::OpenTerminal(id) => {
-                this.conversation.open = None;
+                if let Some(open) = this.conversation.open.as_mut() {
+                    open.hidden = true;
+                }
                 this.show_terminal(id, cx);
             }
         });
         self.conversation.open = Some(Open {
             view,
+            hidden: false,
             _events: events,
         });
         self.feed_conversation(cx);
@@ -100,7 +111,7 @@ impl FrameView {
 
     /// Tells the open conversation which core terminals the workspace can show.
     pub(super) fn feed_conversation(&mut self, cx: &mut Context<Self>) {
-        let Some(view) = self.conversation_view() else {
+        let Some(view) = self.conversation.open.as_ref().map(|o| o.view.clone()) else {
             return;
         };
         let tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
@@ -109,8 +120,14 @@ impl FrameView {
         view.update(cx, |session, cx| session.set_openable(ids, cx));
     }
 
-    /// The open conversation, none while closed.
-    pub(super) fn conversation_view(&self) -> Option<Entity<Session>> {
+    /// The conversation, shown or hidden; none once closed.
+    pub fn conversation_session(&self) -> Option<Entity<Session>> {
         self.conversation.open.as_ref().map(|o| o.view.clone())
+    }
+
+    /// The conversation on screen, none while closed or hidden.
+    pub(super) fn conversation_view(&self) -> Option<Entity<Session>> {
+        let open = self.conversation.open.as_ref().filter(|o| !o.hidden);
+        open.map(|o| o.view.clone())
     }
 }

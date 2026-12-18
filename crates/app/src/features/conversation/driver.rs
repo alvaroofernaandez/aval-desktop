@@ -158,7 +158,8 @@ pub fn reduce(transcript: &mut Transcript, event: Event, now: u64, agent: &str) 
         }
         Event::Terminal(Observed::Output { id, bytes }) => transcript.command_output(&id, &bytes),
         Event::Terminal(Observed::Exit { id, code }) => transcript.command_exited(&id, code, now),
-        Event::Failed(_) | Event::Exited => transcript.exited(agent),
+        Event::Terminal(Observed::Stopped { id }) => transcript.command_stopped(&id, now),
+        Event::Failed(_) | Event::Exited => transcript.exited(agent, now),
     }
 }
 

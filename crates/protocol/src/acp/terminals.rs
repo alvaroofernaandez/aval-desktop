@@ -41,12 +41,18 @@ pub enum Observed {
         id: String,
         code: i32,
     },
+    /// Released or killed before it exited.
+    Stopped {
+        id: String,
+    },
 }
 
 struct Term {
     output: Vec<u8>,
     truncated: bool,
     exit: Option<i32>,
+    /// `Observed::Stopped` was reported.
+    stopped: bool,
 }
 
 pub struct Terminals<C: CoreTerminals> {
@@ -129,6 +135,16 @@ impl<C: CoreTerminals> Terminals<C> {
         true
     }
 
+    /// Reports a terminal that went away before its exit, once.
+    fn stop(&mut self, id: &str) {
+        if let Some(t) = self.live.get_mut(id)
+            && t.exit.is_none()
+            && !std::mem::replace(&mut t.stopped, true)
+        {
+            self.seen.push(Observed::Stopped { id: id.to_string() });
+        }
+    }
+
     /// The parked waits that can be answered: the exit code of a terminal that
     /// ended, or an error for one that was released or killed first (ACP does not
     /// say what a pending wait gets then; the agent must not wait forever).
@@ -151,9 +167,12 @@ impl<C: CoreTerminals> Terminals<C> {
     /// Kills every terminal not released: the agent is gone.
     /// Parked waits stay: `answered` refuses them, so none is left hanging.
     pub fn kill_all(&mut self) {
-        for (id, _) in std::mem::take(&mut self.live) {
+        let ids: Vec<String> = self.live.keys().cloned().collect();
+        for id in ids {
+            self.stop(&id);
             let _ = self.core.kill(&id);
         }
+        self.live.clear();
     }
 
     /// Answers `terminal/create`, `output`, `wait_for_exit`, `kill` and
@@ -184,6 +203,7 @@ impl<C: CoreTerminals> Terminals<C> {
             output: Vec::new(),
             truncated: false,
             exit: None,
+            stopped: false,
         };
         self.seen.push(Observed::Started {
             id: id.clone(),
@@ -220,9 +240,14 @@ impl<C: CoreTerminals> Terminals<C> {
                 }
                 Ok(json!({"exitCode": code}))
             }
-            "kill" => self.core.kill(id).map(|()| json!({})),
+            "kill" => {
+                self.core.kill(id)?;
+                self.stop(id);
+                Ok(json!({}))
+            }
             _ => {
                 // release: forget it, and kill it if it has not ended.
+                self.stop(id);
                 let ended = self.live.remove(id).is_some_and(|t| t.exit.is_some());
                 if !ended {
                     let _ = self.core.kill(id);

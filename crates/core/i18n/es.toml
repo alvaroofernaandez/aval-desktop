@@ -1021,6 +1021,7 @@
 "conversation.command.working" = "Trabajando"
 "conversation.command.done" = "Terminado"
 "conversation.command.failed" = "Falló"
+"conversation.command.stopped" = "Detenido"
 "conversation.command.open" = "Abrir en la terminal"
 "conversation.command.exit" = "código de salida {n}"
 "conversation.command.output" = "Salida de la terminal"

@@ -126,6 +126,7 @@ pub fn view(
         }
         Phase::Done => Icon::Check.view(14.).text_color(c.ok),
         Phase::Failed => Icon::CircleX.view(14.).text_color(c.fail),
+        Phase::Stopped => Icon::CircleX.view(14.).text_color(c.muted),
     };
     let footer = div()
         .h(px(29.))

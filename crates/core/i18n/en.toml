@@ -1006,6 +1006,7 @@
 "conversation.command.working" = "Working"
 "conversation.command.done" = "Finished"
 "conversation.command.failed" = "Failed"
+"conversation.command.stopped" = "Stopped"
 "conversation.command.open" = "Open in terminal"
 "conversation.command.exit" = "exit code {n}"
 "conversation.command.output" = "Terminal output"

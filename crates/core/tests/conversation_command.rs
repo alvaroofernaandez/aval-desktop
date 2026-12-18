@@ -96,3 +96,29 @@ fn the_transcript_keeps_a_card_per_terminal_and_feeds_the_right_one() {
         (vec!["y".to_string()], Phase::Failed)
     );
 }
+
+#[test]
+fn a_stopped_card_is_not_working_and_a_late_exit_still_wins() {
+    let mut t = Transcript::default();
+    t.command_started("a", "sleep", "/w", 0);
+    t.command_stopped("a", 2_000);
+    assert!(!t.commands_working());
+    let c = cards(&t)[0].clone();
+    assert_eq!((c.phase(), c.status()), (Phase::Stopped, "Detenido".into()));
+    assert_eq!(c.seconds(99_000), "2,0 s");
+    assert_eq!(c.exit_text(), None);
+    t.command_exited("a", 137, 3_000);
+    assert_eq!(cards(&t)[0].phase(), Phase::Failed);
+}
+
+#[test]
+fn the_agent_exiting_stops_every_working_card_but_not_the_finished_ones() {
+    let mut t = Transcript::default();
+    t.command_started("a", "sleep", "/w", 0);
+    t.command_started("b", "ls", "/w", 0);
+    t.command_exited("b", 0, 10);
+    t.exited("Claude Code", 5_000);
+    assert!(!t.commands_working());
+    let c = cards(&t);
+    assert_eq!((c[0].phase(), c[1].phase()), (Phase::Stopped, Phase::Done));
+}
