@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["doctor.run", "hello"]}}}
+{"recv": {"id": "@b", "method": "backups.ls", "params": {}}}
+{"send": {"id": "@b", "error": {"code": "bad_request", "message": "unknown method \"backups.ls\""}}}
+{"recv": {"id": "@d", "method": "dev.ls", "params": {}}}
+{"send": {"id": "@d", "error": {"code": "bad_request", "message": "unknown method \"dev.ls\""}}}

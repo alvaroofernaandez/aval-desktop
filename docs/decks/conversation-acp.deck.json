@@ -1,0 +1,31 @@
+{
+  "title": "Native conversation over aval acp",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · conversation", "title": "Talk to an agent without leaving the window", "lede": "The desktop speaks ACP through aval acp and draws the conversation itself. We build it against a fake agent, because no real one can run a turn here."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "ACP is how an editor talks to an agent", "lede": "Lines of JSON over the agent's input and output: a prompt goes in, updates stream out."},
+    {"layout": "cards", "eyebrow": "How sure are we", "title": "Only a little of the protocol is proven", "items": [
+      {"title": "Tested", "text": "The proxy forwards everything and announces a relay before the prompt.", "tone": "good"},
+      {"title": "Observed", "text": "Starting up and creating a session, seen from one real agent.", "tone": "good"},
+      {"title": "Hypothesis", "text": "Prompts, updates, permissions and helpers: from the schema only.", "tone": "warn"}
+    ]},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Client, reducer, views", "items": [
+      {"title": "ACP client", "text": "Frames lines, starts and stops the child."},
+      {"title": "Reducer", "text": "Turns updates into transcript items.", "tone": "good"},
+      {"title": "Views", "text": "Draw items, ask permission."}
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Five small pull requests", "items": [
+      {"title": "Client", "text": "Start up, session, relay, child lifecycle."},
+      {"title": "Seam", "text": "Prompt, cancel and updates, marked hypothesis."},
+      {"title": "Reducer", "text": "Grouping, footer, state light, notices."},
+      {"title": "Permission", "text": "The card, its keys, terminals onto core."},
+      {"title": "Helpers", "text": "Six states and the stop question.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Left out on purpose", "title": "Not built, and said so", "items": [
+      {"title": "Visual check", "text": "No board images here."},
+      {"title": "Shell view and new screen", "text": "Need the terminal pane of #4."},
+      {"title": "Anything core must add", "text": "Listed in the report, not faked."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the client", "lede": "Every later piece reads what it returns."}
+  ]
+}

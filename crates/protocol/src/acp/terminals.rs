@@ -1,0 +1,134 @@
+//! `terminal/*` requests of the agent mapped onto core (issue #39). The shapes
+//! are the ACP schema's and are not in aval's profile: hypothesis. The same
+//! core terminal is the pane the person can open.
+
+use std::collections::HashMap;
+
+use serde_json::{Value, json};
+
+/// What the mapping needs from core: `run`, `wait` and `kill`.
+pub trait CoreTerminals {
+    fn run(&mut self, command: Vec<String>, cwd: &str) -> Result<String, String>;
+    /// Blocks until the terminal ends; its exit code.
+    fn wait(&mut self, id: &str) -> Result<i32, String>;
+    fn kill(&mut self, id: &str) -> Result<(), String>;
+}
+
+struct Term {
+    output: Vec<u8>,
+    truncated: bool,
+    exit: Option<i32>,
+}
+
+pub struct Terminals<C: CoreTerminals> {
+    core: C,
+    cap: usize,
+    live: HashMap<String, Term>,
+}
+
+impl<C: CoreTerminals> Terminals<C> {
+    /// `cap`: the most output bytes kept per terminal; the oldest go first.
+    pub fn new(core: C, cap: usize) -> Self {
+        Terminals {
+            core,
+            cap,
+            live: HashMap::new(),
+        }
+    }
+
+    pub fn core(&self) -> &C {
+        &self.core
+    }
+
+    pub fn core_mut(&mut self) -> &mut C {
+        &mut self.core
+    }
+
+    /// A `terminal.output` event of core.
+    pub fn feed(&mut self, id: &str, bytes: &[u8]) {
+        let cap = self.cap;
+        let Some(t) = self.live.get_mut(id) else {
+            return;
+        };
+        t.output.extend_from_slice(bytes);
+        if t.output.len() > cap {
+            let mut cut = t.output.len() - cap;
+            // Do not start in the middle of a UTF-8 character.
+            while cut < t.output.len() && t.output[cut] & 0b1100_0000 == 0b1000_0000 {
+                cut += 1;
+            }
+            t.output.drain(..cut);
+            t.truncated = true;
+        }
+    }
+
+    /// Answers `terminal/create`, `output`, `wait_for_exit`, `kill` and
+    /// `release`; `None` for any other method.
+    pub fn handle(&mut self, method: &str, params: &Value) -> Option<Result<Value, String>> {
+        let op = method.strip_prefix("terminal/")?;
+        Some(match op {
+            "create" => self.create(params),
+            "output" | "wait_for_exit" | "kill" | "release" => match self.known(params) {
+                Ok(id) => self.on(op, &id),
+                Err(e) => Err(e),
+            },
+            _ => return None,
+        })
+    }
+
+    fn create(&mut self, params: &Value) -> Result<Value, String> {
+        let program = params["command"].as_str().ok_or("command missing")?;
+        let args = params["args"].as_array().into_iter().flatten();
+        let command = std::iter::once(program)
+            .chain(args.filter_map(Value::as_str))
+            .map(str::to_string)
+            .collect();
+        let cwd = params["cwd"].as_str().unwrap_or_default();
+        let id = self.core.run(command, cwd)?;
+        let term = Term {
+            output: Vec::new(),
+            truncated: false,
+            exit: None,
+        };
+        self.live.insert(id.clone(), term);
+        Ok(json!({"terminalId": id}))
+    }
+
+    fn known(&self, params: &Value) -> Result<String, String> {
+        let id = params["terminalId"].as_str().ok_or("terminalId missing")?;
+        self.live
+            .contains_key(id)
+            .then(|| id.to_string())
+            .ok_or_else(|| format!("unknown terminal {id}"))
+    }
+
+    fn on(&mut self, op: &str, id: &str) -> Result<Value, String> {
+        match op {
+            "output" => {
+                let t = &self.live[id];
+                let mut out =
+                    json!({"output": String::from_utf8_lossy(&t.output), "truncated": t.truncated});
+                if let Some(code) = t.exit {
+                    out["exitStatus"] = json!({"exitCode": code});
+                }
+                Ok(out)
+            }
+            "wait_for_exit" => {
+                let code = self.core.wait(id)?;
+                if let Some(t) = self.live.get_mut(id) {
+                    t.exit = Some(code);
+                }
+                Ok(json!({"exitCode": code}))
+            }
+            "kill" => self.core.kill(id).map(|()| json!({})),
+            _ => {
+                // release: forget it, and kill it if it has not ended.
+                let ended = self.live.remove(id).is_some_and(|t| t.exit.is_some());
+                if !ended {
+                    let _ = self.core.kill(id);
+                }
+                Ok(json!({}))
+            }
+        }
+    }
+}

@@ -12,6 +12,8 @@ use serde_json::Value;
 use crate::framing::{read_line, write_line};
 
 /// One fixture: what the client must send and what the fake sends back.
+pub mod acp;
+
 pub struct Script {
     name: String,
     steps: Vec<(usize, Step)>,
@@ -59,7 +61,7 @@ impl Script {
         })
     }
 
-    fn play(&self, stream: UnixStream) -> Result<(), String> {
+    pub(crate) fn play(&self, stream: UnixStream) -> Result<(), String> {
         let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
         let mut writer = stream;
         let mut bound = HashMap::new();

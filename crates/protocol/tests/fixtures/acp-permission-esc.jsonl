@@ -1,0 +1,3 @@
+{"send":{"jsonrpc":"2.0","id":100,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"t1","title":"Ejecutar los tests"},"options":[{"optionId":"opt-once","name":"Allow","kind":"allow_once"},{"optionId":"opt-always","name":"Always","kind":"allow_always"},{"optionId":"opt-no","name":"Reject","kind":"reject_once"}]}}}
+{"recv":{"id":100,"result":{"outcome":{"outcome":"cancelled"}}}}
+{"close":true}
