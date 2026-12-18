@@ -35,6 +35,7 @@ mod cases {
     use aval_desktop_protocol::fake::{FakeCore, Script};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
 
+    pub mod asks;
     pub mod checklist;
     pub mod close;
     pub mod diagram;
@@ -2238,6 +2239,42 @@ fn main() {
             (
                 "a_review_opens_off_the_ui_thread",
                 cases::a_review_opens_off_the_ui_thread,
+            ),
+            (
+                "an_unknown_ask_docks_with_the_focus_on_no_permitir",
+                cases::asks::an_unknown_ask_docks_with_the_focus_on_no_permitir,
+            ),
+            (
+                "esc_denies_an_ask_and_sends_nothing",
+                cases::asks::esc_denies_an_ask_and_sends_nothing,
+            ),
+            (
+                "a_form_answers_what_was_typed_through_ui_answer",
+                cases::asks::a_form_answers_what_was_typed_through_ui_answer,
+            ),
+            (
+                "a_newer_revision_says_the_question_changed_and_keeps_the_text",
+                cases::asks::a_newer_revision_says_the_question_changed_and_keeps_the_text,
+            ),
+            (
+                "two_asks_show_the_oldest_and_count_both",
+                cases::asks::two_asks_show_the_oldest_and_count_both,
+            ),
+            (
+                "save_runs_aval_secrets_set_and_answers_saved_without_a_value",
+                cases::asks::save_runs_aval_secrets_set_and_answers_saved_without_a_value,
+            ),
+            (
+                "a_secret_terminal_that_fails_answers_not_saved",
+                cases::asks::a_secret_terminal_that_fails_answers_not_saved,
+            ),
+            (
+                "generate_runs_aval_secrets_gen",
+                cases::asks::generate_runs_aval_secrets_gen,
+            ),
+            (
+                "a_checklist_is_not_an_ask",
+                cases::asks::a_checklist_is_not_an_ask,
             ),
             (
                 "a_shown_checklist_is_drawn_and_a_tick_counts",
