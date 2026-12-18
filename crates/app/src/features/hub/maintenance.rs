@@ -14,6 +14,7 @@ use super::shell::HubView;
 use crate::theme::colors::Colors;
 
 mod project;
+mod secrets;
 
 const MONO: &str = "JetBrains Mono";
 
@@ -30,6 +31,12 @@ pub enum Kind {
     Init,
     /// Aplicar ajustes: `aval sync`, inline in Resumen.
     Sync,
+    /// Pasar un .env al Llavero: `aval secrets import FILE`.
+    ImportEnv,
+    /// Aplicar lecciones: `aval insights --apply` with the yes.
+    Lessons,
+    /// Enviar secretos a Dokploy: `aval secrets push dokploy`.
+    Dokploy,
 }
 
 impl Kind {
@@ -38,7 +45,7 @@ impl Kind {
         match self {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
-            Kind::Init => &[],
+            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -53,6 +60,10 @@ pub struct Dialog {
     details: bool,
     /// Preparar's dry run.
     plan: Load<InitPlan>,
+    /// What a secrets or lessons dialog was opened with.
+    extra: secrets::Extra,
+    /// The job it was opened with, if not its kind's own.
+    job: Option<Job>,
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
@@ -83,11 +94,21 @@ impl HubView {
             fixes,
             details: false,
             plan: Load::Loading,
+            extra: secrets::Extra::default(),
+            job: None,
         });
         if kind == Kind::Init {
             self.preview_init(cx);
         }
         cx.notify();
+    }
+
+    /// Opens `kind` with what its page knows and the job its confirm runs.
+    fn open_with(&mut self, kind: Kind, extra: secrets::Extra, job: Job, cx: &mut Context<Self>) {
+        self.open_dialog(kind, cx);
+        if let Some(d) = &mut self.dialog {
+            (d.extra, d.job) = (extra, Some(job));
+        }
     }
 
     /// Opens `kind` and runs it at once (Volver a, Reintentar).
@@ -142,6 +163,8 @@ impl HubView {
                 }
             }
             Kind::Sync => Job::plain(hub_run::sync()),
+            // These carry the job they were opened with.
+            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy => Job::plain(Vec::new()),
         }
     }
 
@@ -150,7 +173,10 @@ impl HubView {
         let Some(kind) = self.dialog.as_ref().map(|d| d.kind) else {
             return;
         };
-        let job = self.job(kind);
+        let job = match self.dialog.as_ref().and_then(|d| d.job.clone()) {
+            Some(job) => job,
+            None => self.job(kind),
+        };
         let ready = |d: &&mut Dialog| d.kind != Kind::Init || matches!(d.plan, Load::Ready(_));
         let preview = |d: &&mut Dialog| d.phase == Phase::Preview;
         let Some(dialog) = self.dialog.as_mut().filter(preview).filter(ready) else {
@@ -219,6 +245,12 @@ impl HubView {
         match (&d.phase, d.kind) {
             (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
                 self.init_body(body, d, c, cx)
+            }
+            (Phase::Preview, Kind::ImportEnv | Kind::Lessons | Kind::Dokploy) => {
+                self.secrets_preview(body, d, c, cx)
+            }
+            (Phase::Done(_), Kind::ImportEnv | Kind::Lessons | Kind::Dokploy) => {
+                self.secrets_done(body, c, cx)
             }
             (Phase::Preview, Kind::Repair) => {
                 let (fix, total) = (d.fixes.to_string(), self.checks_len());

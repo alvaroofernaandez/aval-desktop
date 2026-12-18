@@ -50,34 +50,42 @@ Chained PRs, each under 400 changed lines, each based on the previous.
 
 PR 1 `feat/hub-runner-01`: plan, deck, `crates/core/src/hub_run.rs` builders and phases.
 
-- [ ] **T1** RED `hub_run::tests` argument builders per dialog; GREEN the builders.
-- [ ] **T2** RED phase model: preview, running, done (re-read) or failed (output); GREEN `Phase`, `Outcome`.
+- [x] **T1** RED `hub_run::tests` argument builders per dialog; GREEN the builders.
+- [x] **T2** RED phase model: preview, running, done (re-read) or failed (output); GREEN `Phase`, `Outcome`.
 
 PR 2 `feat/hub-runner-02`: the parsers in `hub_run.rs`.
 
-- [ ] **T3** RED saved-sample parses: doctor JSON, update outcome, init dry-run, env names, terminal text; GREEN parsers.
+- [x] **T3** RED saved-sample parses: doctor JSON, update outcome, init dry-run, env names, terminal text; GREEN parsers.
 
 PR 3 `feat/hub-runner-03`: `crates/app/src/features/hub/runner.rs`.
 
-- [ ] **T4** RED Plain captures stdout and exit code; Tty runs in a PTY and takes the answer.
-- [ ] **T5** RED a secret written to a Tty run is in neither its output nor the captured log.
+- [x] **T4** RED Plain captures stdout and exit code; Tty runs in a PTY and takes the answer.
+- [x] **T5** RED a secret written to a Tty run is in neither its output nor the captured log.
 
 PR 4 `feat/hub-runner-04`: dialog frame in `maintenance.rs` and the Reparar phases.
 
-- [ ] **T6** RED host case: Reparar runs `doctor --fix`; exit 0 re-reads the doctor, exit 1 shows Falló and the output.
+- [x] **T6** RED host case: Reparar runs `doctor --fix`; exit 0 re-reads the doctor, exit 1 shows Falló and the output.
 
 PR 5 `feat/hub-runner-05`: Arreglar N on the Doctor card, the Reparar rows, steps and Ver detalles (rendering on the PR 4 model; no new test).
 
 PR 6 `feat/hub-runner-06`: Actualizar from the Versión card, its result variants and «Volver a».
 
-- [ ] **T7** RED host case: Actualizar runs `update --channel` and re-reads Versión and Salud; Volver a runs `--rollback`.
+- [x] **T7** RED host case: Actualizar runs `update --channel` and re-reads Versión and Salud; Volver a runs `--rollback`.
 
 PR 7 `feat/hub-runner-07`: Preparar and Aplicar ajustes.
 
-- [ ] **T8** RED host cases: the init preview then `init` with the answer; `sync`.
+- [x] **T8** RED host cases: the init preview then `init` with the answer; `sync`.
 
 PR 8 `feat/hub-runner-08`: Pasar un .env, Aplicar lecciones, Dokploy (opened by a `HubView` method). `Closes #46`.
 
-- [ ] **T9** RED host cases per dialog: the args they run and the re-read.
+- [x] **T9** RED host cases per dialog: the args they run and the re-read.
 
 Gates per push: fmt, clippy `-D warnings`, `cargo test --workspace`, `scripts/check-docs.sh`.
+
+## Left out
+
+- Deshacer (`aval restore latest`) after Reparar, and the per-step timings.
+- Actualizar's Novedades list: no CLI or core read gives the release notes.
+- Aplicar lecciones' proposals, Descartar and Decidir luego: they need `insights --propose` from the #51 page.
+- The focus on Cancelar for Dokploy and on Cerrar for the dirty tree.
+- The ModalsMaintenance visual case: `design/out` has no reference for it.

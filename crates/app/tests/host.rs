@@ -2496,6 +2496,14 @@ fn main() {
                 cases::hub::aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again,
             ),
             (
+                "pasar_un_env_shows_names_only_and_imports_the_file",
+                cases::hub::pasar_un_env_shows_names_only_and_imports_the_file,
+            ),
+            (
+                "lecciones_and_dokploy_run_what_they_were_opened_with",
+                cases::hub::lecciones_and_dokploy_run_what_they_were_opened_with,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

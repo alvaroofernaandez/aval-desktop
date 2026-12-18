@@ -452,3 +452,70 @@ pub fn aplicar_ajustes_runs_sync_and_reads_salud_and_hooks_again() {
     let count = |name| calls.lock().unwrap().iter().filter(|c| **c == name).count();
     assert_eq!((count("doctor"), count("hooks")), (2, 2), "both read again");
 }
+
+/// Pasar un .env previews the names only and imports the file it read.
+pub fn pasar_un_env_shows_names_only_and_imports_the_file() {
+    use aval_desktop_core::hub_run::import_env;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(".env");
+    std::fs::write(
+        &file,
+        "API_KEY=supersecret-value\nexport DB_URL=postgres://u:p@h\n",
+    )
+    .unwrap();
+    let (reads, _) = reads(0);
+    let (run, jobs) = runner(0, "imported 2\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_import_env(&file, cx));
+    assert_eq!(dialog(&frame, &cx), Some((Kind::ImportEnv, Phase::Preview)));
+    let names = frame.read_with(&cx, |v, cx| v.hub_dialog_names(cx));
+    assert_eq!(names, ["API_KEY", "DB_URL"], "names, never values");
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    let path = file.to_string_lossy().into_owned();
+    assert_eq!(*jobs.lock().unwrap(), [Job::plain(import_env(Some(&path)))]);
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::ImportEnv, Phase::Done(_)))
+    ));
+}
+
+/// Aplicar lecciones answers the `[y/N]` of `aval insights --apply`; Dokploy
+/// pushes to the url, app and environment it was opened with.
+pub fn lecciones_and_dokploy_run_what_they_were_opened_with() {
+    use aval_desktop_core::hub_run::{Env, apply_lessons, dokploy};
+    let (reads, _) = reads(0);
+    let (run, jobs) = runner(0, "ok\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_lessons(2, cx));
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Lessons, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    let names = vec!["DATABASE_URL".to_string()];
+    let url = "https://dokploy.example.dev";
+    frame.update(&mut cx, |v, cx| {
+        v.hub_dokploy(url, "app1", Env::Prod, names, cx)
+    });
+    assert_eq!(dialog(&frame, &cx), Some((Kind::Dokploy, Phase::Preview)));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [
+            Job::tty(apply_lessons()).answer("y\n"),
+            Job::plain(dokploy(url, "app1", Some(Env::Prod))),
+        ]
+    );
+}

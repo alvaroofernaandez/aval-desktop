@@ -45,6 +45,42 @@ impl FrameView {
         }
     }
 
+    /// Pasar un .env al Llavero on `file` (the Secretos page is #47).
+    pub fn hub_import_env(&mut self, file: &std::path::Path, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_import_env(file, cx));
+        }
+    }
+
+    /// Aplicar `count` lecciones (the Notes y lecciones page is #51).
+    pub fn hub_lessons(&mut self, count: usize, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_lessons(count, cx));
+        }
+    }
+
+    /// Enviar `names` a Dokploy (the Secretos page is #47).
+    pub fn hub_dokploy(
+        &mut self,
+        url: &str,
+        app: &str,
+        env: aval_desktop_core::hub_run::Env,
+        names: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_dokploy(url, app, env, names, cx));
+        }
+    }
+
+    /// The names the open dialog shows.
+    pub fn hub_dialog_names(&self, cx: &gpui::App) -> Vec<String> {
+        self.hub
+            .as_ref()
+            .map(|v| v.read(cx).dialog_names())
+            .unwrap_or_default()
+    }
+
     /// The dialog's confirm button.
     pub fn hub_confirm(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
