@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::hub::reads;
 use super::*;
-use aval_desktop::features::hub::memory::MemoryReads;
+use aval_desktop::features::hub::memory::{Backend, MemoryReads};
 use aval_desktop_core::hub::Load;
 use aval_desktop_core::hub_memory::{Chip, Hit};
 
@@ -38,6 +38,7 @@ fn fake(hits: Option<Vec<Hit>>, fail: usize) -> (MemoryReads, Asked) {
             }
             Ok(hits.clone())
         }),
+        status: Arc::new(|| Ok(Backend::Unknown)),
     };
     (reads, asked)
 }
@@ -171,4 +172,55 @@ pub fn the_page_keeps_the_query_and_opens_on_the_memory_page() {
     assert_eq!(page, Some(aval_desktop_core::hub::Page::Memory));
     frame.update(&mut cx, |v, cx| v.hub_memory_type("keep", cx));
     assert_eq!(shown(&frame, &cx).0, "keep");
+}
+
+/// `fake` with `status` as what `memory.status` answers.
+fn with_status(status: Result<Backend, String>) -> (MemoryReads, Asked) {
+    let (mut memory, asked) = fake(Some(vec![hit("1", "bug", "a")]), 0);
+    memory.status = Arc::new(move || status.clone());
+    (memory, asked)
+}
+
+fn backend(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Backend {
+    frame
+        .read_with(cx, |v, cx| v.hub_memory_backend(cx))
+        .unwrap()
+}
+
+/// A core with no memory store: the page knows it as it opens and searches nothing.
+pub fn a_core_without_a_memory_store_is_not_searched() {
+    let (memory, asked) = with_status(Ok(Backend::Missing));
+    let (mut cx, _, frame) = open_page(memory);
+    cx.run_until_parked();
+    assert_eq!(backend(&frame, &cx), Backend::Missing);
+    frame.update(&mut cx, |v, cx| v.hub_memory_type("x", cx));
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    assert!(asked.lock().unwrap().is_empty());
+}
+
+/// The store core names is kept for the header, and the page still searches.
+pub fn the_store_core_names_is_kept_and_the_page_still_searches() {
+    let (memory, asked) = with_status(Ok(Backend::Store("engram".into())));
+    let (mut cx, _, frame) = open_page(memory);
+    cx.run_until_parked();
+    assert_eq!(backend(&frame, &cx), Backend::Store("engram".into()));
+    frame.update(&mut cx, |v, cx| v.hub_memory_type("x", cx));
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}
+
+/// An older core or a failed status read behaves as before: the page searches.
+pub fn an_unknown_or_failed_status_keeps_todays_behaviour() {
+    for status in [Ok(Backend::Unknown), Err("boom".to_string())] {
+        let (memory, asked) = with_status(status);
+        let (mut cx, _, frame) = open_page(memory);
+        cx.run_until_parked();
+        assert_eq!(backend(&frame, &cx), Backend::Unknown);
+        frame.update(&mut cx, |v, cx| v.hub_memory_type("x", cx));
+        cx.executor().advance_clock(Duration::from_millis(400));
+        cx.run_until_parked();
+        assert_eq!(asked.lock().unwrap().len(), 1);
+    }
 }

@@ -4,8 +4,8 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch, MemoryStatus, NotesLs,
-    PlanLs, RelayLog, RelayStatus, SecretsLs, UpdateCheck,
+    BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch,
+    MemoryStatus, NotesLs, PlanLs, RelayLog, RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {

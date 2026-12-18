@@ -427,6 +427,7 @@ pub fn memory(view: &mut HubView, _: &mut Context<HubView>) {
         created_at: Some(format!("{day}T10:00:00Z")),
     };
     let body = "Qué: reintenta tras 1, 2, 4 y 8 s, con tope de 30 s.\nPor qué: aval se reinicia al actualizarse; los paneles conservan lo último que mostraban.\nDónde: crates/protocol/src/link.rs".replace("\\n", "\n");
+    view.memory.backend = aval_desktop::features::hub::memory::Backend::Store("engram".into());
     view.memory.query = "reconexión".into();
     view.memory.results = Ready(vec![
         hit(
