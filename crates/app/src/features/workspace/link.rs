@@ -4,7 +4,7 @@ use aval_desktop_core::agents::Roster;
 use aval_desktop_core::workspace::{Seq, Step, Tree};
 use aval_desktop_protocol::events::Event;
 use aval_desktop_protocol::link::{LinkState, Session, SocketCore, establish};
-use aval_desktop_protocol::types::ModelSnapshot;
+use aval_desktop_protocol::types::{ModelSnapshot, UiListed, UiLs};
 
 use super::convert;
 use crate::features::agents::link::{Tracker, usage_total};
@@ -13,16 +13,18 @@ use crate::features::agents::link::{Tracker, usage_total};
 /// closes the event stream. From a core with G1 the tree is `model`'s and the
 /// `seq` gate keeps it exact; before G1 it is built from `ls`.
 pub fn follow(session: Session, send: impl FnMut(Tree)) {
-    follow_with(session, None, send, |_| {});
+    follow_with(session, None, send, |_| {}, |_| {});
 }
 
-/// `follow`, and the agents list too: `total` is core's `usage` sum, and
-/// `send_agents` gets the roster after the snapshot and after each change.
+/// `follow`, and the agents list too: `total` is core's `usage` sum,
+/// `send_agents` gets the roster after the snapshot and after each change, and
+/// `send_panel` each panel an agent shows.
 pub fn follow_with(
     mut session: Session,
     total: Option<f64>,
     mut send: impl FnMut(Tree),
     mut send_agents: impl FnMut(Roster),
+    mut send_panel: impl FnMut(UiListed),
 ) {
     let mut agents = Tracker::new(&session.snapshot.agents);
     agents.roster.set_total(total);
@@ -44,6 +46,16 @@ pub fn follow_with(
     for event in session.events {
         if agents.on(&event) {
             send_agents(agents.roster.clone());
+        }
+        if let Event::UiShown { ui } = &event {
+            send_panel(UiListed {
+                id: ui.id.clone(),
+                kind: ui.kind.clone(),
+                rev: ui.rev,
+                payload: ui.payload.clone(),
+                answered: false,
+            });
+            continue;
         }
         let Event::ModelChanged { change } = event else {
             continue;
@@ -86,11 +98,17 @@ pub fn run(mut core: SocketCore, send: impl Fn(Update)) {
             tracing::warn!("usage not read: {err}");
             None
         });
+        // `ui.shown` is not replayed: what was shown while away comes from `ui.ls`.
+        match session.requests.call(&UiLs {}) {
+            Ok(listed) => listed.into_iter().for_each(|ui| send(Update::Panel(ui))),
+            Err(err) => tracing::warn!("panels not listed: {err}"),
+        }
         follow_with(
             session,
             total,
             |tree| send(Update::Tree(tree)),
             |roster| send(Update::Agents(roster)),
+            |ui| send(Update::Panel(ui)),
         );
     }
 }
@@ -101,6 +119,8 @@ pub enum Update {
     Link(LinkState),
     Tree(Tree),
     Agents(Roster),
+    /// A panel an agent shows; the window keeps it with the person's draft.
+    Panel(UiListed),
 }
 
 /// The `desktop.log` lines for an update: each link state, and each tree as counts.
@@ -122,6 +142,7 @@ pub fn log(update: &Update) {
         }
         // The roster changes on every agent event: logging it would flood desktop.log.
         Update::Agents(_) => {}
+        Update::Panel(ui) => tracing::info!("core panel {} kind={} rev={}", ui.id, ui.kind, ui.rev),
     }
 }
 
@@ -156,6 +177,8 @@ impl Workspace {
             }
             Update::Tree(tree) => self.tree = tree,
             Update::Agents(roster) => self.agents = roster,
+            // Routed to the window by `window::follow`; nothing to keep here.
+            Update::Panel(_) => {}
         }
     }
 }
