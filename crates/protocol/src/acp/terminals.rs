@@ -25,6 +25,24 @@ pub trait CoreTerminals {
     }
 }
 
+/// What the terminals of the agent did, for the window to draw.
+#[derive(Debug, PartialEq)]
+pub enum Observed {
+    Started {
+        id: String,
+        command: String,
+        cwd: String,
+    },
+    Output {
+        id: String,
+        bytes: Vec<u8>,
+    },
+    Exit {
+        id: String,
+        code: i32,
+    },
+}
+
 struct Term {
     output: Vec<u8>,
     truncated: bool,
@@ -37,6 +55,7 @@ pub struct Terminals<C: CoreTerminals> {
     live: HashMap<String, Term>,
     /// `wait_for_exit` requests (their JSON-RPC ids) waiting for a terminal to end.
     waiting: Vec<(Value, String)>,
+    seen: Vec<Observed>,
 }
 
 impl<C: CoreTerminals> Terminals<C> {
@@ -47,6 +66,7 @@ impl<C: CoreTerminals> Terminals<C> {
             cap,
             live: HashMap::new(),
             waiting: Vec::new(),
+            seen: Vec::new(),
         }
     }
 
@@ -65,6 +85,11 @@ impl<C: CoreTerminals> Terminals<C> {
             return;
         };
         t.output.extend_from_slice(bytes);
+        let output = Observed::Output {
+            id: id.to_string(),
+            bytes: bytes.to_vec(),
+        };
+        self.seen.push(output);
         if t.output.len() > cap {
             let mut cut = t.output.len() - cap;
             // Do not start in the middle of a UTF-8 character.
@@ -78,9 +103,17 @@ impl<C: CoreTerminals> Terminals<C> {
 
     /// A `terminal.exit` event of core.
     pub fn exited(&mut self, id: &str, code: i32) {
-        if let Some(t) = self.live.get_mut(id) {
-            t.exit = Some(code);
+        if let Some(t) = self.live.get_mut(id)
+            && t.exit.replace(code).is_none()
+        {
+            let id = id.to_string();
+            self.seen.push(Observed::Exit { id, code });
         }
+    }
+
+    /// What the terminals did since the last look, oldest first.
+    pub fn take_seen(&mut self) -> Vec<Observed> {
+        std::mem::take(&mut self.seen)
     }
 
     /// Parks request `request` to wait for the terminal in `params` if it has not
@@ -140,10 +173,11 @@ impl<C: CoreTerminals> Terminals<C> {
     fn create(&mut self, params: &Value) -> Result<Value, String> {
         let program = params["command"].as_str().ok_or("command missing")?;
         let args = params["args"].as_array().into_iter().flatten();
-        let command = std::iter::once(program)
+        let command: Vec<String> = std::iter::once(program)
             .chain(args.filter_map(Value::as_str))
             .map(str::to_string)
             .collect();
+        let command_line = command.join(" ");
         let cwd = params["cwd"].as_str().unwrap_or_default();
         let id = self.core.run(command, cwd)?;
         let term = Term {
@@ -151,6 +185,11 @@ impl<C: CoreTerminals> Terminals<C> {
             truncated: false,
             exit: None,
         };
+        self.seen.push(Observed::Started {
+            id: id.clone(),
+            command: command_line,
+            cwd: cwd.to_string(),
+        });
         self.live.insert(id.clone(), term);
         Ok(json!({"terminalId": id}))
     }

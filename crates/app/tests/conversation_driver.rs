@@ -221,3 +221,67 @@ fn a_cancel_is_delivered_while_a_wait_for_exit_is_pending() {
     });
     assert_eq!(agent.join().unwrap(), Ok(()));
 }
+
+/// A core whose command prints and ends right after it starts.
+#[derive(Default)]
+struct Printing(bool);
+
+impl aval_desktop_protocol::acp::terminals::CoreTerminals for Printing {
+    fn run(&mut self, _: Vec<String>, _: &str) -> Result<String, String> {
+        self.0 = true;
+        Ok("core-1".into())
+    }
+    fn wait(&mut self, _: &str) -> Result<i32, String> {
+        Ok(0)
+    }
+    fn kill(&mut self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+    fn drain(&mut self) -> Vec<(String, aval_desktop_protocol::acp::terminals::Seen)> {
+        use aval_desktop_protocol::acp::terminals::Seen;
+        match std::mem::take(&mut self.0) {
+            true => vec![
+                ("core-1".into(), Seen::Output(b"hi\n".to_vec())),
+                ("core-1".into(), Seen::Exit(3)),
+            ],
+            false => Vec::new(),
+        }
+    }
+}
+
+#[test]
+fn a_command_of_the_agent_reaches_the_window_and_the_transcript() {
+    let script = Script::parse(
+        "command",
+        r#"{"recv":{"id":1,"method":"session/prompt"}}
+{"send":{"jsonrpc":"2.0","id":200,"method":"terminal/create","params":{"sessionId":"s1","command":"ls","args":["-l"]}}}
+{"recv":{"id":200,"result":{"terminalId":"core-1"}}}
+{"send":{"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}}}
+{"close":true}"#,
+    )
+    .unwrap();
+    let (stream, agent) = serve(script);
+    let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
+    let (tx, rx) = mpsc::channel();
+    tx.send(Command::Prompt("hola".into())).unwrap();
+    let mut tx = Some(tx);
+    let mut host = Host::new(Printing::default(), std::path::Path::new("/work"), 1024);
+    let mut transcript = Transcript::default();
+    run(&mut client, "s1", rx, &mut host, |e| {
+        if matches!(e, Event::Finished(_)) {
+            drop(tx.take());
+        }
+        reduce(&mut transcript, e, 0, "agent");
+    });
+    assert_eq!(agent.join().unwrap(), Ok(()));
+    let card = transcript.items().iter().find_map(|i| match i {
+        Item::Command(c) => Some(c),
+        _ => None,
+    });
+    let card = card.expect("a command card");
+    assert_eq!(
+        (card.command.as_str(), card.cwd.as_str()),
+        ("ls -l", "/work")
+    );
+    assert_eq!((card.lines(), card.exit), (vec!["hi".to_string()], Some(3)));
+}

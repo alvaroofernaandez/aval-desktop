@@ -257,3 +257,37 @@ fn closing_answers_the_parked_waits_with_an_error_too() {
     assert_eq!(answers.len(), 1, "{answers:?}");
     assert!(answers[0].1.is_err());
 }
+
+#[test]
+fn what_the_agent_terminals_did_is_observed_in_order() {
+    use aval_desktop_protocol::acp::terminals::{Observed, Seen};
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = host(dir.path());
+    h.handle(
+        "terminal/create",
+        &json!({"command": "cargo", "args": ["test", "-q"]}),
+    );
+    h.core_mut().seen = vec![
+        ("core-1".into(), Seen::Output(b"ok\n".to_vec())),
+        ("other".into(), Seen::Output(b"not ours".to_vec())),
+        ("core-1".into(), Seen::Exit(0)),
+    ];
+    let cwd = dir.path().to_string_lossy().to_string();
+    let want = vec![
+        Observed::Started {
+            id: "core-1".into(),
+            command: "cargo test -q".into(),
+            cwd,
+        },
+        Observed::Output {
+            id: "core-1".into(),
+            bytes: b"ok\n".to_vec(),
+        },
+        Observed::Exit {
+            id: "core-1".into(),
+            code: 0,
+        },
+    ];
+    assert_eq!(h.observed(), want);
+    assert!(h.observed().is_empty());
+}

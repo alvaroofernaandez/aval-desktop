@@ -108,6 +108,7 @@ fn item_view(item: &Item, reduce: bool, c: &'static Colors) -> AnyElement {
                 })
                 .into_any_element()
         }
+        Item::Command(_) => div().into_any_element(),
         Item::Answer(text) => div()
             .text_size(px(14.))
             .line_height(px(22.))

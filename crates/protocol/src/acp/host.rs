@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::files;
-use super::terminals::{CoreTerminals, Seen, Terminals};
+use super::terminals::{CoreTerminals, Observed, Seen, Terminals};
 
 pub struct Host<C: CoreTerminals> {
     terminals: Terminals<C>,
@@ -39,6 +39,12 @@ impl<C: CoreTerminals> Host<C> {
     pub fn ready(&mut self) -> Vec<(Value, Result<Value, String>)> {
         self.pump();
         self.terminals.answered()
+    }
+
+    /// What the agent's terminals did since the last look, oldest first.
+    pub fn observed(&mut self) -> Vec<Observed> {
+        self.pump();
+        self.terminals.take_seen()
     }
 
     /// Kills every terminal the agent left running.
