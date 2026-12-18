@@ -4,6 +4,7 @@
 pub mod command;
 pub mod edit;
 pub mod helpers;
+pub mod markdown;
 pub mod permission;
 pub mod turn;
 pub mod wire;
