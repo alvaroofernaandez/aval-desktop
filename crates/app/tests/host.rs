@@ -1997,7 +1997,7 @@ mod cases {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        let cases: [(&str, fn()); 112] = [
+        let cases: &[(&str, fn())] = &[
             (
                 "the_branches_tab_switches_with_the_keyboard",
                 cases::git::the_branches_tab_switches_with_the_keyboard,
@@ -2470,7 +2470,7 @@ fn main() {
             ),
         ];
         let mut failed = 0;
-        for (name, case) in cases {
+        for &(name, case) in cases {
             if std::panic::catch_unwind(case).is_ok() {
                 println!("test {name} ... ok");
             } else {
