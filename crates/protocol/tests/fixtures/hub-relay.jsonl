@@ -1,6 +1,8 @@
 {"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
-{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "relay.status"]}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "relay.note.set", "relay.status"]}}}
 {"recv": {"id": "@s", "method": "relay.status", "params": {"cwd": "/work/repo"}}}
-{"send": {"id": "@s", "result": {"enabled": true, "window": 233000, "runtime": "claude-code", "tier": "T0", "source": "exact", "err_pct": 0.8, "repo": "/work/repo", "paused": true, "state_dir": "/state/relay", "relays": 7, "last": {"at": "2026-12-18T14:02:00+01:00", "session_id": "relay-x", "trigger": "boundary-commit", "action": "replace", "source": "exact", "tokens_before": 91000, "tokens_after": 5000, "floor": 0, "repo": "/work/repo"}}}}
+{"send": {"id": "@s", "result": {"enabled": true, "window": 233000, "runtime": "claude-code", "tier": "T0", "source": "exact", "err_pct": 0.8, "repo": "/work/repo", "paused": true, "state_dir": "/state/relay", "relays": 7, "note": "on", "last": {"at": "2026-12-18T14:02:00+01:00", "session_id": "relay-x", "trigger": "boundary-commit", "action": "replace", "source": "exact", "tokens_before": 91000, "tokens_after": 5000, "floor": 0, "repo": "/work/repo"}}}}
 {"recv": {"id": "@s2", "method": "relay.status", "params": {}}}
 {"send": {"id": "@s2", "result": {"enabled": false, "window": 0, "runtime": "claude-code", "tier": "T0", "source": "exact", "err_pct": 0.02, "state_dir": "/state/relay", "relays": 0, "last": null}}}
+{"recv": {"id": "@n", "method": "relay.note.set", "params": {"on": false}}}
+{"send": {"id": "@n", "result": {"note": "off"}}}

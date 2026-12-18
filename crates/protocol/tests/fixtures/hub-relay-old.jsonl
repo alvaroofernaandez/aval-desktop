@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "relay.status"]}}}
+{"recv": {"id": "@s", "method": "relay.status", "params": {}}}
+{"send": {"id": "@s", "result": {"enabled": true, "window": 0, "runtime": "claude-code", "tier": "T0", "source": "exact", "err_pct": 0.0, "state_dir": "/state/relay", "relays": 0, "last": null}}}
+{"recv": {"id": "@n", "method": "relay.note.set", "params": {"on": true}}}
+{"send": {"id": "@n", "error": {"code": "bad_request", "message": "unknown method \"relay.note.set\""}}}

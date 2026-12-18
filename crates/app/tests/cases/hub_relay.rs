@@ -185,3 +185,77 @@ pub fn enabling_a_disabled_relay_runs_relay_enable() {
     cx.run_until_parked();
     assert_eq!(jobs.lock().unwrap()[0].args, ["relay", "enable"]);
 }
+
+type Wrote = Arc<Mutex<Vec<bool>>>;
+
+/// Opens Relay on `answer`, with a note write that records what it was asked and fails when `fail`.
+fn noting(
+    answer: Relay,
+    fail: bool,
+) -> (
+    VisualTestAppContext,
+    Entity<FrameView>,
+    Wrote,
+    Arc<Mutex<usize>>,
+) {
+    let (read, calls) = fake(Some(answer), 0);
+    let wrote: Wrote = Arc::default();
+    let w = wrote.clone();
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        let mut r: Reads = reads(0).0;
+        r.relay = read;
+        r.relay_note = Arc::new(move |on| {
+            w.lock().unwrap().push(on);
+            if fail {
+                Err("unwritable".into())
+            } else {
+                Ok(())
+            }
+        });
+        v.set_hub_reads(r);
+    });
+    act(&mut cx, window, "hub.open_relay");
+    cx.run_until_parked();
+    (cx, frame, wrote, calls)
+}
+
+fn with_note(note: Option<bool>) -> Relay {
+    let mut r = relay(true);
+    r.status.note = note;
+    r
+}
+
+/// The switch asks core for the opposite of what the status says, then the status is read again.
+pub fn the_note_switch_writes_the_opposite_and_reads_the_status_again() {
+    let (mut cx, frame, wrote, calls) = noting(with_note(Some(false)), false);
+    frame.update(&mut cx, |v, cx| v.hub_relay_note(cx));
+    cx.run_until_parked();
+    assert_eq!(*wrote.lock().unwrap(), [true]);
+    assert_eq!(*calls.lock().unwrap(), 2);
+    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_relay_error(cx)), None);
+}
+
+/// A core that cannot switch the note (no `note` in the status) is never asked.
+pub fn a_core_without_the_note_is_never_asked_to_write_it() {
+    let (mut cx, frame, wrote, calls) = noting(with_note(None), false);
+    frame.update(&mut cx, |v, cx| v.hub_relay_note(cx));
+    cx.run_until_parked();
+    assert!(wrote.lock().unwrap().is_empty());
+    assert_eq!(*calls.lock().unwrap(), 1);
+}
+
+/// A failed note write says why and does not read the status again.
+pub fn a_failed_note_write_says_why_and_reads_nothing_again() {
+    let (mut cx, frame, wrote, calls) = noting(with_note(Some(true)), true);
+    frame.update(&mut cx, |v, cx| v.hub_relay_note(cx));
+    cx.run_until_parked();
+    assert_eq!(*wrote.lock().unwrap(), [false]);
+    assert_eq!(*calls.lock().unwrap(), 1);
+    assert_eq!(
+        frame
+            .read_with(&cx, |v, cx| v.hub_relay_error(cx))
+            .as_deref(),
+        Some("unwritable")
+    );
+}

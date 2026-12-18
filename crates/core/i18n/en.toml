@@ -1072,6 +1072,7 @@
 "hub.relay.after" = "After"
 "hub.relay.note" = "Handoff note"
 "hub.relay.note.lede" = "Before clearing, the agent leaves a short note for the next conversation. It costs one more call. It comes off."
+"hub.relay.note.old" = "This core cannot switch the note; update aval to use the switch."
 "hub.backups.origin.doctor" = "Doctor fix"
 "hub.backups.origin.sync" = "Sync"
 "hub.backups.origin.update" = "Update"

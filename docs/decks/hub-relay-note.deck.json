@@ -1,0 +1,42 @@
+{
+  "title": "Relay: nota de traspaso",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub relay note", "title": "El interruptor de la nota de traspaso, por fin vivo", "lede": "Hoy el interruptor está dibujado pero no hace nada. Ahora muestra el estado real y lo cambia a través del core.", "note": "Qué cambia para la persona: el interruptor funciona."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "La nota de traspaso es un recado entre conversaciones", "lede": "Antes de vaciar, el agente deja una nota corta para la siguiente. Cuesta una llamada más y viene desactivada."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "La página de Relay no se parece a su plano", "items": [
+      {"title": "Interruptor inerte", "text": "Se ve, pero pulsarlo no hace nada.", "tone": "warn"},
+      {"title": "Pausar es un botón", "text": "El plano lo dibuja como interruptor, en la fila del estado.", "tone": "warn"},
+      {"title": "Cores antiguos", "text": "Algunos no conocen la nota y hay que decirlo sin fallar.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cuatro pasos al pulsar el interruptor", "items": [
+      {"title": "Lee el estado", "text": "relay.status trae note: on u off."},
+      {"title": "Pulsas el interruptor", "text": "La app pide relay.note.set con el valor contrario."},
+      {"title": "El core responde", "text": "Devuelve la nota ya cambiada."},
+      {"title": "Se vuelve a leer", "text": "Como el resto de escrituras del hub.", "tone": "good"}
+    ]},
+    {"layout": "timeline", "eyebrow": "Un ejemplo", "title": "Activar la nota", "items": [
+      {"tag": "14:00", "title": "Abres Relay", "text": "La nota aparece desactivada."},
+      {"tag": "14:01", "title": "Pulsas Nota de traspaso", "text": "Se envía on: true al core."},
+      {"tag": "14:01", "title": "La página se relee", "text": "El interruptor queda activado.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "Qué se garantiza", "title": "Lo que no se rompe", "items": [
+      {"title": "Core antiguo", "text": "Interruptor desactivado con una explicación corta."},
+      {"title": "Escritura fallida", "text": "Se muestra el motivo, sin cambiar nada."},
+      {"title": "es y en", "text": "Textos en ambos idiomas."},
+      {"title": "Comprobación visual", "text": "Límites de Relay más ajustados si baja la diferencia."}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "Las piezas y por qué se hacen así."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Protocolo, lectura y página", "items": [
+      {"title": "Protocolo", "text": "Tipos de relay.note.set y el campo note, con fixtures."},
+      {"title": "Lectura y escritura", "text": "Reads.relay_note llama al core; una lectura nueva tras escribir.", "tone": "good"},
+      {"title": "Página Relay", "text": "Interruptor de nota y fila de Estado con Pausar como interruptor."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Escritura por el core", "No existe subcomando de CLI para la nota", "Lanzarla por el runner"],
+      ["note ausente = no soportado", "Un core antiguo no manda la clave", "Suponer desactivada y activa"],
+      ["Releer tras escribir", "Igual que las demás escrituras del hub", "Parchear el estado local"]
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por el test del protocolo", "lede": "Primero en rojo: decodificar note y relay.note.set."}
+  ]
+}

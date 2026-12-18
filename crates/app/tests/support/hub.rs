@@ -34,6 +34,7 @@ fn silent() -> Reads {
         hooks: std::sync::Arc::new(|| Ok(None)),
         started: std::sync::Arc::new(|| Ok(None)),
         relay: std::sync::Arc::new(|| Ok(None)),
+        relay_note: std::sync::Arc::new(|_| Ok(())),
         guard: std::sync::Arc::new(|| Ok(None)),
         secrets: std::sync::Arc::new(|| Ok(None)),
         task_rm: std::sync::Arc::new(|_| Ok(false)),
@@ -160,6 +161,7 @@ pub fn relay(view: &mut HubView, _: &mut Context<HubView>) {
             repo: Some(format!("{home}/code/aval-desktop")),
             paused: false,
             relays: 7,
+            note: Some(true),
             last: Some(Last {
                 at: today_at(14, 2),
                 trigger: "boundary-commit".into(),

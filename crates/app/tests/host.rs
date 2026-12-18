@@ -2703,6 +2703,18 @@ fn main() {
                 cases::hub_relay::enabling_a_disabled_relay_runs_relay_enable,
             ),
             (
+                "the_note_switch_writes_the_opposite_and_reads_the_status_again",
+                cases::hub_relay::the_note_switch_writes_the_opposite_and_reads_the_status_again,
+            ),
+            (
+                "a_core_without_the_note_is_never_asked_to_write_it",
+                cases::hub_relay::a_core_without_the_note_is_never_asked_to_write_it,
+            ),
+            (
+                "a_failed_note_write_says_why_and_reads_nothing_again",
+                cases::hub_relay::a_failed_note_write_says_why_and_reads_nothing_again,
+            ),
+            (
                 "a_core_without_relay_status_needs_a_newer_one",
                 cases::hub_relay::a_core_without_relay_status_needs_a_newer_one,
             ),

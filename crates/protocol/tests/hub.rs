@@ -5,7 +5,7 @@ use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
     BackupsLs, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs, MemorySearch,
-    MemoryStatus, NotesLs, PlanLs, RelayLog, RelayStatus, SecretsLs, UpdateCheck,
+    MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -107,6 +107,25 @@ fn relay_status_decodes_every_key_and_the_ones_core_leaves_out() {
     let bare = conn.call(&RelayStatus::default()).unwrap();
     assert!(!bare.enabled && !bare.paused);
     assert!(bare.repo.is_none() && bare.last.is_none());
+    assert_eq!(st.note.as_deref(), Some("on"));
+    assert_eq!(bare.note, None);
+    let set = conn.call(&RelayNoteSet { on: false }).unwrap();
+    assert_eq!(set.note, "off");
+}
+
+#[test]
+fn an_older_core_has_no_note_and_refuses_relay_note_set() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-relay-old")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    assert_eq!(conn.call(&RelayStatus::default()).unwrap().note, None);
+    match conn.call(&RelayNoteSet { on: true }) {
+        Err(ClientError::Core(e)) => {
+            assert_eq!(e.code, ErrorCode::BadRequest);
+            assert!(e.message.contains("relay.note.set"));
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]
