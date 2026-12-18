@@ -353,6 +353,10 @@
 "dialogs.hint.cancel" = "Cancel"
 
 # Agent asks (design/canvas/AsksAgent.dc.html, SessionPermission, issue #14)
+"dialogs.ask.send" = "Send answer"
+"dialogs.ask.cancel" = "Cancel"
+"dialogs.ask.receipt.sent" = "Answer sent"
+"dialogs.ask.stale" = "The question changed; answer again"
 "dialogs.ask.reconnecting" = "Reconnecting to aval"
 "dialogs.ask.details" = "Show details"
 "dialogs.ask.deny" = "Do not allow"

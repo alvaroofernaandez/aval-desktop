@@ -360,6 +360,10 @@
 "dialogs.hint.cancel" = "Cancelar"
 
 # Agent asks (design/canvas/AsksAgent.dc.html, SessionPermission, issue #14)
+"dialogs.ask.send" = "Enviar respuesta"
+"dialogs.ask.cancel" = "Cancelar"
+"dialogs.ask.receipt.sent" = "Respuesta enviada"
+"dialogs.ask.stale" = "Ha cambiado la pregunta; responde otra vez"
 "dialogs.ask.reconnecting" = "Reconectando con aval"
 "dialogs.ask.details" = "Ver detalles"
 "dialogs.ask.deny" = "No permitir"

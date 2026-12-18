@@ -155,8 +155,65 @@ fn the_role_is_alertdialog_only_if_destructive() {
 
 mod ask {
     use aval_desktop_core::decisions::{Choice, Face};
-    use aval_desktop_core::dialogs::ask::{Ask, Press};
-    use serde_json::json;
+    use aval_desktop_core::dialogs::ask::{Ask, Press, Reply};
+    use serde_json::{Value, json};
+
+    fn form(rev: u64, fields: Value) -> Ask {
+        let payload = json!({"title": "¿Dónde guardo el deck?", "fields": fields});
+        Ask::shown("u2", rev, "form", &payload, "claude · api", 0)
+    }
+
+    fn sent(press: Option<Press>) -> Value {
+        match press {
+            Some(Press::Send(Reply::Ui { answer, .. })) => answer,
+            other => panic!("no ui answer: {other:?}"),
+        }
+    }
+
+    fn fields() -> Value {
+        json!([
+            {"name": "path", "label": "Carpeta", "type": "text"},
+            {"name": "commit", "type": "bool"},
+            {"name": "env", "type": "choice", "options": ["dev", "prod"]}
+        ])
+    }
+
+    #[test]
+    fn a_form_answers_an_object_keyed_by_field_name() {
+        let mut ask = form(1, fields());
+        ask.set_text("path", "docs/decks");
+        ask.toggle("commit");
+        ask.pick("env", 1);
+        let answer = sent(ask.press(Choice::Once));
+        assert_eq!(
+            answer,
+            json!({"path": "docs/decks", "commit": true, "env": "prod"})
+        );
+    }
+
+    #[test]
+    fn a_stale_form_asks_again_and_keeps_what_was_typed() {
+        let mut ask = form(1, fields());
+        ask.set_text("path", "docs/decks");
+        ask.toggle("commit");
+        let again = json!([
+            {"name": "path", "type": "text"},
+            {"name": "commit", "type": "choice", "options": ["sí", "no"]}
+        ]);
+        ask.shown_again(2, &json!({"title": "Otra", "fields": again}));
+        let card = ask.card_view(0, false);
+        assert_eq!(card.face, Face::Pending);
+        assert_eq!(
+            card.line.as_deref(),
+            Some("Ha cambiado la pregunta; responde otra vez")
+        );
+        assert_eq!(ask.rev(), 2);
+        // `commit` changed type, so its value is not kept.
+        assert_eq!(
+            sent(ask.press(Choice::Once)),
+            json!({"path": "docs/decks", "commit": null})
+        );
+    }
 
     #[test]
     fn an_unknown_kind_never_approves() {
@@ -187,6 +244,10 @@ mod ask {
 
     #[test]
     fn the_log_line_has_the_kind_and_outcome_only() {
+        let mut ask = form(1, fields());
+        ask.set_text("path", "notas/privadas");
+        sent(ask.press(Choice::Once));
+        assert_eq!(ask.log_line(), "ask kind=form outcome=sent");
         let mut ask = Ask::shown("u3", 1, "guard_ask", &json!({}), "x", 0);
         ask.escape();
         assert_eq!(ask.log_line(), "ask kind=unknown outcome=deny");
