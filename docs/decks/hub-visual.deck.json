@@ -1,0 +1,32 @@
+{
+  "title": "Hub pages in the visual check",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub visual check", "title": "See every hub page next to its design", "lede": "Seven issues wait only for a side-by-side with the design board. We make the test render each page, dark and light, so a person can look."},
+    {"layout": "statement", "eyebrow": "First, one word", "title": "A scene is one page with fixed data", "lede": "The page is drawn with sample content, never a live core, so the picture is the same on every run."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Nobody can compare the pages today", "items": [
+      {"title": "No picture of the app", "text": "The hub pages have tests for behaviour, none for looks.", "tone": "warn"},
+      {"title": "Seven issues open", "text": "Decks, Memoria, Guard, Secretos, Backups, Relay, Notes and Skills wait on this.", "tone": "warn"},
+      {"title": "Drift goes unseen", "text": "A spacing change can slip in with no failing test.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Draw, compare, list what differs", "items": [
+      {"title": "Draw", "text": "Each page rendered in dark and light from sample data."},
+      {"title": "Compare", "text": "The sheet is set against the board picture and a diff image is written."},
+      {"title": "Fix the clear ones", "text": "Small visible gaps get their own commit.", "tone": "good"},
+      {"title": "List the rest", "text": "Every remaining difference goes in the PR as a checklist for a person."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "One test module, fixtures in code, limits measured."},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["One module for the hub scenes", "The visual test file is already 2400 lines", "More cases in it"],
+      ["Fill the page fields directly", "No core, no process, same result every run", "Fake reads through async tasks"],
+      ["A limit per page, from measured drift", "Pages differ on text edges and known gaps", "One 1.5% limit for all"],
+      ["Memoria by eye only", "Its board draws the old sidebar panel", "A pixel limit on another layout"]
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Three chained pull requests", "items": [
+      {"title": "PR 1", "text": "Harness, Guard, Secretos, Relay.", "tone": "good"},
+      {"title": "PR 2", "text": "Backups, Decks, Notes."},
+      {"title": "PR 3", "text": "Memoria, Skills."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Build the harness with Guard first", "lede": "Unverified: how far each page is from its board until the first render."}
+  ]
+}
