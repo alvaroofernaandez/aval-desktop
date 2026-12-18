@@ -121,7 +121,7 @@ impl HubView {
         view.read(Card::Doctor, &reads, cx);
         view.read(Card::Hooks, &reads, cx);
         view.read(Card::Conn, &reads, cx);
-        view.show(page, cx);
+        // The page reads when the caller calls `show`, once its reads and folder are set.
         view
     }
 

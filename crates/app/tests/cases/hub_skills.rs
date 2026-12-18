@@ -89,8 +89,8 @@ pub fn opening_reads_both_lists_and_writes_nothing() {
         }
     );
     let jobs = jobs.lock().unwrap();
-    // The sheet reads as it is built and again once it knows the space's folder.
-    assert_eq!(jobs.len(), 4);
+    // One read per list, run once the sheet knows the space's folder.
+    assert_eq!(jobs.len(), 2);
     for job in jobs.iter() {
         assert_eq!(job.mode, Mode::Plain);
         let writes = job
@@ -104,7 +104,7 @@ pub fn opening_reads_both_lists_and_writes_nothing() {
 /// A read that exits 1 says so, Reintentar reads again in the space's folder, and a list
 /// that is empty is an empty list.
 pub fn a_failed_read_retries_and_an_empty_list_is_empty() {
-    let (run, jobs) = fake(SKILLS, MCP, 4);
+    let (run, jobs) = fake(SKILLS, MCP, 2);
     let (mut cx, _, frame) = open_page(run);
     let (skills, tools) = frame.read_with(&cx, |v, cx| v.hub_skills(cx)).unwrap();
     assert_eq!(skills, Load::Failed("boom".into()));

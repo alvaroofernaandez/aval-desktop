@@ -1,0 +1,29 @@
+{
+  "title": "Hub: Skills y herramientas",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · hub skills", "title": "The Skills page finally looks like its design", "lede": "A framed table, bars, side cards, one read when it opens, and a question before every switch.", "note": "Closes the visible gaps of issue 51."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Four things differ from the board", "items": [
+      {"title": "Plain table", "text": "No frame, no bar per row, no side cards.", "tone": "warn"},
+      {"title": "Reads twice", "text": "Opening the page runs every read two times.", "tone": "warn"},
+      {"title": "Silent switch", "text": "Switching a tool on writes with no preview.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Open, look, switch with a preview", "items": [
+      {"title": "Open the page", "text": "One read of skills and tools, in the space folder."},
+      {"title": "Read the table", "text": "Bars show which skill costs most."},
+      {"title": "Press a switch", "text": "A preview says what changes, on or off."},
+      {"title": "Confirm", "text": "The CLI runs, the lists are read again.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Small changes in the hub page and the frame."},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["The frame sets the folder, then shows the page", "One read, in the right folder", "Skipping only the Skills read"],
+      ["On opens the same preview as off", "Every toggle asks first", "A direct write"],
+      ["Icons copied from the board and tested", "Side cards draw them", "Text-only bullets"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Left out", "title": "Not in this change", "items": [
+      {"title": "Board preview layout", "text": "The CLI prints no progress bar or backup path."},
+      {"title": "Lock and brand marks", "text": "Need assets the app does not have yet."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Fix the double read first", "lede": "A failing test counts the reads, then the rest follows."}
+  ]
+}
