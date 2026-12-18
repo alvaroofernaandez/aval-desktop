@@ -691,6 +691,9 @@
 "panels.mermaid.footer" = "Aquí solo se lee. Edita {path} para cambiar el diagrama; se vuelve a dibujar al guardar."
 "panels.mermaid.unsupported" = "Este tipo de diagrama no se dibuja todavía"
 "panels.mermaid.syntax" = "No se pudo leer el diagrama"
+"panels.mermaid.enter_key" = "Intro"
+"panels.mermaid.edit_hint" = "abre el archivo en el editor"
+"panels.mermaid.close_hint" = "cierra"
 # File:line links (#16)
 "links.open_hint" = "Abrir en el editor {mod} clic"
 "links.missing" = "no existe"

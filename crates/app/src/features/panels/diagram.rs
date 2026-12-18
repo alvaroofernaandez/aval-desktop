@@ -1,6 +1,7 @@
 //! The Mermaid view of a Markdown file (Mermaid board): each fenced block is
 //! drawn with native strokes in the theme colours, with its code one key away.
 //! Read only; the file is read again every second and redrawn when it changed.
+//! Enter asks the owner to open the file in the editor, Esc to close the view.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -11,8 +12,8 @@ use aval_desktop_core::panels::{
 };
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    App, ClipboardItem, Context, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
-    PathBuilder, Render, Rgba, Window, canvas, div, point, prelude::*, px,
+    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
+    KeyDownEvent, PathBuilder, Render, Rgba, Window, canvas, div, point, prelude::*, px,
 };
 
 use crate::theme::colors::Colors;
@@ -62,6 +63,17 @@ fn read(markdown: &str) -> Vec<Diagram> {
         })
         .collect()
 }
+
+/// What the view asks its owner for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiagramEvent {
+    /// Esc: the view is done.
+    Close,
+    /// Enter: open the file in the editor at `line` (1-based), the first block.
+    Edit { path: PathBuf, line: u32 },
+}
+
+impl EventEmitter<DiagramEvent> for DiagramView {}
 
 pub struct DiagramView {
     path: PathBuf,
@@ -143,6 +155,14 @@ impl DiagramView {
             "y" => {
                 let code: Vec<&str> = self.diagrams.iter().map(|d| &*d.block.source).collect();
                 cx.write_to_clipboard(ClipboardItem::new_string(code.join("\n\n")));
+            }
+            "escape" => return cx.emit(DiagramEvent::Close),
+            "enter" => {
+                let first = self.diagrams.first().map_or(1, |d| d.block.first_line);
+                return cx.emit(DiagramEvent::Edit {
+                    path: self.path.clone(),
+                    line: u32::try_from(first).unwrap_or(1),
+                });
             }
             _ => return,
         }
@@ -394,6 +414,22 @@ impl Render for DiagramView {
                     .text_size(px(12.))
                     .text_color(c.muted)
                     .child(t_with("panels.mermaid.footer", &[("path", &path)])),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(16.))
+                    .text_size(px(12.))
+                    .child(key_hint(
+                        t("panels.mermaid.edit_hint"),
+                        &t("panels.mermaid.enter_key"),
+                        c,
+                    ))
+                    .child(key_hint(
+                        t("panels.mermaid.close_hint"),
+                        &t("keys.glyph.esc"),
+                        c,
+                    )),
             )
     }
 }
