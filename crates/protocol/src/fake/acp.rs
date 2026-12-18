@@ -3,6 +3,7 @@
 use std::os::unix::net::UnixStream;
 use std::thread::{self, JoinHandle};
 
+use crate::acp::terminals::Seen;
 use crate::fake::Script;
 
 /// The client's end of the pipe, and the agent thread: it returns the first
@@ -17,6 +18,8 @@ pub fn serve(script: Script) -> (UnixStream, JoinHandle<Result<(), String>>) {
 pub struct RecordingCore {
     pub calls: Vec<String>,
     pub exit_code: i32,
+    /// What `drain` hands over, once.
+    pub seen: Vec<(String, Seen)>,
 }
 
 impl crate::acp::terminals::CoreTerminals for RecordingCore {
@@ -34,5 +37,9 @@ impl crate::acp::terminals::CoreTerminals for RecordingCore {
     fn kill(&mut self, id: &str) -> Result<(), String> {
         self.calls.push(format!("kill {id}"));
         Ok(())
+    }
+
+    fn drain(&mut self) -> Vec<(String, Seen)> {
+        std::mem::take(&mut self.seen)
     }
 }

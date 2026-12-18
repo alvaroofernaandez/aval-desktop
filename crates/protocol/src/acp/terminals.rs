@@ -6,12 +6,23 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+/// What core said about a terminal since the last look.
+#[derive(Debug, PartialEq)]
+pub enum Seen {
+    Output(Vec<u8>),
+    Exit(i32),
+}
+
 /// What the mapping needs from core: `run`, `wait` and `kill`.
 pub trait CoreTerminals {
     fn run(&mut self, command: Vec<String>, cwd: &str) -> Result<String, String>;
     /// Blocks until the terminal ends; its exit code.
     fn wait(&mut self, id: &str) -> Result<i32, String>;
     fn kill(&mut self, id: &str) -> Result<(), String>;
+    /// The `terminal.output` and `terminal.exit` events that arrived, oldest first.
+    fn drain(&mut self) -> Vec<(String, Seen)> {
+        Vec::new()
+    }
 }
 
 struct Term {
@@ -59,6 +70,13 @@ impl<C: CoreTerminals> Terminals<C> {
             }
             t.output.drain(..cut);
             t.truncated = true;
+        }
+    }
+
+    /// A `terminal.exit` event of core.
+    pub fn exited(&mut self, id: &str, code: i32) {
+        if let Some(t) = self.live.get_mut(id) {
+            t.exit = Some(code);
         }
     }
 

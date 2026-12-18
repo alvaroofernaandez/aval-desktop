@@ -653,6 +653,8 @@
 "kanban.gh.silent" = "gh falló sin dar ningún mensaje"
 "kanban.read_failed" = "No se pudo leer GitHub: {line}"
 "keys.action.kanban.open" = "Abrir el tablero"
+"keys.action.conversation.open" = "Nueva conversación"
+"conversation.agent.claude" = "Claude Code"
 "kanban.move.title" = "Mover #{n} a {column}"
 "kanban.move.body" = "Esto actualiza la issue en GitHub. No cambia nada hasta que pulses Mover y actualizar."
 "kanban.move.remove" = "- quitar etiqueta {label}"

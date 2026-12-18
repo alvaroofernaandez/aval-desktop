@@ -72,6 +72,10 @@ pub fn response(id: &Value, result: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
 
+pub fn error_response(id: &Value, code: i64, message: &str) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
+}
+
 /// The `initialize` answer (observed).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Initialized {

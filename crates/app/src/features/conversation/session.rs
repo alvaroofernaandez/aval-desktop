@@ -11,8 +11,8 @@ use aval_desktop_core::settings::Theme;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
-    Context, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, Window, div,
-    prelude::*, px,
+    Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle,
+    Window, div, prelude::*, px,
 };
 
 use super::driver::{Command, Event, reduce};
@@ -20,6 +20,14 @@ use super::{new_session, permission, transcript};
 use crate::features::decisions::card::OnAnswer;
 use crate::features::settings::field::{edit, line};
 use crate::theme::palette;
+
+/// What the window needs to hear from the conversation.
+pub enum SessionEvent {
+    /// Esc with nothing to cancel or answer.
+    Close,
+}
+
+impl EventEmitter<SessionEvent> for Session {}
 
 pub struct Session {
     transcript: Transcript,
@@ -120,6 +128,7 @@ impl Session {
                     let _ = tx.send(Command::Cancel);
                 }
             }
+            "escape" => cx.emit(SessionEvent::Close),
             "enter" => self.send(self.composer.clone(), cx),
             _ => {
                 if edit(&mut self.composer, ks) {
