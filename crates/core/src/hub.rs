@@ -264,7 +264,10 @@ mod tests {
         assert_eq!(up(20).as_deref(), Some("<1 min"));
         assert_eq!(up(5 * 60 + 59).as_deref(), Some("5 min"));
         assert_eq!(up(3 * 3600 + 12 * 60).as_deref(), Some("3 h 12 min"));
-        assert_eq!(up(2 * 86_400 + 3 * 3600 + 59 * 60).as_deref(), Some("2 d 3 h"));
+        assert_eq!(
+            up(2 * 86_400 + 3 * 3600 + 59 * 60).as_deref(),
+            Some("2 d 3 h")
+        );
         assert_eq!(uptime(start, at(start) - 1), None, "a start in the future");
         assert_eq!(uptime("yesterday", 10), None);
     }
