@@ -110,7 +110,7 @@ pub fn version(reads: &Reads) -> Load<VersionCard> {
         }
         Err(err) => {
             tracing::warn!("hub: version not read: {err}");
-            Load::Failed
+            Load::Failed(err)
         }
     }
 }
@@ -121,7 +121,27 @@ pub fn doctor(reads: &Reads) -> Load<Vec<Check>> {
         Ok(checks) => Load::Ready(checks),
         Err(err) => {
             tracing::warn!("hub: doctor not read: {err}");
-            Load::Failed
+            Load::Failed(err)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn failing(why: &'static str) -> Reads {
+        Reads {
+            version: Arc::new(move || Err(why.into())),
+            doctor: Arc::new(move || Err(why.into())),
+            update: Arc::new(|| None),
+        }
+    }
+
+    #[test]
+    fn a_failed_read_carries_its_message() {
+        let reads = failing("no-aval-repo");
+        assert_eq!(doctor(&reads), Load::Failed("no-aval-repo".into()));
+        assert_eq!(version(&reads), Load::Failed("no-aval-repo".into()));
     }
 }

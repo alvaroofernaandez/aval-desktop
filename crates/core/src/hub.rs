@@ -158,7 +158,8 @@ pub fn parse_update(text: &str) -> Option<String> {
 pub enum Load<T> {
     Loading,
     Ready(T),
-    Failed,
+    /// Why it failed, as the reader said it.
+    Failed(String),
 }
 
 #[cfg(test)]
