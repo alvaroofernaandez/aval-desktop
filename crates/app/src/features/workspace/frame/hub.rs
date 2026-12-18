@@ -10,6 +10,7 @@ use gpui::{AppContext, Context, Entity, Focusable, Window};
 use super::FrameView;
 use crate::features::hub::backups::{self, BackupReads};
 use crate::features::hub::maintenance::Kind;
+use crate::features::hub::notes::{self, NotesReads};
 use crate::features::hub::overview::{Card, Overview};
 use crate::features::hub::reads::{self, Reads};
 use crate::features::hub::runner::{self, Runner};
@@ -35,6 +36,23 @@ impl FrameView {
     /// Replaces the reads of Copias de seguridad (tests fake it).
     pub fn set_hub_backup_reads(&mut self, reads: BackupReads) {
         self.hub_backup_reads = Some(reads);
+    }
+
+    /// Replaces the reads of Notes y lecciones (tests fake it).
+    pub fn set_hub_notes_reads(&mut self, reads: NotesReads) {
+        self.hub_notes_reads = Some(reads);
+    }
+
+    /// What Notes y lecciones shows now: the notes.
+    pub fn hub_notes(&self, cx: &gpui::App) -> Option<Load<aval_desktop_core::hub_notes::Notes>> {
+        Some(self.hub.as_ref()?.read(cx).notes.list.clone())
+    }
+
+    /// Reintentar on the notes.
+    pub fn hub_retry_notes(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.read_notes(cx));
+        }
     }
 
     /// What Copias de seguridad shows now: the backups and the sandboxes.
@@ -246,11 +264,17 @@ impl FrameView {
         let backup_reads = (self.hub_backup_reads.clone()).unwrap_or_else(|| {
             backups::real(self.review_socket.clone(), Arc::new(backups::dev_ls_cli))
         });
+        let notes_reads = (self.hub_notes_reads.clone())
+            .unwrap_or_else(|| notes::real(self.review_socket.clone(), folder.clone()));
         let view = cx.new(|cx| {
             let mut view = HubView::new(page, theme, reads, runner, cx);
             view.folder = folder.map(Into::into);
             view.backups.reads = backup_reads;
-            // `new` read before these reads were set: Copias reads its lists again.
+            view.notes.reads = notes_reads;
+            // `new` read before these reads were set: these pages read again.
+            if page == Page::Notes {
+                view.read_notes(cx);
+            }
             if page == Page::Backups {
                 view.read_backups(cx);
                 view.read_sandboxes(cx);

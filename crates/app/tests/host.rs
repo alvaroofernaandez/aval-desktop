@@ -42,6 +42,7 @@ mod cases {
     pub mod git;
     pub mod hub;
     pub mod hub_backups;
+    pub mod hub_notes;
     pub mod kanban;
     pub mod overlays;
     pub mod plan;
@@ -2452,6 +2453,18 @@ fn main() {
             (
                 "the_aval_chip_opens_the_hub",
                 cases::hub::the_aval_chip_opens_the_hub,
+            ),
+            (
+                "notas_shows_the_notes_by_kind_and_reads_them_again_each_visit",
+                cases::hub_notes::notas_shows_the_notes_by_kind_and_reads_them_again_each_visit,
+            ),
+            (
+                "a_failed_notes_read_says_so_and_retry_reads_it_again",
+                cases::hub_notes::a_failed_notes_read_says_so_and_retry_reads_it_again,
+            ),
+            (
+                "a_core_without_notes_ls_says_it_needs_a_newer_one",
+                cases::hub_notes::a_core_without_notes_ls_says_it_needs_a_newer_one,
             ),
             (
                 "copias_reads_the_backups_and_the_sandboxes_each_time_it_opens",

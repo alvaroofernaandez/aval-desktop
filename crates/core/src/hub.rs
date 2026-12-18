@@ -72,7 +72,7 @@ impl Page {
     pub fn built(self) -> bool {
         matches!(
             self,
-            Page::Overview | Page::Backups | Page::Guard | Page::Secrets
+            Page::Overview | Page::Backups | Page::Guard | Page::Secrets | Page::Notes
         )
     }
 }
@@ -243,7 +243,13 @@ mod tests {
         let built: Vec<Page> = Page::ALL.into_iter().filter(|p| p.built()).collect();
         assert_eq!(
             built,
-            [Page::Overview, Page::Backups, Page::Guard, Page::Secrets]
+            [
+                Page::Overview,
+                Page::Backups,
+                Page::Guard,
+                Page::Secrets,
+                Page::Notes
+            ]
         );
     }
 

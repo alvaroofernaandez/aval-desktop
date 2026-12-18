@@ -1150,3 +1150,8 @@
 "hub.notes.kind.next.short" = "Siguiente"
 "hub.notes.kind.gotcha.short" = "Trampa"
 "hub.notes.kind.decision.short" = "Decisión"
+"hub.notes.desc" = "Notes: lo que la próxima conversación debe saber. Las lecciones aparecen solas al tocar una ruta o usar un comando."
+"hub.notes.title" = "Notas del proyecto"
+"hub.notes.ignored" = "fuera de git"
+"hub.notes.lede" = "Los agentes las leen al empezar cada conversación."
+"hub.notes.empty" = "Aún no hay notas."

@@ -40,18 +40,18 @@ Chained PRs, each under 400 changed lines, each based on the previous.
 
 PR 1 `feat/hub-notes-01`: plan, deck, `NotesLs` and `LessonsLs` in the protocol.
 
-- [ ] **T1** RED protocol decodes saved `notes.ls` and `lessons.ls` samples; GREEN the types.
+- [x] **T1** RED protocol decodes saved `notes.ls` and `lessons.ls` samples; GREEN the types.
 
 PR 2 `feat/hub-notes-02`: `crates/core/src/hub_notes.rs`.
 
-- [ ] **T2** RED `kind_maps_to_spanish_label`; GREEN `Kind`.
-- [ ] **T3** RED secret-looking text is rejected; GREEN `looks_secret`.
-- [ ] **T4** RED grouping newest first and limits; GREEN `Notes::new`, `Limits`.
+- [x] **T2** RED `kind_maps_to_spanish_label`; GREEN `Kind`.
+- [x] **T3** RED secret-looking text is rejected; GREEN `looks_secret`.
+- [x] **T4** RED grouping newest first and limits; GREEN `Notes::new`, `Limits`.
 - [ ] **T5** RED `add_args`, test payload and verdict parsing, proposed count; GREEN builders.
 
 PR 3 `feat/hub-notes-03`: the page with the notes, limits, empty and error states.
 
-- [ ] **T6** RED host case: notes show by kind from `notes.ls`; error shows Reintentar.
+- [x] **T6** RED host case: notes show by kind from `notes.ls`; error shows Reintentar.
 
 PR 4 `feat/hub-notes-04`: add form, lessons list, test action, Revisar.
 

@@ -13,6 +13,7 @@ use gpui::{
 
 use super::backups::Backups;
 use super::maintenance::Dialog;
+use super::notes::NotesPage;
 use super::overview::{Card, Overview};
 use super::reads::Reads;
 use super::runner::Runner;
@@ -42,6 +43,8 @@ pub struct HubView {
     pub runner: Runner,
     /// Copias de seguridad: its reads and what they brought.
     pub backups: Backups,
+    /// Notes y lecciones: its reads and what they brought.
+    pub notes: NotesPage,
     /// The maintenance dialog over the sheet, if one is open.
     pub dialog: Option<Dialog>,
     /// What Guard reads; read when the page opens.
@@ -84,6 +87,7 @@ impl HubView {
             reads: reads.clone(),
             runner,
             backups: Backups::unread(),
+            notes: NotesPage::unread(),
             dialog: None,
             guard: Load::Loading,
             guard_receipt: None,
@@ -113,6 +117,9 @@ impl HubView {
         }
         if page == Page::Secrets {
             self.read_secrets(cx);
+        }
+        if page == Page::Notes {
+            self.read_notes(cx);
         }
         if page == Page::Backups {
             self.read_backups(cx);
@@ -197,6 +204,7 @@ impl HubView {
                     .line_height(px(20.))
                     .child(t(match self.page {
                         Page::Backups => "hub.backups.desc",
+                        Page::Notes => "hub.notes.desc",
                         Page::Guard => "hub.guard.desc",
                         Page::Secrets => "hub.secrets.desc",
                         _ => "hub.overview.desc",
@@ -204,6 +212,7 @@ impl HubView {
             )
             .child(match self.page {
                 Page::Backups => self.backups_view(c, cx).into_any_element(),
+                Page::Notes => self.notes_page(c, cx).into_any_element(),
                 Page::Guard => self.guard_page(c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 _ => self.cards(c, cx).into_any_element(),

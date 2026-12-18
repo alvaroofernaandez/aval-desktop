@@ -1,0 +1,95 @@
+//! Host cases for Notes y lecciones (#50): the notes it reads when it opens, grouped by
+//! kind, and its error and "needs a newer core" states.
+
+use super::hub::reads;
+use super::*;
+use aval_desktop::features::hub::notes::NotesReads;
+use aval_desktop_core::hub::{Load, Page};
+use aval_desktop_core::hub_notes::{Kind, Note, Notes};
+
+pub(super) fn note(date: &str, kind: Kind, text: &str) -> Note {
+    Note {
+        date: date.into(),
+        kind,
+        text: text.into(),
+        evidence: None,
+    }
+}
+
+/// Fake reads that count each call; the notes read fails `fail` times first.
+pub(super) fn fake(notes: Vec<Note>, fail: usize) -> (NotesReads, Arc<Mutex<usize>>) {
+    let calls = Arc::new(Mutex::new(0));
+    let (seen, left) = (calls.clone(), Arc::new(Mutex::new(fail)));
+    let reads = NotesReads {
+        notes: Arc::new(move || {
+            *seen.lock().unwrap() += 1;
+            let mut left = left.lock().unwrap();
+            if *left > 0 {
+                *left -= 1;
+                return Err("boom".into());
+            }
+            Ok(Some(Notes {
+                notes: notes.clone(),
+            }))
+        }),
+    };
+    (reads, calls)
+}
+
+pub(super) fn open_page(
+    notes_reads: NotesReads,
+) -> (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+) {
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads(0).0);
+        v.set_hub_notes_reads(notes_reads);
+    });
+    act(&mut cx, window, "hub.open_notes");
+    cx.run_until_parked();
+    (cx, window, frame)
+}
+
+fn shown(frame: &Entity<FrameView>, cx: &VisualTestAppContext) -> Option<Load<Notes>> {
+    frame.read_with(cx, |v, cx| v.hub_notes(cx))
+}
+
+/// The page reads `notes.ls` as it opens, and again each time it is shown.
+pub fn notas_shows_the_notes_by_kind_and_reads_them_again_each_visit() {
+    let all = vec![
+        note("2026-12-05", Kind::Gotcha, "old"),
+        note("2026-12-08", Kind::Gotcha, "new"),
+    ];
+    let (notes_reads, calls) = fake(all.clone(), 0);
+    let (mut cx, window, frame) = open_page(notes_reads);
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_page(cx)),
+        Some(Page::Notes)
+    );
+    assert_eq!(shown(&frame, &cx), Some(Load::Ready(Notes { notes: all })));
+    act(&mut cx, window, "hub.open_overview");
+    act(&mut cx, window, "hub.open_notes");
+    assert_eq!(*calls.lock().unwrap(), 2, "read again on the second visit");
+}
+
+/// A failed read says so and Reintentar reads it again.
+pub fn a_failed_notes_read_says_so_and_retry_reads_it_again() {
+    let (notes_reads, calls) = fake(vec![], 1);
+    let (mut cx, _, frame) = open_page(notes_reads);
+    assert_eq!(shown(&frame, &cx), Some(Load::Failed("boom".into())));
+    frame.update(&mut cx, |v, cx| v.hub_retry_notes(cx));
+    cx.run_until_parked();
+    assert_eq!(shown(&frame, &cx), Some(Load::Ready(Notes::default())));
+    assert_eq!(*calls.lock().unwrap(), 2);
+}
+
+/// A core without `notes.ls` says it needs a newer one.
+pub fn a_core_without_notes_ls_says_it_needs_a_newer_one() {
+    let (mut notes_reads, _) = fake(vec![], 0);
+    notes_reads.notes = Arc::new(|| Ok(None));
+    let (cx, _, frame) = open_page(notes_reads);
+    assert_eq!(shown(&frame, &cx), Some(Load::Unsupported));
+}

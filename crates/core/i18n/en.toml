@@ -1135,3 +1135,8 @@
 "hub.notes.kind.next.short" = "Next"
 "hub.notes.kind.gotcha.short" = "Gotcha"
 "hub.notes.kind.decision.short" = "Decision"
+"hub.notes.desc" = "Notes: what the next conversation should know. Lessons show up on their own when a path is touched or a command is used."
+"hub.notes.title" = "Project notes"
+"hub.notes.ignored" = "outside git"
+"hub.notes.lede" = "Agents read them at the start of each conversation."
+"hub.notes.empty" = "No notes yet."
