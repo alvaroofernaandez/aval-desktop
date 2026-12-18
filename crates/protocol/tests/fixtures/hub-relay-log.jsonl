@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "relay.log"]}}}
+{"recv": {"id": "@l", "method": "relay.log", "params": {"cwd": "/work/repo"}}}
+{"send": {"id": "@l", "result": [{"at": "2026-12-18T14:02:00+01:00", "session_id": "relay-a", "trigger": "boundary-commit", "action": "replace", "source": "exact", "tokens_before": 91000, "tokens_after": 5000, "floor": 0, "repo": "/work/repo", "relay_ms": 800, "freed_pct": 95, "quality": {"calls": 4, "rereads": 1, "repeats": 0}}, {"at": "2026-12-18T13:31:00+01:00", "session_id": "relay-b", "trigger": "auto-compact", "action": "steer", "source": "exact", "tokens_before": 86000, "tokens_after": 4000, "floor": 0, "repo": "/work/repo"}]}}
+{"recv": {"id": "@l2", "method": "relay.log", "params": {}}}
+{"send": {"id": "@l2", "result": []}}
