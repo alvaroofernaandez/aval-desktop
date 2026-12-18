@@ -9,4 +9,5 @@ pub mod files;
 pub mod host;
 pub mod hypothesis;
 pub mod messages;
+pub mod socket_terminals;
 pub mod terminals;

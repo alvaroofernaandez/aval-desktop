@@ -15,7 +15,10 @@ fn host(dir: &std::path::Path) -> Host<RecordingCore> {
 fn an_error_response_carries_the_id_code_and_message() {
     let v = error_response(&json!(7), -32601, "no such method");
     assert_eq!(v["id"], 7);
-    assert_eq!(v["error"], json!({"code": -32601, "message": "no such method"}));
+    assert_eq!(
+        v["error"],
+        json!({"code": -32601, "message": "no such method"})
+    );
 }
 
 #[test]
@@ -30,10 +33,15 @@ fn a_file_inside_the_folder_reads_and_writes() {
         )
         .unwrap();
     assert_eq!(wrote, Ok(json!(null)));
-    let all = h.handle("fs/read_text_file", &json!({"path": path})).unwrap();
+    let all = h
+        .handle("fs/read_text_file", &json!({"path": path}))
+        .unwrap();
     assert_eq!(all, Ok(json!({"content": "one\ntwo\nthree\n"})));
     let part = h
-        .handle("fs/read_text_file", &json!({"path": path, "line": 2, "limit": 1}))
+        .handle(
+            "fs/read_text_file",
+            &json!({"path": path, "line": 2, "limit": 1}),
+        )
         .unwrap();
     assert_eq!(part, Ok(json!({"content": "two\n"})));
 }
@@ -54,7 +62,9 @@ fn paths_outside_the_folder_are_refused() {
         "relative.txt".into(),
     ];
     for path in escapes {
-        let read = h.handle("fs/read_text_file", &json!({"path": path})).unwrap();
+        let read = h
+            .handle("fs/read_text_file", &json!({"path": path}))
+            .unwrap();
         assert!(read.is_err(), "read {path:?}");
         let write = h
             .handle("fs/write_text_file", &json!({"path": path, "content": "y"}))
