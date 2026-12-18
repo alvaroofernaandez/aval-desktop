@@ -519,11 +519,10 @@ and compares it with the board PNG.
   12.77% (14.3%); Herramientas 11.87 and 11.77% (13.4% and 13.3%). The two
   preview scenes of HubSkills, the dialog "¿Desactivar X?" open (`preview`:
   playwright over the probed tools; `preview-used`: aval-tdd over the skills):
-  8.61 and 13.34% (limits 10.1% and 14.8%), 11.91 and 15.22% (13.4% and 16.7%).
-  The dialog is the app's smaller version of the board's (no before/after
-  meter bar, "Vista previa" chip, row icons, "esc para cancelar" hint or
-  multi-line change list), so the light limits sit above the list scenes'; a
-  page with no dialog differs on 75.79% and fails. Memoria: the `Memory` board draws a 260 px
+  7.36 and 9.43% (limits 8.9% and 10.9%), 8.16 and 9.93% (9.7% and 11.4%). The
+  dialog draws the board's meter bar, "Vista previa" chip, icons, "esc para
+  cancelar" hint and five-line change list; what is left is the frame offset
+  every hub page has. A page with no dialog differs on 75.79% and fails. Memoria: the `Memory` board draws a 260 px
   sidebar panel, not a hub sheet, so the app's memory column is drawn at the
   panel's 242 px width, where the board puts it, and the 242x620 crop from
   (1023, 119) is compared for each filter, dark only: all 11.60% (limit 13.1%),

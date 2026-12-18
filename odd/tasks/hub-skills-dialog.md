@@ -30,7 +30,7 @@ details box and the "esc para cancelar" hint.
 
 ## Tasks
 
-- [ ] **T1** RED core: meter fractions and details lines; GREEN.
-- [ ] **T2** `power` icon (RED: ui_icons test), i18n es/en keys.
-- [ ] **T3** Dialog view as the board; fixture folder; lower visual limits.
+- [x] **T1** RED core: meter fractions and details lines; GREEN.
+- [x] **T2** `power` icon (RED: ui_icons test), i18n es/en keys.
+- [x] **T3** Dialog view as the board; fixture folder; lower visual limits.
 - [ ] **T4** Gates, PR.

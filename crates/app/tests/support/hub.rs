@@ -795,9 +795,16 @@ pub fn tools_probed(view: &mut HubView, cx: &mut Context<HubView>) {
     view.skills.probe = Probe::Done;
 }
 
+/// The space of the board's dialogs, `~/code/aval-desktop`.
+fn in_project(view: &mut HubView) {
+    let home = std::env::var("HOME").unwrap_or_default();
+    view.folder = Some(format!("{home}/code/aval-desktop").into());
+}
+
 /// The HubSkills board, `preview`: Desactivar playwright open over the probed Herramientas tab.
 pub fn preview(view: &mut HubView, cx: &mut Context<HubView>) {
     tools_probed(view, cx);
+    in_project(view);
     view.skills.pending = Some(aval_desktop_core::hub_skills::Target::Tool(
         "playwright".into(),
     ));
@@ -806,6 +813,7 @@ pub fn preview(view: &mut HubView, cx: &mut Context<HubView>) {
 /// The HubSkills board, `preview-used`: Desactivar aval-tdd, a skill the agents used 63 times.
 pub fn preview_used(view: &mut HubView, cx: &mut Context<HubView>) {
     skills(view, cx);
+    in_project(view);
     view.skills.pending = Some(aval_desktop_core::hub_skills::Target::Skill(
         "aval-tdd".into(),
     ));
