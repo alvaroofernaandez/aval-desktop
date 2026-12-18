@@ -2483,8 +2483,12 @@ fn main() {
                 cases::hub_notes::probar_gives_the_cli_a_payload_and_shows_its_verdict,
             ),
             (
-                "revisar_opens_insights_with_the_lessons_it_proposed",
-                cases::hub_notes::revisar_opens_insights_with_the_lessons_it_proposed,
+                "revisar_proposes_only_when_pressed_and_opens_insights_in_the_folder",
+                cases::hub_notes::revisar_proposes_only_when_pressed_and_opens_insights_in_the_folder,
+            ),
+            (
+                "revisar_with_nothing_proposed_opens_no_dialog",
+                cases::hub_notes::revisar_with_nothing_proposed_opens_no_dialog,
             ),
             (
                 "a_failed_notes_read_says_so_and_retry_reads_it_again",

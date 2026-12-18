@@ -86,6 +86,24 @@ impl FrameView {
         self.hub.as_ref()?.read(cx).notes.proposed
     }
 
+    /// The folder the space's CLI jobs run in.
+    pub fn hub_folder(&self, cx: &gpui::App) -> Option<std::path::PathBuf> {
+        self.hub.as_ref()?.read(cx).folder.clone()
+    }
+
+    /// Where the open dialog's job runs.
+    pub fn hub_dialog_cwd(&self, cx: &gpui::App) -> Option<std::path::PathBuf> {
+        self.hub
+            .as_ref()?
+            .read(cx)
+            .dialog
+            .as_ref()?
+            .job
+            .as_ref()?
+            .cwd
+            .clone()
+    }
+
     /// Revisar on the Insights banner.
     pub fn hub_review_lessons(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

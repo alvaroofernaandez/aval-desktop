@@ -84,7 +84,7 @@ pub struct Dialog {
     /// What a secrets or lessons dialog was opened with.
     extra: secrets::Extra,
     /// The job it was opened with, if not its kind's own.
-    job: Option<Job>,
+    pub job: Option<Job>,
     /// What Restaurar names it will overwrite.
     restore: Option<restore::Info>,
     /// The Guard level change this dialog confirms.

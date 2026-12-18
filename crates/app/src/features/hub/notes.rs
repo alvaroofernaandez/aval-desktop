@@ -121,7 +121,6 @@ impl HubView {
     /// Reads `notes.ls` in the background; the page shows a placeholder meanwhile.
     pub fn read_notes(&mut self, cx: &mut Context<Self>) {
         self.read_lessons(cx);
-        self.read_proposed(cx);
         self.notes.list = Load::Loading;
         let read = self.notes.reads.notes.clone();
         let task = cx.background_spawn(async move { read() });
@@ -202,8 +201,9 @@ impl HubView {
         .detach();
     }
 
-    /// Asks Insights how many lessons it would propose; the banner shows when it is some.
-    fn read_proposed(&mut self, cx: &mut Context<Self>) {
+    /// Revisar: `aval insights --propose` (it writes a patch, so only on this press), then
+    /// the Insights dialog for what it proposed; none says so instead.
+    pub fn review_lessons(&mut self, cx: &mut Context<Self>) {
         let mut job = Job::plain(propose_args());
         job.cwd = self.folder.clone();
         let runner = self.runner.clone();
@@ -211,18 +211,15 @@ impl HubView {
         cx.spawn(async move |this, cx| {
             let out = task.await;
             let _ = this.update(cx, |view, cx| {
-                view.notes.proposed = Some(proposed(&out));
+                let count = proposed(&out);
+                view.notes.proposed = Some(count);
+                if count > 0 {
+                    view.open_lessons(count, cx);
+                }
                 cx.notify();
             });
         })
         .detach();
-    }
-
-    /// Revisar: the Insights dialog for the lessons it proposed.
-    pub fn review_lessons(&mut self, cx: &mut Context<Self>) {
-        if let Some(count) = self.notes.proposed.filter(|n| *n > 0) {
-            self.open_lessons(count, cx);
-        }
     }
 
     /// Opens the lesson `name`, or closes it when it is the open one.
@@ -272,7 +269,7 @@ impl HubView {
                     )
                     .child(mono("~/.claude/lessons", c)),
             )
-            .children(self.insights_banner(c, cx))
+            .child(self.insights_banner(c, cx))
             .child(body)
     }
 
@@ -346,51 +343,45 @@ impl HubView {
             )
     }
 
-    /// The Insights banner: how many lessons it proposed, and Revisar.
-    fn insights_banner(&self, c: &'static Colors, cx: &mut Context<Self>) -> Option<Div> {
-        let count = self.notes.proposed.filter(|n| *n > 0)?;
-        let key = if count == 1 {
-            "hub.lessons.proposed.one"
-        } else {
-            "hub.lessons.proposed"
-        };
-        Some(
-            div()
-                .p(px(10.))
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(c.border)
-                .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(t_with(key, &[("count", &count.to_string())])),
-                        )
-                        .child(small(t("hub.lessons.insights"), c)),
-                )
-                .child(
-                    div()
-                        .id("lessons-review")
-                        .role(Role::Button)
-                        .aria_label(SharedString::from(t("hub.lessons.review")))
-                        .h(px(28.))
-                        .px(px(10.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(6.))
-                        .bg(c.fg)
-                        .text_color(c.panel)
-                        .on_click(cx.listener(|this, _, _, cx| this.review_lessons(cx)))
-                        .child(t("hub.lessons.review")),
-                ),
-        )
+    /// The Insights banner and Revisar; after a Revisar that found nothing, it says so.
+    fn insights_banner(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let none = self.notes.proposed == Some(0);
+        div()
+            .p(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(c.border)
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(t("hub.lessons.banner")),
+                    )
+                    .child(small(t("hub.lessons.insights"), c))
+                    .when(none, |d| d.child(small(t("hub.lessons.none"), c))),
+            )
+            .child(
+                div()
+                    .id("lessons-review")
+                    .role(Role::Button)
+                    .aria_label(SharedString::from(t("hub.lessons.review")))
+                    .h(px(28.))
+                    .px(px(10.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(6.))
+                    .bg(c.fg)
+                    .text_color(c.panel)
+                    .on_click(cx.listener(|this, _, _, cx| this.review_lessons(cx)))
+                    .child(t("hub.lessons.review")),
+            )
     }
 
     /// One lesson: its name, how full its body is, what triggers it; opened, its body.

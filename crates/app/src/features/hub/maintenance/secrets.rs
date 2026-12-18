@@ -59,7 +59,8 @@ impl HubView {
 
     /// Aplicar lecciones: `aval insights --apply` answers its `[y/N]` with the yes.
     pub fn open_lessons(&mut self, count: usize, cx: &mut Context<Self>) {
-        let job = Job::tty(hub_run::apply_lessons()).answer("y\n");
+        let mut job = Job::tty(hub_run::apply_lessons()).answer("y\n");
+        job.cwd = self.folder.clone();
         let extra = Extra {
             lessons: count,
             ..Extra::default()

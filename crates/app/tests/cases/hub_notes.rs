@@ -111,11 +111,13 @@ pub fn a_core_without_notes_ls_says_it_needs_a_newer_one() {
 struct Rig {
     cx: VisualTestAppContext,
     frame: Entity<FrameView>,
-    /// Every job but the insights proposal.
+    /// Every job the page ran.
     jobs: Arc<Mutex<Vec<Job>>>,
     /// The payload file `lesson test` was given, read as the job ran.
     payloads: Arc<Mutex<Vec<String>>>,
     reads: Arc<Mutex<usize>>,
+    /// What `insights --propose` prints.
+    proposal: Arc<Mutex<&'static str>>,
 }
 
 fn with_runner(code: i32, err: &'static str) -> Rig {
@@ -123,15 +125,15 @@ fn with_runner(code: i32, err: &'static str) -> Rig {
     let jobs = Arc::<Mutex<Vec<Job>>>::default();
     let payloads = Arc::<Mutex<Vec<String>>>::default();
     let (seen, files) = (Arc::clone(&jobs), payloads.clone());
+    let proposal = Arc::new(Mutex::new("proposed 2 lesson(s) in /x\n"));
+    let said = proposal.clone();
     let run: Runner = Arc::new(move |job| {
         let (code, stdout, stderr) = match job.args[0].as_str() {
-            "insights" => (0, "proposed 2 lesson(s) in /x\n", ""),
+            "insights" => (0, *said.lock().unwrap(), ""),
             "lesson" => (1, "fires  git push\n1 fire, 0 quiet\n", ""),
             _ => (code, "", err),
         };
-        if job.args[0] != "insights" {
-            seen.lock().unwrap().push(job.clone());
-        }
+        seen.lock().unwrap().push(job.clone());
         if job.args[0] == "lesson" {
             let file = std::fs::read_to_string(&job.args[4]).unwrap_or_default();
             files.lock().unwrap().push(file);
@@ -156,6 +158,7 @@ fn with_runner(code: i32, err: &'static str) -> Rig {
         jobs,
         payloads,
         reads: reads_seen,
+        proposal,
     }
 }
 
@@ -188,11 +191,29 @@ pub fn probar_gives_the_cli_a_payload_and_shows_its_verdict() {
     );
 }
 
-/// The proposal count shows once, and Revisar opens the Insights dialog with it.
-pub fn revisar_opens_insights_with_the_lessons_it_proposed() {
-    let Rig { mut cx, frame, .. } = with_runner(0, "");
-    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_proposed(cx)), Some(2));
+/// Opening the page runs no `insights`: `--propose` writes a patch. Revisar runs it, in the
+/// space folder, then opens the Insights dialog with what it proposed, in that folder too.
+pub fn revisar_proposes_only_when_pressed_and_opens_insights_in_the_folder() {
+    let Rig {
+        mut cx,
+        frame,
+        jobs,
+        ..
+    } = with_runner(0, "");
+    assert!(
+        jobs.lock().unwrap().is_empty(),
+        "opening the page must not run the CLI"
+    );
+    frame.update(&mut cx, |v, cx| {
+        v.hub_set_folder(std::path::Path::new("/space"), cx)
+    });
+    let folder = frame.read_with(&cx, |v, cx| v.hub_folder(cx));
+    assert_eq!(folder, Some("/space".into()));
     frame.update(&mut cx, |v, cx| v.hub_review_lessons(cx));
+    cx.run_until_parked();
+    let propose = jobs.lock().unwrap()[0].clone();
+    assert_eq!(propose.args, ["insights", "--propose"]);
+    assert_eq!(propose.cwd, folder);
     assert_eq!(
         frame.read_with(&cx, |v, cx| v.hub_dialog(cx)),
         Some((
@@ -200,6 +221,22 @@ pub fn revisar_opens_insights_with_the_lessons_it_proposed() {
             aval_desktop_core::hub_run::Phase::Preview
         ))
     );
+    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_dialog_cwd(cx)), folder);
+}
+
+/// With nothing to propose Revisar opens no dialog and says so.
+pub fn revisar_with_nothing_proposed_opens_no_dialog() {
+    let Rig {
+        mut cx,
+        frame,
+        proposal,
+        ..
+    } = with_runner(0, "");
+    *proposal.lock().unwrap() = "not enough evidence to propose a lesson\n";
+    frame.update(&mut cx, |v, cx| v.hub_review_lessons(cx));
+    cx.run_until_parked();
+    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_proposed(cx)), Some(0));
+    assert_eq!(frame.read_with(&cx, |v, cx| v.hub_dialog(cx)), None);
 }
 
 /// Añadir runs `aval notes add KIND TEXT` in the Plain runner; exit 0 reads the notes again.
