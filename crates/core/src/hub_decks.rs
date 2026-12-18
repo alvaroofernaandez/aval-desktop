@@ -134,9 +134,23 @@ pub fn build_args(spec: &str, pdf: Option<&str>, plan: &str) -> Vec<String> {
     own(&["deck", "build", spec, "-o", pdf, "--plan", plan])
 }
 
+/// The command a job runs, as the Revisar and Crear tabs show it: `aval deck check a.deck.json`.
+pub fn command_line(args: &[String]) -> String {
+    format!("aval {}", args.join(" "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn command_line_shows_what_the_job_runs() {
+        let args = check_args("docs/decks/a.deck.json");
+        assert_eq!(
+            command_line(&args),
+            "aval deck check docs/decks/a.deck.json"
+        );
+    }
 
     fn plan(file: &str, deck: PlanDeck) -> Plan {
         Plan {

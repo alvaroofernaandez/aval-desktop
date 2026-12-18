@@ -210,3 +210,17 @@ pub fn revisar_runs_deck_check_and_keeps_its_raw_output() {
     assert_eq!(out.stdout, "deck: spec is valid");
     assert_eq!(*calls.lock().unwrap(), 1);
 }
+
+/// The tabs: Deck is shown first; Revisar and Crear run the same jobs as the buttons and the
+/// tab stays when another plan is picked.
+pub fn the_tabs_switch_and_keep_their_place_between_plans() {
+    use aval_desktop::features::hub::decks::DeckTab;
+    let rows = vec![row("a", Chip::Fresh), row("b", Chip::Stale)];
+    let (deck_reads, _, _) = fake(rows, 0);
+    let (mut cx, _, frame) = open_page(deck_reads);
+    let tab = |cx: &VisualTestAppContext| frame.read_with(cx, |v, cx| v.hub_deck_tab(cx));
+    assert_eq!(tab(&cx), Some(DeckTab::Deck));
+    frame.update(&mut cx, |v, cx| v.hub_pick_deck_tab(DeckTab::Review, cx));
+    frame.update(&mut cx, |v, cx| v.hub_pick_plan(1, cx));
+    assert_eq!(tab(&cx), Some(DeckTab::Review));
+}

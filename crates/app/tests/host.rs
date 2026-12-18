@@ -2559,6 +2559,10 @@ fn main() {
                 cases::hub_decks::revisar_runs_deck_check_and_keeps_its_raw_output,
             ),
             (
+                "the_tabs_switch_and_keep_their_place_between_plans",
+                cases::hub_decks::the_tabs_switch_and_keep_their_place_between_plans,
+            ),
+            (
                 "opening_reads_both_lists_and_writes_nothing",
                 cases::hub_skills::opening_reads_both_lists_and_writes_nothing,
             ),

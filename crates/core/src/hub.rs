@@ -68,6 +68,15 @@ impl Page {
         }
     }
 
+    /// The copy key of the page title: the nav row's, but for Decks, whose board titles it
+    /// "Planes y decks" while the row stays "Decks".
+    pub fn title_key(self) -> &'static str {
+        match self {
+            Page::Decks => "hub.page.decks.title",
+            page => page.label_key(),
+        }
+    }
+
     /// Whether the page ships; each page issue turns its row on.
     pub fn built(self) -> bool {
         matches!(
@@ -237,6 +246,12 @@ mod tests {
     use super::*;
 
     /// The board's nav: 4 groups; the issue lists 10 page ids (its "nine" is a miscount).
+    #[test]
+    fn decks_title_differs_from_its_nav_label() {
+        assert_eq!(Page::Decks.title_key(), "hub.page.decks.title");
+        assert_eq!(Page::Guard.title_key(), Page::Guard.label_key());
+    }
+
     #[test]
     fn nav_has_four_groups_and_ten_pages() {
         assert_eq!(NAV.len(), 4);

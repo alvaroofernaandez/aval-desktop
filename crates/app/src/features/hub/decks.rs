@@ -34,12 +34,21 @@ pub struct DeckReads {
     pub open: Open,
 }
 
+/// The board's three views of a plan's deck.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeckTab {
+    Deck,
+    Review,
+    Create,
+}
+
 /// What the page has read so far.
 pub struct Decks {
     pub reads: DeckReads,
     pub rows: Load<Vec<Row>>,
     /// The plan whose deck the right side shows.
     pub picked: usize,
+    pub tab: DeckTab,
 }
 
 impl Decks {
@@ -52,6 +61,7 @@ impl Decks {
             },
             rows: Load::Loading,
             picked: 0,
+            tab: DeckTab::Deck,
         }
     }
 }
@@ -129,6 +139,11 @@ impl HubView {
         cx.notify();
     }
 
+    pub fn pick_deck_tab(&mut self, tab: DeckTab, cx: &mut Context<Self>) {
+        self.decks.tab = tab;
+        cx.notify();
+    }
+
     /// The PDF of the picked plan, in the system viewer; a plan without one opens nothing.
     pub fn open_pdf(&mut self, cx: &mut Context<Self>) {
         let Load::Ready(rows) = &self.decks.rows else {
@@ -196,9 +211,43 @@ impl HubView {
             .h(px(28.))
             .flex()
             .items_center()
-            .font_family(MONO)
-            .text_color(c.muted)
-            .child(name.clone());
+            .gap(px(12.))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(2.))
+                    .p(px(2.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(c.border)
+                    .child(tab_button(
+                        "hub-decks-tab-deck",
+                        DeckTab::Deck,
+                        self.decks.tab,
+                        c,
+                        cx,
+                    ))
+                    .child(tab_button(
+                        "hub-decks-tab-review",
+                        DeckTab::Review,
+                        self.decks.tab,
+                        c,
+                        cx,
+                    ))
+                    .child(tab_button(
+                        "hub-decks-tab-create",
+                        DeckTab::Create,
+                        self.decks.tab,
+                        c,
+                        cx,
+                    )),
+            )
+            .child(
+                div()
+                    .font_family(MONO)
+                    .text_color(c.muted)
+                    .child(name.clone()),
+            );
         let body = match row.deck.as_ref().filter(|d| d.pdf.is_some()) {
             Some(deck) => self.pdf_facts(row, deck, c, cx),
             None => div()
@@ -225,13 +274,63 @@ impl HubView {
                     cx,
                 )),
         };
+        let body = match self.decks.tab {
+            DeckTab::Deck => body,
+            DeckTab::Review => self.job_card(row, true, c, cx),
+            DeckTab::Create => self.job_card(row, false, c, cx),
+        };
         div()
             .flex_1()
             .min_w_0()
             .flex()
             .flex_col()
+            .gap(px(8.))
             .child(head)
             .child(body)
+    }
+
+    /// The Revisar (`check`) or Crear (`build`) tab: the command it runs and one button for it.
+    fn job_card(&self, row: &Row, check: bool, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let spec = row.deck.as_ref().map_or_else(
+            || format!("docs/decks/{}.deck.json", row.stem),
+            |d| d.spec.clone(),
+        );
+        let (title, args, id, label) = match check {
+            true => (
+                "hub.decks.review_title",
+                hub_decks::check_args(&spec),
+                "hub-decks-run-review",
+                "hub.decks.review",
+            ),
+            false => (
+                "hub.decks.create",
+                hub_decks::build_args(&spec, None, &row.file),
+                "hub-decks-run-create",
+                "hub.decks.create",
+            ),
+        };
+        let nothing = check && row.deck.is_none();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .p(px(12.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(c.border)
+            .bg(c.raised)
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(t(title)))
+            .child(
+                div()
+                    .font_family(MONO)
+                    .text_size(px(11.))
+                    .text_color(c.muted)
+                    .child(hub_decks::command_line(&args)),
+            )
+            .child(match nothing {
+                true => div().text_color(c.muted).child(t("hub.decks.check.none")),
+                false => div().child(self.deck_button(id, label, !check, c, cx)),
+            })
     }
 
     /// Rehacer / Crear (`build`) or Revisar; off while the plan has no spec.
@@ -309,6 +408,37 @@ impl HubView {
             .child(self.deck_button("hub-decks-rebuild", "hub.decks.rebuild", true, c, cx))
             .child(self.deck_button("hub-decks-review", "hub.decks.review", false, c, cx))
     }
+}
+
+fn tab_button(
+    id: &'static str,
+    tab: DeckTab,
+    current: DeckTab,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Stateful<Div> {
+    let label = t(match tab {
+        DeckTab::Deck => "hub.decks.tab.deck",
+        DeckTab::Review => "hub.decks.tab.review",
+        DeckTab::Create => "hub.decks.tab.create",
+    });
+    let on = tab == current;
+    div()
+        .id(id)
+        .role(Role::Tab)
+        .aria_label(SharedString::from(label.clone()))
+        .h(px(22.))
+        .px(px(12.))
+        .flex()
+        .items_center()
+        .rounded(px(6.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(if on { c.fg } else { c.muted })
+        .when(on, |d| d.bg(c.sel))
+        .hover(|s| s.bg(c.hover))
+        .on_click(cx.listener(move |this, _, _, cx| this.pick_deck_tab(tab, cx)))
+        .child(label)
 }
 
 fn chip_word(chip: Chip) -> &'static str {
