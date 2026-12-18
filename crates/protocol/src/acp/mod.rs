@@ -5,6 +5,8 @@
 //! `hypothesis.rs`, so a real capture changes one file.
 
 pub mod client;
+pub mod files;
+pub mod host;
 pub mod hypothesis;
 pub mod messages;
 pub mod terminals;

@@ -103,6 +103,11 @@ impl<W: Write> AcpClient<W> {
         self.write(&response(id, result))
     }
 
+    /// Refuses a request of the agent.
+    pub fn respond_error(&mut self, id: &Value, code: i64, message: &str) -> io::Result<()> {
+        self.write(&messages::error_response(id, code, message))
+    }
+
     /// The next line from the agent: what `call` set aside first, then the stream.
     pub fn recv(&mut self) -> Option<Incoming> {
         self.backlog.pop_front().or_else(|| self.lines.recv().ok())

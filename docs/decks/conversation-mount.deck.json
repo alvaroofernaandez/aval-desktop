@@ -1,0 +1,38 @@
+{
+  "title": "Conversation mount",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · conversation #39", "title": "Talk to the agent from the app", "lede": "The conversation screen exists but cannot be opened. We make it reachable and let the agent run commands and edit files in your folder.", "note": "What changes for the person."},
+    {"layout": "cards", "eyebrow": "The problem", "title": "Built, but out of reach", "items": [
+      {"title": "No way in", "text": "Nothing opens the conversation from the window.", "tone": "warn"},
+      {"title": "Agent requests ignored", "text": "Asking to run a command or read a file gets no answer.", "tone": "warn"},
+      {"title": "Agent left running", "text": "Closing must end the agent process.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "How it works", "title": "Four steps from palette to answer", "items": [
+      {"title": "Open it", "text": "Palette or chord starts a conversation in the folder."},
+      {"title": "Talk", "text": "Type, press Enter, watch the answer arrive."},
+      {"title": "The agent asks", "text": "Run a command, read or write a file."},
+      {"title": "Close it", "text": "Esc ends the conversation and the agent.", "tone": "good"}
+    ]},
+    {"layout": "checklist", "eyebrow": "What is kept", "title": "Safety limits stay on", "items": [
+      {"title": "Files stay in the folder", "text": "Paths outside it are refused."},
+      {"title": "Output is capped", "text": "Long command output is cut, oldest first."},
+      {"title": "Nothing is logged", "text": "No prompts, answers or terminal bytes."},
+      {"title": "No hang", "text": "Unknown requests get an error answer."}
+    ]},
+    {"layout": "section", "eyebrow": "Part two", "title": "Inside: how it is built", "lede": "Pieces, and why they sit where they do."},
+    {"layout": "flow", "eyebrow": "The pieces", "title": "Window, driver, host, core", "items": [
+      {"title": "Window", "text": "Mounts the conversation, drops it on close."},
+      {"title": "Driver", "text": "Reads agent lines, sends answers."},
+      {"title": "Host", "text": "Answers terminal and file requests.", "tone": "good"},
+      {"title": "Core", "text": "Runs, waits and kills the terminals."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Mount like the kanban", "Same focus and close pattern", "A new overlay kind"],
+      ["Host in the protocol crate", "Testable against the fake agent", "Logic in the driver"],
+      ["Core terminals", "The person can open the same one", "A private pty"],
+      ["Confine files to the cwd", "The agent must not leave the folder", "Trusting paths"]
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Protocol pieces first", "lede": "Error answers, confined files, then the host, then the window."}
+  ]
+}
