@@ -97,14 +97,24 @@ pub fn toggling_sounds_sends_the_get_result_flipped_and_shows_the_set_result() {
 pub fn a_core_without_notify_set_leaves_the_switch_disabled() {
     let dir = tempfile::tempdir().unwrap();
     let (core, mut cx, _, dialog) = open_settings(dir.path(), vec![script(&[NO_SET])]);
-    std::thread::sleep(Duration::from_millis(300));
-    cx.run_until_parked();
+    // Core played its hello; the dialog has applied the answer when it counts a read.
+    for _ in 0..100 {
+        cx.run_until_parked();
+        if dialog.read_with(&cx, |d, _| d.sounds_reads()) == 1 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(dialog.read_with(&cx, |d, _| d.sounds_reads()), 1);
     assert_eq!(shown(&cx, &dialog), Sounds::default());
     dialog.update(&mut cx, |d, cx| d.toggle_sounds(cx));
-    std::thread::sleep(Duration::from_millis(100));
     cx.run_until_parked();
     assert_eq!(shown(&cx, &dialog), Sounds::default());
-    assert_eq!(core.finish(), Ok(()), "only the hello was played");
+    assert_eq!(
+        core.finish(),
+        Ok(()),
+        "only the hello was played, no notify call"
+    );
 }
 
 /// An invalid notify.toml disables the switch and the row shows core's message.
@@ -137,4 +147,26 @@ pub fn a_failed_set_keeps_the_value_and_shows_the_message() {
     assert_eq!(got.note.as_deref(), Some("notify.toml: permission denied"));
     assert_eq!(frame.read_with(&cx, |v, _| v.footer_sounds()), before);
     assert_eq!(core.finish(), Ok(()));
+}
+
+/// A second click while a `notify.set` is in flight is ignored: one set only.
+pub fn a_second_toggle_while_a_set_is_in_flight_is_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, mut cx, _, dialog) =
+        open_settings(dir.path(), vec![script(&[BOTH, GET]), script(&[BOTH, SET])]);
+    settle(&mut cx, &dialog, |s| s.enabled);
+    dialog.update(&mut cx, |d, cx| {
+        d.toggle_sounds(cx);
+        d.toggle_sounds(cx);
+    });
+    settle(&mut cx, &dialog, |s| s.on || s.note.is_some());
+    assert_eq!(
+        shown(&cx, &dialog),
+        Sounds {
+            on: true,
+            enabled: true,
+            note: None
+        }
+    );
+    assert_eq!(core.finish(), Ok(()), "one get and one set");
 }

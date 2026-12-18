@@ -2497,6 +2497,10 @@ fn main() {
                 "a_failed_set_keeps_the_value_and_shows_the_message",
                 cases::sounds::a_failed_set_keeps_the_value_and_shows_the_message,
             ),
+            (
+                "a_second_toggle_while_a_set_is_in_flight_is_ignored",
+                cases::sounds::a_second_toggle_while_a_set_is_in_flight_is_ignored,
+            ),
         ];
         let mut failed = 0;
         for &(name, case) in cases {

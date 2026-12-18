@@ -71,3 +71,14 @@ fn the_sounds_switch_follows_its_state_and_has_no_picks() {
     let row = &rows_with_sounds(Section::Notifications, &s, &note)[0];
     assert_eq!(row.hint, "notify.toml: sound.blocked");
 }
+
+#[test]
+fn only_the_sounds_row_toggles_sounds() {
+    let s = Settings::default();
+    let flags: Vec<bool> = rows(Section::Notifications, &s)
+        .iter()
+        .map(|r| r.toggles_sounds)
+        .collect();
+    assert!(flags[0]);
+    assert!(flags[1..].iter().all(|f| !f));
+}

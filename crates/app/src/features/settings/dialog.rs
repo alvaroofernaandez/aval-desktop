@@ -57,6 +57,10 @@ pub struct SettingsDialog {
     notify: Option<NotifySettings>,
     /// Core's socket for `notify.*`; none keeps the switch on the file.
     notify_socket: Option<PathBuf>,
+    /// `notify.get` answers applied.
+    reads: usize,
+    /// A `notify.set` is in flight: a click meanwhile is ignored.
+    saving: bool,
 }
 
 /// The version, update and skipped version Ajustes > App shows.
@@ -116,6 +120,8 @@ impl SettingsDialog {
             sounds: Sounds::default(),
             notify: None,
             notify_socket: None,
+            reads: 0,
+            saving: false,
             app: App2 {
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 update: Update::Idle,
@@ -138,6 +144,11 @@ impl SettingsDialog {
             skipped,
         };
         cx.notify();
+    }
+
+    /// How many `notify.get` answers the dialog has applied.
+    pub fn sounds_reads(&self) -> usize {
+        self.reads
     }
 
     /// What the Sonidos row shows now.
@@ -163,6 +174,7 @@ impl SettingsDialog {
         cx.spawn(async move |this, cx| {
             let read = task.await;
             let _ = this.update(cx, |d, cx| {
+                d.reads += 1;
                 match read {
                     Read::Unsupported => {}
                     Read::Ready(settings) => {
@@ -189,15 +201,17 @@ impl SettingsDialog {
         let (Some(socket), Some(last)) = (self.notify_socket.clone(), self.notify.clone()) else {
             return;
         };
-        if !self.sounds.enabled {
+        if !self.sounds.enabled || self.saving {
             return;
         }
+        self.saving = true;
         let mut next = last;
         next.sound.enabled = !next.sound.enabled;
         let task = cx.background_spawn(async move { sounds::write(&socket, &next) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |d, cx| {
+                d.saving = false;
                 match result {
                     Ok(stored) => {
                         d.sounds.on = stored.sound.enabled;
@@ -506,8 +520,7 @@ fn row(
 ) -> Div {
     let dialog = cx.entity().downgrade();
     let picks = row.picks;
-    // The one switch with no picks is Sonidos.
-    let sounds_switch = matches!(row.control, Control::Switch { .. }) && picks.is_empty();
+    let sounds_switch = row.toggles_sounds;
     let pick: Pick = Rc::new(move |i, _, cx| {
         if sounds_switch {
             dialog.update(cx, |d, cx| d.toggle_sounds(cx)).ok();

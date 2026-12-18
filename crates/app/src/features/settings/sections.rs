@@ -229,6 +229,8 @@ pub struct Row {
     /// The settings each choice makes, in the control's order: one per option, the
     /// toggled settings for a switch, smaller then larger for the stepper.
     pub picks: Vec<Settings>,
+    /// The Sonidos switch: the dialog toggles it through core, not `desktop.toml`.
+    pub toggles_sounds: bool,
 }
 
 fn row(title: String, hint: String, (control, picks): (Control, Vec<Settings>)) -> Row {
@@ -237,6 +239,7 @@ fn row(title: String, hint: String, (control, picks): (Control, Vec<Settings>)) 
         hint,
         control,
         picks,
+        toggles_sounds: false,
     }
 }
 
@@ -311,8 +314,7 @@ pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
     rows_with_sounds(section, s, &Sounds::default())
 }
 
-/// `rows`, with the Sonidos switch as `sounds` says. The switch without picks is
-/// that one: the dialog toggles it through core, not through `desktop.toml`.
+/// `rows`, with the Sonidos switch as `sounds` says.
 pub fn rows_with_sounds(section: Section, s: &Settings, sounds: &Sounds) -> Vec<Row> {
     match section {
         Section::Appearance => {
@@ -455,20 +457,23 @@ pub fn rows_with_sounds(section: Section, s: &Settings, sounds: &Sounds) -> Vec<
             ),
         ],
         Section::Notifications => vec![
-            row(
-                t("settings.notifications.sounds.title"),
-                sounds
-                    .note
-                    .clone()
-                    .unwrap_or_else(|| t("settings.notifications.sounds.hint")),
-                (
-                    Control::Switch {
-                        on: sounds.on,
-                        enabled: sounds.enabled,
-                    },
-                    Vec::new(),
-                ),
-            ),
+            Row {
+                toggles_sounds: true,
+                ..row(
+                    t("settings.notifications.sounds.title"),
+                    sounds
+                        .note
+                        .clone()
+                        .unwrap_or_else(|| t("settings.notifications.sounds.hint")),
+                    (
+                        Control::Switch {
+                            on: sounds.on,
+                            enabled: sounds.enabled,
+                        },
+                        Vec::new(),
+                    ),
+                )
+            },
             row(
                 t("settings.notifications.toast_on_done.title"),
                 t("settings.notifications.toast_on_done.hint"),
