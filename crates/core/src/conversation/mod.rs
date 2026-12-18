@@ -1,9 +1,11 @@
 //! The transcript reducer: ACP updates in, transcript lines out. No I/O and
 //! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
+pub mod permission;
 pub mod turn;
 pub mod wire;
 
+pub use permission::{Choice, Permission};
 pub use turn::{Footer, Led, Notice, StopReason};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +96,8 @@ pub enum Item {
     /// Drawn when `session/prompt` returned `end_turn`.
     Footer(Footer),
     Notice(Notice),
+    /// What the person answered to a permission request.
+    Receipt(Choice),
 }
 
 /// What the view draws: an item, or two or more finished steps in a row as one.
@@ -110,6 +114,7 @@ pub struct Transcript {
     pub commands: Vec<String>,
     pub mode: Option<String>,
     pub usage: Option<(u64, u64)>,
+    pub pending: Option<Permission>,
     pub(crate) led: Led,
     pub(crate) turn_from: usize,
     pub(crate) turn_start: Option<u64>,
