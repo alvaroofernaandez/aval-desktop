@@ -1,0 +1,110 @@
+//! The wire side of the conversation: ACP JSON to `Update`. Every shape here
+//! is a hypothesis in aval's `docs/acp-conversation.md` (no real agent has
+//! run a turn through `aval acp` yet). A capture that disagrees changes this
+//! file, and the reducer next to it stays as it is.
+
+use serde_json::Value;
+
+use super::{Diff, PlanEntry, StepKind, StepState, ToolCall, ToolPatch, Update};
+
+fn text(v: &Value, key: &str) -> Option<String> {
+    v.get(key)?.as_str().map(str::to_string)
+}
+
+fn chunk(u: &Value) -> String {
+    text(&u["content"], "text").unwrap_or_default()
+}
+
+fn kind(s: Option<&str>, title: &str) -> StepKind {
+    match s {
+        Some("read") => StepKind::Read,
+        Some("edit") => StepKind::Edit,
+        Some("search") => StepKind::Search,
+        Some("execute") => StepKind::Execute,
+        Some("fetch") => StepKind::Fetch,
+        Some("think") => StepKind::Think,
+        Some("delete") => StepKind::Delete,
+        Some("move") => StepKind::Move,
+        // hypothesis: the profile does not say how a GitHub tool is told apart.
+        _ if title.to_lowercase().contains("github") => StepKind::Github,
+        _ => StepKind::Other,
+    }
+}
+
+fn state(s: &str) -> StepState {
+    match s {
+        "in_progress" => StepState::Working,
+        "completed" => StepState::Done,
+        "failed" => StepState::Failed,
+        _ => StepState::Pending,
+    }
+}
+
+fn diff(u: &Value) -> Option<Diff> {
+    let d = u["content"]
+        .as_array()?
+        .iter()
+        .find(|c| c["type"] == "diff")?;
+    Some(Diff {
+        path: text(d, "path")?,
+        old: text(d, "oldText").unwrap_or_default(),
+        new: text(d, "newText").unwrap_or_default(),
+    })
+}
+
+/// The tool call this one is nested under. One function, so a profile that
+/// settles on another field (or the subagents RFD) is one edit.
+pub fn parent_of(call: &Value) -> Option<String> {
+    text(&call["_meta"]["claudeCode"], "parentToolUseId")
+}
+
+/// The `params` of a `session/update` notification; an unknown kind is `None`.
+pub fn update(params: &Value) -> Option<Update> {
+    let u = &params["update"];
+    Some(match u["sessionUpdate"].as_str()? {
+        "user_message_chunk" => Update::User(chunk(u)),
+        "agent_message_chunk" => Update::Answer(chunk(u)),
+        "agent_thought_chunk" => Update::Thought(chunk(u)),
+        "tool_call" => {
+            let title = text(u, "title").unwrap_or_default();
+            Update::Call(ToolCall {
+                id: text(u, "toolCallId")?,
+                kind: kind(u["kind"].as_str(), &title),
+                state: state(u["status"].as_str().unwrap_or("pending")),
+                diff: diff(u),
+                parent: parent_of(u),
+                title,
+            })
+        }
+        "tool_call_update" => Update::Patch(ToolPatch {
+            id: text(u, "toolCallId")?,
+            title: text(u, "title"),
+            state: u["status"].as_str().map(state),
+            diff: diff(u),
+        }),
+        "plan" => Update::Plan(
+            u["entries"]
+                .as_array()?
+                .iter()
+                .map(|e| PlanEntry {
+                    text: text(e, "content").unwrap_or_default(),
+                    high: e["priority"] == "high",
+                    done: e["status"] == "completed",
+                })
+                .collect(),
+        ),
+        "available_commands_update" => Update::Commands(
+            u["availableCommands"]
+                .as_array()?
+                .iter()
+                .filter_map(|c| text(c, "name"))
+                .collect(),
+        ),
+        "current_mode_update" => Update::Mode(text(u, "currentModeId")?),
+        "usage_update" => Update::Usage {
+            used: u["used"].as_u64()?,
+            size: u["size"].as_u64()?,
+        },
+        _ => return None,
+    })
+}
