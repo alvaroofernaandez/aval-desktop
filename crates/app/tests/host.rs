@@ -2569,6 +2569,14 @@ fn main() {
                 cases::hub::a_dot_env_import_reads_the_secrets_again,
             ),
             (
+                "each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm",
+                cases::hub::each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm,
+            ),
+            (
+                "deleting_a_secret_reads_the_names_again",
+                cases::hub::deleting_a_secret_reads_the_names_again,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),

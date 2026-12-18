@@ -3,6 +3,7 @@
 //! exit 0 reads the page's cards again, any other exit shows Falló and the output.
 
 use aval_desktop_core::hub::{Load, Status, fixable};
+use aval_desktop_core::hub_destroy::Destroy;
 use aval_desktop_core::hub_guard;
 use aval_desktop_core::hub_run::{self, InitPlan, Phase, UpdateOp, UpdateResult, parse_update};
 use aval_desktop_core::i18n::{t, t_with};
@@ -14,6 +15,7 @@ use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
 
+mod destroy;
 mod guard;
 mod project;
 mod secrets;
@@ -43,6 +45,8 @@ pub enum Kind {
     Guard,
     /// Generar: `aval secrets gen NAME`, run at once.
     Secret,
+    /// A no-undo action of `hub_destroy`.
+    Destroy,
 }
 
 impl Kind {
@@ -56,7 +60,8 @@ impl Kind {
             | Kind::Lessons
             | Kind::Dokploy
             | Kind::Guard
-            | Kind::Secret => &[],
+            | Kind::Secret
+            | Kind::Destroy => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -77,6 +82,8 @@ pub struct Dialog {
     job: Option<Job>,
     /// The Guard level change this dialog confirms.
     guard: Option<hub_guard::Plan>,
+    /// The destruction a Destroy dialog confirms.
+    destroy: Option<Destroy>,
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
@@ -110,6 +117,7 @@ impl HubView {
             extra: secrets::Extra::default(),
             job: None,
             guard: None,
+            destroy: None,
         });
         if kind == Kind::Init {
             self.preview_init(cx);
@@ -178,9 +186,12 @@ impl HubView {
             }
             Kind::Sync => Job::plain(hub_run::sync()),
             // These carry the job they were opened with.
-            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Guard | Kind::Secret => {
-                Job::plain(Vec::new())
-            }
+            Kind::ImportEnv
+            | Kind::Lessons
+            | Kind::Dokploy
+            | Kind::Guard
+            | Kind::Secret
+            | Kind::Destroy => Job::plain(Vec::new()),
         }
     }
 
@@ -221,10 +232,11 @@ impl HubView {
             return self.guard_done(cx);
         }
         let (kind, rereads) = (dialog.kind, dialog.phase.rereads());
-        if rereads && kind == Kind::Secret {
+        let deleted = self.deleted_secret();
+        if rereads && matches!(kind, Kind::Secret | Kind::Destroy) {
             self.dialog = None;
         }
-        if rereads && matches!(kind, Kind::Secret | Kind::ImportEnv | Kind::Dokploy) {
+        if rereads && (deleted || matches!(kind, Kind::Secret | Kind::ImportEnv | Kind::Dokploy)) {
             self.read_secrets(cx);
         }
         let Some(dialog) = &self.dialog else {
@@ -280,6 +292,10 @@ impl HubView {
         match (&d.phase, d.kind) {
             (Phase::Preview, Kind::Guard) => match &d.guard {
                 Some(plan) => self.guard_preview(body, plan, c, cx),
+                None => body,
+            },
+            (Phase::Preview, Kind::Destroy) => match &d.destroy {
+                Some(what) => self.destroy_preview(body, what, c, cx),
                 None => body,
             },
             (Phase::Running, Kind::Secret) => body.child(title(t("hub.secrets.generating"))),

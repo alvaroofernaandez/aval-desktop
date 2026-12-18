@@ -91,6 +91,17 @@ impl FrameView {
         }
     }
 
+    /// A no-undo dialog (delete a secret, reset or remove a sandbox, uninstall, restore).
+    pub fn hub_destroy(
+        &mut self,
+        what: aval_desktop_core::hub_destroy::Destroy,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_destroy(what, cx));
+        }
+    }
+
     /// Whether the safe button of the open dialog holds the focus.
     pub fn hub_cancel_focused(&self, window: &Window, cx: &gpui::App) -> bool {
         let view = self.hub.as_ref().map(|v| v.read(cx));

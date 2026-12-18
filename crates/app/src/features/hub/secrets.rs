@@ -2,6 +2,7 @@
 //! `aval secrets gen`; Pasar un .env opens the dialog of #46.
 
 use aval_desktop_core::hub::Load;
+use aval_desktop_core::hub_destroy::Destroy;
 use aval_desktop_core::hub_secrets::{Entry, State};
 use aval_desktop_core::i18n::t;
 use gpui::{Context, Div, PathPromptOptions, Role, SharedString, Stateful, div, prelude::*, px};
@@ -110,7 +111,7 @@ impl HubView {
             State::Missing => ("hub.secrets.state.missing", c.fail),
             State::Stored => ("hub.secrets.state.stored", c.ok),
         };
-        let name = e.name.clone();
+        let (name, del) = (e.name.clone(), e.name.clone());
         let gen_id = SharedString::from(format!("secret-gen-{name}"));
         let gen_button = (e.state != State::Stored).then(|| {
             action(gen_id, t("hub.secrets.gen"), c)
@@ -138,6 +139,12 @@ impl HubView {
             )
             .child(div().text_color(tone).child(t(key)))
             .children(gen_button)
+            .children((e.state == State::Stored).then(|| {
+                let id = SharedString::from(format!("secret-rm-{del}"));
+                action(id, t("hub.destroy.secret.button"), c).on_click(cx.listener(
+                    move |this, _, _, cx| this.open_destroy(Destroy::Secret(del.clone()), cx),
+                ))
+            }))
     }
 }
 

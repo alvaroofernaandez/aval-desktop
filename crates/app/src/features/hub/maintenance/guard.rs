@@ -93,6 +93,20 @@ impl HubView {
 
     /// esc, Cancelar (the focused, safe one) and the action.
     fn guard_buttons(&self, plan: &Plan, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+        let label = t(&format!("hub.guard.ok.{}", plan.to.word()));
+        let red = plan.change == Change::Loosen;
+        self.safe_buttons(label, red, plan.blocked.is_none(), c, cx)
+    }
+
+    /// esc, the focused Cancelar and the action: red when it destroys, off when it may not run.
+    pub(super) fn safe_buttons(
+        &self,
+        label: String,
+        red: bool,
+        enabled: bool,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let cancel = button("hub-run-cancel", t("hub.run.cancel"), false, c)
             .track_focus(&self.cancel)
             .when(self.cancel_focused, |b| b.border_2().border_color(c.fg))
@@ -103,15 +117,14 @@ impl HubView {
                 }
             }))
             .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx)));
-        let label = t(&format!("hub.guard.ok.{}", plan.to.word()));
         let ok = button("hub-run-confirm", label, true, c).font_weight(FontWeight::MEDIUM);
-        let ok = match (plan.blocked, plan.change) {
-            (Some(_), _) => ok.opacity(0.5),
-            (None, Change::Loosen) => ok
+        let ok = match (enabled, red) {
+            (false, _) => ok.opacity(0.5),
+            (true, true) => ok
                 .bg(c.fail)
                 .text_color(c.on_fail)
                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
-            (None, _) => ok.on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
+            (true, false) => ok.on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
         };
         div()
             .flex()

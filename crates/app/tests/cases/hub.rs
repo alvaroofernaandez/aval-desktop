@@ -716,3 +716,45 @@ pub fn a_dot_env_import_reads_the_secrets_again() {
     assert_eq!(jobs.lock().unwrap().len(), 1);
     assert_eq!(*reads_done.lock().unwrap(), 2);
 }
+
+/// Every no-undo dialog opens on Cancelar, runs nothing until the confirm, then runs its CLI.
+pub fn each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm() {
+    use aval_desktop_core::hub_destroy::Destroy;
+    for what in [
+        Destroy::Secret("JWT".into()),
+        Destroy::SandboxReset("t1".into()),
+        Destroy::SandboxRemove("t1".into()),
+        Destroy::Uninstall,
+        Destroy::Restore("20261218".into()),
+    ] {
+        let (mut cx, window, frame, jobs, _) = on_secrets(0);
+        let args = what.args();
+        frame.update(&mut cx, |v, cx| v.hub_destroy(what.clone(), cx));
+        cx.run_until_parked();
+        assert_eq!(dialog(&frame, &cx), Some((Kind::Destroy, Phase::Preview)));
+        assert!(
+            jobs.lock().unwrap().is_empty(),
+            "{what:?}: nothing before the confirm"
+        );
+        let focused = window
+            .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+            .unwrap();
+        assert!(focused, "{what:?}: Cancelar holds the focus");
+        frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+        cx.run_until_parked();
+        assert_eq!(*jobs.lock().unwrap(), [Job::tty(args)], "{what:?}");
+    }
+}
+
+/// A deleted secret closes the dialog and the names are read again.
+pub fn deleting_a_secret_reads_the_names_again() {
+    use aval_desktop_core::hub_destroy::Destroy;
+    let (mut cx, _, frame, _, reads_done) = on_secrets(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_destroy(Destroy::Secret("STRIPE_KEY".into()), cx)
+    });
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), None);
+    assert_eq!(*reads_done.lock().unwrap(), 2);
+}

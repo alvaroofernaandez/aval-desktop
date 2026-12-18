@@ -59,7 +59,7 @@ PR 3 `feat/hub-secrets-01`: `hub_secrets.rs`, `SecretsLs`, the Secretos page, De
 
 PR 4 `feat/hub-destructive-01`: delete secret, sandbox reset and remove, uninstall, restore.
 
-- [ ] **T9** RED argument builders; host case: each opens with Cancelar focused and runs only on confirm.
+- [x] **T9** RED argument builders; host case: each opens with Cancelar focused and runs only on confirm.
 
 PR 5 `feat/hub-destructive-02`: the task copy dialog (`task.rm`, dirty, has_children).
 
