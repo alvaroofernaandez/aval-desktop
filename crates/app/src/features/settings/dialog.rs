@@ -6,6 +6,7 @@ use std::rc::Rc;
 use aval_desktop_core::i18n::{t, t_with};
 use aval_desktop_core::settings::Settings;
 use aval_desktop_protocol::link::LinkState;
+use aval_desktop_protocol::notify::NotifySettings;
 use aval_desktop_protocol::path::socket_path;
 use gpui::{
     App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent,
@@ -16,6 +17,7 @@ use super::controls::{self, MONO, Pick};
 use super::field;
 use super::search::search;
 use super::sections::{Control, Row, Section, UpdateAction, app_rows, rows_with_sounds, status};
+use super::sounds::{self, Read, Sounds};
 use super::store::Store;
 use crate::assets::Icon;
 use crate::brand::{Brand, Tone, mark};
@@ -35,6 +37,8 @@ pub enum SettingsEvent {
     WaterPreview,
     /// A button of Ajustes > App.
     Update(UpdateAction),
+    /// Core stored this value of the sounds switch.
+    Sounds(bool),
 }
 
 pub struct SettingsDialog {
@@ -47,8 +51,12 @@ pub struct SettingsDialog {
     socket: Option<PathBuf>,
     aval_path_focus: FocusHandle,
     app: App2,
-    /// `[sound] enabled` of core's notify.toml, read when the dialog opened.
-    sounds: bool,
+    /// The Sonidos row: notify.toml's value, or core's `notify.get` once it answers.
+    sounds: Sounds,
+    /// The last `notify.get` or `notify.set` result: what a toggle sends back.
+    notify: Option<NotifySettings>,
+    /// Core's socket for `notify.*`; none keeps the switch on the file.
+    notify_socket: Option<PathBuf>,
 }
 
 /// The version, update and skipped version Ajustes > App shows.
@@ -68,7 +76,7 @@ struct Live<'a> {
     aval_path_focus: FocusHandle,
     /// Ajustes > App: its rows now.
     app_rows: Vec<Row>,
-    sounds: bool,
+    sounds: Sounds,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsDialog {}
@@ -105,7 +113,9 @@ impl SettingsDialog {
             link: LinkState::Connecting,
             socket: socket_path(|k| std::env::var(k).ok()),
             aval_path_focus: cx.focus_handle(),
-            sounds: false,
+            sounds: Sounds::default(),
+            notify: None,
+            notify_socket: None,
             app: App2 {
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 update: Update::Idle,
@@ -130,10 +140,77 @@ impl SettingsDialog {
         cx.notify();
     }
 
-    /// What notify.toml says about the sounds; Avisos shows it, read-only.
+    /// What the Sonidos row shows now.
+    pub fn sounds(&self) -> &Sounds {
+        &self.sounds
+    }
+
+    /// notify.toml's value from disk, with the switch disabled: what a core
+    /// without `notify.set` leaves.
     pub fn set_sounds(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.sounds = on;
+        self.sounds = Sounds {
+            on,
+            ..Sounds::default()
+        };
         cx.notify();
+    }
+
+    /// Asks core at `socket` for the notify settings; the switch follows the answer.
+    pub fn read_sounds(&mut self, socket: Option<PathBuf>, cx: &mut Context<Self>) {
+        let Some(socket) = socket else { return };
+        self.notify_socket = Some(socket.clone());
+        let task = cx.background_spawn(async move { sounds::read(&socket) });
+        cx.spawn(async move |this, cx| {
+            let read = task.await;
+            let _ = this.update(cx, |d, cx| {
+                match read {
+                    Read::Unsupported => {}
+                    Read::Ready(settings) => {
+                        d.sounds = Sounds {
+                            on: settings.sound.enabled,
+                            enabled: true,
+                            note: None,
+                        };
+                        d.notify = Some(settings);
+                    }
+                    Read::Failed(why) => {
+                        d.sounds.enabled = false;
+                        d.sounds.note = Some(why);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Sends the last settings with `sound.enabled` flipped; the switch shows what core stored.
+    pub fn toggle_sounds(&mut self, cx: &mut Context<Self>) {
+        let (Some(socket), Some(last)) = (self.notify_socket.clone(), self.notify.clone()) else {
+            return;
+        };
+        if !self.sounds.enabled {
+            return;
+        }
+        let mut next = last;
+        next.sound.enabled = !next.sound.enabled;
+        let task = cx.background_spawn(async move { sounds::write(&socket, &next) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |d, cx| {
+                match result {
+                    Ok(stored) => {
+                        d.sounds.on = stored.sound.enabled;
+                        d.sounds.note = None;
+                        cx.emit(SettingsEvent::Sounds(d.sounds.on));
+                        d.notify = Some(stored);
+                    }
+                    Err(why) => d.sounds.note = Some(why),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// The link to core changed; Conexión shows it.
@@ -160,7 +237,7 @@ impl Render for SettingsDialog {
                 .map(|p| p.display().to_string())
                 .unwrap_or_default(),
             aval_path_focus: self.aval_path_focus.clone(),
-            sounds: self.sounds,
+            sounds: self.sounds.clone(),
             app_rows: app_rows(
                 &self.app.version,
                 &self.app.update,
@@ -371,7 +448,7 @@ fn content(
             div().flex().flex_col().children(
                 match section {
                     Section::App => live.app_rows.clone(),
-                    _ => rows_with_sounds(section, settings, live.sounds),
+                    _ => rows_with_sounds(section, settings, &live.sounds),
                 }
                 .into_iter()
                 .map(|r| row(r, settings, c, live, cx)),
@@ -429,8 +506,12 @@ fn row(
 ) -> Div {
     let dialog = cx.entity().downgrade();
     let picks = row.picks;
+    // The one switch with no picks is Sonidos.
+    let sounds_switch = matches!(row.control, Control::Switch { .. }) && picks.is_empty();
     let pick: Pick = Rc::new(move |i, _, cx| {
-        if let Some(next) = picks.get(i).cloned() {
+        if sounds_switch {
+            dialog.update(cx, |d, cx| d.toggle_sounds(cx)).ok();
+        } else if let Some(next) = picks.get(i).cloned() {
             dialog.update(cx, |d, cx| d.pick(next, cx)).ok();
         }
     });

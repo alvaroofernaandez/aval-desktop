@@ -1,6 +1,6 @@
-//! The sound switch of core's `notify.toml`, which sits next to `desktop.toml`.
-//! Core reads it once at start and no request returns it before G11, so the
-//! desktop reads the same file.
+//! The sound switch of core's `notify.toml`, which sits next to `desktop.toml`,
+//! read from disk: the agents footer and the Settings row of a core without
+//! `notify.get`. With one, Settings asks core (`settings::sounds`).
 
 use std::path::PathBuf;
 

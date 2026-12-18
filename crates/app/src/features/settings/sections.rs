@@ -7,6 +7,7 @@ use aval_desktop_core::settings::{
 };
 use aval_desktop_core::update::{Failure, Update};
 
+use super::sounds::Sounds;
 use aval_desktop_protocol::link::LinkState;
 
 use crate::assets::Icon;
@@ -89,7 +90,7 @@ pub enum Control {
         /// Per card: the palette has no light set, so it is disabled under the light theme.
         dark_only: Vec<bool>,
     },
-    /// `enabled: false` is drawn but inert (Sonidos).
+    /// `enabled: false` is drawn but inert (Sonidos, with a core that cannot set it).
     Switch {
         on: bool,
         enabled: bool,
@@ -307,12 +308,12 @@ const COLOUR_KEYS: [&str; 11] = [
 
 /// The rows of `section` showing `s`, with the sounds off.
 pub fn rows(section: Section, s: &Settings) -> Vec<Row> {
-    rows_with_sounds(section, s, false)
+    rows_with_sounds(section, s, &Sounds::default())
 }
 
-/// `rows`, with the Sonidos switch showing `sounds`, the value of core's
-/// `notify.toml`. It stays disabled: core has no `notify.set` before G11.
-pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row> {
+/// `rows`, with the Sonidos switch as `sounds` says. The switch without picks is
+/// that one: the dialog toggles it through core, not through `desktop.toml`.
+pub fn rows_with_sounds(section: Section, s: &Settings, sounds: &Sounds) -> Vec<Row> {
     match section {
         Section::Appearance => {
             let px = s.terminal.font_size.get();
@@ -456,11 +457,14 @@ pub fn rows_with_sounds(section: Section, s: &Settings, sounds: bool) -> Vec<Row
         Section::Notifications => vec![
             row(
                 t("settings.notifications.sounds.title"),
-                t("settings.notifications.sounds.hint"),
+                sounds
+                    .note
+                    .clone()
+                    .unwrap_or_else(|| t("settings.notifications.sounds.hint")),
                 (
                     Control::Switch {
-                        on: sounds,
-                        enabled: false,
+                        on: sounds.on,
+                        enabled: sounds.enabled,
                     },
                     Vec::new(),
                 ),

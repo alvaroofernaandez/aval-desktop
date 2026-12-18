@@ -42,6 +42,7 @@ mod cases {
     pub mod kanban;
     pub mod overlays;
     pub mod plan;
+    pub mod sounds;
     pub mod tabs;
     pub mod water;
 
@@ -2479,6 +2480,22 @@ fn main() {
             (
                 "reduced_motion_renders_no_drops",
                 cases::water::reduced_motion_renders_no_drops,
+            ),
+            (
+                "toggling_sounds_sends_the_get_result_flipped_and_shows_the_set_result",
+                cases::sounds::toggling_sounds_sends_the_get_result_flipped_and_shows_the_set_result,
+            ),
+            (
+                "a_core_without_notify_set_leaves_the_switch_disabled",
+                cases::sounds::a_core_without_notify_set_leaves_the_switch_disabled,
+            ),
+            (
+                "an_invalid_notify_file_disables_the_switch_and_shows_the_message",
+                cases::sounds::an_invalid_notify_file_disables_the_switch_and_shows_the_message,
+            ),
+            (
+                "a_failed_set_keeps_the_value_and_shows_the_message",
+                cases::sounds::a_failed_set_keeps_the_value_and_shows_the_message,
             ),
         ];
         let mut failed = 0;

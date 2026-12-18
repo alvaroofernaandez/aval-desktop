@@ -1175,6 +1175,16 @@ impl FrameView {
         );
     }
 
+    /// The open Settings dialog.
+    pub fn settings_dialog(&self) -> Option<Entity<SettingsDialog>> {
+        self.settings.as_ref()?.upgrade()
+    }
+
+    /// The agents footer's sounds line; none while the panel is closed.
+    pub fn footer_sounds(&self) -> Option<bool> {
+        self.sounds
+    }
+
     /// Opens Settings over the scrim; Esc or its close button gives the focus back.
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = config_path(|k| std::env::var(k).ok()) else {
@@ -1191,6 +1201,7 @@ impl FrameView {
         let dialog = cx.new(|cx| {
             let mut dialog = SettingsDialog::new(Section::Appearance, store, cx);
             dialog.set_sounds(crate::features::agents::sounds::on_disk(), cx);
+            dialog.read_sounds(self.review_socket.clone(), cx);
             dialog.set_update(
                 self.version.clone(),
                 self.update.clone(),
@@ -1220,6 +1231,7 @@ impl FrameView {
                     SettingsEvent::Dismissed => this.host.close(window, cx),
                     SettingsEvent::WaterPreview => this.show_water_now(cx),
                     SettingsEvent::Update(action) => this.update_action(*action, window, cx),
+                    SettingsEvent::Sounds(on) => this.sounds = this.sounds.map(|_| *on),
                 }
                 cx.notify();
             },
