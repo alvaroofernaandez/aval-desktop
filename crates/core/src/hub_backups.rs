@@ -145,21 +145,6 @@ pub fn dev_ls() -> Vec<String> {
     vec!["dev".to_string(), "ls".to_string()]
 }
 
-/// Restaurar: `aval restore <id>`.
-pub fn restore(id: &str) -> Vec<String> {
-    vec!["restore".to_string(), id.to_string()]
-}
-
-/// Reiniciar: `aval dev reset --name=<name>`.
-pub fn dev_reset(name: &str) -> Vec<String> {
-    vec!["dev".into(), "reset".into(), format!("--name={name}")]
-}
-
-/// Eliminar: `aval dev rm --name=<name>`.
-pub fn dev_rm(name: &str) -> Vec<String> {
-    vec!["dev".into(), "rm".into(), format!("--name={name}")]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,15 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn the_writes_build_their_arguments() {
-        assert_eq!(restore("20261208-114200"), ["restore", "20261208-114200"]);
+    fn the_fallback_read_builds_its_arguments() {
         assert_eq!(dev_ls(), ["dev", "ls"]);
-        assert_eq!(dev_reset("try"), ["dev", "reset", "--name=try"]);
-        let dash = dev_rm("-x");
-        assert_eq!(
-            dash,
-            ["dev", "rm", "--name=-x"],
-            "a dash name stays a value"
-        );
     }
 }

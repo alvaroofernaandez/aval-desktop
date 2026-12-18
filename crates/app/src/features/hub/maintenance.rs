@@ -3,7 +3,8 @@
 //! exit 0 reads the page's cards again, any other exit shows Falló and the output.
 
 use aval_desktop_core::hub::{Load, Status, fixable};
-use aval_desktop_core::hub_backups::Sandbox;
+use aval_desktop_core::hub_destroy::Destroy;
+use aval_desktop_core::hub_guard;
 use aval_desktop_core::hub_run::{self, InitPlan, Phase, UpdateOp, UpdateResult, parse_update};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
@@ -14,10 +15,12 @@ use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
 
+mod destroy;
+mod guard;
 mod project;
 mod restore;
-mod sandbox;
 mod secrets;
+mod task;
 
 const MONO: &str = "JetBrains Mono";
 
@@ -40,22 +43,14 @@ pub enum Kind {
     Lessons,
     /// Enviar secretos a Dokploy: `aval secrets push dokploy`.
     Dokploy,
-    /// Restaurar…: `aval restore <id>`, destructive: Cancelar has the focus.
-    Restore,
-    /// Reiniciar…: `aval dev reset --name=N`, destructive.
-    ResetSandbox,
-    /// Eliminar…: `aval dev rm --name=N`, destructive.
-    RemoveSandbox,
-}
-
-impl Kind {
-    /// Cancelar has the focus; Enter cancels.
-    fn destructive(self) -> bool {
-        matches!(
-            self,
-            Kind::Restore | Kind::ResetSandbox | Kind::RemoveSandbox
-        )
-    }
+    /// A Guard level change: the CLI write `hub_guard::level_args`.
+    Guard,
+    /// Generar: `aval secrets gen NAME`, run at once.
+    Secret,
+    /// A no-undo action of `hub_destroy`: Cancelar has the focus.
+    Destroy,
+    /// Quitar una copia de trabajo: `task.rm` over the socket.
+    TaskRm,
 }
 
 impl Kind {
@@ -64,8 +59,14 @@ impl Kind {
         match self {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
-            Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Restore => &[],
-            Kind::ResetSandbox | Kind::RemoveSandbox => &[],
+            Kind::Init
+            | Kind::ImportEnv
+            | Kind::Lessons
+            | Kind::Dokploy
+            | Kind::Guard
+            | Kind::Secret
+            | Kind::Destroy
+            | Kind::TaskRm => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -86,10 +87,18 @@ pub struct Dialog {
     job: Option<Job>,
     /// What Restaurar names it will overwrite.
     restore: Option<restore::Info>,
-    /// The environment Reiniciar or Eliminar names.
-    sandbox: Option<Sandbox>,
-    /// A destructive dialog: the confirm button has the focus, not Cancelar.
-    pub confirm_focused: bool,
+    /// The Guard level change this dialog confirms.
+    guard: Option<hub_guard::Plan>,
+    /// The destruction a Destroy dialog confirms.
+    destroy: Option<Destroy>,
+    /// The copy a TaskRm dialog removes, and what core answered.
+    task: Option<task::Copy>,
+}
+
+/// A Destroy whose result stays on screen: Restaurar and the environments say what they did;
+/// the others close at exit 0.
+fn keeps_result(what: &Destroy) -> bool {
+    !matches!(what, Destroy::Secret(_) | Destroy::Uninstall)
 }
 
 /// `key` with `{count}`, or its `.one` form for one.
@@ -123,8 +132,9 @@ impl HubView {
             extra: secrets::Extra::default(),
             job: None,
             restore: None,
-            sandbox: None,
-            confirm_focused: false,
+            guard: None,
+            destroy: None,
+            task: None,
         });
         if kind == Kind::Init {
             self.preview_init(cx);
@@ -193,10 +203,13 @@ impl HubView {
             }
             Kind::Sync => Job::plain(hub_run::sync()),
             // These carry the job they were opened with.
-            Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Restore => {
-                Job::plain(Vec::new())
-            }
-            Kind::ResetSandbox | Kind::RemoveSandbox => Job::plain(Vec::new()),
+            Kind::ImportEnv
+            | Kind::Lessons
+            | Kind::Dokploy
+            | Kind::Guard
+            | Kind::Secret
+            | Kind::Destroy
+            | Kind::TaskRm => Job::plain(Vec::new()),
         }
     }
 
@@ -210,7 +223,13 @@ impl HubView {
             None => self.job(kind),
         };
         let ready = |d: &&mut Dialog| d.kind != Kind::Init || matches!(d.plan, Load::Ready(_));
+        if kind == Kind::TaskRm {
+            return self.confirm_task(cx);
+        }
         let preview = |d: &&mut Dialog| d.phase == Phase::Preview;
+        if self.guard_blocked() {
+            return;
+        }
         let Some(dialog) = self.dialog.as_mut().filter(preview).filter(ready) else {
             return;
         };
@@ -230,17 +249,31 @@ impl HubView {
             return;
         };
         dialog.phase = std::mem::replace(&mut dialog.phase, Phase::Preview).finish(out);
+        if dialog.phase.rereads() && dialog.kind == Kind::Guard {
+            return self.guard_done(cx);
+        }
         let (kind, rereads) = (dialog.kind, dialog.phase.rereads());
-        if rereads {
+        let deleted = self.deleted_secret();
+        let keeps = self
+            .dialog
+            .as_ref()
+            .and_then(|d| d.destroy.as_ref())
+            .is_some_and(keeps_result);
+        if rereads && (kind == Kind::Secret || (kind == Kind::Destroy && !keeps)) {
+            self.dialog = None;
+        }
+        if rereads && (deleted || matches!(kind, Kind::Secret | Kind::ImportEnv | Kind::Dokploy)) {
+            self.read_secrets(cx);
+        }
+        let Some(dialog) = &self.dialog else {
+            return cx.notify();
+        };
+        if dialog.phase.rereads() {
             let reads = self.reads.clone();
             for &card in kind.rereads() {
                 self.read(card, &reads, cx);
             }
-            match kind {
-                Kind::Restore => self.read_backups(cx),
-                Kind::ResetSandbox | Kind::RemoveSandbox => self.read_sandboxes(cx),
-                _ => {}
-            }
+            self.reread_destroyed(cx);
         }
         cx.notify();
     }
@@ -251,7 +284,10 @@ impl HubView {
         let card = div()
             .id("hub-dialog")
             .occlude()
-            .role(Role::Dialog)
+            .role(match dialog.guard.as_ref().map(|p| p.change) {
+                Some(hub_guard::Change::Loosen) => Role::AlertDialog,
+                _ => Role::Dialog,
+            })
             .w(px(if dialog.kind == Kind::Repair {
                 640.
             } else {
@@ -281,6 +317,20 @@ impl HubView {
     fn dialog_body(&self, d: &Dialog, c: &'static Colors, cx: &mut Context<Self>) -> Div {
         let body = div().flex().flex_col().gap(px(12.));
         match (&d.phase, d.kind) {
+            (Phase::Preview, Kind::Guard) => match &d.guard {
+                Some(plan) => self.guard_preview(body, plan, c, cx),
+                None => body,
+            },
+            (_, Kind::TaskRm) if d.task.is_some() => self.task_body(body, d, c, cx),
+            (Phase::Preview, Kind::Destroy) => match &d.destroy {
+                Some(what) => self.destroy_preview(body, d, what, c, cx),
+                None => body,
+            },
+            (Phase::Done(_), Kind::Destroy) if d.destroy.as_ref().is_some_and(keeps_result) => {
+                self.destroy_done(body, d, c, cx)
+            }
+            (Phase::Running, Kind::Secret) => body.child(title(t("hub.secrets.generating"))),
+            (Phase::Running, Kind::Guard) => body.child(title(t("hub.guard.saving"))),
             (Phase::Preview | Phase::Running | Phase::Done(_), Kind::Init) => {
                 self.init_body(body, d, c, cx)
             }
@@ -290,14 +340,6 @@ impl HubView {
             (Phase::Done(_), Kind::ImportEnv | Kind::Lessons | Kind::Dokploy) => {
                 self.secrets_done(body, c, cx)
             }
-            (Phase::Preview, Kind::ResetSandbox | Kind::RemoveSandbox) => {
-                self.sandbox_preview(body, d, c, cx)
-            }
-            (Phase::Done(_), Kind::ResetSandbox | Kind::RemoveSandbox) => {
-                self.sandbox_done(body, d, c, cx)
-            }
-            (Phase::Preview, Kind::Restore) => self.restore_preview(body, d, c, cx),
-            (Phase::Done(_), Kind::Restore) => self.restore_done(body, &d.phase, c, cx),
             (Phase::Preview, Kind::Repair) => {
                 let (fix, total) = (d.fixes.to_string(), self.checks_len());
                 let lede = t_with("hub.repair.lede", &[("fixable", &fix), ("total", &total)]);

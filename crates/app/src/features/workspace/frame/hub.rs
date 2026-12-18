@@ -78,6 +78,77 @@ impl FrameView {
         }
     }
 
+    /// A level button of Guard (tests press it; the page does too).
+    pub fn hub_pick_level(
+        &mut self,
+        rule: &str,
+        to: aval_desktop_core::hub_guard::Level,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.pick_level(rule, to, cx));
+        }
+    }
+
+    /// What Guard shows now and the receipt of its last write.
+    pub fn hub_guard(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(
+        aval_desktop_core::hub::Load<aval_desktop_core::hub_guard::Policy>,
+        Option<aval_desktop_core::hub_guard::Level>,
+    )> {
+        let v = self.hub.as_ref()?.read(cx);
+        Some((v.guard.clone(), v.guard_receipt))
+    }
+
+    /// What Secretos shows now.
+    pub fn hub_secrets(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<aval_desktop_core::hub::Load<aval_desktop_core::hub_secrets::Secrets>> {
+        Some(self.hub.as_ref()?.read(cx).secrets.clone())
+    }
+
+    /// Generar on `name` (the button of its row).
+    pub fn hub_gen(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_gen(name, cx));
+        }
+    }
+
+    /// A no-undo dialog (delete a secret, reset or remove a sandbox, uninstall, restore).
+    pub fn hub_destroy(
+        &mut self,
+        what: aval_desktop_core::hub_destroy::Destroy,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_destroy(what, cx));
+        }
+    }
+
+    /// Quitar the copy `name` (the copies page opens it).
+    pub fn hub_task_rm(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| v.open_task_rm(name, cx));
+        }
+    }
+
+    /// What `task.rm` answered to the open dialog, and whether the branch was kept.
+    pub fn hub_task_result(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(Option<crate::features::hub::reads::TaskRmError>, bool)> {
+        self.hub.as_ref()?.read(cx).task_result()
+    }
+
+    /// Whether the safe button of the open dialog holds the focus.
+    pub fn hub_cancel_focused(&self, window: &Window, cx: &gpui::App) -> bool {
+        let view = self.hub.as_ref().map(|v| v.read(cx));
+        view.is_some_and(|v| v.cancel.is_focused(window))
+    }
+
     /// Aplicar `count` lecciones (the Notes y lecciones page is #51).
     pub fn hub_lessons(&mut self, count: usize, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
@@ -134,19 +205,6 @@ impl FrameView {
         }
     }
 
-    /// A key sent to the open dialog.
-    pub fn hub_dialog_key(&mut self, key: &str, cx: &mut Context<Self>) {
-        if let Some(view) = &self.hub {
-            view.update(cx, |v, cx| v.dialog_key(key, cx));
-        }
-    }
-
-    /// Whether the open dialog's confirm button has the focus (not Cancelar).
-    pub fn hub_confirm_focused(&self, cx: &gpui::App) -> Option<bool> {
-        let view = self.hub.as_ref()?.read(cx);
-        view.dialog.as_ref().map(|d| d.confirm_focused)
-    }
-
     /// The dialog's confirm button.
     pub fn hub_confirm(&mut self, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {
@@ -173,9 +231,7 @@ impl FrameView {
             return;
         }
         if let Some(view) = &self.hub {
-            view.update(cx, |v, cx| {
-                v.show(page, cx);
-            });
+            view.update(cx, |v, cx| v.show(page, cx));
             return;
         }
         let theme = self.theme;
@@ -194,7 +250,11 @@ impl FrameView {
             let mut view = HubView::new(page, theme, reads, runner, cx);
             view.folder = folder.map(Into::into);
             view.backups.reads = backup_reads;
-            view.show(page, cx);
+            // `new` read before these reads were set: Copias reads its lists again.
+            if page == Page::Backups {
+                view.read_backups(cx);
+                view.read_sandboxes(cx);
+            }
             view
         });
         window.focus(&view.read(cx).focus_handle(cx), cx);

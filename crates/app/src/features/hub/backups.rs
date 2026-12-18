@@ -115,16 +115,6 @@ pub fn dev_ls_cli() -> Result<Vec<Sandbox>, String> {
 }
 
 impl HubView {
-    /// Shows `page`; Copias de seguridad reads its lists each time it opens.
-    pub fn show(&mut self, page: aval_desktop_core::hub::Page, cx: &mut Context<Self>) {
-        self.page = page;
-        if page == aval_desktop_core::hub::Page::Backups {
-            self.read_backups(cx);
-            self.read_sandboxes(cx);
-        }
-        cx.notify();
-    }
-
     pub fn read_backups(&mut self, cx: &mut Context<Self>) {
         self.backups.list = Load::Loading;
         let read = self.backups.reads.backups.clone();
