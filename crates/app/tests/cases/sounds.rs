@@ -40,6 +40,21 @@ fn open_settings(
     Entity<FrameView>,
     Entity<SettingsDialog>,
 ) {
+    let (core, cx, _, frame, dialog) = open_settings_in(dir, scripts);
+    (core, cx, frame, dialog)
+}
+
+/// As `open_settings`, with the window the dialog is shown in.
+fn open_settings_in(
+    dir: &std::path::Path,
+    scripts: Vec<Script>,
+) -> (
+    FakeCore,
+    VisualTestAppContext,
+    gpui::AnyWindowHandle,
+    Entity<FrameView>,
+    Entity<SettingsDialog>,
+) {
     let core = FakeCore::serve(dir, scripts).unwrap();
     let (mut cx, window, frame) = open();
     frame.update(&mut cx, |v, _| {
@@ -48,7 +63,7 @@ fn open_settings(
     act(&mut cx, window, "layout.toggle_right");
     act(&mut cx, window, "app.settings");
     let dialog = frame.read_with(&cx, |v, _| v.settings_dialog()).unwrap();
-    (core, cx, frame, dialog)
+    (core, cx, window.into(), frame, dialog)
 }
 
 /// Waits for the background call to land in the dialog.
@@ -230,4 +245,34 @@ pub fn an_event_during_a_set_does_not_reopen_the_switch() {
     });
     settle(&mut cx, &dialog, |s| s.on && s.note.is_none());
     assert_eq!(core.finish(), Ok(()), "one get and one set");
+}
+
+/// The event connection must not outlive the dialog: core sees it close.
+pub fn closing_settings_closes_the_event_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    // Core waits for a line that only a live connection could send.
+    let wait = r#"{"recv": {"id": "@never", "method": "never"}}
+"#;
+    let (core, mut cx, window, _, dialog) =
+        open_settings_in(dir.path(), vec![script(&[EVENTS, GET, wait])]);
+    settle(&mut cx, &dialog, |s| s.enabled);
+    cx.simulate_keystrokes(window, "escape");
+    drop(dialog);
+    cx.run_until_parked();
+    // The window keeps the views of its last two frames: draw twice to let go of the dialog.
+    for _ in 0..2 {
+        cx.update_window(window, |_, w, _| w.refresh()).unwrap();
+        cx.run_until_parked();
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(core.finish()).unwrap());
+    for _ in 0..100 {
+        cx.run_until_parked();
+        if let Ok(done) = rx.recv_timeout(Duration::from_millis(30)) {
+            let why = done.expect_err("core was left waiting");
+            assert!(why.contains("connection closed"), "{why}");
+            return;
+        }
+    }
+    panic!("the connection stayed open after Settings closed");
 }

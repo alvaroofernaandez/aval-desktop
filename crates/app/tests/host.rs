@@ -2513,6 +2513,10 @@ fn main() {
                 "an_event_during_a_set_does_not_reopen_the_switch",
                 cases::sounds::an_event_during_a_set_does_not_reopen_the_switch,
             ),
+            (
+                "closing_settings_closes_the_event_connection",
+                cases::sounds::closing_settings_closes_the_event_connection,
+            ),
         ];
         let mut failed = 0;
         for &(name, case) in cases {

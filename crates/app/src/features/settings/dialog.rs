@@ -62,6 +62,8 @@ pub struct SettingsDialog {
     reads: usize,
     /// A `notify.set` is in flight: a click meanwhile is ignored.
     saving: bool,
+    /// Ends the `notify.changed` reader when the dialog goes.
+    hangup: Option<sounds::Hangup>,
 }
 
 /// The version, update and skipped version Ajustes > App shows.
@@ -123,6 +125,7 @@ impl SettingsDialog {
             notify_socket: None,
             reads: 0,
             saving: false,
+            hangup: None,
             app: App2 {
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 update: Update::Idle,
@@ -193,7 +196,13 @@ impl SettingsDialog {
                 }
                 cx.notify();
             });
-            let Some(mut changes) = changes else { return };
+            let Some((mut changes, hangup)) = changes else {
+                return;
+            };
+            // The dialog keeps it: dropping the dialog closes the connection.
+            if this.update(cx, |d, _| d.hangup = Some(hangup)).is_err() {
+                return;
+            }
             while let Some(settings) = changes.next().await {
                 if this
                     .update(cx, |d, cx| d.notify_changed(settings, cx))

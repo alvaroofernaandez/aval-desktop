@@ -6,7 +6,7 @@ use std::thread;
 
 use futures::channel::mpsc::UnboundedReceiver;
 
-use aval_desktop_protocol::client::{ClientError, Connection, NO_TERMINAL};
+use aval_desktop_protocol::client::{ClientError, Closer, Connection, NO_TERMINAL};
 use aval_desktop_protocol::events::Event;
 use aval_desktop_protocol::notify::{NotifyGet, NotifySet, NotifySettings};
 use aval_desktop_protocol::types::Subscribe;
@@ -41,7 +41,7 @@ fn message(err: ClientError) -> String {
 /// `notify.get`, when core's `hello` lists both methods, and, when it lists
 /// `notify.changed`, the changes that follow. The subscribe goes first, so
 /// none falls between the get and the stream.
-pub fn read(socket: &Path) -> (Read, Option<UnboundedReceiver<NotifySettings>>) {
+pub fn read(socket: &Path) -> (Read, Option<Changes>) {
     let mut conn = match Connection::open(socket) {
         Ok(conn) => conn,
         Err(err) => {
@@ -67,11 +67,28 @@ pub fn read(socket: &Path) -> (Read, Option<UnboundedReceiver<NotifySettings>>) 
         Ok(settings) => Read::Ready(settings),
         Err(err) => return (Read::Failed(message(err)), None),
     };
-    (read, follow.then(|| changes(conn)))
+    let changes = follow.then(|| {
+        conn.closer()
+            .ok()
+            .map(|hangup| changes(conn, Hangup(hangup)))
+    });
+    (read, changes.flatten())
 }
 
+/// The event connection: closing it ends its reader at once, not at the next event.
+pub struct Hangup(Closer);
+
+impl Drop for Hangup {
+    fn drop(&mut self) {
+        self.0.close();
+    }
+}
+
+/// The `notify.changed` stream of the read connection, and the way to end it.
+pub type Changes = (UnboundedReceiver<NotifySettings>, Hangup);
+
 /// Each `notify.changed` of the connection; ends with it, or when the receiver drops.
-fn changes(conn: Connection) -> UnboundedReceiver<NotifySettings> {
+fn changes(conn: Connection, hangup: Hangup) -> Changes {
     let (tx, rx) = futures::channel::mpsc::unbounded();
     let raw = conn.events();
     thread::spawn(move || {
@@ -83,7 +100,7 @@ fn changes(conn: Connection) -> UnboundedReceiver<NotifySettings> {
             }
         }
     });
-    rx
+    (rx, hangup)
 }
 
 /// `notify.set`: a full replace; the result is what core stored.
