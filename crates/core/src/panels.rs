@@ -109,6 +109,17 @@ pub fn blocks(markdown: &str) -> Vec<Block> {
     out
 }
 
+/// A Markdown file (`.md` or `.markdown`) with at least one `mermaid` block:
+/// a link to it opens the diagram view instead of the editor.
+pub fn is_diagram_doc(path: &str, text: &str) -> bool {
+    let ext = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str());
+    let markdown =
+        ext.is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"));
+    markdown && !blocks(text).is_empty()
+}
+
 /// Reads a Mermaid source: a flowchart becomes a `Graph`; another diagram type
 /// is `Unsupported`; anything unreadable is `Syntax`. Never fails otherwise.
 pub fn parse(source: &str) -> Outcome {

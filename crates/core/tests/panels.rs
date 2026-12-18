@@ -2,7 +2,7 @@
 //! becomes (an error).
 
 use aval_desktop_core::panels::{
-    Block, Direction, Edge, EdgeKind, Graph, Node, Outcome, Shape, blocks, parse,
+    Block, Direction, Edge, EdgeKind, Graph, Node, Outcome, Shape, blocks, is_diagram_doc, parse,
 };
 
 fn graph(source: &str) -> Graph {
@@ -210,4 +210,17 @@ fn invalid_pins_file_is_empty() {
     let missing = Pins::from_json(None);
     assert!(missing.invalid.is_none());
     assert_eq!(missing.pins, Pins::default());
+}
+
+#[test]
+fn a_markdown_file_with_a_mermaid_block_is_a_diagram_doc() {
+    let flow = "# Doc\n\n```mermaid\nflowchart LR\nA --> B\n```\n";
+    assert!(is_diagram_doc("docs/architecture.md", flow));
+    assert!(is_diagram_doc("/w/NOTES.Markdown", flow));
+    assert!(!is_diagram_doc(
+        "docs/architecture.md",
+        "# Doc\n\n```rust\nfn a() {}\n```\n"
+    ));
+    assert!(!is_diagram_doc("src/main.rs", flow), "only Markdown files");
+    assert!(!is_diagram_doc("docs/md", flow), "no extension");
 }
