@@ -221,7 +221,11 @@ impl HubView {
             Load::Unsupported => muted(t("hub.needs_newer"), c),
             Load::Ready(list) if list.is_empty() => muted(t("hub.backups.sandboxes_empty"), c),
             Load::Ready(list) => {
-                let rows = list.iter().map(|s| sandbox_row(s, c));
+                let rows = list
+                    .iter()
+                    .enumerate()
+                    .map(|(n, s)| sandbox_row(n, s, c, cx))
+                    .collect::<Vec<_>>();
                 div()
                     .flex()
                     .flex_col()
@@ -371,7 +375,7 @@ fn action(id: impl Into<ElementId>, label: String, c: &'static Colors) -> Statef
         .child(label)
 }
 
-fn sandbox_row(s: &Sandbox, c: &'static Colors) -> Div {
+fn sandbox_row(n: usize, s: &Sandbox, c: &'static Colors, cx: &mut Context<HubView>) -> Div {
     line(c)
         .child(div().w(px(120.)).flex_none().child(s.name.clone()))
         .child(
@@ -383,4 +387,33 @@ fn sandbox_row(s: &Sandbox, c: &'static Colors) -> Div {
                 .child(s.root.clone()),
         )
         .children((!s.ready).then(|| chip(t("hub.backups.incomplete"), c.warn, c.warn_bg)))
+        .child(sandbox_action(
+            ("hub-sandbox-reset", n),
+            "hub.sandbox.reset",
+            s,
+            true,
+            c,
+            cx,
+        ))
+        .child(sandbox_action(
+            ("hub-sandbox-remove", n),
+            "hub.sandbox.remove",
+            s,
+            false,
+            c,
+            cx,
+        ))
+}
+
+fn sandbox_action(
+    id: (&'static str, usize),
+    label: &str,
+    s: &Sandbox,
+    reset: bool,
+    c: &'static Colors,
+    cx: &mut Context<HubView>,
+) -> Stateful<Div> {
+    let sandbox = s.clone();
+    action(id, t(label), c)
+        .on_click(cx.listener(move |this, _, _, cx| this.open_sandbox(&sandbox, reset, cx)))
 }

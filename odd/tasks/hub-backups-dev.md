@@ -69,7 +69,7 @@ PR 4 `feat/hub-backups-04`: Restaurar.
 
 PR 5 `feat/hub-backups-05`: Reiniciar and Eliminar.
 
-- [ ] **T8** RED host cases: each confirms with Cancelar focused, runs its args in the space folder, re-reads `dev.ls`. GREEN dialogs.
+- [x] **T8** RED host cases: each confirms with Cancelar focused, runs its args in the space folder, re-reads `dev.ls`. GREEN dialogs.
 
 Gates per push: fmt, clippy `-D warnings`, `cargo test --workspace --no-fail-fast`, `scripts/check-docs.sh`.
 

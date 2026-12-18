@@ -2470,6 +2470,14 @@ fn main() {
                 cases::hub_backups::restaurar_reads_the_list_again_on_success_and_says_fallo_on_failure,
             ),
             (
+                "reiniciar_and_eliminar_ask_first_and_run_in_the_space_folder",
+                cases::hub_backups::reiniciar_and_eliminar_ask_first_and_run_in_the_space_folder,
+            ),
+            (
+                "a_sandbox_write_reads_dev_ls_again_only_when_it_worked",
+                cases::hub_backups::a_sandbox_write_reads_dev_ls_again_only_when_it_worked,
+            ),
+            (
                 "a_core_without_backups_ls_says_it_needs_a_newer_one",
                 cases::hub_backups::a_core_without_backups_ls_says_it_needs_a_newer_one,
             ),

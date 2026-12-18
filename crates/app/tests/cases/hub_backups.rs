@@ -7,8 +7,8 @@ use aval_desktop::features::hub::backups::BackupReads;
 use aval_desktop::features::hub::maintenance::Kind;
 use aval_desktop::features::hub::runner::Job;
 use aval_desktop_core::hub::{Load, Page};
-use aval_desktop_core::hub_backups::restore;
 use aval_desktop_core::hub_backups::{Backup, Sandbox};
+use aval_desktop_core::hub_backups::{dev_reset, dev_rm, restore};
 use aval_desktop_core::hub_run::Phase;
 
 pub(super) fn backup(id: &str) -> Backup {
@@ -201,4 +201,92 @@ pub fn restaurar_reads_the_list_again_on_success_and_says_fallo_on_failure() {
         1,
         "a failed restore changes nothing to read"
     );
+}
+
+/// A page with one environment `try`, a runner that exits `code`, and a counter of the
+/// `dev.ls` reads.
+fn sandbox_page(
+    code: i32,
+) -> (
+    VisualTestAppContext,
+    Entity<FrameView>,
+    Arc<Mutex<Vec<Job>>>,
+) {
+    let (backup_reads, _) = fake(vec![backup("b1")], vec![sandbox("try")], 0);
+    let (run, jobs) = runner(code, "done\n");
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads(0).0);
+        v.set_hub_backup_reads(backup_reads);
+        v.set_hub_runner(run);
+    });
+    act(&mut cx, window, "hub.open_backups");
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| {
+        v.hub_set_folder(std::path::Path::new("/space"), cx)
+    });
+    (cx, frame, jobs)
+}
+
+/// Reiniciar and Eliminar ask first with Cancelar focused, and run in the space folder.
+pub fn reiniciar_and_eliminar_ask_first_and_run_in_the_space_folder() {
+    let (mut cx, frame, jobs) = sandbox_page(0);
+    frame.update(&mut cx, |v, cx| v.hub_sandbox(0, true, cx));
+    assert_eq!(
+        dialog(&frame, &cx),
+        Some((Kind::ResetSandbox, Phase::Preview))
+    );
+    assert_eq!(
+        frame.read_with(&cx, |v, cx| v.hub_confirm_focused(cx)),
+        Some(false)
+    );
+    frame.update(&mut cx, |v, cx| v.hub_dialog_key("enter", cx));
+    assert_eq!(dialog(&frame, &cx), None);
+    assert!(
+        jobs.lock().unwrap().is_empty(),
+        "Enter on Cancelar runs nothing"
+    );
+
+    frame.update(&mut cx, |v, cx| v.hub_sandbox(0, true, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    frame.update(&mut cx, |v, cx| v.hub_sandbox(0, false, cx));
+    assert_eq!(
+        dialog(&frame, &cx),
+        Some((Kind::RemoveSandbox, Phase::Preview))
+    );
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        *jobs.lock().unwrap(),
+        [
+            Job::tty(dev_reset("try")).cwd("/space"),
+            Job::tty(dev_rm("try")).cwd("/space"),
+        ]
+    );
+}
+
+/// Exit 0 reads the environments again; a failure says Falló and reads nothing.
+pub fn a_sandbox_write_reads_dev_ls_again_only_when_it_worked() {
+    let (mut cx, frame, _) = sandbox_page(0);
+    frame.update(&mut cx, |v, cx| v.hub_sandbox(0, false, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::RemoveSandbox, Phase::Done(_)))
+    ));
+    assert_eq!(
+        shown(&frame, &cx).unwrap().1,
+        Load::Ready(vec![sandbox("try")]),
+        "read again"
+    );
+    let (mut cx, frame, _) = sandbox_page(1);
+    frame.update(&mut cx, |v, cx| v.hub_sandbox(0, true, cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    assert!(matches!(
+        dialog(&frame, &cx),
+        Some((Kind::ResetSandbox, Phase::Failed(_)))
+    ));
 }

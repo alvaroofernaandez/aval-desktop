@@ -107,6 +107,26 @@ impl FrameView {
             .unwrap_or_default()
     }
 
+    /// Reiniciar… (`reset`) or Eliminar… the environment at `index` of the open page.
+    pub fn hub_sandbox(&mut self, index: usize, reset: bool, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, cx| {
+                if let Load::Ready(list) = v.backups.sandboxes.clone()
+                    && let Some(s) = list.get(index)
+                {
+                    v.open_sandbox(s, reset, cx);
+                }
+            });
+        }
+    }
+
+    /// The space folder the open sheet runs `dev reset` in.
+    pub fn hub_set_folder(&mut self, folder: &std::path::Path, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            view.update(cx, |v, _| v.folder = Some(folder.into()));
+        }
+    }
+
     /// Restaurar… on backup `id` of the open Copias page.
     pub fn hub_restore(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

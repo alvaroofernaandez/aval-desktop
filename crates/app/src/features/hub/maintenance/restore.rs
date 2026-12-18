@@ -51,7 +51,7 @@ impl HubView {
 
     /// A key on a destructive dialog: Enter acts on the focused button, Tab moves.
     pub fn dialog_key(&mut self, key: &str, cx: &mut Context<Self>) {
-        let Some(d) = self.dialog.as_mut().filter(|d| d.kind == Kind::Restore) else {
+        let Some(d) = self.dialog.as_mut().filter(|d| d.kind.destructive()) else {
             return;
         };
         match key {

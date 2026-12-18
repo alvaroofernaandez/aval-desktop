@@ -3,6 +3,7 @@
 //! exit 0 reads the page's cards again, any other exit shows Falló and the output.
 
 use aval_desktop_core::hub::{Load, Status, fixable};
+use aval_desktop_core::hub_backups::Sandbox;
 use aval_desktop_core::hub_run::{self, InitPlan, Phase, UpdateOp, UpdateResult, parse_update};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
@@ -15,6 +16,7 @@ use crate::theme::colors::Colors;
 
 mod project;
 mod restore;
+mod sandbox;
 mod secrets;
 
 const MONO: &str = "JetBrains Mono";
@@ -40,6 +42,20 @@ pub enum Kind {
     Dokploy,
     /// Restaurar…: `aval restore <id>`, destructive: Cancelar has the focus.
     Restore,
+    /// Reiniciar…: `aval dev reset --name=N`, destructive.
+    ResetSandbox,
+    /// Eliminar…: `aval dev rm --name=N`, destructive.
+    RemoveSandbox,
+}
+
+impl Kind {
+    /// Cancelar has the focus; Enter cancels.
+    fn destructive(self) -> bool {
+        matches!(
+            self,
+            Kind::Restore | Kind::ResetSandbox | Kind::RemoveSandbox
+        )
+    }
 }
 
 impl Kind {
@@ -49,6 +65,7 @@ impl Kind {
             Kind::Repair => &[Card::Doctor],
             Kind::Update | Kind::Rollback => &[Card::Version, Card::Doctor],
             Kind::Init | Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Restore => &[],
+            Kind::ResetSandbox | Kind::RemoveSandbox => &[],
             Kind::Sync => &[Card::Doctor, Card::Hooks],
         }
     }
@@ -69,6 +86,8 @@ pub struct Dialog {
     job: Option<Job>,
     /// What Restaurar names it will overwrite.
     restore: Option<restore::Info>,
+    /// The environment Reiniciar or Eliminar names.
+    sandbox: Option<Sandbox>,
     /// A destructive dialog: the confirm button has the focus, not Cancelar.
     pub confirm_focused: bool,
 }
@@ -104,6 +123,7 @@ impl HubView {
             extra: secrets::Extra::default(),
             job: None,
             restore: None,
+            sandbox: None,
             confirm_focused: false,
         });
         if kind == Kind::Init {
@@ -176,6 +196,7 @@ impl HubView {
             Kind::ImportEnv | Kind::Lessons | Kind::Dokploy | Kind::Restore => {
                 Job::plain(Vec::new())
             }
+            Kind::ResetSandbox | Kind::RemoveSandbox => Job::plain(Vec::new()),
         }
     }
 
@@ -215,8 +236,10 @@ impl HubView {
             for &card in kind.rereads() {
                 self.read(card, &reads, cx);
             }
-            if kind == Kind::Restore {
-                self.read_backups(cx);
+            match kind {
+                Kind::Restore => self.read_backups(cx),
+                Kind::ResetSandbox | Kind::RemoveSandbox => self.read_sandboxes(cx),
+                _ => {}
             }
         }
         cx.notify();
@@ -266,6 +289,12 @@ impl HubView {
             }
             (Phase::Done(_), Kind::ImportEnv | Kind::Lessons | Kind::Dokploy) => {
                 self.secrets_done(body, c, cx)
+            }
+            (Phase::Preview, Kind::ResetSandbox | Kind::RemoveSandbox) => {
+                self.sandbox_preview(body, d, c, cx)
+            }
+            (Phase::Done(_), Kind::ResetSandbox | Kind::RemoveSandbox) => {
+                self.sandbox_done(body, d, c, cx)
             }
             (Phase::Preview, Kind::Restore) => self.restore_preview(body, d, c, cx),
             (Phase::Done(_), Kind::Restore) => self.restore_done(body, &d.phase, c, cx),
