@@ -1,9 +1,12 @@
 //! The link to core: the tree from the startup snapshot, kept by `model.changed`.
 
 use aval_desktop_core::agents::Roster;
+use aval_desktop_core::hub::serves;
 use aval_desktop_core::workspace::{Seq, Step, Tree};
+use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::events::Event;
 use aval_desktop_protocol::link::{LinkState, Session, SocketCore, establish};
+use aval_desktop_protocol::runs::{RunInfo, RunsLs};
 use aval_desktop_protocol::types::{ModelSnapshot, UiListed, UiLs};
 
 use super::convert;
@@ -13,7 +16,7 @@ use crate::features::agents::link::{Tracker, usage_total};
 /// closes the event stream. From a core with G1 the tree is `model`'s and the
 /// `seq` gate keeps it exact; before G1 it is built from `ls`.
 pub fn follow(session: Session, send: impl FnMut(Tree)) {
-    follow_with(session, None, send, |_| {}, |_| {});
+    follow_with(session, None, send, |_| {}, |_| {}, |_, _| {});
 }
 
 /// `follow`, and the agents list too: `total` is core's `usage` sum,
@@ -25,6 +28,7 @@ pub fn follow_with(
     mut send: impl FnMut(Tree),
     mut send_agents: impl FnMut(Roster),
     mut send_panel: impl FnMut(UiListed),
+    mut send_run: impl FnMut(RunInfo, bool),
 ) {
     let mut agents = Tracker::new(&session.snapshot.agents);
     agents.roster.set_total(total);
@@ -55,6 +59,10 @@ pub fn follow_with(
                 payload: ui.payload.clone(),
                 answered: false,
             });
+            continue;
+        }
+        if let Event::RunChanged { run, removed } = event {
+            send_run(run, removed);
             continue;
         }
         let Event::ModelChanged { change } = event else {
@@ -90,6 +98,22 @@ pub fn follow_with(
     }
 }
 
+/// The run store through `runs.ls`; `None` when core does not serve it, and the
+/// plan view keeps reading run files. Call it after `subscribe`: `run.changed`
+/// is not replayed.
+pub fn runs_snapshot(conn: &mut Connection) -> Option<Vec<RunInfo>> {
+    if !serves(&conn.hello().methods, "runs.ls") {
+        return None;
+    }
+    match conn.call(&RunsLs {}) {
+        Ok(runs) => Some(runs),
+        Err(err) => {
+            tracing::warn!("runs not listed: {err}");
+            None
+        }
+    }
+}
+
 /// The link thread: connect (starting core when absent), follow, and again
 /// after a loss. Returns when core refuses for good (mismatch, foreign socket).
 pub fn run(mut core: SocketCore, send: impl Fn(Update)) {
@@ -103,12 +127,16 @@ pub fn run(mut core: SocketCore, send: impl Fn(Update)) {
             Ok(listed) => listed.into_iter().for_each(|ui| send(Update::Panel(ui))),
             Err(err) => tracing::warn!("panels not listed: {err}"),
         }
+        if let Some(runs) = runs_snapshot(&mut session.requests) {
+            send(Update::Runs(runs));
+        }
         follow_with(
             session,
             total,
             |tree| send(Update::Tree(tree)),
             |roster| send(Update::Agents(roster)),
             |ui| send(Update::Panel(ui)),
+            |run, removed| send(Update::RunChanged { run, removed }),
         );
     }
 }
@@ -121,6 +149,13 @@ pub enum Update {
     Agents(Roster),
     /// A panel an agent shows; the window keeps it with the person's draft.
     Panel(UiListed),
+    /// `runs.ls`, after each (re)connect; none from a core without it.
+    Runs(Vec<RunInfo>),
+    /// A `run.changed`; `run` is the last record when `removed`.
+    RunChanged {
+        run: RunInfo,
+        removed: bool,
+    },
 }
 
 /// The `desktop.log` lines for an update: each link state, and each tree as counts.
@@ -142,6 +177,14 @@ pub fn log(update: &Update) {
         }
         // The roster changes on every agent event: logging it would flood desktop.log.
         Update::Agents(_) => {}
+        Update::Runs(runs) => tracing::info!("core runs {}", runs.len()),
+        Update::RunChanged { run, removed } => {
+            tracing::info!(
+                "core run {} state={:?} removed={removed}",
+                run.id,
+                run.state
+            )
+        }
         Update::Panel(ui) => tracing::info!("core panel {} kind={} rev={}", ui.id, ui.kind, ui.rev),
     }
 }
@@ -178,7 +221,7 @@ impl Workspace {
             Update::Tree(tree) => self.tree = tree,
             Update::Agents(roster) => self.agents = roster,
             // Routed to the window by `window::follow`; nothing to keep here.
-            Update::Panel(_) => {}
+            Update::Panel(_) | Update::Runs(_) | Update::RunChanged { .. } => {}
         }
     }
 }

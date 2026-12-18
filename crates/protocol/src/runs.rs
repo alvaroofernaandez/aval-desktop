@@ -41,6 +41,25 @@ pub struct Run {
     pub terminal: String,
     pub state: RunState,
     pub started: Value,
+    /// Only core knows it; a run file does not carry it.
+    #[serde(default)]
+    pub tests: Option<RunTests>,
+}
+
+impl From<RunInfo> for Run {
+    fn from(r: RunInfo) -> Run {
+        Run {
+            id: r.id,
+            file: r.file,
+            item: r.item,
+            path: r.path,
+            branch: r.branch,
+            terminal: r.terminal,
+            state: r.state,
+            started: r.started,
+            tests: r.tests,
+        }
+    }
 }
 
 /// A run as `runs.ls` and `run.changed` carry it (aval docs/core-protocol.md).

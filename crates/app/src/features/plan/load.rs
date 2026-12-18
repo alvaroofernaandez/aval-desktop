@@ -3,7 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use aval_desktop_core::plan::{Commit, Model, PlanFile, Run, RunState, names, parse, pick_file};
+use aval_desktop_core::plan::{
+    Commit, Model, PlanFile, Run, RunState, Tests, names, parse, pick_file,
+};
 use aval_desktop_protocol::runs;
 
 /// How many commits are read from the branch.
@@ -49,6 +51,11 @@ fn state(state: runs::RunState) -> RunState {
 /// Loads the plan of `root`; `pick` is the index of the file the person chose,
 /// else the file choice of `core::plan` (the newest file when none qualifies).
 pub fn load(root: &Path, runs_dir: &Path, pick: Option<usize>) -> Loaded {
+    load_runs(root, runs::read_runs(runs_dir), pick)
+}
+
+/// `load` over runs already read: the run files, or core's `runs.ls`.
+pub fn load_runs(root: &Path, all: Vec<runs::Run>, pick: Option<usize>) -> Loaded {
     let entries = runs::plan_files(root);
     let files: Vec<String> = entries
         .iter()
@@ -60,7 +67,6 @@ pub fn load(root: &Path, runs_dir: &Path, pick: Option<usize>) -> Loaded {
                 .into()
         })
         .collect();
-    let all = runs::read_runs(runs_dir);
     let core_runs: Vec<Run> = all
         .iter()
         .map(|r| Run {
@@ -68,6 +74,10 @@ pub fn load(root: &Path, runs_dir: &Path, pick: Option<usize>) -> Loaded {
             item: r.item.clone(),
             state: state(r.state),
             branch: r.branch.clone(),
+            tests: r.tests.map(|t| Tests {
+                passed: t.passed,
+                total: t.total,
+            }),
         })
         .collect();
     let listed: Vec<PlanFile> = entries

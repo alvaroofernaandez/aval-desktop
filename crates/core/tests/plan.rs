@@ -50,6 +50,7 @@ fn run(file: &str, item: &str, state: RunState) -> Run {
         item: item.into(),
         state,
         branch: "review-send".into(),
+        tests: None,
     }
 }
 
@@ -174,4 +175,27 @@ fn a_done_row_shows_the_hash_of_its_commit() {
     assert_eq!(m.hash(&m.rows[0]), Some("aaa"));
     assert_eq!(m.hash(&m.rows[1]), None);
     assert_eq!(m.hash(&m.rows[2]), None);
+}
+
+#[test]
+fn a_row_carries_the_tests_of_the_newest_run_on_its_item() {
+    let tests = |passed, total| Some(Tests { passed, total });
+    let mut old = run("odd/tasks/a.md", "T3", RunState::Stopped);
+    old.tests = tests(1, 2);
+    let mut new = run("odd/tasks/a.md", "T3", RunState::Running);
+    new.tests = tests(6, 9);
+    let rows = merge(
+        &items(),
+        &[old, new, run("odd/tasks/a.md", "T12", RunState::Done)],
+    );
+    let got: Vec<_> = rows.iter().map(|r| r.tests).collect();
+    assert_eq!(got, [None, None, tests(6, 9), None]);
+    assert_eq!(
+        Tests {
+            passed: 6,
+            total: 9
+        }
+        .to_string(),
+        "6/9"
+    );
 }

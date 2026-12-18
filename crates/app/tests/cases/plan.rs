@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use super::*;
 use aval_desktop::features::plan::load::{Loaded, Shown};
-use aval_desktop_core::plan::{RunState, Status};
+use aval_desktop_core::plan::{RunState, Status, Tests};
+use aval_desktop_protocol::runs::RunInfo;
 
 fn in_folder(
     repo: &std::path::Path,
@@ -88,4 +89,81 @@ pub fn the_plan_opens_on_the_pane_folder_and_follows_the_file() {
     );
     act(&mut cx, window, "plan.open");
     assert!(loaded(&cx, &frame).is_none(), "the same action closes it");
+}
+
+fn info(state: &str, tests: Option<(u32, u32)>) -> RunInfo {
+    let tests = tests.map_or(String::new(), |(p, t)| {
+        format!(r#","tests":{{"passed":{p},"total":{t}}}"#)
+    });
+    serde_json::from_str(&format!(
+        r#"{{"id":"r1","file":"odd/tasks/a.md","item":"T1","path":"/p","branch":"nope","terminal":"t","state":"{state}","started":1{tests}}}"#
+    ))
+    .unwrap()
+}
+
+fn rows(cx: &VisualTestAppContext, frame: &Entity<FrameView>) -> Vec<(Status, Option<Tests>)> {
+    match loaded(cx, frame).map(|l| l.shown) {
+        Some(Shown::Plan(model)) => model.rows.iter().map(|r| (r.status, r.tests)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn until_rows(
+    cx: &mut VisualTestAppContext,
+    frame: &Entity<FrameView>,
+    want: &[(Status, Option<Tests>)],
+) -> bool {
+    for _ in 0..100 {
+        cx.run_until_parked();
+        if rows(cx, frame) == want {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+/// With runs from core (no run file on disk), the row shows the run and its
+/// tests, and a `run.changed` moves the state with no reload.
+pub fn the_plan_takes_runs_from_core_with_tests_and_follows_run_changed() {
+    let repo = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let tasks = repo.path().join("odd/tasks");
+    fs::create_dir_all(&tasks).unwrap();
+    fs::write(tasks.join("a.md"), "- [ ] **T1** one\n- [ ] **T2** two\n").unwrap();
+    let (mut cx, window, frame) = in_folder(repo.path(), state.path());
+    frame.update(&mut cx, |v, cx| {
+        v.on_runs(vec![info("running", Some((6, 9)))], cx)
+    });
+    act(&mut cx, window, "plan.open");
+    let tests = Some(Tests {
+        passed: 6,
+        total: 9,
+    });
+    let want = |s| [(Status::Run(s), tests), (Status::Todo, None)];
+    assert!(
+        until_rows(&mut cx, &frame, &want(RunState::Running)),
+        "core's run and its 6/9: {:?}",
+        rows(&cx, &frame)
+    );
+    frame.update(&mut cx, |v, cx| {
+        v.on_run_changed(info("blocked", Some((6, 9))), false, cx)
+    });
+    assert!(
+        until_rows(&mut cx, &frame, &want(RunState::Blocked)),
+        "a run.changed updates the row: {:?}",
+        rows(&cx, &frame)
+    );
+    frame.update(&mut cx, |v, cx| {
+        v.on_run_changed(info("blocked", Some((6, 9))), true, cx)
+    });
+    assert!(
+        until_rows(
+            &mut cx,
+            &frame,
+            &[(Status::Todo, None), (Status::Todo, None)]
+        ),
+        "a removed run is gone: {:?}",
+        rows(&cx, &frame)
+    );
 }
