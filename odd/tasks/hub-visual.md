@@ -43,3 +43,9 @@ Interactive scenes (dialogs, previews, hover) and the board's top search box.
 Harness plus Guard, Secretos and Relay in dark and light, with a wrong-theme
 guard. Limits are measured drift plus margin (see docs/build.md, Hub boards).
 Two small Relay fixes: the path on its own row, the Antes bar in the text colour.
+
+## Result (PR 2, feat/hub-visual-02)
+
+Backups, Decks, Notes, Skills and Herramientas in dark and light, plus Memoria
+shot without a pixel compare (no hub board). PR 2 and 3 of the plan were merged
+into one: the fixtures and cases fit under 400 lines together.

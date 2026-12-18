@@ -1855,6 +1855,28 @@ macro_rules! hub_cases {
     };
 }
 
+/// Memoria has no hub board: the `Memory` board draws the sidebar panel, so its results are only
+/// shot, to be looked at beside it.
+macro_rules! hub_observed {
+    ($($name:ident => ($view:literal, $light:literal)),* $(,)?) => {
+        $(
+            #[cfg(target_os = "macos")]
+            fn $name() -> Outcome {
+                use aval_desktop_core::hub::Page;
+                let app = support::hub::shoot($light, Page::Memory, support::hub::memory);
+                support::hub::observe("Memory", $view, &app)
+            }
+            #[cfg(not(target_os = "macos"))]
+            fn $name() -> Outcome { macos_only() }
+        )*
+    };
+}
+
+hub_observed!(
+    hub_memory_dark => ("hub-dark", false),
+    hub_memory_light => ("hub-light", true),
+);
+
 /// The wrong theme is not a pass: a light sheet against the dark board differs on most of it.
 #[cfg(target_os = "macos")]
 fn hub_wrong_theme_fails() -> Outcome {
@@ -1877,6 +1899,16 @@ hub_cases!(
     hub_secrets_light => ("HubSecrets", "light", true, Secrets, secrets, 0.125),
     hub_relay_dark => ("HubRelay", "dark", false, Relay, relay, 0.145),
     hub_relay_light => ("HubRelay", "light", true, Relay, relay, 0.170),
+    hub_backups_dark => ("HubBackups", "dark", false, Backups, backups, 0.095),
+    hub_backups_light => ("HubBackups", "light", true, Backups, backups, 0.200),
+    hub_decks_dark => ("Decks", "dark", false, Decks, decks, 0.222),
+    hub_decks_light => ("Decks", "light", true, Decks, decks, 0.375),
+    hub_notes_dark => ("HubNotes", "dark", false, Notes, notes, 0.188),
+    hub_notes_light => ("HubNotes", "light", true, Notes, notes, 0.182),
+    hub_skills_dark => ("HubSkills", "dark-skills", false, Skills, skills, 0.143),
+    hub_skills_light => ("HubSkills", "light-skills", true, Skills, skills, 0.143),
+    hub_tools_dark => ("HubSkills", "dark-mcp", false, Skills, tools, 0.134),
+    hub_tools_light => ("HubSkills", "light-mcp", true, Skills, tools, 0.133),
 );
 
 #[cfg(not(target_os = "macos"))]
@@ -2135,6 +2167,18 @@ const CASES: &[Case] = &[
     ("hub::secrets_light", hub_secrets_light),
     ("hub::relay_dark", hub_relay_dark),
     ("hub::relay_light", hub_relay_light),
+    ("hub::backups_dark", hub_backups_dark),
+    ("hub::backups_light", hub_backups_light),
+    ("hub::decks_dark", hub_decks_dark),
+    ("hub::decks_light", hub_decks_light),
+    ("hub::notes_dark", hub_notes_dark),
+    ("hub::notes_light", hub_notes_light),
+    ("hub::memory_dark", hub_memory_dark),
+    ("hub::memory_light", hub_memory_light),
+    ("hub::skills_dark", hub_skills_dark),
+    ("hub::skills_light", hub_skills_light),
+    ("hub::tools_dark", hub_tools_dark),
+    ("hub::tools_light", hub_tools_light),
     ("applife::pills_dark", applife_pills_dark),
     ("applife::pills_light", applife_pills_light),
     ("applife::wrong_state_fails", applife_wrong_state_fails),
