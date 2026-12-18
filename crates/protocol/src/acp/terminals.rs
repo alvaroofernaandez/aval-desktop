@@ -35,6 +35,8 @@ pub struct Terminals<C: CoreTerminals> {
     core: C,
     cap: usize,
     live: HashMap<String, Term>,
+    /// `wait_for_exit` requests (their JSON-RPC ids) waiting for a terminal to end.
+    waiting: Vec<(Value, String)>,
 }
 
 impl<C: CoreTerminals> Terminals<C> {
@@ -44,6 +46,7 @@ impl<C: CoreTerminals> Terminals<C> {
             core,
             cap,
             live: HashMap::new(),
+            waiting: Vec::new(),
         }
     }
 
@@ -77,6 +80,46 @@ impl<C: CoreTerminals> Terminals<C> {
     pub fn exited(&mut self, id: &str, code: i32) {
         if let Some(t) = self.live.get_mut(id) {
             t.exit = Some(code);
+        }
+    }
+
+    /// Parks request `request` to wait for the terminal in `params` if it has not
+    /// ended; false when it is unknown or already ended (answer it with `handle`).
+    pub fn park(&mut self, request: &Value, params: &Value) -> bool {
+        let Ok(id) = self.known(params) else {
+            return false;
+        };
+        if self.live[&id].exit.is_some() {
+            return false;
+        }
+        self.waiting.push((request.clone(), id));
+        true
+    }
+
+    /// The parked waits that can be answered: the exit code of a terminal that
+    /// ended, or an error for one that was released or killed first (ACP does not
+    /// say what a pending wait gets then; the agent must not wait forever).
+    pub fn answered(&mut self) -> Vec<(Value, Result<Value, String>)> {
+        let mut still = Vec::new();
+        let mut done = Vec::new();
+        for (req, id) in std::mem::take(&mut self.waiting) {
+            match self.live.get(&id) {
+                Some(t) => match t.exit {
+                    Some(code) => done.push((req, Ok(json!({"exitCode": code})))),
+                    None => still.push((req, id)),
+                },
+                None => done.push((req, Err(format!("terminal {id} was released")))),
+            }
+        }
+        self.waiting = still;
+        done
+    }
+
+    /// Kills every terminal not released: the agent is gone.
+    /// Parked waits stay: `answered` refuses them, so none is left hanging.
+    pub fn kill_all(&mut self) {
+        for (id, _) in std::mem::take(&mut self.live) {
+            let _ = self.core.kill(&id);
         }
     }
 
@@ -148,5 +191,12 @@ impl<C: CoreTerminals> Terminals<C> {
                 Ok(json!({}))
             }
         }
+    }
+}
+
+impl<C: CoreTerminals> Drop for Terminals<C> {
+    fn drop(&mut self) {
+        // The agent is gone: its parked waits are dropped with it, nobody is left to answer.
+        self.kill_all();
     }
 }

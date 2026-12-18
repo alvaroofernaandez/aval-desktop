@@ -17,25 +17,35 @@ pub fn serve(script: Script) -> (UnixStream, JoinHandle<Result<(), String>>) {
 #[derive(Default)]
 pub struct RecordingCore {
     pub calls: Vec<String>,
+    /// Every call also lands here, so a test can read it after the core is dropped.
+    pub mirror: Option<std::sync::Arc<std::sync::Mutex<Vec<String>>>>,
     pub exit_code: i32,
     /// What `drain` hands over, once.
     pub seen: Vec<(String, Seen)>,
 }
 
+impl RecordingCore {
+    fn note(&mut self, call: String) {
+        if let Some(m) = &self.mirror {
+            m.lock().unwrap().push(call.clone());
+        }
+        self.calls.push(call);
+    }
+}
+
 impl crate::acp::terminals::CoreTerminals for RecordingCore {
     fn run(&mut self, command: Vec<String>, cwd: &str) -> Result<String, String> {
-        self.calls
-            .push(format!("run {} @ {cwd}", command.join(" ")));
+        self.note(format!("run {} @ {cwd}", command.join(" ")));
         Ok("core-1".into())
     }
 
     fn wait(&mut self, id: &str) -> Result<i32, String> {
-        self.calls.push(format!("wait {id}"));
+        self.note(format!("wait {id}"));
         Ok(self.exit_code)
     }
 
     fn kill(&mut self, id: &str) -> Result<(), String> {
-        self.calls.push(format!("kill {id}"));
+        self.note(format!("kill {id}"));
         Ok(())
     }
 
