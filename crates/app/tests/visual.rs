@@ -80,6 +80,20 @@ const COMPOSER_IDLE: f64 = 0.069;
 const COMPOSER_TYPING: f64 = 0.068;
 const COMPOSER_RUNNING: f64 = 0.100;
 const COMPOSER_PERMISSION: f64 = 0.043;
+/// Slash, mention, model and offline (2026-12-19), measured + 1.5 points: 2.18%, 2.54%, 5.27% and 8.34%.
+const COMPOSER_SLASH: f64 = 0.037;
+const COMPOSER_MENTION: f64 = 0.041;
+const COMPOSER_MODEL: f64 = 0.068;
+const COMPOSER_OFFLINE: f64 = 0.099;
+/// Light variants (2026-12-19), measured + 1.5 points: 5.08, 5.13, 6.97, 2.94, 0.64, 1.36, 5.06 and 8.10%.
+const COMPOSER_IDLE_LIGHT: f64 = 0.066;
+const COMPOSER_TYPING_LIGHT: f64 = 0.067;
+const COMPOSER_RUNNING_LIGHT: f64 = 0.085;
+const COMPOSER_PERMISSION_LIGHT: f64 = 0.045;
+const COMPOSER_SLASH_LIGHT: f64 = 0.022;
+const COMPOSER_MENTION_LIGHT: f64 = 0.029;
+const COMPOSER_MODEL_LIGHT: f64 = 0.066;
+const COMPOSER_OFFLINE_LIGHT: f64 = 0.096;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -634,7 +648,7 @@ mod capture {
     }
 
     /// One scene of the Composer board: the box alone, 680 x 112.
-    pub struct ComposerScene(pub &'static str);
+    pub struct ComposerScene(pub &'static str, pub bool);
 
     impl Render for ComposerScene {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -642,9 +656,34 @@ mod capture {
             use aval_desktop_core::composer::Composer;
             let mut c = Composer::default();
             let typed = "Haz también que el tope se pueda cambiar en Ajustes";
-            let focused = matches!(self.0, "typing" | "running");
+            let colors: &'static Colors = if self.1 { &LIGHT } else { &DARK };
+            let focused = matches!(
+                self.0,
+                "typing" | "running" | "slash" | "mention" | "offline"
+            );
             match self.0 {
                 "typing" => {
+                    c.insert(typed);
+                }
+                "slash" => {
+                    use aval_desktop_core::conversation::SlashCommand;
+                    let cmd = |n: &str, d: &str| SlashCommand {
+                        name: n.into(),
+                        description: d.into(),
+                    };
+                    c.set_commands(vec![
+                        cmd("review", "Revisa el diff"),
+                        cmd("refactor", "Limpia"),
+                    ]);
+                    c.insert("/re");
+                }
+                "mention" => {
+                    c.set_files(vec!["src/link.rs".into(), "docs/link.md".into()]);
+                    c.insert("Revisa @link");
+                }
+                "model" => c.open_agents("claude"),
+                "offline" => {
+                    c.set_offline(true);
                     c.insert(typed);
                 }
                 "running" => {
@@ -677,14 +716,14 @@ mod capture {
                     mode: Some("Preguntar antes".into()),
                     context: Some("38 %".into()),
                     cost: Some("0,42 $".into()),
-                    light: false,
+                    light: self.1,
                 },
             };
             // The board dims the box over its window colour, not the panel.
             div()
                 .size_full()
-                .bg(DARK.win)
-                .child(view(&c, state, &DARK, on))
+                .bg(colors.win)
+                .child(view(&c, state, colors, on))
         }
     }
 
@@ -1109,11 +1148,12 @@ fn transcript_answer_shift_fails() -> Outcome {
     macos_only()
 }
 
-/// One state of the Composer board, 680x112, dark. The chips row (attach, model, effort,
-/// mode, ring, cost) is not built: masked up to the send button.
+/// One state of the Composer board, 680x112. The chips row (attach, model, effort,
+/// mode, ring, cost) is masked up to the send button.
 #[cfg(target_os = "macos")]
-fn composer_case(state: &'static str, dx: u32, limit: f64) -> Outcome {
-    let scene = capture::shoot_view(680, 112, capture::ComposerScene(state));
+fn composer_case(state: &'static str, light: bool, dx: u32, limit: f64) -> Outcome {
+    let scene = capture::shoot_view(680, 112, capture::ComposerScene(state, light));
+    let theme = if light { "light" } else { "dark" };
     let region = Region {
         crop: None,
         masks: &[(0, 66, 636, 46)],
@@ -1127,60 +1167,59 @@ fn composer_case(state: &'static str, dx: u32, limit: f64) -> Outcome {
             crop: Some((28, 1018, 680, 112)),
             ..region
         };
-        return assert_matches_board_in("ComposerStates", "dark", &sheet, region, limit);
+        return assert_matches_board_in("ComposerStates", theme, &sheet, region, limit);
     }
     let mut actual = image::RgbaImage::new(680 + dx, 112);
     image::imageops::replace(&mut actual, &scene, i64::from(dx), 0);
     let actual = image::imageops::crop_imm(&actual, 0, 0, 680, 112).to_image();
-    assert_matches_board_in("Composer", &format!("dark-{state}"), &actual, region, limit)
+    assert_matches_board_in(
+        "Composer",
+        &format!("{theme}-{state}"),
+        &actual,
+        region,
+        limit,
+    )
 }
 
-#[cfg(target_os = "macos")]
-fn composer_idle_dark() -> Outcome {
-    composer_case("idle", 0, COMPOSER_IDLE)
+macro_rules! composer_cases {
+    ($($name:ident: $state:literal, $light:literal, $limit:expr;)*) => {$(
+        #[cfg(target_os = "macos")]
+        fn $name() -> Outcome {
+            composer_case($state, $light, 0, $limit)
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        fn $name() -> Outcome {
+            macos_only()
+        }
+    )*};
 }
 
-#[cfg(target_os = "macos")]
-fn composer_typing_dark() -> Outcome {
-    composer_case("typing", 0, COMPOSER_TYPING)
-}
-
-#[cfg(target_os = "macos")]
-fn composer_running_dark() -> Outcome {
-    composer_case("running", 0, COMPOSER_RUNNING)
-}
-
-#[cfg(target_os = "macos")]
-fn composer_permission_dark() -> Outcome {
-    composer_case("permission", 0, COMPOSER_PERMISSION)
+composer_cases! {
+    composer_idle_dark: "idle", false, COMPOSER_IDLE;
+    composer_typing_dark: "typing", false, COMPOSER_TYPING;
+    composer_running_dark: "running", false, COMPOSER_RUNNING;
+    composer_permission_dark: "permission", false, COMPOSER_PERMISSION;
+    composer_slash_dark: "slash", false, COMPOSER_SLASH;
+    composer_mention_dark: "mention", false, COMPOSER_MENTION;
+    composer_model_dark: "model", false, COMPOSER_MODEL;
+    composer_offline_dark: "offline", false, COMPOSER_OFFLINE;
+    composer_idle_light: "idle", true, COMPOSER_IDLE_LIGHT;
+    composer_typing_light: "typing", true, COMPOSER_TYPING_LIGHT;
+    composer_running_light: "running", true, COMPOSER_RUNNING_LIGHT;
+    composer_permission_light: "permission", true, COMPOSER_PERMISSION_LIGHT;
+    composer_slash_light: "slash", true, COMPOSER_SLASH_LIGHT;
+    composer_mention_light: "mention", true, COMPOSER_MENTION_LIGHT;
+    composer_model_light: "model", true, COMPOSER_MODEL_LIGHT;
+    composer_offline_light: "offline", true, COMPOSER_OFFLINE_LIGHT;
 }
 
 /// The typing box 8 px to the right does not pass.
 #[cfg(target_os = "macos")]
 fn composer_shift_fails() -> Outcome {
     shifted_must_fail("a composer 8 px off", || {
-        composer_case("typing", 8, COMPOSER_TYPING)
+        composer_case("typing", false, 8, COMPOSER_TYPING)
     })
-}
-
-#[cfg(not(target_os = "macos"))]
-fn composer_idle_dark() -> Outcome {
-    macos_only()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn composer_typing_dark() -> Outcome {
-    macos_only()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn composer_running_dark() -> Outcome {
-    macos_only()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn composer_permission_dark() -> Outcome {
-    macos_only()
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -2655,6 +2694,18 @@ const CASES: &[Case] = &[
     ("composer::typing_dark", composer_typing_dark),
     ("composer::running_dark", composer_running_dark),
     ("composer::permission_dark", composer_permission_dark),
+    ("composer::slash_dark", composer_slash_dark),
+    ("composer::mention_dark", composer_mention_dark),
+    ("composer::model_dark", composer_model_dark),
+    ("composer::offline_dark", composer_offline_dark),
+    ("composer::idle_light", composer_idle_light),
+    ("composer::typing_light", composer_typing_light),
+    ("composer::running_light", composer_running_light),
+    ("composer::permission_light", composer_permission_light),
+    ("composer::slash_light", composer_slash_light),
+    ("composer::mention_light", composer_mention_light),
+    ("composer::model_light", composer_model_light),
+    ("composer::offline_light", composer_offline_light),
     ("composer::shift_fails", composer_shift_fails),
     ("toasts::dark", toasts_dark),
     ("toasts::shift_fails", toasts_shift_fails),

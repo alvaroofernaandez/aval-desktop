@@ -30,7 +30,7 @@ pub struct Handlers {
 
 pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> impl IntoElement {
     let text = composer.text();
-    let sendable = !text.trim().is_empty() && !s.locked;
+    let sendable = !text.trim().is_empty() && !s.locked && !composer.offline();
     let menu = composer.menu();
     let rows: Vec<_> = menu.iter().map(|n| (*n, composer.describe(n))).collect();
     let files = composer.mention_menu();
@@ -88,7 +88,11 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                 .justify_between()
                 .rounded(px(14.))
                 .border_1()
-                .border_color(if marked { c.strong } else { c.border })
+                .border_color(match (composer.offline(), marked) {
+                    (true, _) => c.fail,
+                    (_, true) => c.strong,
+                    _ => c.border,
+                })
                 .bg(c.raised)
                 .text_color(c.fg)
                 .text_size(px(14.))

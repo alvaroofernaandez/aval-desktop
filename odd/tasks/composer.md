@@ -39,7 +39,7 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
   (`composer/picker.rs`); only "Modelo predeterminado" rows, no model choice until aval#418 settles it.
 - [x] **T6** offline wiring: the session sets the composer offline when the core link drops.
 - [x] **T7** command descriptions in the `/` menu if `available_commands_update` carries them.
-- [ ] **T8** visual cases for the slash, mention, model and offline scenes.
+- [x] **T8** visual cases for the slash, mention, model and offline scenes.
 
 ## Out of scope
 
