@@ -1112,6 +1112,9 @@ impl FrameView {
     pub fn set_core_connected(&mut self, connected: bool, cx: &mut Context<Self>) {
         self.decisions.set_connected(connected);
         self.asks.set_connected(connected);
+        if let Some(view) = self.conversation_session() {
+            view.update(cx, |session, cx| session.set_offline(!connected, cx));
+        }
         cx.notify();
     }
 

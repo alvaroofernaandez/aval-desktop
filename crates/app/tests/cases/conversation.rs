@@ -21,6 +21,7 @@ type Opened = (
 
 fn opened() -> Opened {
     let (mut cx, window, frame) = open();
+    feed(&mut cx, window, ready(&[]));
     let (tx, commands) = mpsc::channel();
     let (events, rx) = unbounded();
     let mut pair: Option<Pair> = Some((tx, rx));
@@ -99,6 +100,7 @@ pub fn opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent
 /// Picking another agent in the box ends the conversation and starts a new one with it.
 pub fn picking_another_agent_starts_a_new_conversation_with_it() {
     let (mut cx, window, frame) = open();
+    feed(&mut cx, window, ready(&[]));
     let spawns = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::new(Mutex::new(Vec::new()));
     let (counted, held) = (spawns.clone(), kept.clone());
@@ -122,6 +124,23 @@ pub fn picking_another_agent_starts_a_new_conversation_with_it() {
         Some(TryRecvError::Disconnected),
         "the first agent ends"
     );
+}
+
+/// The window tells the box when the core link drops, and when it is back.
+pub fn the_core_link_sets_the_box_offline() {
+    let (mut cx, window, frame, _commands, _events, _) = opened();
+    act(&mut cx, window, "conversation.open");
+    let offline = |cx: &VisualTestAppContext| {
+        let session = frame.read_with(cx, |v, _| v.conversation_session());
+        session
+            .expect("open")
+            .read_with(cx, |s, _| s.composer().offline())
+    };
+    assert!(!offline(&cx));
+    frame.update(&mut cx, |v, cx| v.set_core_connected(false, cx));
+    assert!(offline(&cx));
+    frame.update(&mut cx, |v, cx| v.set_core_connected(true, cx));
+    assert!(!offline(&cx));
 }
 
 /// The picker's footer opens Settings.

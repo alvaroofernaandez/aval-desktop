@@ -6,7 +6,7 @@ use aval_desktop_core::i18n::t;
 use gpui::{IntoElement, Role, SharedString, div, prelude::*, px};
 
 use super::chips::{self, Chips};
-use super::{mention_menu, picker_menu, queue_strip, slash_menu};
+use super::{mention_menu, offline_strip, picker_menu, queue_strip, slash_menu};
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
@@ -102,6 +102,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                         .overflow_hidden()
                         .flex()
                         .flex_col()
+                        .when(composer.offline(), |d| d.child(offline_strip::view(c)))
                         .when(!composer.queue().is_empty(), |d| {
                             d.child(queue_strip::view(composer.queue().len(), c, on.unqueue))
                         })

@@ -6,6 +6,7 @@ pub mod chips;
 pub mod files;
 pub mod input;
 pub mod mention_menu;
+pub mod offline_strip;
 pub mod picker_menu;
 pub mod queue_strip;
 pub mod slash_menu;

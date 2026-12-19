@@ -1021,6 +1021,7 @@
 "composer.locked" = "Answer the request above to continue"
 "composer.send" = "Send"
 "composer.stop" = "Stop"
+"composer.offline" = "Reconnecting to aval · your message waits"
 "composer.queue.one" = "1 queued · sent when this turn ends"
 "composer.queue.many" = "{n} queued · sent when this turn ends"
 "composer.queue.remove" = "Remove the queued message"

@@ -105,6 +105,10 @@ impl Composer {
         self.locked = locked;
     }
 
+    pub fn offline(&self) -> bool {
+        self.offline
+    }
+
     /// Back online with nothing running, the queue's next message goes: no
     /// turn end is left to send it. The draft never goes by itself.
     pub fn set_offline(&mut self, offline: bool) -> Action {
