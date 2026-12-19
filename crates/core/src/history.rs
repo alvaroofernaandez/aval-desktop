@@ -1,0 +1,279 @@
+//! The past-conversations picker, pure: records, fuzzy search, grouping,
+//! paging, time labels and tombstones. No I/O and no clock: `now` is an
+//! argument. The search follows the ranking idea of `aval history`.
+
+use crate::i18n::{active_locale, format_date, format_relative, t, t_with};
+
+/// Rows per page: "50 de 214".
+pub const PAGE: usize = 50;
+
+/// One past conversation, from the desktop's own store or `aval history`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Record {
+    pub id: String,
+    /// `claude`, `openai`, `opencode`, `gemini`.
+    pub agent: String,
+    /// Absolute path of the project.
+    pub project: String,
+    pub title: String,
+    /// First line of the first answer.
+    pub answer: String,
+    /// First user message.
+    pub prompt: String,
+    /// Unknown for conversations that `aval history` found.
+    pub turns: Option<u32>,
+    /// Unix seconds.
+    pub last: i64,
+}
+
+/// A piece of a row's second line; `hit` pieces are the matched words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub text: String,
+    pub hit: bool,
+}
+
+/// A record that passed the search.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hit {
+    /// Index into the records given to [`list`].
+    pub index: usize,
+    /// The second line: the answer, or "tú: …" with the matches when the user's text matched.
+    pub parts: Vec<Part>,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Listing {
+    /// This workspace's conversations first, then the other projects'.
+    pub here: Vec<Hit>,
+    pub other: Vec<Hit>,
+    /// Rows shown and rows that match.
+    pub shown: usize,
+    pub total: usize,
+    pub searching: bool,
+}
+
+impl Listing {
+    pub fn more(&self) -> bool {
+        self.shown < self.total
+    }
+
+    /// "50 de 214", or "3 resultados" while searching.
+    pub fn count_label(&self) -> String {
+        let n = self.total.to_string();
+        if !self.searching {
+            return t_with(
+                "history.count.page",
+                &[("shown", &self.shown.to_string()), ("total", &n)],
+            );
+        }
+        let form = if self.total == 1 { "one" } else { "other" };
+        t_with(&format!("history.count.results.{form}"), &[("n", &n)])
+    }
+}
+
+/// Agents whose ACP does not offer `loadSession`, as the board draws them.
+/// unverified: the real answer is the `initialize` result of #39.
+const NO_LOAD: [&str; 1] = ["opencode"];
+
+pub fn can_resume(agent: &str) -> bool {
+    !NO_LOAD.contains(&agent)
+}
+
+/// The records minus the deleted ids: `aval history` still reports a deleted
+/// Claude Code conversation, so the desktop keeps its ids.
+pub fn live(records: Vec<Record>, tombstones: &[String]) -> Vec<Record> {
+    records
+        .into_iter()
+        .filter(|r| !tombstones.contains(&r.id))
+        .collect()
+}
+
+// How well one query word matches a term, best first.
+const EXACT: i32 = 5;
+const PREFIX: i32 = 4;
+const INSIDE: i32 = 3;
+const TYPO: i32 = 2;
+const SUBSEQUENCE: i32 = 1;
+/// A word found in the first prompt, the best summary of a conversation.
+const PROMPT_BONUS: i32 = 2;
+
+fn words(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 2)
+        .map(str::to_string)
+        .collect()
+}
+
+fn one_edit(a: &[char], b: &[char]) -> bool {
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    if long.len() - short.len() > 1 {
+        return false;
+    }
+    let at = short.iter().zip(long).take_while(|(x, y)| x == y).count();
+    if short.len() == long.len() {
+        return at < short.len() && short[at + 1..] == long[at + 1..];
+    }
+    short[at..] == long[at + 1..]
+}
+
+fn subsequence(w: &str, t: &str) -> bool {
+    let mut rest = t.chars();
+    w.chars().all(|c| rest.any(|x| x == c))
+}
+
+fn match_term(w: &str, t: &str) -> i32 {
+    let (wl, tl) = (w.chars().count(), t.chars().count());
+    if w == t {
+        EXACT
+    } else if t.starts_with(w) {
+        PREFIX
+    } else if t.contains(w) {
+        INSIDE
+    } else if wl >= 3
+        && wl.abs_diff(tl) <= 2
+        && one_edit(
+            &w.chars().collect::<Vec<_>>(),
+            &t.chars().collect::<Vec<_>>(),
+        )
+    {
+        TYPO
+    } else if wl >= 3 && subsequence(w, t) {
+        SUBSEQUENCE
+    } else {
+        0
+    }
+}
+
+/// Sum of the best match of every query word; `None` when one word matches nothing.
+fn score(r: &Record, query: &[String]) -> Option<i32> {
+    let terms = words(&format!("{} {}", r.title, r.prompt));
+    let prompt = r.prompt.to_lowercase();
+    query.iter().try_fold(0, |total, w| {
+        let best = terms.iter().map(|t| match_term(w, t)).max()?;
+        (best > 0).then(|| {
+            total
+                + best
+                + if prompt.contains(w.as_str()) {
+                    PROMPT_BONUS
+                } else {
+                    0
+                }
+        })
+    })
+}
+
+/// "tú: …" with the words the search matched, or `None` when the prompt has none.
+fn user_parts(prompt: &str, query: &[String]) -> Option<Vec<Part>> {
+    let mut parts: Vec<Part> = vec![Part {
+        text: t("history.you"),
+        hit: false,
+    }];
+    let mut any = false;
+    let mut push = |text: &str, hit: bool| match parts.last_mut() {
+        Some(p) if p.hit == hit => p.text.push_str(text),
+        _ => parts.push(Part {
+            text: text.to_string(),
+            hit,
+        }),
+    };
+    let mut word = String::new();
+    for c in prompt.chars().chain(std::iter::once(' ')) {
+        if c.is_alphanumeric() {
+            word.push(c);
+            continue;
+        }
+        let hit = word.chars().count() >= 2
+            && query
+                .iter()
+                .any(|q| match_term(q, &word.to_lowercase()) >= TYPO);
+        any |= hit;
+        push(&word, hit);
+        word.clear();
+        push(&c.to_string(), false);
+    }
+    if let Some(p) = parts.last_mut() {
+        p.text = p.text.trim_end().to_string();
+    }
+    any.then_some(parts)
+}
+
+fn plain(text: &str) -> Vec<Part> {
+    vec![Part {
+        text: text.to_string(),
+        hit: false,
+    }]
+}
+
+/// The picker's rows for `text` (empty lists everything, newest first).
+/// `workspace` is the project path of this window; `pages` is how many pages of [`PAGE`] are loaded.
+pub fn list(records: &[Record], text: &str, workspace: &str, pages: usize) -> Listing {
+    let query = words(text);
+    let searching = !text.trim().is_empty();
+    let mut found: Vec<(i32, usize)> = records
+        .iter()
+        .enumerate()
+        .filter_map(|(i, r)| match searching {
+            true => score(r, &query).map(|s| (s, i)),
+            false => Some((0, i)),
+        })
+        .collect();
+    // The record list is not assumed sorted: best score, then newest.
+    found.sort_by_key(|(s, i)| (std::cmp::Reverse(*s), std::cmp::Reverse(records[*i].last)));
+    let total = found.len();
+    found.truncate(pages.max(1) * PAGE);
+    let mut listing = Listing {
+        shown: found.len(),
+        total,
+        searching,
+        ..Listing::default()
+    };
+    // Groups keep their own order, so a stable partition does the grouping.
+    for (_, index) in found {
+        let r = &records[index];
+        let parts = searching
+            .then(|| user_parts(&r.prompt, &query))
+            .flatten()
+            .unwrap_or_else(|| plain(&r.answer));
+        let group = if r.project == workspace {
+            &mut listing.here
+        } else {
+            &mut listing.other
+        };
+        group.push(Hit { index, parts });
+    }
+    listing
+}
+
+/// "14 turnos"; empty when the count is unknown.
+pub fn turns_label(turns: Option<u32>) -> String {
+    let Some(n) = turns else { return String::new() };
+    let form = if n == 1 { "one" } else { "other" };
+    t_with(&format!("history.turns.{form}"), &[("n", &n.to_string())])
+}
+
+/// "hace 12 min", "hace 2 h", "ayer, 18:40", "5 dic". `now` and `last` are unix
+/// seconds; `utc_offset` is the local offset in seconds.
+pub fn when_label(last: i64, now: i64, utc_offset: i32) -> String {
+    let locale = active_locale();
+    let day = |at: i64| (at + i64::from(utc_offset)).div_euclid(86_400);
+    match day(now) - day(last) {
+        _ if now - last < 3600 => format_relative(locale, now, last),
+        0 => format_relative(locale, now, last),
+        1 => {
+            let secs = (last + i64::from(utc_offset)).rem_euclid(86_400);
+            let time = format!("{:02}:{:02}", secs / 3600, secs % 3600 / 60);
+            t_with("history.when.yesterday", &[("time", &time)])
+        }
+        _ => format_date(locale, last, utc_offset),
+    }
+}
+
+/// The last path segment: the short project name on "other project" rows.
+pub fn project_name(path: &str) -> &str {
+    path.trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+}
