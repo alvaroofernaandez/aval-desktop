@@ -4,6 +4,8 @@
 pub mod mention;
 pub mod picker;
 
+use crate::conversation::SlashCommand;
+
 /// The longest text one paste or message may add: 100 KB (hypothesis: the owner settles).
 pub const MAX_TEXT: usize = 100 * 1024;
 
@@ -28,7 +30,7 @@ pub enum Action {
 pub struct Composer {
     text: String,
     queue: Vec<String>,
-    commands: Vec<String>,
+    commands: Vec<SlashCommand>,
     files: Vec<String>,
     picker: Option<picker::Picker>,
     selected: usize,
@@ -59,9 +61,9 @@ impl Composer {
         self.armed
     }
 
-    /// The names of the last `available_commands_update`.
-    pub fn set_commands(&mut self, names: Vec<String>) {
-        self.commands = names;
+    /// The commands of the last `available_commands_update`.
+    pub fn set_commands(&mut self, commands: Vec<SlashCommand>) {
+        self.commands = commands;
         self.selected = 0;
     }
 
@@ -173,10 +175,16 @@ impl Composer {
             return Vec::new();
         }
         let word = word.to_lowercase();
-        let names = self.commands.iter().map(String::as_str);
+        let names = self.commands.iter().map(|c| c.name.as_str());
         names
             .filter(|n| n.to_lowercase().starts_with(&word))
             .collect()
+    }
+
+    /// The line the menu shows beside a command; empty when the agent sent none.
+    pub fn describe(&self, name: &str) -> &str {
+        let found = self.commands.iter().find(|c| c.name == name);
+        found.map_or("", |c| c.description.as_str())
     }
 
     /// Either menu is showing.

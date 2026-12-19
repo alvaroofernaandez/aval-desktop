@@ -111,7 +111,8 @@ fn plan_commands_mode_and_usage_are_state_not_items() {
         (t.plan.len(), t.plan[0].high, t.plan[0].done),
         (2, true, true)
     );
-    assert_eq!(t.commands, ["plan"]);
+    assert_eq!(t.commands.len(), 1);
+    assert_eq!(t.commands[0].name, "plan");
     assert_eq!((t.mode.as_deref(), t.usage), (Some("code"), Some((5, 100))));
 }
 

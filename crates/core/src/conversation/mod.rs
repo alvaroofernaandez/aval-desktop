@@ -69,6 +69,13 @@ pub struct PlanEntry {
     pub done: bool,
 }
 
+/// A slash command the agent offers, with the line the `/` menu shows beside it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SlashCommand {
+    pub name: String,
+    pub description: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mode {
     pub id: String,
@@ -83,7 +90,7 @@ pub enum Update {
     Call(ToolCall),
     Patch(ToolPatch),
     Plan(Vec<PlanEntry>),
-    Commands(Vec<String>),
+    Commands(Vec<SlashCommand>),
     Mode(String),
     /// The modes `session/new` listed, and the one the agent starts in.
     Modes {
@@ -139,7 +146,7 @@ pub enum Line<'a> {
 pub struct Transcript {
     items: Vec<Item>,
     pub plan: Vec<PlanEntry>,
-    pub commands: Vec<String>,
+    pub commands: Vec<SlashCommand>,
     pub mode: Option<String>,
     pub modes: Vec<Mode>,
     pub usage: Option<(u64, u64)>,
@@ -216,7 +223,7 @@ impl Transcript {
                 }
             }
             Update::Plan(entries) => self.plan = entries,
-            Update::Commands(names) => self.commands = names,
+            Update::Commands(commands) => self.commands = commands,
             Update::Mode(m) => self.mode = Some(m),
             Update::Modes { available, current } => {
                 self.modes = available;

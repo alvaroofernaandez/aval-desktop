@@ -32,6 +32,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
     let text = composer.text();
     let sendable = !text.trim().is_empty() && !s.locked;
     let menu = composer.menu();
+    let rows: Vec<_> = menu.iter().map(|n| (*n, composer.describe(n))).collect();
     let files = composer.mention_menu();
     let marked = !text.is_empty();
     let light = s.chips.light;
@@ -72,7 +73,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                     .mb(px(8.))
                     .left_0()
                     .w_full()
-                    .child(slash_menu::view(&menu, composer.selected(), c)),
+                    .child(slash_menu::view(&rows, composer.selected(), c)),
             )
         })
         .child(

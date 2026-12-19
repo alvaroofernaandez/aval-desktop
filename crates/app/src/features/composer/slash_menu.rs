@@ -7,7 +7,7 @@ use crate::theme::colors::Colors;
 
 const MONO: &str = "JetBrains Mono";
 
-pub fn view(names: &[&str], selected: usize, c: &'static Colors) -> impl IntoElement {
+pub fn view(rows: &[(&str, &str)], selected: usize, c: &'static Colors) -> impl IntoElement {
     div()
         .id("slash-menu")
         .role(Role::ListBox)
@@ -33,7 +33,7 @@ pub fn view(names: &[&str], selected: usize, c: &'static Colors) -> impl IntoEle
                 .text_color(c.muted)
                 .child(t("composer.menu.commands")),
         )
-        .children(names.iter().enumerate().map(|(i, name)| {
+        .children(rows.iter().enumerate().map(|(i, (name, help))| {
             div()
                 .id(("slash-option", i))
                 .role(Role::ListBoxOption)
@@ -43,11 +43,23 @@ pub fn view(names: &[&str], selected: usize, c: &'static Colors) -> impl IntoEle
                 .rounded(px(8.))
                 .flex()
                 .items_center()
-                .font_family(MONO)
-                .font_weight(FontWeight::SEMIBOLD)
+                .gap(px(12.))
                 .text_size(px(13.))
                 .when(i == selected, |d| d.bg(c.sel))
-                .child(format!("/{name}"))
+                .child(
+                    div()
+                        .flex_none()
+                        .font_family(MONO)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(format!("/{name}")),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(c.muted)
+                        .child(help.to_string()),
+                )
         }))
         .child(
             div()
