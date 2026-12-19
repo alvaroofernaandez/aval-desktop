@@ -31,10 +31,12 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
 - [x] **T2** app box view: input, send, stop, newline, lock, paste limit; `composer.*` i18n.
 - [x] **T2b** queue strip and `/` menu (names only: `Update::Commands` carries no descriptions yet).
 - [x] **T3** visual cases for the scenes built, per-case limits, docs/build.md numbers.
-- [ ] **T4** `@` menu "Archivos": fuzzy search in core (`composer/mention.rs`), file list from `git ls-files`
+- [x] **T4** `@` menu "Archivos": fuzzy search in core (`composer/mention.rs`), file list from `git ls-files`
   (no `ignore` crate in `Cargo.lock`; a folder without git is walked without hidden entries), the
   mention becomes a `resource_link` in `session/prompt`. RED first: `mention::fuzzy_matches_subsequences_and_prefers_the_file_name`.
-- [ ] **T5** agent and model picker "Agente y modelo", mode chip (`session/set_mode`), ring and cost only with `usage_update`.
+- [ ] **T5** agent and model picker "Agente y modelo" (Ctrl+K), mode chip and list (Shift+Tab, `session/set_mode`), context
+  and cost chips only with `usage_update`. Settings holds no agent list (#32 has none): the picker lists a catalogue in core
+  (`composer/picker.rs`); only "Modelo predeterminado" rows, no model choice until aval#418 settles it.
 - [ ] **T6** offline wiring: the session sets the composer offline when the core link drops.
 - [ ] **T7** command descriptions in the `/` menu if `available_commands_update` carries them.
 - [ ] **T8** visual cases for the slash, mention, model and offline scenes.

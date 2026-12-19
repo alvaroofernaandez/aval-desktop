@@ -2,6 +2,7 @@
 //! keys to these calls and runs the returned `Action`.
 
 pub mod mention;
+pub mod picker;
 
 /// The longest text one paste or message may add: 100 KB (hypothesis: the owner settles).
 pub const MAX_TEXT: usize = 100 * 1024;
@@ -15,6 +16,12 @@ pub enum Action {
     Cancel,
     /// A paste over `MAX_TEXT`: refused, the text is unchanged.
     TooLong,
+    /// `session/set_mode` with this mode id.
+    SetMode(String),
+    /// Another agent: a new conversation.
+    SwitchAgent(String),
+    /// "Añade o quita agentes en Ajustes".
+    OpenSettings,
 }
 
 #[derive(Default)]
@@ -23,6 +30,7 @@ pub struct Composer {
     queue: Vec<String>,
     commands: Vec<String>,
     files: Vec<String>,
+    picker: Option<picker::Picker>,
     selected: usize,
     menu_closed: bool,
     running: bool,
@@ -55,6 +63,20 @@ impl Composer {
     pub fn set_commands(&mut self, names: Vec<String>) {
         self.commands = names;
         self.selected = 0;
+    }
+
+    pub fn picker(&self) -> Option<&picker::Picker> {
+        self.picker.as_ref()
+    }
+
+    /// Opens "Agente y modelo" with the agent `current` checked.
+    pub fn open_agents(&mut self, current: &str) {
+        self.picker = Some(picker::agents(current));
+    }
+
+    /// Opens the mode list: `(id, name)` pairs.
+    pub fn open_modes(&mut self, available: &[(String, String)], current: Option<&str>) {
+        self.picker = (!available.is_empty()).then(|| picker::modes(available, current));
     }
 
     /// The project files the `@` menu searches.
@@ -118,7 +140,7 @@ impl Composer {
 
     /// Typed characters, a paste, or the newline of Shift+Enter.
     pub fn insert(&mut self, s: &str) -> Action {
-        if self.locked {
+        if self.locked || self.picker.is_some() {
             return Action::None;
         }
         if self.text.len() + s.len() > MAX_TEXT {
@@ -130,7 +152,7 @@ impl Composer {
     }
 
     pub fn backspace(&mut self) {
-        if !self.locked && self.text.pop().is_some() {
+        if !self.locked && self.picker.is_none() && self.text.pop().is_some() {
             self.edited();
         }
     }
@@ -159,7 +181,7 @@ impl Composer {
 
     /// Either menu is showing.
     pub fn menu_open(&self) -> bool {
-        !self.menu().is_empty() || !self.mention_menu().is_empty()
+        self.picker.is_some() || !self.menu().is_empty() || !self.mention_menu().is_empty()
     }
 
     pub fn selected(&self) -> usize {
@@ -167,8 +189,13 @@ impl Composer {
     }
 
     pub fn select(&mut self, delta: isize) {
-        let n = self.menu().len().max(self.mention_menu().len());
-        if n > 0 {
+        let n = match &self.picker {
+            Some(p) => p.len(),
+            None => self.menu().len().max(self.mention_menu().len()),
+        };
+        if let Some(p) = self.picker.as_mut() {
+            p.selected = (p.selected as isize + delta).rem_euclid(n as isize) as usize;
+        } else if n > 0 {
             self.selected = (self.selected as isize + delta).rem_euclid(n as isize) as usize;
         }
     }
@@ -178,6 +205,9 @@ impl Composer {
     pub fn enter(&mut self) -> Action {
         if self.locked {
             return Action::None;
+        }
+        if let Some(picker) = self.picker.take() {
+            return self.pick(picker);
         }
         if let Some(name) = self.menu().get(self.selected).map(|n| n.to_string()) {
             self.text = format!("/{name} ");
@@ -210,10 +240,25 @@ impl Composer {
         Action::Send(text)
     }
 
+    /// Enter on a picker row.
+    fn pick(&mut self, p: picker::Picker) -> Action {
+        let Some(row) = p.rows.get(p.selected) else {
+            return Action::OpenSettings;
+        };
+        match (p.kind, row.checked) {
+            (_, true) => Action::None,
+            (picker::Kind::Agent, _) => Action::SwitchAgent(row.value.clone()),
+            (picker::Kind::Mode, _) => Action::SetMode(row.value.clone()),
+        }
+    }
+
     /// Esc: closes the menu; while running, the second press in a row cancels.
     /// The queue stays: the cancelled turn's end sends the next message.
     pub fn escape(&mut self) -> Action {
         if self.locked {
+            return Action::None;
+        }
+        if self.picker.take().is_some() {
             return Action::None;
         }
         if self.menu_open() {
