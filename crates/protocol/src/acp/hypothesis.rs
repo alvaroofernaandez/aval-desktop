@@ -64,6 +64,14 @@ impl<W: Write> AcpClient<W> {
         )
     }
 
+    /// Asks the agent to switch to the mode `mode` of `session/new`; the answer is the `Response` with the returned id.
+    pub fn set_mode(&mut self, session: &str, mode: &str) -> io::Result<u64> {
+        self.send(
+            "session/set_mode",
+            json!({"sessionId": session, "modeId": mode}),
+        )
+    }
+
     /// A notification: it has no id and gets no answer; the turn then ends with
     /// `stopReason: cancelled` on the prompt's own response.
     pub fn cancel(&mut self, session: &str) -> io::Result<()> {

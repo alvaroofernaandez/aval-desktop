@@ -305,3 +305,55 @@ fn a_mentioned_file_goes_in_the_prompt_as_a_resource_link() {
     assert_eq!(events, [Event::Finished(StopReason::EndTurn)]);
     assert_eq!(agent.join().unwrap(), Ok(()));
 }
+
+#[test]
+fn a_mode_change_reaches_the_agent_as_set_mode() {
+    let (stream, agent) = serve(fixture("acp-set-mode"));
+    let mut client = AcpClient::new(stream.try_clone().unwrap(), stream);
+    let (tx, rx) = mpsc::channel();
+    tx.send(Command::SetMode("plan".into())).unwrap();
+    let mut events = Vec::new();
+    run(&mut client, "s1", rx, &mut host(), |e| events.push(e));
+    // The agent hangs up after its answer: the loop ends with `Exited`.
+    assert_eq!(events, [Event::Exited]);
+    assert_eq!(agent.join().unwrap(), Ok(()));
+}
+
+#[test]
+fn the_modes_session_new_lists_are_the_first_event() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("aval");
+    let modes = r#"{"sessionId":"s1","modes":{"currentModeId":"default","availableModes":[{"id":"default","name":"Preguntar antes"}]}}"#;
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nread l\necho '{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{{\"protocolVersion\":1}}}}'\nread l\necho '{{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{modes}}}'\ncat >/dev/null\n"
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (tx, mut events) = spawn(&script, "claude", dir.path(), None);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let first = loop {
+        match events.try_recv() {
+            Ok(event) => break Some(event),
+            Err(_) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(20))
+            }
+            Err(_) => break None,
+        }
+    };
+    drop(tx);
+    let mode = aval_desktop_core::conversation::Mode {
+        id: "default".into(),
+        name: "Preguntar antes".into(),
+    };
+    assert_eq!(
+        first,
+        Some(Event::Update(Update::Modes {
+            available: vec![mode],
+            current: Some("default".into())
+        }))
+    );
+}

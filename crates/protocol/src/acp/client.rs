@@ -143,11 +143,20 @@ impl<W: Write> AcpClient<W> {
     }
 
     pub fn new_session(&mut self, cwd: &str) -> Result<String, AcpError> {
-        let result = self.call("session/new", json!({"cwd": cwd, "mcpServers": []}))?;
+        let result = self.new_session_result(cwd)?;
         result["sessionId"]
             .as_str()
             .map(str::to_string)
             .ok_or_else(|| AcpError::Malformed("session/new".into()))
+    }
+
+    /// `session/new`, whole: the session id and what the agent lists with it (its modes).
+    pub fn new_session_result(&mut self, cwd: &str) -> Result<Value, AcpError> {
+        let result = self.call("session/new", json!({"cwd": cwd, "mcpServers": []}))?;
+        match result["sessionId"].is_string() {
+            true => Ok(result),
+            false => Err(AcpError::Malformed("session/new".into())),
+        }
     }
 
     /// Closes the agent's stdin: the proxy ends the agent when it sees that.

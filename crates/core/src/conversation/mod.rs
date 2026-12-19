@@ -70,6 +70,12 @@ pub struct PlanEntry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mode {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Update {
     User(String),
     Answer(String),
@@ -79,7 +85,17 @@ pub enum Update {
     Plan(Vec<PlanEntry>),
     Commands(Vec<String>),
     Mode(String),
-    Usage { used: u64, size: u64 },
+    /// The modes `session/new` listed, and the one the agent starts in.
+    Modes {
+        available: Vec<Mode>,
+        current: Option<String>,
+    },
+    /// `cost_cents`: the spend in US dollars, in cents, when the agent reports one.
+    Usage {
+        used: u64,
+        size: u64,
+        cost_cents: Option<u64>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,7 +141,9 @@ pub struct Transcript {
     pub plan: Vec<PlanEntry>,
     pub commands: Vec<String>,
     pub mode: Option<String>,
+    pub modes: Vec<Mode>,
     pub usage: Option<(u64, u64)>,
+    pub cost_cents: Option<u64>,
     pub pending: Option<Permission>,
     pub(crate) stopped: Vec<String>,
     pub(crate) led: Led,
@@ -200,7 +218,18 @@ impl Transcript {
             Update::Plan(entries) => self.plan = entries,
             Update::Commands(names) => self.commands = names,
             Update::Mode(m) => self.mode = Some(m),
-            Update::Usage { used, size } => self.usage = Some((used, size)),
+            Update::Modes { available, current } => {
+                self.modes = available;
+                self.mode = current.or(self.mode.take());
+            }
+            Update::Usage {
+                used,
+                size,
+                cost_cents,
+            } => {
+                self.usage = Some((used, size));
+                self.cost_cents = cost_cents.or(self.cost_cents);
+            }
         }
     }
 

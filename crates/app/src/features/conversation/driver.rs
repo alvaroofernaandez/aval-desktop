@@ -49,6 +49,8 @@ pub enum Command {
         result: Value,
     },
     Cancel,
+    /// `session/set_mode` with this mode id.
+    SetMode(String),
 }
 
 /// What a line from the agent means to the window; `prompt` is the id of the turn in flight.
@@ -120,6 +122,7 @@ pub fn run<W: Write, C: CoreTerminals>(
                     }),
                 Ok(Command::Respond { id, result }) => client.respond(&id, result),
                 Ok(Command::Cancel) => client.cancel(session),
+                Ok(Command::SetMode(mode)) => client.set_mode(session, &mode).map(drop),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return,
             };
@@ -197,10 +200,14 @@ pub fn spawn(
         let started = child
             .client
             .initialize()
-            .and_then(|_| child.client.new_session(&cwd));
-        let Ok(session) = started else {
+            .and_then(|_| child.client.new_session_result(&cwd));
+        let Ok(result) = started else {
             return gone(&events);
         };
+        let session = result["sessionId"].as_str().unwrap_or_default().to_string();
+        if let Some(modes) = wire::modes(&result) {
+            let _ = events.unbounded_send(Event::Update(modes));
+        }
         let mut host = Host::new(SocketTerminals::new(socket), Path::new(&*cwd), OUTPUT_CAP);
         run(&mut child.client, &session, commands, &mut host, |e| {
             let _ = events.unbounded_send(e);
