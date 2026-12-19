@@ -2,13 +2,16 @@
 //! paging, time labels and tombstones. No I/O and no clock: `now` is an
 //! argument. The search follows the ranking idea of `aval history`.
 
+use serde::{Deserialize, Serialize};
+
 use crate::i18n::{active_locale, format_date, format_relative, t, t_with};
 
 /// Rows per page: "50 de 214".
 pub const PAGE: usize = 50;
 
 /// One past conversation, from the desktop's own store or `aval history`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Record {
     pub id: String,
     /// `claude`, `openai`, `opencode`, `gemini`.
@@ -284,4 +287,88 @@ pub fn project_name(path: &str) -> &str {
         .rsplit('/')
         .next()
         .unwrap_or(path)
+}
+
+/// The desktop's own record file (`history.json`): what it started or renamed,
+/// and the ids it deleted. The deleted ids stay because `aval history` has no
+/// delete and would list them again.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Store {
+    pub records: Vec<Record>,
+    pub deleted: Vec<String>,
+}
+
+pub struct Loaded {
+    pub store: Store,
+    pub invalid: Option<String>,
+}
+
+impl Store {
+    /// Adds the record, or replaces the one with its id; a deleted id is not brought back.
+    pub fn upsert(&mut self, record: Record) {
+        if self.deleted.contains(&record.id) {
+            return;
+        }
+        match self.records.iter_mut().find(|r| r.id == record.id) {
+            Some(r) => *r = record,
+            None => self.records.push(record),
+        }
+    }
+
+    /// Keeps `record` under a new title; false for an empty title.
+    pub fn rename(&mut self, record: &Record, title: &str) -> bool {
+        let title = title.trim();
+        if title.is_empty() {
+            return false;
+        }
+        let known = self.records.iter().find(|r| r.id == record.id);
+        self.upsert(Record {
+            title: title.to_string(),
+            ..known.unwrap_or(record).clone()
+        });
+        true
+    }
+
+    pub fn delete(&mut self, id: &str) {
+        self.records.retain(|r| r.id != id);
+        if !self.deleted.iter().any(|d| d == id) {
+            self.deleted.push(id.to_string());
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).unwrap_or_default()
+    }
+
+    /// `None` is a missing file. An invalid one gives an empty store and says
+    /// why, so the app leaves the file as it is.
+    pub fn from_json(text: Option<&str>) -> Loaded {
+        let parsed = text.map(serde_json::from_str::<Store>);
+        match parsed {
+            None => Loaded {
+                store: Store::default(),
+                invalid: None,
+            },
+            Some(Ok(store)) => Loaded {
+                store,
+                invalid: None,
+            },
+            Some(Err(why)) => Loaded {
+                store: Store::default(),
+                invalid: Some(why.to_string()),
+            },
+        }
+    }
+
+    /// Our records, then what `aval history` found that we do not have, minus the deleted.
+    pub fn merged(&self, found: Vec<Record>) -> Vec<Record> {
+        let mut all = self.records.clone();
+        all.extend(
+            found
+                .into_iter()
+                .filter(|f| !self.records.iter().any(|r| r.id == f.id)),
+        );
+        live(all, &self.deleted)
+    }
 }

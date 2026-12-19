@@ -25,8 +25,8 @@ Past conversations: search, resume, rename, delete. ⌘⇧O opens it.
 
 ## Tasks (one PR each, under 400 lines)
 
-- [ ] **T1** core `history.rs` + `history.*` i18n. RED first: `history::search_ranks_fuzzy_matches`.
-- [ ] **T2** protocol reader for `aval history --json` + sample fixture; desktop record store.
+- [x] **T1** core `history.rs` + `history.*` i18n. RED first: `history::search_ranks_fuzzy_matches`.
+- [x] **T2** protocol reader for `aval history --json` + sample fixture; desktop record store.
 - [ ] **T3** picker view, `history.open` (cmd-shift-o), rename, delete modal, resume, tab focus.
 - [ ] **T4** visual cases (History dark/light), limits, numbers in docs/build.md.
 
