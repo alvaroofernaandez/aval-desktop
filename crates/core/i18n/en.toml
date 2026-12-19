@@ -1493,3 +1493,12 @@
 "hub.skills.details.tokens_in" = "{tokens} tokens in {count} tools"
 "hub.skills.details.unmeasured" = "tokens: not measured"
 "hub.skills.desc.mcp" = "Tools from other apps the agent can use, like GitHub or the browser."
+
+# History picker (#41)
+"history.you" = "you: "
+"history.turns.one" = "1 turn"
+"history.turns.other" = "{n} turns"
+"history.when.yesterday" = "yesterday, {time}"
+"history.count.page" = "{shown} of {total}"
+"history.count.results.one" = "1 result"
+"history.count.results.other" = "{n} results"

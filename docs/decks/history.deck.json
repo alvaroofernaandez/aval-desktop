@@ -1,0 +1,31 @@
+{
+  "title": "History picker",
+  "lang": "en",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · history picker (#41)", "title": "Go back to any past conversation in one shortcut", "lede": "Cmd+Shift+O opens a list of past conversations: search, resume, rename or delete them.", "note": "What changes for the person: past work is one key away."},
+    {"layout": "cards", "eyebrow": "What we found", "title": "The data is thinner than the issue assumed", "items": [
+      {"title": "No list-all", "text": "aval history needs at least one search word.", "tone": "warn"},
+      {"title": "No delete", "text": "aval history delete does not exist; we keep a list of deleted ids.", "tone": "warn"},
+      {"title": "Claude Code only", "text": "Other agents appear only if the desktop started them.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "The road", "title": "Four small pull requests, each on top of the last", "items": [
+      {"title": "Core rules", "text": "Search, grouping, paging, time labels, texts.", "tone": "good"},
+      {"title": "Readers and store", "text": "aval history reader and the desktop's own record file."},
+      {"title": "The picker", "text": "View, shortcut, rename, delete, resume."},
+      {"title": "Visual check", "text": "Compare with the shot boards, dark and light."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisions taken", "title": "Why it is built this way", "columns": ["We decided", "Because", "Instead of"], "rows": [
+      ["Claude Code rows only appear while searching", "The CLI cannot list everything", "A made-up broad query"],
+      ["Search only titles and your own messages", "The board says answers are not searched", "Searching answers"],
+      ["State file under aval/desktop/", "docs/build.md fixes the XDG path", "The folder the issue wrote"],
+      ["Reuse the existing date formatter", "One way to write dates", "A second formatter"]
+    ]},
+    {"layout": "checklist", "eyebrow": "What is kept", "title": "Safe by design", "items": [
+      {"title": "Delete asks first", "text": "Focus on Cancelar; Enter and Esc delete nothing."},
+      {"title": "Deleted stays deleted", "text": "A tombstone hides it from aval history."},
+      {"title": "Strict TDD", "text": "A failing test before each piece of logic."},
+      {"title": "Unverified", "text": "Whether opencode really lacks loadSession: the board says so."}
+    ]},
+    {"layout": "closing", "eyebrow": "Next step", "title": "Start with the core rules", "lede": "First failing test: history::search_ranks_fuzzy_matches."}
+  ]
+}
