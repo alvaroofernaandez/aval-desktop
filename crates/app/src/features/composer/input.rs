@@ -5,7 +5,7 @@ use aval_desktop_core::composer::Composer;
 use aval_desktop_core::i18n::t;
 use gpui::{IntoElement, Role, SharedString, div, prelude::*, px};
 
-use super::{queue_strip, slash_menu};
+use super::{mention_menu, queue_strip, slash_menu};
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
@@ -29,7 +29,8 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
     let text = composer.text();
     let sendable = !text.trim().is_empty() && !s.locked;
     let menu = composer.menu();
-    let marked = !text.is_empty() || !menu.is_empty();
+    let files = composer.mention_menu();
+    let marked = !text.is_empty();
     let caret = || div().w(px(1.)).h(px(18.)).flex_none().bg(c.fg);
     let lines = text.split('\n').collect::<Vec<_>>();
     let last = lines.len() - 1;
@@ -40,6 +41,17 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
     div()
         .relative()
         .w_full()
+        .when(!files.is_empty(), |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .bottom_full()
+                    .mb(px(8.))
+                    .left_0()
+                    .w_full()
+                    .child(mention_menu::view(&files, composer.selected(), c)),
+            )
+        })
         .when(!menu.is_empty(), |d| {
             d.child(
                 div()

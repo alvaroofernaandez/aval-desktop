@@ -1,9 +1,10 @@
 //! The message box under the transcript (issue #40): the rules are
 //! `aval_desktop_core::composer`; these are its keys and its views. Not built
-//! yet: the `@` menu, the agent and model picker,
-//! the chips row.
+//! yet: the agent and model picker, the chips row.
 
+pub mod files;
 pub mod input;
+pub mod mention_menu;
 pub mod queue_strip;
 pub mod slash_menu;
 
@@ -21,7 +22,7 @@ pub fn apply(c: &mut Composer, ks: &Keystroke) -> Option<Action> {
             c.backspace();
             Some(Action::None)
         }
-        "up" | "down" if !c.menu().is_empty() => {
+        "up" | "down" if c.menu_open() => {
             c.select(if ks.key == "up" { -1 } else { 1 });
             Some(Action::None)
         }

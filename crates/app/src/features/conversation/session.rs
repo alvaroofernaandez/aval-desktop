@@ -3,6 +3,7 @@
 //! lives here (the reducer is pure); the thread owns the ACP client.
 
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
@@ -18,7 +19,7 @@ use gpui::{
 
 use super::driver::{Command, Event, reduce};
 use super::{new_session, permission, transcript};
-use crate::features::composer::{self, input};
+use crate::features::composer::{self, files, input};
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::palette;
 
@@ -79,6 +80,12 @@ impl Session {
         cx: &mut Context<Self>,
     ) {
         self.commands = Some(commands);
+        let root = PathBuf::from(&self.folder);
+        cx.spawn(async move |this, cx| {
+            let files = cx.background_spawn(async move { files::list(&root) }).await;
+            this.update(cx, |s, cx| s.set_files(files, cx)).ok();
+        })
+        .detach();
         cx.spawn(async move |this, cx| {
             while let Some(event) = events.next().await {
                 if this.update(cx, |s, cx| s.event(event, cx)).is_err() {
@@ -91,6 +98,12 @@ impl Session {
 
     pub fn composer(&self) -> &Composer {
         &self.composer
+    }
+
+    /// The folder's files for the `@` menu.
+    pub fn set_files(&mut self, files: Vec<String>, cx: &mut Context<Self>) {
+        self.composer.set_files(files);
+        cx.notify();
     }
 
     pub fn transcript(&self) -> &Transcript {
@@ -161,7 +174,12 @@ impl Session {
     /// What the composer decided: a prompt, a cancel, or a refused paste.
     fn run(&mut self, action: Action, cx: &mut Context<Self>) {
         let sent = match (&action, &self.commands) {
-            (Action::Send(text), Some(tx)) => tx.send(Command::Prompt(text.clone())).is_ok(),
+            (Action::Send(text), Some(tx)) => {
+                let root = Path::new(&self.folder);
+                let files = self.composer.mentions(text);
+                let files = files.iter().map(|f| root.join(f)).collect();
+                tx.send(Command::Prompt(text.clone(), files)).is_ok()
+            }
             (Action::Cancel, Some(tx)) => tx.send(Command::Cancel).is_ok(),
             _ => false,
         };
@@ -214,7 +232,7 @@ impl Session {
             return;
         }
         self.refused = false;
-        let idle = !self.composer.running() && self.composer.menu().is_empty();
+        let idle = !self.composer.running() && !self.composer.menu_open();
         if ks.key == "escape" && idle {
             return cx.emit(SessionEvent::Close);
         }

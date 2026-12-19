@@ -5,7 +5,7 @@
 //! a log line must never carry a prompt, an answer or terminal bytes.
 
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -14,6 +14,7 @@ use aval_desktop_core::conversation::turn::stop_reason;
 use aval_desktop_core::conversation::{Permission, StopReason, Transcript, Update, wire};
 use aval_desktop_protocol::acp::client::{AcpClient, Agent, Poll};
 use aval_desktop_protocol::acp::host::Host;
+use aval_desktop_protocol::acp::hypothesis::ResourceLink;
 use aval_desktop_protocol::acp::messages::Incoming;
 use aval_desktop_protocol::acp::socket_terminals::SocketTerminals;
 use aval_desktop_protocol::acp::terminals::{CoreTerminals, Observed};
@@ -40,7 +41,8 @@ pub enum Event {
 }
 
 pub enum Command {
-    Prompt(String),
+    /// The text, and the absolute paths of the files it mentions.
+    Prompt(String, Vec<PathBuf>),
     /// The answer to an agent request: its id and the `result`.
     Respond {
         id: Value,
@@ -95,6 +97,10 @@ fn answer<W: Write, C: CoreTerminals>(
     })
 }
 
+fn links(files: &[PathBuf]) -> Vec<ResourceLink> {
+    files.iter().map(|f| ResourceLink::file(f)).collect()
+}
+
 /// Runs until the sender is dropped or the agent's stream ends.
 pub fn run<W: Write, C: CoreTerminals>(
     client: &mut AcpClient<W>,
@@ -107,9 +113,11 @@ pub fn run<W: Write, C: CoreTerminals>(
     loop {
         loop {
             let sent = match commands.try_recv() {
-                Ok(Command::Prompt(text)) => client.send_prompt(session, &text).map(|id| {
-                    prompt = Some(id);
-                }),
+                Ok(Command::Prompt(text, files)) => client
+                    .send_prompt_with(session, &text, &links(&files))
+                    .map(|id| {
+                        prompt = Some(id);
+                    }),
                 Ok(Command::Respond { id, result }) => client.respond(&id, result),
                 Ok(Command::Cancel) => client.cancel(session),
                 Err(TryRecvError::Empty) => break,

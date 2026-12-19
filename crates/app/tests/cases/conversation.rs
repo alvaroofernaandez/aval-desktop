@@ -45,7 +45,7 @@ pub fn the_conversation_opens_talks_and_closing_drops_the_driver() {
     assert_eq!(*spawns.lock().unwrap(), 1);
     cx.simulate_keystrokes(window.into(), "h o l a enter");
     cx.run_until_parked();
-    assert!(matches!(commands.try_recv(), Ok(Command::Prompt(t)) if t == "hola"));
+    assert!(matches!(commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "hola"));
     // Esc twice while the turn runs cancels it; once it ends, Esc closes.
     cx.simulate_keystrokes(window.into(), "escape escape");
     cx.run_until_parked();
