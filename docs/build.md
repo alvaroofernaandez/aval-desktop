@@ -638,8 +638,11 @@ and compares it with the board PNG.
   mode, ring and cost are not built). Permission is compared on the `ComposerStates` sheet
   at (28, 1018): the Composer shot of that state dims the box over the page's white, not
   over the window colour. The typing box shifted 8 px differs on 8.08% and fails. The
-  slash, mention, model and offline scenes are not compared yet: the menu has no command
-  descriptions, and the other three are not built.
+  slash, mention, model and offline scenes are built (#338-#345) but not compared yet: they
+  need their references shot with Chrome (`node design/tools/shoot.mjs Composer ComposerStates`)
+  and their drift measured, and no limit is set without that number. The box now draws
+  the agent and mode chips and the context and cost chips inside the masked row; the right
+  edge (hint and send button) was not re-measured.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,
