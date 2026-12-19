@@ -637,12 +637,16 @@ and compares it with the board PNG.
   plain button here. Masked: the chips row up to the send button (attach, model, effort,
   mode, ring and cost are not built). Permission is compared on the `ComposerStates` sheet
   at (28, 1018): the Composer shot of that state dims the box over the page's white, not
-  over the window colour. The typing box shifted 8 px differs on 8.08% and fails. The
-  slash, mention, model and offline scenes are built (#338-#345) but not compared yet: they
-  need their references shot with Chrome (`node design/tools/shoot.mjs Composer ComposerStates`)
-  and their drift measured, and no limit is set without that number. The box now draws
-  the agent and mode chips and the context and cost chips inside the masked row; the right
-  edge (hint and send button) was not re-measured.
+  over the window colour. The typing box shifted 8 px differs on 8.08% and fails.
+  Slash, mention, model, offline and the light variants (2026-12-19, same crop and mask; the menus
+  and the picker open above the box, outside the 680x112 crop): measured and limit, in %, dark
+  slash 2.18 / 3.7, mention 2.54 / 4.1, model 5.27 / 6.8, offline 8.34 / 9.9; light idle 5.08 / 6.6,
+  typing 5.13 / 6.7, running 6.97 / 8.5, permission 2.94 / 4.5 (on `ComposerStates`), slash
+  0.64 / 2.2, mention 1.36 / 2.9, model 5.06 / 6.6, offline 8.10 / 9.6. The offline strip now
+  draws as the board does (plain text, no pill), the box border is the fail colour and the send
+  button is disabled while offline. Gaps: the open menus (slash, mention, picker) and the
+  model chip's open highlight are not compared (outside the crop or in the masked chips row);
+  the right edge (hint and send button) was not re-measured.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,
