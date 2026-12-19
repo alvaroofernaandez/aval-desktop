@@ -52,6 +52,11 @@ harness = false
 name = "palette"
 harness = false
 
+# Same reason: the history picker test opens a GPUI window.
+[[test]]
+name = "history_picker"
+harness = false
+
 # Same reason: the dialog view test opens a GPUI window.
 [[test]]
 name = "dialogs"
