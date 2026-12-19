@@ -2,6 +2,8 @@
 //! paging, time labels and tombstones. No I/O and no clock: `now` is an
 //! argument. The search follows the ranking idea of `aval history`.
 
+pub mod picker;
+
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::{active_locale, format_date, format_relative, t, t_with};
@@ -57,6 +59,11 @@ pub struct Listing {
 }
 
 impl Listing {
+    /// The rows in the order they are drawn and selected: this workspace, then the others.
+    pub fn order(&self) -> Vec<&Hit> {
+        self.here.iter().chain(&self.other).collect()
+    }
+
     pub fn more(&self) -> bool {
         self.shown < self.total
     }

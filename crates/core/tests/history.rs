@@ -132,7 +132,7 @@ mod history {
 
     #[test]
     fn opencode_cannot_resume() {
-        assert!(can_resume("claude") && can_resume("openai") && can_resume("gemini"));
+        assert!(can_resume("claude") && can_resume("codex") && can_resume("gemini"));
         assert!(!can_resume("opencode"));
     }
 
