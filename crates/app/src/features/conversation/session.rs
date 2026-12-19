@@ -126,6 +126,17 @@ impl Session {
         cx.notify();
     }
 
+    /// The core link dropped or came back: offline the box keeps the message, and
+    /// back online only the queue's next message goes.
+    pub fn set_offline(&mut self, offline: bool, cx: &mut Context<Self>) {
+        if self.composer.offline() == offline {
+            return;
+        }
+        let action = self.composer.set_offline(offline);
+        self.run(action, cx);
+        cx.notify();
+    }
+
     pub fn can_open(&self, terminal: &str) -> bool {
         self.openable.contains(terminal)
     }

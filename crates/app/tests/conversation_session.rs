@@ -215,6 +215,20 @@ mod cases {
         assert_eq!(after.cost, Some(cost));
     }
 
+    /// With the core link down the message waits in the box; coming back does not send it.
+    pub fn offline_keeps_the_draft_and_reconnecting_does_not_send_it() {
+        let mut o = open();
+        o.view.update(&mut o.cx, |s, cx| s.set_offline(true, cx));
+        o.cx.simulate_keystrokes(o.window.into(), "h o l a enter");
+        o.cx.run_until_parked();
+        assert_eq!(text(&o), "hola");
+        assert!(o.commands.try_recv().is_err());
+        o.view.update(&mut o.cx, |s, cx| s.set_offline(false, cx));
+        o.cx.run_until_parked();
+        assert_eq!(text(&o), "hola");
+        assert!(o.commands.try_recv().is_err());
+    }
+
     fn text(o: &Open) -> String {
         o.view
             .read_with(&o.cx, |s, _| s.composer().text().to_string())
@@ -400,6 +414,10 @@ fn main() {
             (
                 "the_agent_picker_selects_with_the_keyboard",
                 cases::the_agent_picker_selects_with_the_keyboard,
+            ),
+            (
+                "offline_keeps_the_draft_and_reconnecting_does_not_send_it",
+                cases::offline_keeps_the_draft_and_reconnecting_does_not_send_it,
             ),
             (
                 "a_mode_row_sends_set_mode",

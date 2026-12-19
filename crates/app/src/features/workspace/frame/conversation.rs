@@ -13,6 +13,7 @@ use super::FrameView;
 use crate::features::conversation::driver::{self, Command, Event};
 use crate::features::conversation::session::{Session, SessionEvent};
 use crate::features::hub::reads::aval_path;
+use aval_desktop_protocol::link::LinkState;
 
 /// The agent the conversation talks to: its command.
 const AGENT: &str = "claude";
@@ -131,7 +132,11 @@ impl FrameView {
         let tabs = self.ws.tree.workspaces.iter().flat_map(|w| &w.tabs);
         let ids = tabs.flat_map(|t| t.panes.values()).map(|t| t.id.clone());
         let ids = ids.collect();
-        view.update(cx, |session, cx| session.set_openable(ids, cx));
+        let up = matches!(self.ws.link, LinkState::Ready);
+        view.update(cx, |session, cx| {
+            session.set_openable(ids, cx);
+            session.set_offline(!up, cx);
+        });
     }
 
     /// The conversation, shown or hidden; none once closed.

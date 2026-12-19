@@ -2840,6 +2840,10 @@ fn main() {
                 cases::conversation::picking_another_agent_starts_a_new_conversation_with_it,
             ),
             (
+                "the_core_link_sets_the_box_offline",
+                cases::conversation::the_core_link_sets_the_box_offline,
+            ),
+            (
                 "the_picker_footer_opens_settings",
                 cases::conversation::the_picker_footer_opens_settings,
             ),

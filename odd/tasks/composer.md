@@ -37,7 +37,7 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
 - [x] **T5** agent and model picker "Agente y modelo" (Ctrl+K), mode chip and list (Shift+Tab, `session/set_mode`), context
   and cost chips only with `usage_update`. Settings holds no agent list (#32 has none): the picker lists a catalogue in core
   (`composer/picker.rs`); only "Modelo predeterminado" rows, no model choice until aval#418 settles it.
-- [ ] **T6** offline wiring: the session sets the composer offline when the core link drops.
+- [x] **T6** offline wiring: the session sets the composer offline when the core link drops.
 - [x] **T7** command descriptions in the `/` menu if `available_commands_update` carries them.
 - [ ] **T8** visual cases for the slash, mention, model and offline scenes.
 

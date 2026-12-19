@@ -1036,6 +1036,7 @@
 "composer.locked" = "Responde a la petición de arriba para seguir"
 "composer.send" = "Enviar"
 "composer.stop" = "Detener"
+"composer.offline" = "Reconectando con aval · tu mensaje espera"
 "composer.queue.one" = "1 en cola · se envía al terminar este turno"
 "composer.queue.many" = "{n} en cola · se envían al terminar este turno"
 "composer.queue.remove" = "Quitar el mensaje en cola"
