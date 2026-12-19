@@ -16,9 +16,9 @@ fn the_saved_sample_parses_and_unknown_keys_are_ignored() {
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].id, "7c1e0d52-3a94-4b8a-9f41-2d6a1c0e8b17");
     assert_eq!(found[0].project, "aval-desktop");
-    assert_eq!(found[0].cwd, "/Users/ana/work/aval-desktop");
+    assert_eq!(found[0].cwd, "/work/ana/work/aval-desktop");
     assert_eq!(found[0].last, "2026-12-18T17:42:10.512Z");
-    assert_eq!(found[1].cwd, "/Users/ana/work/my site");
+    assert_eq!(found[1].cwd, "/work/ana/work/my site");
 }
 
 #[test]

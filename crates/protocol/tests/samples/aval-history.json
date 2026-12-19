@@ -1,4 +1,4 @@
 [
-  {"id":"7c1e0d52-3a94-4b8a-9f41-2d6a1c0e8b17","project":"aval-desktop","cwd":"/Users/ana/work/aval-desktop","last":"2026-12-18T17:42:10.512Z","excerpt":"el error de acceso vuelve tras suspender el equipo","resume":"cd /Users/ana/work/aval-desktop && claude --resume 7c1e0d52-3a94-4b8a-9f41-2d6a1c0e8b17","score":13,"future_key":{"x":1}},
-  {"id":"0b9f6a33-51c2-47d0-8e65-91a7d3f2c4e8","project":"my site","cwd":"/Users/ana/work/my site","last":"2026-12-04T09:15:00Z","excerpt":"el hub da error de acceso tras actualizar","resume":"cd '/Users/ana/work/my site' && claude --resume 0b9f6a33-51c2-47d0-8e65-91a7d3f2c4e8","score":11}
+  {"id":"7c1e0d52-3a94-4b8a-9f41-2d6a1c0e8b17","project":"aval-desktop","cwd":"/work/ana/work/aval-desktop","last":"2026-12-18T17:42:10.512Z","excerpt":"el error de acceso vuelve tras suspender el equipo","resume":"cd /work/ana/work/aval-desktop && claude --resume 7c1e0d52-3a94-4b8a-9f41-2d6a1c0e8b17","score":13,"future_key":{"x":1}},
+  {"id":"0b9f6a33-51c2-47d0-8e65-91a7d3f2c4e8","project":"my site","cwd":"/work/ana/work/my site","last":"2026-12-04T09:15:00Z","excerpt":"el hub da error de acceso tras actualizar","resume":"cd '/work/ana/work/my site' && claude --resume 0b9f6a33-51c2-47d0-8e65-91a7d3f2c4e8","score":11}
 ]
