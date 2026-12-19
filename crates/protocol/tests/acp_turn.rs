@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use aval_desktop_protocol::acp::client::AcpClient;
+use aval_desktop_protocol::acp::hypothesis::ResourceLink;
 use aval_desktop_protocol::acp::messages::Incoming;
 use aval_desktop_protocol::fake::{Script, acp::serve};
 use serde_json::{Value, json};
@@ -85,4 +86,24 @@ fn load_session_sends_the_session_and_cwd() {
     let (mut c, done) = over("acp-load");
     assert_eq!(c.load_session("s1", "/work").unwrap(), Value::Null);
     done();
+}
+
+#[test]
+fn a_prompt_carries_the_mentioned_files_as_resource_links() {
+    let (mut c, done) = over("acp-prompt-links");
+    let link = ResourceLink::file(std::path::Path::new("/work/src/main.rs"));
+    c.send_prompt_with("s1", "mira @src/main.rs", &[link])
+        .unwrap();
+    assert!(matches!(
+        c.recv_timeout(WAIT),
+        Some(Incoming::Response { .. })
+    ));
+    done();
+}
+
+#[test]
+fn a_file_link_escapes_what_a_uri_cannot_hold() {
+    let link = ResourceLink::file(std::path::Path::new("/work/a b/ñ%.rs"));
+    assert_eq!(link.name, "ñ%.rs");
+    assert_eq!(link.uri, "file:///work/a%20b/%C3%B1%25.rs");
 }

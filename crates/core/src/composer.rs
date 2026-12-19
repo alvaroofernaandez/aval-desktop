@@ -1,6 +1,8 @@
 //! The message box rules: no I/O, no clock, no GPUI (issue #40). The view maps
 //! keys to these calls and runs the returned `Action`.
 
+pub mod mention;
+
 /// The longest text one paste or message may add: 100 KB (hypothesis: the owner settles).
 pub const MAX_TEXT: usize = 100 * 1024;
 
@@ -20,6 +22,7 @@ pub struct Composer {
     text: String,
     queue: Vec<String>,
     commands: Vec<String>,
+    files: Vec<String>,
     selected: usize,
     menu_closed: bool,
     running: bool,
@@ -52,6 +55,26 @@ impl Composer {
     pub fn set_commands(&mut self, names: Vec<String>) {
         self.commands = names;
         self.selected = 0;
+    }
+
+    /// The project files the `@` menu searches.
+    pub fn set_files(&mut self, files: Vec<String>) {
+        self.files = files;
+    }
+
+    /// The files the `@` menu lists: the last word starts with `@`.
+    pub fn mention_menu(&self) -> Vec<&str> {
+        match mention::query(&self.text) {
+            Some(q) if !self.menu_closed && !self.locked => {
+                mention::fuzzy(q, &self.files, mention::LIMIT)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The files of the text's `@` mentions: the prompt's resource links.
+    pub fn mentions(&self, text: &str) -> Vec<&str> {
+        mention::linked(text, &self.files)
     }
 
     pub fn set_locked(&mut self, locked: bool) {
@@ -134,12 +157,17 @@ impl Composer {
             .collect()
     }
 
+    /// Either menu is showing.
+    pub fn menu_open(&self) -> bool {
+        !self.menu().is_empty() || !self.mention_menu().is_empty()
+    }
+
     pub fn selected(&self) -> usize {
         self.selected
     }
 
     pub fn select(&mut self, delta: isize) {
-        let n = self.menu().len();
+        let n = self.menu().len().max(self.mention_menu().len());
         if n > 0 {
             self.selected = (self.selected as isize + delta).rem_euclid(n as isize) as usize;
         }
@@ -153,6 +181,17 @@ impl Composer {
         }
         if let Some(name) = self.menu().get(self.selected).map(|n| n.to_string()) {
             self.text = format!("/{name} ");
+            self.edited();
+            return Action::None;
+        }
+        if let Some(path) = self
+            .mention_menu()
+            .get(self.selected)
+            .map(|p| p.to_string())
+        {
+            let at = self.text.len() - mention::query(&self.text).map_or(0, str::len);
+            self.text.truncate(at);
+            self.text.push_str(&format!("{path} "));
             self.edited();
             return Action::None;
         }
@@ -177,7 +216,7 @@ impl Composer {
         if self.locked {
             return Action::None;
         }
-        if !self.menu().is_empty() {
+        if self.menu_open() {
             self.menu_closed = true;
         } else if self.running {
             if self.armed {

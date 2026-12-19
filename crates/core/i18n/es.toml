@@ -1040,6 +1040,7 @@
 "composer.queue.many" = "{n} en cola · se envían al terminar este turno"
 "composer.queue.remove" = "Quitar el mensaje en cola"
 "composer.menu.commands" = "Comandos"
+"composer.menu.files" = "Archivos"
 "composer.menu.close" = "Esc para cerrar"
 "composer.hint.stop" = "Esc para detener"
 "composer.too_long" = "Ese texto es demasiado largo para enviarlo"

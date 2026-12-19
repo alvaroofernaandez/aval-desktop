@@ -4,18 +4,63 @@
 //! `aval-desktop-core::conversation::wire`, nowhere else.
 
 use std::io::{self, Write};
+use std::path::Path;
 
 use serde_json::{Value, json};
 
 use super::client::{AcpClient, AcpError};
 
+/// A file the prompt points at: ACP `resource_link` content.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResourceLink {
+    pub name: String,
+    pub uri: String,
+}
+
+impl ResourceLink {
+    /// `path` is absolute; the uri is `file://` with the bytes outside `[A-Za-z0-9-._~/]` escaped.
+    pub fn file(path: &Path) -> Self {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let escaped: String = path
+            .to_string_lossy()
+            .bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
+                    (b as char).to_string()
+                }
+                _ => format!("%{b:02X}"),
+            })
+            .collect();
+        ResourceLink {
+            name: name.into_owned(),
+            uri: format!("file://{escaped}"),
+        }
+    }
+}
+
 impl<W: Write> AcpClient<W> {
     /// Sends a prompt without waiting: updates stream in `recv`, and the line
     /// `Response { id, .. }` with the returned id carries the `stopReason`.
     pub fn send_prompt(&mut self, session: &str, text: &str) -> io::Result<u64> {
+        self.send_prompt_with(session, text, &[])
+    }
+
+    /// As `send_prompt`, with the files the text mentions as resource links.
+    pub fn send_prompt_with(
+        &mut self,
+        session: &str,
+        text: &str,
+        links: &[ResourceLink],
+    ) -> io::Result<u64> {
+        let mut prompt = vec![json!({"type": "text", "text": text})];
+        prompt.extend(
+            links
+                .iter()
+                .map(|l| json!({"type": "resource_link", "uri": l.uri, "name": l.name})),
+        );
         self.send(
             "session/prompt",
-            json!({"sessionId": session, "prompt": [{"type": "text", "text": text}]}),
+            json!({"sessionId": session, "prompt": prompt}),
         )
     }
 
