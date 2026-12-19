@@ -162,6 +162,7 @@ invalid file means defaults. The app never shows an error for it.
 | `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/desktop.log` | The app's own log. |
 | `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/core.log` | Stdout and stderr of a core the app spawned. The app only appends to it through the spawn ([ADR 0002](adr/0002-core-over-its-unix-socket.md)). It never rotates it. |
 | `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/pins.json` | The pins of the "Fijados" bar (#16), keyed by repo root. Written atomically (temp file, then rename). A file that is not valid pins loads as empty and is never written over. |
+| `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/history.json` | The desktop's own past-conversation records and the ids it deleted (#41). `aval history` has no delete, so a deleted Claude Code id stays here and is hidden from its output. Written atomically; an invalid file loads as empty and is never written over. |
 
 - Library: `tracing` with `tracing-subscriber`, a `fmt` layer with ANSI off,
   writing to `desktop.log`.
