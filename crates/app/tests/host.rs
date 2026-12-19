@@ -2836,6 +2836,14 @@ fn main() {
                 cases::conversation::the_action_again_closes_the_conversation,
             ),
             (
+                "picking_another_agent_starts_a_new_conversation_with_it",
+                cases::conversation::picking_another_agent_starts_a_new_conversation_with_it,
+            ),
+            (
+                "the_picker_footer_opens_settings",
+                cases::conversation::the_picker_footer_opens_settings,
+            ),
+            (
                 "the_board_opens_with_the_issues_of_gh_and_esc_closes_it",
                 cases::kanban::the_board_opens_with_the_issues_of_gh_and_esc_closes_it,
             ),
