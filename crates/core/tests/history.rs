@@ -89,6 +89,26 @@ mod history {
     }
 
     #[test]
+    fn page_one_without_a_search_fills_with_this_workspace_before_other_projects() {
+        // The other projects are the newest, yet page one is this workspace's.
+        let records: Vec<_> = (0..65)
+            .map(|i| {
+                rec(
+                    &i.to_string(),
+                    if i < 60 { "/w" } else { "/o" },
+                    "t",
+                    "p",
+                    i,
+                )
+            })
+            .collect();
+        let l = list(&records, "", "/w", 1);
+        assert_eq!((l.here.len(), l.other.len()), (50, 0));
+        let l = list(&records, "", "/w", 2);
+        assert_eq!((l.here.len(), l.other.len()), (60, 5));
+    }
+
+    #[test]
     fn a_search_counts_results() {
         let records = [
             rec("a", "/w", "t", "kanban", 1),

@@ -219,8 +219,16 @@ pub fn list(records: &[Record], text: &str, workspace: &str, pages: usize) -> Li
             false => Some((0, i)),
         })
         .collect();
-    // The record list is not assumed sorted: best score, then newest.
-    found.sort_by_key(|(s, i)| (std::cmp::Reverse(*s), std::cmp::Reverse(records[*i].last)));
+    // The record list is not assumed sorted. A search ranks by score; a plain list puts this
+    // workspace first, so page one never shows other projects while its own rows wait on page two.
+    found.sort_by_key(|(s, i)| {
+        let away = !searching && records[*i].project != workspace;
+        (
+            away,
+            std::cmp::Reverse(*s),
+            std::cmp::Reverse(records[*i].last),
+        )
+    });
     let total = found.len();
     found.truncate(pages.max(1) * PAGE);
     let mut listing = Listing {
