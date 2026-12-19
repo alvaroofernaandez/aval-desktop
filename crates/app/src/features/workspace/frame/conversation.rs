@@ -9,8 +9,6 @@ use std::sync::mpsc::Sender;
 use futures::channel::mpsc::{UnboundedReceiver, unbounded};
 use gpui::{AppContext, Context, Entity, Focusable, Subscription, Window};
 
-use aval_desktop_core::i18n::t;
-
 use super::FrameView;
 use crate::features::conversation::driver::{self, Command, Event};
 use crate::features::conversation::session::{Session, SessionEvent};
@@ -82,7 +80,7 @@ impl FrameView {
             (self.conversation.spawn)(Path::new(&cwd), self.review_socket.as_deref());
         let theme = self.theme;
         let view = cx.new(|cx| {
-            let mut session = Session::new(theme, &t("conversation.agent.claude"), &cwd, cx);
+            let mut session = Session::new(theme, AGENT, &cwd, cx);
             session.connect(commands, events, cx);
             session
         });
@@ -93,6 +91,8 @@ impl FrameView {
                 this.focus_pending = true;
                 cx.notify();
             }
+            // Wired in the next PR.
+            SessionEvent::SwitchAgent(_) | SessionEvent::OpenSettings => {}
             SessionEvent::OpenTerminal(id) => {
                 if let Some(open) = this.conversation.open.as_mut() {
                     open.hidden = true;

@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
+use aval_desktop_core::composer::picker;
 use aval_desktop_core::composer::{Action, Composer};
 use aval_desktop_core::conversation::{Choice, Transcript, Update};
+use aval_desktop_core::i18n::{active_locale, format_cost, t_with};
 use aval_desktop_core::settings::Theme;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
@@ -19,7 +21,7 @@ use gpui::{
 
 use super::driver::{Command, Event, reduce};
 use super::{new_session, permission, transcript};
-use crate::features::composer::{self, files, input};
+use crate::features::composer::{self, chips, files, input};
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::palette;
 
@@ -29,6 +31,10 @@ pub enum SessionEvent {
     Close,
     /// "Abrir en la terminal": show the pane of this core terminal.
     OpenTerminal(String),
+    /// The picker chose another agent: a new conversation with it.
+    SwitchAgent(String),
+    /// "Añade o quita agentes en Ajustes".
+    OpenSettings,
 }
 
 /// How often the clock of a working command card is redrawn.
@@ -44,7 +50,10 @@ pub struct Session {
     focus: FocusHandle,
     scroll: ScrollHandle,
     theme: Theme,
+    /// The agent's name, for the notice and the empty screen.
     agent: String,
+    /// What `aval acp -- <id>` runs.
+    agent_id: String,
     folder: String,
     commands: Option<Sender<Command>>,
     clock: Instant,
@@ -62,7 +71,8 @@ impl Session {
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             theme,
-            agent: agent.into(),
+            agent: picker::find(agent).map_or(agent, |a| a.name).into(),
+            agent_id: agent.into(),
             folder: folder.into(),
             commands: None,
             clock: Instant::now(),
@@ -181,6 +191,7 @@ impl Session {
                 tx.send(Command::Prompt(text.clone(), files)).is_ok()
             }
             (Action::Cancel, Some(tx)) => tx.send(Command::Cancel).is_ok(),
+            (Action::SetMode(id), Some(tx)) => tx.send(Command::SetMode(id.clone())).is_ok(),
             _ => false,
         };
         match action {
@@ -188,6 +199,8 @@ impl Session {
             // Never left: the text goes back to the box instead of getting lost.
             Action::Send(text) => self.composer.unsent(text),
             Action::TooLong => self.refused = true,
+            Action::SwitchAgent(id) => cx.emit(SessionEvent::SwitchAgent(id)),
+            Action::OpenSettings => cx.emit(SessionEvent::OpenSettings),
             _ => {}
         }
         cx.notify();
@@ -210,6 +223,43 @@ impl Session {
         }
         self.composer.set_locked(self.transcript.pending.is_some());
         cx.notify();
+    }
+
+    fn open_agents(&mut self, cx: &mut Context<Self>) {
+        self.composer.open_agents(&self.agent_id);
+        cx.notify();
+    }
+
+    fn open_modes(&mut self, cx: &mut Context<Self>) {
+        let available: Vec<_> = (self.transcript.modes.iter())
+            .map(|m| (m.id.clone(), m.name.clone()))
+            .collect();
+        self.composer
+            .open_modes(&available, self.transcript.mode.as_deref());
+        cx.notify();
+    }
+
+    /// The chips of the box: the context and the cost only once the agent reported usage.
+    pub fn chips(&self, light: bool) -> chips::Chips {
+        let locale = active_locale();
+        let t = &self.transcript;
+        let mode = t
+            .mode
+            .as_ref()
+            .and_then(|id| t.modes.iter().find(|m| &m.id == id));
+        chips::Chips {
+            agent: self.agent.clone(),
+            agent_id: self.agent_id.clone(),
+            mode: mode.map(|m| m.name.clone()),
+            context: t.usage.filter(|(_, size)| *size > 0).map(|(used, size)| {
+                t_with(
+                    "composer.chip.context",
+                    &[("n", &(used * 100 / size).to_string())],
+                )
+            }),
+            cost: t.cost_cents.map(|c| format_cost(locale, c as f64 / 100.0)),
+            light,
+        }
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) {
@@ -236,6 +286,12 @@ impl Session {
         if ks.key == "escape" && idle {
             return cx.emit(SessionEvent::Close);
         }
+        if ks.key == "k" && ks.modifiers.control {
+            return self.open_agents(cx);
+        }
+        if ks.key == "tab" && ks.modifiers.shift {
+            return self.open_modes(cx);
+        }
         if ks.key == "v" && ks.modifiers.platform {
             return self.paste(cx);
         }
@@ -253,7 +309,8 @@ impl Focusable for Session {
 
 impl Render for Session {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let c = palette(self.theme, window.appearance()).colors;
+        let palette = palette(self.theme, window.appearance());
+        let c = palette.colors;
         let reduce = cx.reduce_motion();
         let blank = self.transcript.items().is_empty();
         let state = input::State {
@@ -261,6 +318,7 @@ impl Render for Session {
             locked: self.transcript.pending.is_some(),
             refused: self.refused,
             caret: self.focus.is_focused(window),
+            chips: self.chips(palette.is_light()),
         };
         let on = input::Handlers {
             send: Box::new(cx.listener(|this, _, _, cx| {
@@ -273,6 +331,10 @@ impl Render for Session {
                 this.composer.unqueue(last);
                 cx.notify();
             })),
+            chips: chips::On {
+                agent: Box::new(cx.listener(|this, _, _, cx| this.open_agents(cx))),
+                mode: Box::new(cx.listener(|this, _, _, cx| this.open_modes(cx))),
+            },
         };
         div()
             .id("conversation")

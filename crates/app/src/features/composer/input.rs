@@ -5,7 +5,8 @@ use aval_desktop_core::composer::Composer;
 use aval_desktop_core::i18n::t;
 use gpui::{IntoElement, Role, SharedString, div, prelude::*, px};
 
-use super::{mention_menu, queue_strip, slash_menu};
+use super::chips::{self, Chips};
+use super::{mention_menu, picker_menu, queue_strip, slash_menu};
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
@@ -17,12 +18,14 @@ pub struct State {
     /// A paste was refused: say so instead of the hint.
     pub refused: bool,
     pub caret: bool,
+    pub chips: Chips,
 }
 
 pub struct Handlers {
     pub send: OnAnswer,
     pub stop: OnAnswer,
     pub unqueue: OnAnswer,
+    pub chips: chips::On,
 }
 
 pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> impl IntoElement {
@@ -31,6 +34,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
     let menu = composer.menu();
     let files = composer.mention_menu();
     let marked = !text.is_empty();
+    let light = s.chips.light;
     let caret = || div().w(px(1.)).h(px(18.)).flex_none().bg(c.fg);
     let lines = text.split('\n').collect::<Vec<_>>();
     let last = lines.len() - 1;
@@ -41,6 +45,14 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
     div()
         .relative()
         .w_full()
+        .children(composer.picker().map(|p| {
+            div()
+                .absolute()
+                .bottom_full()
+                .mb(px(8.))
+                .left(px(14.))
+                .child(picker_menu::view(p, light, c))
+        }))
         .when(!files.is_empty(), |d| {
             d.child(
                 div()
@@ -123,19 +135,28 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                         .h(px(32.))
                         .flex()
                         .items_center()
-                        .justify_end()
+                        .justify_between()
                         .gap(px(10.))
                         .text_size(px(12.))
-                        .when(s.refused, |d| {
-                            d.child(div().text_color(c.warn).child(t("composer.too_long")))
-                        })
-                        .when(s.running && !s.refused, |d| {
-                            d.child(div().text_color(c.muted).child(t("composer.hint.stop")))
-                        })
-                        .child(match s.running {
-                            true => stop(c, on.stop).into_any_element(),
-                            false => send(sendable, c, on.send).into_any_element(),
-                        }),
+                        .child(chips::view(s.chips, c, on.chips))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(10.))
+                                .when(s.refused, |d| {
+                                    d.child(div().text_color(c.warn).child(t("composer.too_long")))
+                                })
+                                .when(s.running && !s.refused, |d| {
+                                    d.child(
+                                        div().text_color(c.muted).child(t("composer.hint.stop")),
+                                    )
+                                })
+                                .child(match s.running {
+                                    true => stop(c, on.stop).into_any_element(),
+                                    false => send(sendable, c, on.send).into_any_element(),
+                                }),
+                        ),
                 ),
         )
 }

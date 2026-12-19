@@ -661,12 +661,24 @@ mod capture {
                 send: Box::new(|_, _, _| {}),
                 stop: Box::new(|_, _, _| {}),
                 unqueue: Box::new(|_, _, _| {}),
+                chips: aval_desktop::features::composer::chips::On {
+                    agent: Box::new(|_, _, _| {}),
+                    mode: Box::new(|_, _, _| {}),
+                },
             };
             let state = State {
                 running: c.running(),
                 locked: self.0 == "permission",
                 refused: false,
                 caret: focused,
+                chips: aval_desktop::features::composer::chips::Chips {
+                    agent: "Claude Code".into(),
+                    agent_id: "claude".into(),
+                    mode: Some("Preguntar antes".into()),
+                    context: Some("38 %".into()),
+                    cost: Some("0,42 $".into()),
+                    light: false,
+                },
             };
             // The board dims the box over its window colour, not the panel.
             div()

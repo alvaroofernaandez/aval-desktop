@@ -44,7 +44,7 @@ mod cases {
         let window = cx
             .open_offscreen_window(size(px(900.), px(700.)), |_, cx| {
                 let view = cx.new(|cx| {
-                    let mut s = Session::new(Theme::Dark, "Claude Code", "~/code/aval", cx);
+                    let mut s = Session::new(Theme::Dark, "claude", "~/code/aval", cx);
                     s.connect(tx, rx, cx);
                     s
                 });
@@ -140,6 +140,79 @@ mod cases {
             s.open_terminal("core-1", cx);
         });
         assert_eq!(*asked.borrow(), ["core-1"]);
+    }
+
+    /// What the session asks of the window, as `switch:<id>` or `settings`.
+    fn asked(o: &mut Open) -> std::rc::Rc<std::cell::RefCell<Vec<String>>> {
+        use aval_desktop::features::conversation::session::SessionEvent;
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let sink = asked.clone();
+        let sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| match ev {
+                SessionEvent::SwitchAgent(id) => sink.borrow_mut().push(format!("switch:{id}")),
+                SessionEvent::OpenSettings => sink.borrow_mut().push("settings".into()),
+                _ => {}
+            })
+        });
+        std::mem::forget(sub);
+        asked
+    }
+
+    /// Ctrl+K opens "Agente y modelo"; the arrows and Enter pick another agent.
+    pub fn the_agent_picker_selects_with_the_keyboard() {
+        let mut o = open();
+        let asked = asked(&mut o);
+        o.cx.simulate_keystrokes(o.window.into(), "ctrl-k");
+        o.cx.run_until_parked();
+        assert!(
+            o.view
+                .read_with(&o.cx, |s, _| s.composer().picker().is_some())
+        );
+        o.cx.simulate_keystrokes(o.window.into(), "down enter");
+        o.cx.run_until_parked();
+        assert_eq!(*asked.borrow(), ["switch:codex"]);
+        o.cx.simulate_keystrokes(o.window.into(), "ctrl-k up enter");
+        o.cx.run_until_parked();
+        assert_eq!(*asked.borrow(), ["switch:codex", "settings"]);
+    }
+
+    /// Shift+Tab lists the modes of `session/new`; choosing one sends `session/set_mode`.
+    pub fn a_mode_row_sends_set_mode() {
+        use aval_desktop_core::conversation::Mode;
+        let mut o = open();
+        let mode = |id: &str| Mode {
+            id: id.into(),
+            name: id.into(),
+        };
+        let update = Update::Modes {
+            available: vec![mode("default"), mode("plan")],
+            current: Some("default".into()),
+        };
+        o.events.unbounded_send(Event::Update(update)).unwrap();
+        o.cx.run_until_parked();
+        o.cx.simulate_keystrokes(o.window.into(), "shift-tab down enter");
+        o.cx.run_until_parked();
+        assert!(matches!(o.commands.try_recv(), Ok(Command::SetMode(m)) if m == "plan"));
+    }
+
+    /// The context and cost chips stay hidden until a `usage_update` arrives.
+    pub fn the_usage_chips_wait_for_usage_data() {
+        let o = open();
+        let chips = |o: &Open| o.view.read_with(&o.cx, |s, _| s.chips(false));
+        let before = chips(&o);
+        assert_eq!((before.context, before.cost), (None, None));
+        let usage = Update::Usage {
+            used: 38,
+            size: 100,
+            cost_cents: Some(42),
+        };
+        o.events.unbounded_send(Event::Update(usage)).unwrap();
+        o.cx.run_until_parked();
+        let after = chips(&o);
+        let cost =
+            aval_desktop_core::i18n::format_cost(aval_desktop_core::i18n::active_locale(), 0.42);
+        assert_eq!(after.context.as_deref(), Some("38 %"));
+        assert_eq!(after.cost, Some(cost));
     }
 
     fn text(o: &Open) -> String {
@@ -320,6 +393,18 @@ fn main() {
             (
                 "at_adds_a_file_and_the_prompt_carries_it",
                 cases::at_adds_a_file_and_the_prompt_carries_it,
+            ),
+            (
+                "the_agent_picker_selects_with_the_keyboard",
+                cases::the_agent_picker_selects_with_the_keyboard,
+            ),
+            (
+                "a_mode_row_sends_set_mode",
+                cases::a_mode_row_sends_set_mode,
+            ),
+            (
+                "the_usage_chips_wait_for_usage_data",
+                cases::the_usage_chips_wait_for_usage_data,
             ),
         ];
         let mut failed = 0;
