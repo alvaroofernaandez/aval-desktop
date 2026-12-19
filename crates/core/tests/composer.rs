@@ -1,5 +1,6 @@
 mod composer {
     use aval_desktop_core::composer::*;
+    use aval_desktop_core::conversation::SlashCommand;
 
     fn typed(text: &str) -> Composer {
         let mut c = Composer::default();
@@ -118,7 +119,10 @@ mod composer {
         let mut c = Composer::default();
         c.set_commands(
             ["review", "relay", "rename", "plan"]
-                .map(String::from)
+                .map(|name| SlashCommand {
+                    name: name.into(),
+                    description: format!("{name} it"),
+                })
                 .into(),
         );
         c.insert(text);
@@ -133,6 +137,13 @@ mod composer {
         assert_eq!(c.enter(), Action::None);
         assert_eq!(c.text(), "/relay ");
         assert!(c.menu().is_empty());
+    }
+
+    #[test]
+    fn the_menu_describes_each_command() {
+        let c = with_commands("/re");
+        assert_eq!(c.describe("review"), "review it");
+        assert_eq!(c.describe("nope"), "");
     }
 
     #[test]

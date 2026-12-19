@@ -5,7 +5,9 @@
 
 use serde_json::Value;
 
-use super::{Diff, Mode, PlanEntry, StepKind, StepState, ToolCall, ToolPatch, Update};
+use super::{
+    Diff, Mode, PlanEntry, SlashCommand, StepKind, StepState, ToolCall, ToolPatch, Update,
+};
 
 fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key)?.as_str().map(str::to_string)
@@ -97,7 +99,12 @@ pub fn update(params: &Value) -> Option<Update> {
             u["availableCommands"]
                 .as_array()?
                 .iter()
-                .filter_map(|c| text(c, "name"))
+                .filter_map(|c| {
+                    Some(SlashCommand {
+                        name: text(c, "name")?,
+                        description: text(c, "description").unwrap_or_default(),
+                    })
+                })
                 .collect(),
         ),
         "current_mode_update" => Update::Mode(text(u, "currentModeId")?),

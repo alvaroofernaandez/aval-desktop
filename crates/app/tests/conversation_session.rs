@@ -8,7 +8,7 @@ mod cases {
 
     use aval_desktop::features::conversation::driver::{Command, Event};
     use aval_desktop::features::conversation::session::Session;
-    use aval_desktop_core::conversation::{Item, Permission, StopReason, Update};
+    use aval_desktop_core::conversation::{Item, Permission, SlashCommand, StopReason, Update};
     use aval_desktop_core::settings::Theme;
     use futures::channel::mpsc::{UnboundedSender, unbounded};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -293,9 +293,12 @@ mod cases {
     /// `/` at the start lists the agent's commands, filtered; Enter inserts the choice.
     pub fn slash_filters_the_agents_commands_and_enter_inserts() {
         let mut o = open();
-        let names = vec!["plan".to_string(), "review".to_string()];
+        let names = ["plan", "review"].map(|name| SlashCommand {
+            name: name.into(),
+            description: String::new(),
+        });
         o.events
-            .unbounded_send(Event::Update(Update::Commands(names)))
+            .unbounded_send(Event::Update(Update::Commands(names.into())))
             .unwrap();
         o.cx.run_until_parked();
         o.cx.simulate_keystrokes(o.window.into(), "/ r");

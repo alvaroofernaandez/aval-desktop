@@ -55,9 +55,13 @@ fn plan_commands_mode_and_usage_parse() {
         }]))
     );
     let cmds = u(
-        json!({"sessionUpdate": "available_commands_update", "availableCommands": [{"name": "plan"}]}),
+        json!({"sessionUpdate": "available_commands_update", "availableCommands": [{"name": "plan", "description": "Plan the work"}]}),
     );
-    assert_eq!(cmds, Some(Update::Commands(vec!["plan".into()])));
+    let plan = SlashCommand {
+        name: "plan".into(),
+        description: "Plan the work".into(),
+    };
+    assert_eq!(cmds, Some(Update::Commands(vec![plan])));
     assert_eq!(
         u(json!({"sessionUpdate": "current_mode_update", "currentModeId": "code"})),
         Some(Update::Mode("code".into()))
