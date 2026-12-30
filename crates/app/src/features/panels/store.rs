@@ -9,11 +9,16 @@ use crate::features::settings::store::write_atomic;
 
 /// `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/pins.json`.
 pub fn pins_path(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    state_path(var, "pins.json")
+}
+
+/// `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/<file>`.
+pub fn state_path(var: impl Fn(&str) -> Option<String>, file: &str) -> Option<PathBuf> {
     let base = var("XDG_STATE_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| var("HOME").map(|h| PathBuf::from(h).join(".local/state")))?;
-    Some(base.join("aval/desktop/pins.json"))
+    Some(base.join("aval/desktop").join(file))
 }
 
 /// The pins in memory and the file they are kept in.

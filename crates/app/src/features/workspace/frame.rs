@@ -415,6 +415,8 @@ pub struct FrameView {
     /// The keymap, the leader island and what ran last (#8).
     keys: Keys,
     palette: Option<Entity<PaletteView>>,
+    history: Option<Entity<crate::features::history::picker::PickerView>>,
+    history_store: Option<crate::features::history::store::Held>,
     /// The window's own focus: what a dialog returns to when nothing else opened it.
     focus: Option<FocusHandle>,
     /// The dialog over the scrim, if any (Settings today).
@@ -508,6 +510,8 @@ impl FrameView {
             panel_focus: false,
             keys: Keys::default(),
             palette: None,
+            history: None,
+            history_store: None,
             focus: None,
             host: Host::default(),
             decisions: Queue::default(),
@@ -1295,6 +1299,7 @@ impl FrameView {
             || self.help_open()
             || self.usage_open()
             || self.hub_open()
+            || self.history.is_some()
         {
             return;
         }
@@ -1340,6 +1345,7 @@ impl FrameView {
             "plan.open" => self.toggle_plan(window, cx),
             "kanban.open" => self.toggle_kanban(window, cx),
             "conversation.open" => self.toggle_conversation(window, cx),
+            "history.open" => self.open_history(window, cx),
             hub if hub == aval_desktop_core::hub::OPEN => {
                 self.open_hub(aval_desktop_core::hub::Page::Overview, window, cx)
             }
@@ -1441,6 +1447,65 @@ impl FrameView {
         )
         .detach();
         self.palette = Some(palette);
+    }
+
+    /// Whether the past conversations picker is open, for the tests.
+    pub fn history_open(&self) -> bool {
+        self.history.is_some()
+    }
+
+    /// Opens the past conversations picker over this workspace.
+    fn open_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::features::history::{
+            self,
+            picker::{PickerEvent, PickerView},
+            store::Held,
+        };
+        if self.history.is_some() {
+            return;
+        }
+        let held = self.history_store.get_or_insert_with(|| {
+            Held::open(history::store::history_path(|k| std::env::var(k).ok()))
+        });
+        let records = held.store.merged(Vec::new());
+        let workspace = self.shell.home.clone().unwrap_or_default();
+        let (clock, theme) = (history::clock(), self.theme);
+        let view = cx.new(|cx| PickerView::new(records, &workspace, clock, theme, cx));
+        window.focus(&view.read(cx).focus_handle(cx), cx);
+        cx.subscribe_in(&view, window, |this, view, ev: &PickerEvent, _, cx| {
+            match ev {
+                PickerEvent::Rename { id, title } => {
+                    if let Some(held) = this.history_store.as_mut() {
+                        let found = held
+                            .store
+                            .merged(Vec::new())
+                            .into_iter()
+                            .find(|r| &r.id == id);
+                        if let Some(record) = found {
+                            held.edit(|s| s.rename(&record, title));
+                        }
+                        let records = held.store.merged(Vec::new());
+                        view.update(cx, |v, cx| v.set_records(records, cx));
+                    }
+                    return;
+                }
+                PickerEvent::Delete(id) => {
+                    if let Some(held) = this.history_store.as_mut() {
+                        held.edit(|s| s.delete(id));
+                        let records = held.store.merged(Vec::new());
+                        view.update(cx, |v, cx| v.set_records(records, cx));
+                    }
+                    return;
+                }
+                // Resuming and a new conversation with the text come with the session wiring.
+                PickerEvent::Close | PickerEvent::Resume(_) | PickerEvent::NewWith(_) => {}
+            }
+            this.history = None;
+            this.focus_pending = true;
+            cx.notify();
+        })
+        .detach();
+        self.history = Some(view);
     }
 
     /// Tells core the window's focus; sent only when it changed.
@@ -1929,6 +1994,7 @@ impl Render for FrameView {
             .children(self.git_card_overlay(scrim, cx))
             .children(self.host.overlay(scrim))
             .children(self.palette.clone())
+            .children(self.history.clone())
             .children(self.help_view())
             .children(self.usage_view())
             .children(self.hub_view())

@@ -232,7 +232,9 @@ pub const ACTIONS: &[Action] = &[
     a("git.open", Git, None, Some("g"), Open),
     a("layout.toggle_right", Panes, None, Some("e"), Open),
     a("app.settings", Settings, Some("cmd-,"), Some(","), Open),
-    a("onboarding.open", Settings, Some("cmd-shift-o"), None, Open),
+    // cmd-shift-o is history.open (#41, the History board); the welcome is in the palette.
+    a("onboarding.open", Settings, None, None, Open),
+    a("history.open", Agents, Some("cmd-shift-o"), None, Open),
     a("hub.open", Settings, Some("cmd-shift-a"), None, Open),
     a("hub.open_overview", Settings, None, None, Open),
     a("hub.open_backups", Settings, None, None, Open),

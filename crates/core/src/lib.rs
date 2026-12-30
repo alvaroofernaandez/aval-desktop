@@ -8,6 +8,7 @@ pub mod conversation;
 pub mod decisions;
 pub mod dialogs;
 pub mod git;
+pub mod history;
 pub mod hub;
 pub mod hub_backups;
 pub mod hub_decks;
