@@ -37,7 +37,7 @@ impl Default for Wiring {
     fn default() -> Self {
         Wiring {
             spawn: Box::new(|cwd, socket, agent| match aval_path() {
-                Ok(aval) => driver::spawn(&aval, agent, cwd, socket),
+                Ok(aval) => driver::spawn(&aval, agent, cwd, socket, None),
                 // No `aval`: the conversation opens and says the agent is gone.
                 Err(_) => {
                     let (events, rx) = unbounded();

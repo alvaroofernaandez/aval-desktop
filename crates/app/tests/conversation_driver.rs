@@ -1,6 +1,6 @@
 //! The driver over the fake agent: commands in, events out, child ends with the sender.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use aval_desktop::features::conversation::driver::{Command, Event, reduce, run, spawn};
@@ -11,11 +11,7 @@ use aval_desktop_protocol::fake::Script;
 use aval_desktop_protocol::fake::acp::{RecordingCore, serve};
 
 fn host() -> Host<RecordingCore> {
-    Host::new(
-        RecordingCore::default(),
-        std::path::Path::new("/work"),
-        1024,
-    )
+    Host::new(RecordingCore::default(), Path::new("/work"), 1024)
 }
 
 fn fixture(name: &str) -> Script {
@@ -134,7 +130,7 @@ fn dropping_the_sender_ends_the_child() {
     )
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let (tx, _events) = spawn(&script, "claude", dir.path(), None);
+    let (tx, _events) = spawn(&script, "claude", dir.path(), None, None);
     tx.send(Command::Prompt("hola".into(), vec![])).unwrap();
     drop(tx);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -333,7 +329,7 @@ fn the_modes_session_new_lists_are_the_first_event() {
     )
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let (tx, mut events) = spawn(&script, "claude", dir.path(), None);
+    let (tx, mut events) = spawn(&script, "claude", dir.path(), None, None);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     let first = loop {
         match events.try_recv() {
@@ -356,4 +352,80 @@ fn the_modes_session_new_lists_are_the_first_event() {
             current: Some("default".into())
         }))
     );
+}
+
+/// Runs `spawn` with a session to load against a shell agent whose `initialize` says
+/// `load` and which answers the next request with `answer`; returns the events up to
+/// the first that is not an update, and what the agent received after `initialize`.
+fn resume(load: bool, answer: &str) -> (Vec<Event>, String) {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (script, seen) = (dir.path().join("aval"), dir.path().join("seen"));
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nread l\necho '{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{{\"protocolVersion\":1,\"agentCapabilities\":{{\"loadSession\":{load}}}}}}}'\nread l\necho \"$l\" > '{}'\n{answer}cat >/dev/null\n",
+            seen.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (tx, mut rx) = spawn(&script, "claude", dir.path(), None, Some("s7"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let mut events = Vec::new();
+    while std::time::Instant::now() < deadline {
+        match rx.try_recv() {
+            Ok(event) => {
+                let last = !matches!(event, Event::Update(_));
+                events.push(event);
+                if last {
+                    break;
+                }
+            }
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
+    drop(tx);
+    let seen = std::fs::read_to_string(&seen).unwrap_or_default();
+    (events, seen.replace(&*dir.path().to_string_lossy(), "DIR"))
+}
+
+#[test]
+fn a_resumed_session_replays_its_past_and_then_takes_prompts() {
+    let update = |kind: &str, text: &str| {
+        format!(
+            r#"echo '{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"s7","update":{{"sessionUpdate":"{kind}","content":{{"type":"text","text":"{text}"}}}}}}}}'"#
+        ) + "\n"
+    };
+    let answer = update("user_message_chunk", "hola")
+        + &update("agent_message_chunk", "buenas")
+        + "echo '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":null}'\n";
+    let (events, seen) = resume(true, &answer);
+    assert_eq!(
+        events,
+        [
+            Event::Update(Update::User("hola".into())),
+            Event::Update(Update::Answer("buenas".into())),
+            Event::Resumed,
+        ]
+    );
+    let sent: serde_json::Value = serde_json::from_str(&seen).unwrap();
+    assert_eq!(sent["method"], "session/load");
+    assert_eq!(
+        sent["params"],
+        serde_json::json!({"sessionId": "s7", "cwd": "DIR", "mcpServers": []})
+    );
+}
+
+#[test]
+fn an_agent_that_cannot_load_a_session_says_so_and_starts_none() {
+    let (events, seen) = resume(false, "");
+    assert_eq!(events, [Event::NotResumed]);
+    assert_eq!(seen.trim(), "", "nothing is asked of it");
+}
+
+#[test]
+fn a_session_the_agent_refuses_to_load_is_not_resumed() {
+    let refused = "echo '{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{\"code\":-32002,\"message\":\"not found\"}}'\n";
+    assert_eq!(resume(true, refused).0, [Event::NotResumed]);
 }

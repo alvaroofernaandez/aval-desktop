@@ -94,6 +94,11 @@ impl<W: Write> AcpClient<W> {
         }
     }
 
+    /// The next line that arrived while `call` waited, without waiting for more.
+    pub fn buffered(&mut self) -> Option<Incoming> {
+        self.backlog.pop_front()
+    }
+
     pub fn notify(&mut self, method: &str, params: Value) -> io::Result<()> {
         self.write(&notification(method, params))
     }
