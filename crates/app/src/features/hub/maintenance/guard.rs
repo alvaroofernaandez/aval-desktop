@@ -7,7 +7,7 @@ use aval_desktop_core::hub_guard::{
     self, Block, Change, Layer, Level, Plan, Preset, PresetPlan, level_args, preset_args,
 };
 use aval_desktop_core::i18n::{t, t_with};
-use gpui::{Context, Div, FontWeight, KeyDownEvent, div, prelude::*, px};
+use gpui::{Context, Div, FontWeight, div, prelude::*, px};
 
 use super::super::guard::lowered;
 use super::super::runner::Job;
@@ -160,15 +160,8 @@ impl HubView {
         cx: &mut Context<Self>,
     ) -> Div {
         let cancel = button("hub-run-cancel", t("hub.run.cancel"), false, c)
-            .track_focus(&self.cancel)
-            .when(self.cancel_focused, |b| b.border_2().border_color(c.fg))
-            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
-                if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
-                    this.close_dialog(cx);
-                    cx.stop_propagation();
-                }
-            }))
-            .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx)));
+            .when(self.cancel_focused, |b| b.border_2().border_color(c.fg));
+        let cancel = self.cancels(cancel, cx);
         let ok = button("hub-run-confirm", label, true, c).font_weight(FontWeight::MEDIUM);
         let ok = match (enabled, red) {
             (false, _) => ok.opacity(0.5),

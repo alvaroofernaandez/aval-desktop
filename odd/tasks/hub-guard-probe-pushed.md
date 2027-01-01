@@ -22,4 +22,15 @@ Part of #47. Core: aval#498 (`guard.why`, `secrets.ls dokploy.pushed`).
 
 1. [x] PR 1: protocol `GuardWhy`, `DokployTarget.pushed`, fixtures, tests.
 2. [x] PR 2: Ultimo envio line + Probar un comando section, i18n, visual.
-3. [ ] PR 3: ModalsDestructive visual check, numbers in docs/build.md.
+3. [x] PR 3a: the shared pieces of a dialog that asks (`dialogs/view.rs`, `maintenance/ask.rs`),
+   on Guard's loosen and Backups' Restaurar; uninstall and restore say they can be undone.
+4. [ ] PR 3b: secret, test environment and uninstall as ModalsDestructive draws them, with
+   its visual check and the numbers in docs/build.md.
+5. [ ] PR 4: the task copy dialog with its dirty and has_children variants.
+
+Rule when two boards draw the same dialog: the board of the page where it opens wins.
+
+## Gaps against ModalsDestructive
+
+- "Creado" of a test environment: core does not say when it was made; the folder is shown.
+- "Ver los 12 sitios que cambia" of uninstall: no source in core.

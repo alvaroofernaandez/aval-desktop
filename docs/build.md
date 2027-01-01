@@ -514,7 +514,7 @@ and compares it with the board PNG.
   98.22% and fails. Pages that show relative times ("hace 2 h") use fixture
   times relative to now, so the text is stable.
   The second set (#12 #48 #50 #51): Backups with the Restaurar dialog open, as
-  the board draws it, 7.93 and 18.37% (limits 9.5% and 20%); Decks 20.65 and
+  the board draws it, 7.66 and 11.95% (limits 9.2% and 13.5%); Decks 20.65 and
   35.91% (22.2% and 37.5%; the board's slide preview is dark in both themes and
   the app has none); Notes 17.31 and 16.68% (18.8% and 18.2%); Skills 12.76 and
   12.77% (14.3%); Herramientas 11.87 and 11.77% (13.4% and 13.3%). The two

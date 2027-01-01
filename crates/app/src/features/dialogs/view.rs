@@ -7,8 +7,9 @@ use aval_desktop_core::dialogs::{Host, Key, Outcome, Request, Role as ButtonRole
 use aval_desktop_core::i18n::t;
 use aval_desktop_core::settings::Theme;
 use gpui::{
-    App, ClickEvent, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
-    KeyDownEvent, Render, Role, SharedString, Window, div, prelude::*, px, transparent_black,
+    App, Context, Div, EventEmitter, FocusHandle, Focusable, FontWeight, Hsla, IntoElement,
+    KeyDownEvent, Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
+    transparent_black,
 };
 
 use crate::assets::Icon;
@@ -144,6 +145,12 @@ impl Render for DialogView {
             window.focus(&self.focus, cx);
         }
         let focused = self.host.focus();
+        let (tone, bg) = match request.destructive {
+            true => (c.fail, c.fail_bg),
+            false => (c.warn, c.warn_bg),
+        };
+        let tile = tile(content.icon, tone, bg);
+        let origin = content.origin.as_deref().map(|o| origin_chip(o, c));
         div()
             .id("dialog")
             .track_focus(&self.focus)
@@ -167,7 +174,7 @@ impl Render for DialogView {
             .font_family("Inter")
             .text_size(px(13.))
             .line_height(px(20.))
-            .child(heading(request, content, c))
+            .child(heading(tile, &content.title, &content.subtitle, c).children(origin))
             .when(!content.does.is_empty(), |d| {
                 d.child(does(&content.does, c))
             })
@@ -185,31 +192,30 @@ impl Render for DialogView {
     }
 }
 
-fn heading(request: &Request, content: &Content, c: &'static Colors) -> impl IntoElement {
-    let (tone, bg) = if request.destructive {
-        (c.fail, c.fail_bg)
-    } else {
-        (c.warn, c.warn_bg)
-    };
+/// The 28 px square with the icon of what the dialog is about.
+pub(crate) fn tile(icon: Icon, tone: impl Into<Hsla>, bg: impl Into<Hsla>) -> Div {
+    div()
+        .size(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.))
+        .bg(bg.into())
+        .child(icon.view(16.).text_color(tone.into()))
+}
+
+pub(crate) fn heading(tile: Div, title: &str, subtitle: &str, c: &'static Colors) -> Div {
     div()
         .flex()
         .items_start()
         .gap(px(12.))
         .min_h(px(44.))
-        .child(
-            div()
-                .size(px(28.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .bg(bg)
-                .child(content.icon.view(16.).text_color(tone)),
-        )
+        .child(tile)
         .child(
             div()
                 .flex_1()
+                .min_w_0()
                 .flex()
                 .flex_col()
                 .child(
@@ -217,24 +223,26 @@ fn heading(request: &Request, content: &Content, c: &'static Colors) -> impl Int
                         .text_size(px(16.))
                         .line_height(px(24.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(content.title.clone()),
+                        .child(title.to_string()),
                 )
-                .child(div().text_color(c.muted).child(content.subtitle.clone())),
+                .child(div().text_color(c.muted).child(subtitle.to_string())),
         )
-        .children(content.origin.as_ref().map(|origin| {
-            div()
-                .flex_none()
-                .px(px(6.))
-                .py(px(1.))
-                .rounded(px(6.))
-                .border_1()
-                .border_color(c.border)
-                .font_family(MONO)
-                .text_size(px(11.))
-                .line_height(px(16.))
-                .text_color(c.muted)
-                .child(origin.clone())
-        }))
+}
+
+/// Where the request comes from, at the right of the heading.
+fn origin_chip(origin: &str, c: &'static Colors) -> Div {
+    div()
+        .flex_none()
+        .px(px(6.))
+        .py(px(1.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(c.border)
+        .font_family(MONO)
+        .text_size(px(11.))
+        .line_height(px(16.))
+        .text_color(c.muted)
+        .child(origin.to_string())
 }
 
 /// The exact command or files, in mono on the panel.
@@ -275,7 +283,7 @@ fn datum(label: &str, value: &str, c: &'static Colors) -> impl IntoElement {
 }
 
 /// The mandatory safety line: a green shield if undoable, a red triangle if not.
-fn safety(safety: &Safety, c: &'static Colors) -> impl IntoElement {
+pub(crate) fn safety(safety: &Safety, c: &'static Colors) -> Div {
     let (icon, tone, text) = match safety {
         Safety::Undoable(text) => (Icon::ShieldCheck, c.ok, text),
         Safety::Irreversible(text) => (Icon::TriangleAlert, c.fail, text),
@@ -288,7 +296,7 @@ fn safety(safety: &Safety, c: &'static Colors) -> impl IntoElement {
         .line_height(px(16.))
         .text_color(c.muted)
         .child(icon.view(14.).text_color(tone))
-        .child(text.clone())
+        .child(div().flex_1().min_w_0().child(text.clone()))
 }
 
 fn footer(
@@ -303,30 +311,7 @@ fn footer(
         .items_center()
         .gap(px(8.))
         .pt(px(4.))
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .text_size(px(11.))
-                .line_height(px(16.))
-                .text_color(c.muted)
-                .child(
-                    div()
-                        .h(px(16.))
-                        .min_w(px(16.))
-                        .px(px(4.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(4.))
-                        .bg(c.sel)
-                        .font_family(MONO)
-                        .child(t("dialogs.hint.key")),
-                )
-                .child(t("dialogs.hint.cancel")),
-        )
+        .child(hint(false, c))
         .children(
             request
                 .buttons
@@ -336,26 +321,80 @@ fn footer(
                     let on = focused == Some(&Target::Button(button.id.clone()));
                     let id = button.id.clone();
                     let press = cx.listener(move |this, _, _, cx| this.press(&id, cx));
-                    action(button.role, request.destructive, label, on, c, press)
+                    let look = match button.role {
+                        ButtonRole::Primary if request.destructive => Look::Danger,
+                        ButtonRole::Primary => Look::Solid,
+                        _ => Look::Outline,
+                    };
+                    ring(action(label, look, c).on_click(press), on, c)
                 }),
         )
 }
 
-/// Cancel is outlined, the primary solid (red if destructive). The focused
-/// button takes a 2 px ring in `fg`, 2 px outside it, that takes no room.
-fn action(
-    role: ButtonRole,
-    destructive: bool,
-    label: &str,
-    focused: bool,
-    c: &'static Colors,
-    press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    let (bg, text, edge) = match role {
-        ButtonRole::Primary if destructive => (c.fail, c.on_fail, transparent_black().into()),
-        ButtonRole::Primary => (c.fg, c.win, transparent_black().into()),
-        _ => (transparent_black().into(), c.fg, c.border),
+/// The key that closes the dialog, at the left of the buttons: a filled key in the window
+/// dialog (Modals), an outlined one where something is lost (ModalsDestructive).
+pub(crate) fn hint(outlined: bool, c: &'static Colors) -> Div {
+    div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(11.))
+        .line_height(px(16.))
+        .text_color(c.muted)
+        .child(
+            div()
+                .h(px(16.))
+                .min_w(px(16.))
+                .px(px(4.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(4.))
+                .map(|key| match outlined {
+                    true => key.border_1().border_color(c.border),
+                    false => key.bg(c.sel),
+                })
+                .font_family(MONO)
+                .child(t("dialogs.hint.key")),
+        )
+        .child(t("dialogs.hint.cancel"))
+}
+
+/// How a dialog button looks: outlined, solid, or solid red when it destroys.
+#[derive(Clone, Copy)]
+pub(crate) enum Look {
+    Outline,
+    Solid,
+    Danger,
+}
+
+pub(crate) fn action(label: &str, look: Look, c: &'static Colors) -> Stateful<Div> {
+    let clear = transparent_black();
+    let (bg, text, edge) = match look {
+        Look::Danger => (c.fail.into(), c.on_fail, clear),
+        Look::Solid => (c.fg.into(), c.win, clear),
+        Look::Outline => (clear, c.fg, c.border.into()),
     };
+    div()
+        .id(SharedString::from(label.to_string()))
+        .role(Role::Button)
+        .aria_label(SharedString::from(label.to_string()))
+        .h(px(32.))
+        .flex()
+        .items_center()
+        .px(px(14.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(edge)
+        .bg(bg)
+        .text_color(text)
+        .font_weight(FontWeight::MEDIUM)
+        .child(label.to_string())
+}
+
+/// The 2 px ring of the focused button, in `fg` and 2 px outside it; it takes no room.
+pub(crate) fn ring(button: Stateful<Div>, focused: bool, c: &'static Colors) -> Div {
     div()
         .m(px(-4.))
         .p(px(2.))
@@ -363,26 +402,9 @@ fn action(
         .rounded(px(12.))
         .border_2()
         .border_color(if focused {
-            c.fg
+            c.fg.into()
         } else {
-            transparent_black().into()
+            transparent_black()
         })
-        .child(
-            div()
-                .id(SharedString::from(label.to_string()))
-                .role(Role::Button)
-                .aria_label(SharedString::from(label.to_string()))
-                .h(px(32.))
-                .flex()
-                .items_center()
-                .px(px(14.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(edge)
-                .bg(bg)
-                .text_color(text)
-                .font_weight(FontWeight::MEDIUM)
-                .on_click(press)
-                .child(label.to_string()),
-        )
+        .child(button)
 }

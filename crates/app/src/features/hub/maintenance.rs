@@ -15,6 +15,7 @@ use super::runner::Job;
 use super::shell::HubView;
 use crate::theme::colors::Colors;
 
+mod ask;
 mod destroy;
 mod guard;
 mod project;
@@ -314,25 +315,27 @@ impl HubView {
     /// The open dialog over the sheet, with its own scrim.
     pub(super) fn dialog_layer(&self, c: &'static Colors, cx: &mut Context<Self>) -> Option<Div> {
         let dialog = self.dialog.as_ref().filter(|d| d.kind != Kind::Sync)?;
+        let asks = dialog.destroy.is_some();
         let card = div()
             .id("hub-dialog")
             .occlude()
-            .role(match dialog.change() {
-                Some(hub_guard::Change::Loosen) => Role::AlertDialog,
+            .role(match (dialog.change(), &dialog.destroy) {
+                (Some(hub_guard::Change::Loosen), _) | (_, Some(_)) => Role::AlertDialog,
                 _ => Role::Dialog,
             })
-            .w(px(if dialog.kind == Kind::Repair {
-                640.
-            } else {
-                520.
+            .w(px(match (dialog.kind, &dialog.destroy) {
+                (Kind::Repair, _) | (_, Some(Destroy::Uninstall)) => 640.,
+                _ => 520.,
             }))
-            .p(px(24.))
+            // ModalsDestructive draws a tighter card than ModalsMaintenance.
+            .p(px(if asks { 20. } else { 24. }))
+            .when(asks, |card| card.line_height(px(20.)))
             .flex()
             .flex_col()
             .gap(px(12.))
-            .rounded(px(14.))
+            .rounded(px(if asks { 12. } else { 14. }))
             .border_1()
-            .border_color(c.strong)
+            .border_color(if asks { c.border } else { c.strong })
             .bg(c.raised)
             .child(self.dialog_body(dialog, c, cx));
         Some(
