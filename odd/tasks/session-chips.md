@@ -39,13 +39,13 @@ two edits of the same lines count twice, as the turn footer does.
 
 - [x] **T1** core `conversation/chips.rs`: counts, changes by owner, processes, ring level.
   RED first: `conversation_chips::chip_hidden_when_empty`.
-- [ ] **T2** the chip row over the box, `conversation.chips.*` in es and en; Tareas opens the plan panel.
+- [x] **T2** the chip row over the box, `conversation.chips.*` in es and en; Tareas opens the plan panel.
   RED first: a view test that a chip appears with its first item.
 - [ ] **T3** the cards of Ayudantes, Cambios and Procesos: one at a time, Esc or a second click closes;
   a file opens Review, a process its terminal.
 - [ ] **T4** the ring and its card: total, "Hacer sitio" only if the agent lists its compact command,
   relay state and thresholds. "Seguir en una conversación nueva" only if relay can be started from here.
-- [ ] **T5** visual cases for the SessionChips scenes, dark and light.
+- [ ] **T5** visual cases for the other SessionChips scenes, dark and light (the row came with T2).
 
 ## Out of scope
 

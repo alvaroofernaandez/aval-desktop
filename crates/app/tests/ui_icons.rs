@@ -9,7 +9,8 @@ fn root() -> PathBuf {
 
 /// Each icon's file name, the board that draws it and a path start unique to
 /// it on that board.
-const ICONS: [(&str, &str, &str); 40] = [
+const ICONS: [(&str, &str, &str); 41] = [
+    ("list-checks", "SessionChips", "M13 5h8"),
     ("gear", "Settings", "M9.671 4.136"),
     ("search", "Settings", "m21 21-4.34-4.34"),
     ("x", "Settings", "M18 6 6 18"),

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use aval_desktop_core::composer::picker;
 use aval_desktop_core::composer::{Action, Composer};
+use aval_desktop_core::conversation::chips::{Chip, Kind};
 use aval_desktop_core::conversation::{Choice, Transcript, Update};
 use aval_desktop_core::i18n::{active_locale, format_cost, t_with};
 use aval_desktop_core::settings::Theme;
@@ -20,9 +21,10 @@ use gpui::{
 };
 
 use super::driver::{Command, Event, reduce};
-use super::{new_session, permission, transcript};
+use super::{chips as session_chips, new_session, permission, transcript};
 use crate::features::composer::{self, chips, files, input};
 use crate::features::decisions::card::OnAnswer;
+use crate::theme::motion::Clock;
 use crate::theme::palette;
 use aval_desktop_core::history::Record;
 
@@ -32,6 +34,8 @@ pub enum SessionEvent {
     Close,
     /// "Abrir en la terminal": show the pane of this core terminal.
     OpenTerminal(String),
+    /// The Tareas chip: show or close the plan of the conversation's folder.
+    OpenPlan,
     /// The picker chose another agent: a new conversation with it.
     SwitchAgent(String),
     /// A message left or a turn ended: there is something new to keep.
@@ -139,6 +143,11 @@ impl Session {
     pub fn record(&self, now: i64) -> Option<Record> {
         let items = self.transcript.items();
         Record::of(self.id()?, &self.agent_id, &self.folder, items, now)
+    }
+
+    /// The folder the agent works in.
+    pub fn folder(&self) -> &str {
+        &self.folder
     }
 
     pub fn composer(&self) -> &Composer {
@@ -383,6 +392,9 @@ impl Render for Session {
         let c = palette.colors;
         let reduce = cx.reduce_motion();
         let blank = self.transcript.items().is_empty();
+        let row = self.transcript.chip_row();
+        let pulses = |c: &Chip| c.kind == Kind::Helpers && c.count.n > 0;
+        let at = row.iter().any(pulses).then(|| Clock::sample(cx)).flatten();
         let state = input::State {
             running: self.busy(),
             locked: self.transcript.pending.is_some(),
@@ -465,6 +477,16 @@ impl Render for Session {
                 div()
                     .w(px(transcript::COLUMN))
                     .my(px(16.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .children((!row.is_empty()).then(|| {
+                        session_chips::row(&row, at, reduce, c, |kind| -> Option<OnAnswer> {
+                            (kind == Kind::Tasks).then(|| -> OnAnswer {
+                                Box::new(cx.listener(|_, _, _, cx| cx.emit(SessionEvent::OpenPlan)))
+                            })
+                        })
+                    }))
                     .child(input::view(&self.composer, state, c, on)),
             )
     }

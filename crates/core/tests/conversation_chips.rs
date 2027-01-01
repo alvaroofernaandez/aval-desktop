@@ -162,6 +162,62 @@ mod conversation_chips {
         );
     }
 
+    fn read(t: &Transcript) -> Vec<(String, String, String)> {
+        let chips = t.chip_row();
+        chips
+            .iter()
+            .map(|c| (c.label(), c.text(), c.aria()))
+            .collect()
+    }
+
+    fn says(label: &str, text: &str, aria: &str) -> (String, String, String) {
+        (label.into(), text.into(), aria.into())
+    }
+
+    #[test]
+    fn the_row_has_a_chip_from_its_first_item() {
+        let mut t = Transcript::default();
+        t.submit("hola".into(), 0);
+        assert_eq!(read(&t), []);
+        let entry = |done| PlanEntry {
+            text: "x".into(),
+            high: false,
+            done,
+        };
+        t.apply(Update::Plan(vec![entry(true), entry(false)]), 0);
+        let tasks = says("Tareas", "1/2", "Tareas: 1 de 2 hechas");
+        assert_eq!(read(&t), std::slice::from_ref(&tasks));
+
+        call(&mut t, "h", None, StepState::Working);
+        let diff = Some(("a.rs", "", "a"));
+        edit(&mut t, "1", Some("h"), StepState::Done, diff);
+        t.command_started("t1", "pnpm dev", "/w", 1);
+        t.finish(StopReason::EndTurn, 2);
+        let helpers = says("Ayudantes", "1/1", "Ayudantes: 1 trabajando de 1");
+        let changes = says("Cambios", "1", "Cambios en esta conversación: 1 archivo");
+        let title = "Procesos en segundo plano";
+        let working = says("Procesos", "1", &format!("{title}: 1 trabajando"));
+        let row = |p| [helpers.clone(), p, changes.clone(), tasks.clone()];
+        assert_eq!(read(&t), row(working));
+
+        t.command_exited("t1", 2, 3);
+        let failed = says("Procesos", "1 falló", &format!("{title}: 1 falló"));
+        assert_eq!(read(&t), row(failed));
+        assert!(t.chip_row()[1].failed);
+    }
+
+    /// What ended well has nothing left to say.
+    #[test]
+    fn a_finished_process_leaves_no_chip() {
+        let mut t = Transcript::default();
+        t.submit("hola".into(), 0);
+        t.command_started("t1", "cargo build", "/w", 1);
+        t.finish(StopReason::EndTurn, 2);
+        assert_eq!(t.chip_row().len(), 1);
+        t.command_exited("t1", 0, 3);
+        assert_eq!(t.chip_row(), []);
+    }
+
     #[test]
     fn the_ring_warns_only_with_relay_on() {
         let at = |used, relay| ring(Some((used, 200)), relay);

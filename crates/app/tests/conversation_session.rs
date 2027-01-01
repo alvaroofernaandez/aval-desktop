@@ -8,7 +8,9 @@ mod cases {
 
     use aval_desktop::features::conversation::driver::{Command, Event};
     use aval_desktop::features::conversation::session::{Session, SessionEvent};
-    use aval_desktop_core::conversation::{Item, Permission, SlashCommand, StopReason, Update};
+    use aval_desktop_core::conversation::{
+        Item, Permission, PlanEntry, SlashCommand, StopReason, Update,
+    };
     use aval_desktop_core::settings::Theme;
     use futures::channel::mpsc::{UnboundedSender, unbounded};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -23,6 +25,9 @@ mod cases {
             Ok(Vec::new())
         }
     }
+
+    /// A taller window is clipped by the display of the macOS CI runner.
+    const HEIGHT: f32 = 640.;
 
     struct Open {
         cx: VisualTestAppContext,
@@ -42,7 +47,7 @@ mod cases {
         let (events, rx) = unbounded();
         let mut entity = None;
         let window = cx
-            .open_offscreen_window(size(px(900.), px(700.)), |_, cx| {
+            .open_offscreen_window(size(px(900.), px(HEIGHT)), |_, cx| {
                 let view = cx.new(|cx| {
                     let mut s = Session::new(Theme::Dark, "claude", "~/code/aval", cx);
                     s.connect(tx, rx, cx);
@@ -252,6 +257,33 @@ mod cases {
             aval_desktop_core::i18n::format_cost(aval_desktop_core::i18n::active_locale(), 0.42);
         assert_eq!(after.context.as_deref(), Some("38 %"));
         assert_eq!(after.cost, Some(cost));
+    }
+
+    /// The chip is over the box, and a click on it asks the window for the plan.
+    pub fn the_tasks_chip_asks_for_the_plan() {
+        let mut o = open();
+        let asked = std::rc::Rc::new(std::cell::Cell::new(0));
+        let seen = asked.clone();
+        let _sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| {
+                seen.set(seen.get() + usize::from(matches!(ev, SessionEvent::OpenPlan)))
+            })
+        });
+        // The column is 680 px wide in 900; the box is 112 px high, 16 px over the edge.
+        let chip = gpui::point(px(110. + 30.), px(HEIGHT - 16. - 112. - 8. - 14.));
+        o.cx.simulate_click(o.window.into(), chip, Default::default());
+        assert_eq!(asked.get(), 0, "a chip with nothing to show");
+        let entry = PlanEntry {
+            text: "x".into(),
+            high: false,
+            done: false,
+        };
+        let plan = Event::Update(Update::Plan(vec![entry]));
+        o.events.unbounded_send(plan).unwrap();
+        o.cx.run_until_parked();
+        o.cx.simulate_click(o.window.into(), chip, Default::default());
+        o.cx.run_until_parked();
+        assert_eq!(asked.get(), 1);
     }
 
     /// With the core link down the message waits in the box; coming back does not send it.
@@ -503,6 +535,10 @@ fn main() {
             (
                 "the_usage_chips_wait_for_usage_data",
                 cases::the_usage_chips_wait_for_usage_data,
+            ),
+            (
+                "the_tasks_chip_asks_for_the_plan",
+                cases::the_tasks_chip_asks_for_the_plan,
             ),
         ];
         let mut failed = 0;
