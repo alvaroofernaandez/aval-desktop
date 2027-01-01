@@ -45,6 +45,56 @@ pub struct Chip {
     pub failed: bool,
 }
 
+/// A process, as its row of the card reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Job {
+    pub command: String,
+    pub phase: Phase,
+    /// "Falló · 8 s".
+    pub state: String,
+    /// "código 2".
+    pub code: Option<String>,
+}
+
+impl Job {
+    /// What a screen reader says; `opens` when a click shows its output.
+    pub fn aria(&self, opens: bool) -> String {
+        let parts = [Some(&self.command), Some(&self.state), self.code.as_ref()];
+        let text = parts.into_iter().flatten().cloned().collect::<Vec<_>>();
+        let text = text.join(", ");
+        match opens {
+            true => t_with("conversation.chips.processes.see", &[("process", &text)]),
+            false => text,
+        }
+    }
+}
+
+impl Command {
+    /// Its row at `now`, on the clock it started on.
+    pub fn job(&self, now: u64) -> Job {
+        let secs = self.ended.unwrap_or(now).saturating_sub(self.started) / 1000;
+        let (n, unit) = match secs {
+            0..60 => (secs, "conversation.duration.s"),
+            60..3600 => (secs / 60, "conversation.chips.time.min"),
+            _ => (secs / 3600, "conversation.chips.time.hour"),
+        };
+        let time = t_with(unit, &[("n", &n.to_string())]);
+        let failed = self.exit.filter(|code| *code != 0);
+        Job {
+            // A script of several lines still is one row.
+            command: self.command.replace('\n', " "),
+            phase: self.phase(),
+            state: format!("{} · {time}", self.status()),
+            code: failed.map(|n| {
+                t_with(
+                    "conversation.chips.processes.code",
+                    &[("n", &n.to_string())],
+                )
+            }),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
     Normal,
@@ -101,15 +151,22 @@ impl Chip {
 }
 
 impl Transcript {
-    /// The chips that have something to show, in the board's order.
-    pub fn chip_row(&self) -> Vec<Chip> {
-        let in_phase = |p| self.processes().iter().filter(|c| c.phase() == p).count();
-        let (failed, working) = (in_phase(Phase::Failed), in_phase(Phase::Working));
-        let jobs = if failed > 0 { failed } else { working };
+    /// The chips that have something to show, in the board's order. The card `open`
+    /// shows the failures, so its chip is not red, and stays while it has rows.
+    pub fn chip_row(&self, open: Option<Kind>) -> Vec<Chip> {
+        let processes = self.processes();
+        let of = |p| processes.iter().filter(move |c| c.phase() == p);
+        let shown = open == Some(Kind::Processes);
+        let failed = of(Phase::Failed).filter(|c| !c.seen && !shown).count();
+        let jobs = match failed {
+            0 => of(Phase::Working).count(),
+            n => n,
+        };
+        let listed = if shown { processes.len() } else { jobs };
         let files = self.changes.iter().map(|c| c.files.len()).sum();
         [
             (Kind::Helpers, self.helpers_chip()),
-            (Kind::Processes, count(jobs, jobs)),
+            (Kind::Processes, count(jobs, listed)),
             (Kind::Changes, count(files, files)),
             (Kind::Tasks, self.tasks_chip()),
         ]
@@ -149,6 +206,15 @@ impl Transcript {
             _ => None,
         });
         commands.collect()
+    }
+
+    /// The person saw the processes: those that failed stop painting the chip red.
+    pub fn see_failed(&mut self) {
+        for item in &mut self.items {
+            if let Item::Command(c) = item {
+                c.seen |= c.background && c.phase() == Phase::Failed;
+            }
+        }
     }
 
     /// A turn ended: what still works is in the background, and the changes are final.

@@ -1,5 +1,5 @@
 mod conversation_chips {
-    use aval_desktop_core::conversation::chips::{Changed, Changes, Count, Level, ring};
+    use aval_desktop_core::conversation::chips::{Changed, Changes, Count, Kind, Level, ring};
     use aval_desktop_core::conversation::command::Phase;
     use aval_desktop_core::conversation::*;
 
@@ -163,7 +163,7 @@ mod conversation_chips {
     }
 
     fn read(t: &Transcript) -> Vec<(String, String, String)> {
-        let chips = t.chip_row();
+        let chips = t.chip_row(None);
         chips
             .iter()
             .map(|c| (c.label(), c.text(), c.aria()))
@@ -203,7 +203,7 @@ mod conversation_chips {
         t.command_exited("t1", 2, 3);
         let failed = says("Procesos", "1 falló", &format!("{title}: 1 falló"));
         assert_eq!(read(&t), row(failed));
-        assert!(t.chip_row()[1].failed);
+        assert!(t.chip_row(None)[1].failed);
     }
 
     /// What ended well has nothing left to say.
@@ -213,9 +213,58 @@ mod conversation_chips {
         t.submit("hola".into(), 0);
         t.command_started("t1", "cargo build", "/w", 1);
         t.finish(StopReason::EndTurn, 2);
-        assert_eq!(t.chip_row().len(), 1);
+        assert_eq!(t.chip_row(None).len(), 1);
         t.command_exited("t1", 0, 3);
-        assert_eq!(t.chip_row(), []);
+        assert_eq!(t.chip_row(None), []);
+    }
+
+    /// Red until the person sees it; the open card keeps its chip.
+    #[test]
+    fn a_failed_process_is_red_until_its_card_opens() {
+        let mut t = Transcript::default();
+        t.submit("hola".into(), 0);
+        t.command_started("t1", "pnpm lint", "/w", 1);
+        t.finish(StopReason::EndTurn, 2);
+        t.command_exited("t1", 2, 3);
+        assert!(t.chip_row(None)[0].failed);
+        let open = t.chip_row(Some(Kind::Processes));
+        let seen: Vec<_> = open.iter().map(|c| (c.failed, c.count.n)).collect();
+        assert_eq!(seen, [(false, 0)]);
+        t.see_failed();
+        assert_eq!(t.chip_row(None), []);
+        assert_eq!(t.processes().len(), 1, "the card still lists it");
+    }
+
+    #[test]
+    fn a_process_row_says_its_time_and_its_exit_code() {
+        let mut t = Transcript::default();
+        t.command_started("t1", "pnpm lint", "/w", 1_000);
+        let row = |t: &Transcript, now| match &t.items()[0] {
+            Item::Command(c) => c.job(now),
+            _ => unreachable!(),
+        };
+        let states = [
+            (42_900, "Trabajando · 41 s"),
+            (61_000, "Trabajando · 1 min"),
+            (3_601_000, "Trabajando · 1 h"),
+        ];
+        for (now, state) in states {
+            assert_eq!(row(&t, now).state, state);
+        }
+        let mut stopped = Transcript::default();
+        stopped.command_started("t1", "pnpm lint", "/w", 1_000);
+        stopped.command_stopped("t1", 4_000);
+        assert_eq!(row(&stopped, 90_000).state, "Detenido · 3 s");
+
+        t.command_exited("t1", 2, 9_000);
+        let job = row(&t, 90_000);
+        assert_eq!(job.state, "Falló · 8 s");
+        assert_eq!(job.code.as_deref(), Some("código 2"));
+        assert_eq!(
+            job.aria(true),
+            "pnpm lint, Falló · 8 s, código 2. Ver su salida"
+        );
+        assert_eq!(job.aria(false), "pnpm lint, Falló · 8 s, código 2");
     }
 
     #[test]

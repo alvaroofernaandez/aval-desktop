@@ -392,7 +392,7 @@ impl Render for Session {
         let c = palette.colors;
         let reduce = cx.reduce_motion();
         let blank = self.transcript.items().is_empty();
-        let row = self.transcript.chip_row();
+        let row = self.transcript.chip_row(None);
         let pulses = |c: &Chip| c.kind == Kind::Helpers && c.count.n > 0;
         let at = row.iter().any(pulses).then(|| Clock::sample(cx)).flatten();
         let state = input::State {

@@ -14,6 +14,8 @@ pub struct Command {
     pub exit: Option<i32>,
     /// The turn that started it ended and it was still working.
     pub(super) background: bool,
+    /// It failed and the person saw it in the card.
+    pub(super) seen: bool,
     raw: Vec<u8>,
 }
 
@@ -41,6 +43,7 @@ impl Command {
             ended: None,
             exit: None,
             background: false,
+            seen: false,
             raw: Vec::new(),
         }
     }
