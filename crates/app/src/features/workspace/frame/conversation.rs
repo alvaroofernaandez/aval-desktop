@@ -143,31 +143,34 @@ impl FrameView {
             session
         });
         window.focus(&view.read(cx).focus_handle(cx), cx);
-        let events =
-            cx.subscribe_in(
-                &view,
-                window,
-                |this, _, ev: &SessionEvent, window, cx| match ev {
-                    SessionEvent::Close => {
-                        this.conversation.open = None;
-                        this.focus_pending = true;
-                        cx.notify();
+        let events = cx.subscribe_in(
+            &view,
+            window,
+            |this, view, ev: &SessionEvent, window, cx| match ev {
+                SessionEvent::Close => {
+                    this.conversation.open = None;
+                    this.focus_pending = true;
+                    cx.notify();
+                }
+                // Another agent is another process: the old conversation ends, a new one starts.
+                SessionEvent::SwitchAgent(id) => {
+                    this.conversation.open = None;
+                    this.start_conversation(id, None, window, cx);
+                }
+                SessionEvent::Moved => this.note_conversation(cx),
+                SessionEvent::OpenPlan => {
+                    let folder = view.read(cx).folder().into();
+                    this.toggle_plan_of(Some(folder), window, cx);
+                }
+                SessionEvent::OpenSettings => this.open_settings(window, cx),
+                SessionEvent::OpenTerminal(id) => {
+                    if let Some(open) = this.conversation.open.as_mut() {
+                        open.hidden = true;
                     }
-                    // Another agent is another process: the old conversation ends, a new one starts.
-                    SessionEvent::SwitchAgent(id) => {
-                        this.conversation.open = None;
-                        this.start_conversation(id, None, window, cx);
-                    }
-                    SessionEvent::Moved => this.note_conversation(cx),
-                    SessionEvent::OpenSettings => this.open_settings(window, cx),
-                    SessionEvent::OpenTerminal(id) => {
-                        if let Some(open) = this.conversation.open.as_mut() {
-                            open.hidden = true;
-                        }
-                        this.show_terminal(id, cx);
-                    }
-                },
-            );
+                    this.show_terminal(id, cx);
+                }
+            },
+        );
         self.conversation.open = Some(Open {
             view,
             hidden: false,

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use aval_desktop::theme::motion::{
     APPEAR_RISE, ClockState, Easing, FADE, FADE_RISE, MOTION, POP_RISE, PULSE_FROM, PULSE_TO,
-    Prefs, TICK_MS, caret_on,
+    Prefs, TICK_MS, caret_on, pulse,
 };
 use aval_desktop_core::settings::{Motion, ReduceMotion};
 use serde_json::Value;
@@ -234,4 +234,18 @@ fn caret_steps_on_then_off_over_one_second() {
     assert!(!caret_on(999));
     assert!(caret_on(1000), "the next period starts lit");
     assert!(!caret_on(1500));
+}
+
+/// The board's `av-pulse`: whole at both ends, `PULSE_FROM` in the middle.
+#[test]
+fn pulse_dips_in_the_middle_of_its_turn() {
+    let turn = MOTION.pulse.ms;
+    for (at, want) in [
+        (Some(0), PULSE_TO),
+        (Some(turn / 2), PULSE_FROM),
+        (Some(turn), PULSE_TO),
+        (None, PULSE_TO),
+    ] {
+        assert!((pulse(at) - want).abs() < 1e-3, "{at:?}: {}", pulse(at));
+    }
 }

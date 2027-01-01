@@ -2385,6 +2385,10 @@ fn main() {
                 cases::plan::the_plan_opens_on_the_pane_folder_and_follows_the_file,
             ),
             (
+                "the_tasks_chip_opens_the_plan_of_the_conversations_folder",
+                cases::plan::the_tasks_chip_opens_the_plan_of_the_conversations_folder,
+            ),
+            (
                 "the_plan_takes_runs_from_core_with_tests_and_follows_run_changed",
                 cases::plan::the_plan_takes_runs_from_core_with_tests_and_follows_run_changed,
             ),

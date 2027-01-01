@@ -134,6 +134,16 @@ pub const POP_RISE: f32 = 12.0;
 pub const PULSE_FROM: f32 = 0.35;
 pub const PULSE_TO: f32 = 1.0;
 
+/// The opacity of a pulsing element at `t_ms`; whole without a clock (reduced motion).
+pub fn pulse(t_ms: Option<u64>) -> f32 {
+    let Some(t) = t_ms else {
+        return PULSE_TO;
+    };
+    let turn = (t % MOTION.pulse.ms) as f32 / MOTION.pulse.ms as f32;
+    let wave = (1.0 + (turn * std::f32::consts::TAU).cos()) / 2.0;
+    PULSE_FROM + (PULSE_TO - PULSE_FROM) * wave
+}
+
 /// Whether a blinking caret is lit at `t_ms`.
 /// The `caret` token's `steps(1, end)`: lit for the first half of each period.
 pub fn caret_on(t_ms: u64) -> bool {

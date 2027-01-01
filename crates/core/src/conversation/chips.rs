@@ -4,6 +4,7 @@ use super::command::Phase;
 use super::edit::edits;
 use super::{Command, Item, Transcript};
 use crate::hub_relay::{RELAY_AT, WARN_AT, fill_pct};
+use crate::i18n::{t, t_with};
 
 /// Done or active, over all of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,23 @@ pub struct Changes {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Helpers,
+    Processes,
+    Changes,
+    Tasks,
+}
+
+/// One chip of the row, as it reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chip {
+    pub kind: Kind,
+    pub count: Count,
+    /// Processes only: `count` is of those that failed.
+    pub failed: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
     Normal,
     /// Relay starts.
@@ -36,7 +54,76 @@ pub enum Level {
     Full,
 }
 
+impl Chip {
+    pub fn label(&self) -> String {
+        t(match self.kind {
+            Kind::Helpers => "conversation.chips.helpers",
+            Kind::Processes => "conversation.chips.processes",
+            Kind::Changes => "conversation.chips.changes",
+            Kind::Tasks => "conversation.chips.tasks",
+        })
+    }
+
+    /// "2/3", "4" or "1 falló".
+    pub fn text(&self) -> String {
+        let Count { n, of } = self.count;
+        match self.kind {
+            Kind::Helpers | Kind::Tasks => format!("{n}/{of}"),
+            _ if self.failed => self.say(match n {
+                1 => "conversation.chips.failed.one",
+                _ => "conversation.chips.failed.other",
+            }),
+            _ => n.to_string(),
+        }
+    }
+
+    /// What a screen reader says.
+    pub fn aria(&self) -> String {
+        match self.kind {
+            Kind::Helpers => self.say("conversation.chips.helpers.aria"),
+            Kind::Processes => {
+                let state = match self.failed {
+                    true => self.text(),
+                    false => self.say("conversation.chips.working"),
+                };
+                t_with("conversation.chips.processes.aria", &[("state", &state)])
+            }
+            Kind::Changes if self.count.n == 1 => self.say("conversation.chips.changes.aria.one"),
+            Kind::Changes => self.say("conversation.chips.changes.aria.other"),
+            Kind::Tasks => self.say("conversation.chips.tasks.aria"),
+        }
+    }
+
+    fn say(&self, key: &str) -> String {
+        let (n, of) = (self.count.n.to_string(), self.count.of.to_string());
+        t_with(key, &[("n", &n), ("of", &of)])
+    }
+}
+
 impl Transcript {
+    /// The chips that have something to show, in the board's order.
+    pub fn chip_row(&self) -> Vec<Chip> {
+        let in_phase = |p| self.processes().iter().filter(|c| c.phase() == p).count();
+        let (failed, working) = (in_phase(Phase::Failed), in_phase(Phase::Working));
+        let jobs = if failed > 0 { failed } else { working };
+        let files = self.changes.iter().map(|c| c.files.len()).sum();
+        [
+            (Kind::Helpers, self.helpers_chip()),
+            (Kind::Processes, count(jobs, jobs)),
+            (Kind::Changes, count(files, files)),
+            (Kind::Tasks, self.tasks_chip()),
+        ]
+        .into_iter()
+        .filter_map(|(kind, count)| {
+            Some(Chip {
+                kind,
+                count: count?,
+                failed: kind == Kind::Processes && failed > 0,
+            })
+        })
+        .collect()
+    }
+
     /// The helpers of this turn: those at work over all of them.
     pub fn helpers_chip(&self) -> Option<Count> {
         let helpers = self.helpers_from(self.turn_from);

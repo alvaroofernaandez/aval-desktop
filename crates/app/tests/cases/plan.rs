@@ -220,3 +220,41 @@ pub fn a_run_changed_does_not_notify_the_frame() {
     cx.run_until_parked();
     assert_eq!(notified.get(), before, "no frame redraw for run updates");
 }
+
+/// The Tareas chip shows the plan of the folder the conversation runs in, says so when
+/// that folder has none, and closes it the second time.
+pub fn the_tasks_chip_opens_the_plan_of_the_conversations_folder() {
+    use aval_desktop::features::conversation::session::SessionEvent;
+    let repo = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let (mut cx, window, frame) = in_folder(repo.path(), state.path());
+    frame.update(&mut cx, |v, _| {
+        v.set_conversation_spawn(Box::new(|_, _, _, _| {
+            (
+                std::sync::mpsc::channel().0,
+                futures::channel::mpsc::unbounded().1,
+            )
+        }));
+    });
+    act(&mut cx, window, "conversation.open");
+    let session = frame
+        .read_with(&cx, |v, _| v.conversation_session())
+        .unwrap();
+    let click = |cx: &mut VisualTestAppContext| {
+        session.update(cx, |_, cx| cx.emit(SessionEvent::OpenPlan));
+        cx.run_until_parked();
+    };
+    click(&mut cx);
+    let shown = loaded(&cx, &frame).map(|l| l.shown);
+    assert!(
+        matches!(shown, Some(Shown::None)),
+        "no plan, and it says so"
+    );
+    click(&mut cx);
+    assert!(loaded(&cx, &frame).is_none(), "the second click closes it");
+    let tasks = repo.path().join("odd/tasks");
+    fs::create_dir_all(&tasks).unwrap();
+    fs::write(tasks.join("a.md"), "- [ ] **T1** one\n").unwrap();
+    click(&mut cx);
+    assert!(until(&mut cx, &frame, |s| s == [Status::Todo]));
+}

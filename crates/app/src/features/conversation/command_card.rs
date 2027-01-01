@@ -9,7 +9,7 @@ use aval_desktop_core::conversation::command::Phase;
 use aval_desktop_core::i18n::t;
 use gpui::{AnyElement, Div, IntoElement, Role, SharedString, Transformation, div, prelude::*, px};
 
-use crate::assets::Icon;
+use crate::assets::{Icon, IconView};
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
 
@@ -17,6 +17,18 @@ const MONO: &str = "JetBrains Mono";
 const LINE: f32 = 18.;
 /// The board's turn of the spinner (800 ms).
 const SPIN: Duration = Duration::from_millis(800);
+
+/// Something works: it turns, or stays still under reduced motion.
+pub(super) fn spinner(size: f32, reduce: bool, c: &Colors) -> IconView {
+    let spin = Icon::LoaderCircle.view(size).text_color(c.fg);
+    match reduce {
+        true => spin,
+        false => spin.with_timed_transformation(gpui::TimedTransformation::rotation(
+            SPIN,
+            Transformation::default(),
+        )),
+    }
+}
 
 /// `cwd` with the home folder as `~`.
 fn tilde(cwd: &str) -> String {
@@ -114,16 +126,7 @@ pub fn view(
                 .child(l)
         }));
     let state = match card.phase() {
-        Phase::Working => {
-            let spin = Icon::LoaderCircle.view(14.).text_color(c.fg);
-            match reduce {
-                true => spin,
-                false => spin.with_timed_transformation(gpui::TimedTransformation::rotation(
-                    SPIN,
-                    Transformation::default(),
-                )),
-            }
-        }
+        Phase::Working => spinner(14., reduce, c),
         Phase::Done => Icon::Check.view(14.).text_color(c.ok),
         Phase::Failed => Icon::CircleX.view(14.).text_color(c.fail),
         Phase::Stopped => Icon::CircleX.view(14.).text_color(c.muted),

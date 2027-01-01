@@ -82,22 +82,33 @@ impl Slot {
 impl FrameView {
     /// `plan.open`: shows the plan of the focused pane's folder, or closes it.
     pub(super) fn toggle_plan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let pane = self.focused_box();
+        let cwd = pane.map(|p| PathBuf::from(self.cwd_of(&p.terminal)));
+        self.toggle_plan_of(cwd, window, cx);
+    }
+
+    /// Shows the plan of `cwd`, or that it has none; closes the open one.
+    pub(super) fn toggle_plan_of(
+        &mut self,
+        cwd: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.plan.open.take().is_some() || self.plan.opening.take().is_some() {
             cx.notify();
             return;
         }
-        let Some(pane) = self.focused_box() else {
+        let Some(cwd) = cwd else {
             return;
         };
-        let cwd = PathBuf::from(self.cwd_of(&pane.terminal));
         self.plan.serial += 1;
         let id = self.plan.serial;
         self.plan.opening = Some(id);
         let source = self.plan.source();
         let task = cx.background_spawn(async move {
-            let root = find_root(&cwd)?;
+            let root = find_root(&cwd).unwrap_or(cwd);
             let loaded = source.load(&root, None);
-            Some((root, loaded))
+            (root, loaded)
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = task.await;
@@ -106,14 +117,11 @@ impl FrameView {
         .detach();
     }
 
-    fn plan_opened(&mut self, id: u64, found: Option<(PathBuf, Loaded)>, cx: &mut Context<Self>) {
+    fn plan_opened(&mut self, id: u64, (root, loaded): (PathBuf, Loaded), cx: &mut Context<Self>) {
         if self.plan.opening != Some(id) {
             return;
         }
         self.plan.opening = None;
-        let Some((root, loaded)) = found else {
-            return;
-        };
         let theme = self.theme;
         let view = cx.new(|_| PlanView { loaded, theme });
         let sub = cx.subscribe(&view, move |this, _, PlanEvent::Pick(i), cx| {

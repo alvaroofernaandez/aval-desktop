@@ -493,7 +493,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills ModalsDestructive Transcript Composer ComposerStates History` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills ModalsDestructive Transcript Composer ComposerStates History SessionChips` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -665,6 +665,11 @@ and compares it with the board PNG.
   scrollbar, which the app does not draw. The search limit stays under the 5.64% the scene gave
   when the matched words broke the second line into several. The list 8 px off differs on 10.53%
   and fails.
+- **SessionChips board** (2027-01-01, #42, the chip row, 477x28 at (28, 154), dark and light).
+  Each chip is shot alone and placed where the board draws it: GPUI rounds the width of a text up,
+  so over the whole row the chips drift by up to 4 px. Measured 6.20% dark and 5.77% light, so the
+  limit is 7.7%; what is left is text edges. Shifted 8 px it differs on 19.74% and fails. The
+  helpers' pulse is drawn at its lowest, as the sheet was shot.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,

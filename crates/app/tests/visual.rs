@@ -104,6 +104,9 @@ const COMPOSER_MENU_MENTION_LIGHT: f64 = 0.023;
 /// Detener and its ring alone (2027-01-01), the higher measure (2.01 and 2.16%) + 1.5 points;
 /// without the ring it gives 5.48 and 5.25%.
 const COMPOSER_STOP: f64 = 0.036;
+/// The chip row of the SessionChips sheet (2027-01-01), the higher measure (6.20 and 5.77%)
+/// + 1.5 points.
+const SESSION_CHIPS: f64 = 0.077;
 /// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
 /// second line gave when the matched words broke it into several; see docs/build.md.
 const HISTORY_LIST: f64 = 0.088;
@@ -310,6 +313,8 @@ mod capture {
     use aval_desktop::features::workspace::sidebar::{SidebarModel, SidebarView};
     use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
+    use aval_desktop::theme::motion::MOTION;
+    use aval_desktop_core::conversation::chips::Chip;
     use aval_desktop_core::keys::{Context as KeysContext, Leader, LeaderKey};
     use aval_desktop_core::settings::{Settings, Theme};
     use gpui::{
@@ -804,6 +809,29 @@ mod capture {
         }
     }
 
+    /// One chip of the SessionChips board's row, the helpers' pulse at its lowest, as the
+    /// sheet was shot.
+    pub struct ChipScene(pub Chip, pub bool);
+
+    impl Render for ChipScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::conversation::chips::row;
+            let colors: &'static Colors = if self.1 { &LIGHT } else { &DARK };
+            let low = Some(MOTION.pulse.ms / 2);
+            div()
+                .size_full()
+                .bg(colors.win)
+                .font_family("Inter")
+                .child(row(
+                    std::slice::from_ref(&self.0),
+                    low,
+                    true,
+                    colors,
+                    |_| None,
+                ))
+        }
+    }
+
     /// The Toasts board's top two toasts, with the stack's 20 px margin around.
     pub struct ToastsScene;
 
@@ -1273,6 +1301,50 @@ fn composer_stop_case(light: bool) -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn composer_stop_case(_: bool) -> Outcome {
+    macos_only()
+}
+
+/// The chip row, each chip where the SessionChips sheet draws it: GPUI rounds the width of
+/// a text up, so over the row the chips drift by 4 px and the limit would mean nothing.
+#[cfg(target_os = "macos")]
+fn session_chips_case(light: bool, dx: i64) -> Outcome {
+    use aval_desktop_core::conversation::chips::{Chip, Count, Kind};
+    let mut sheet = image::RgbaImage::from_pixel(1440, 1080, Rgba([0, 0, 0, 255]));
+    for (kind, n, of, x, w) in [
+        (Kind::Helpers, 2, 3, 28, 146),
+        (Kind::Processes, 1, 1, 174, 113),
+        (Kind::Changes, 4, 4, 287, 110),
+        (Kind::Tasks, 2, 7, 397, 108),
+    ] {
+        let chip = Chip {
+            kind,
+            count: Count { n, of },
+            failed: false,
+        };
+        let scene = capture::shoot_view(w, 28, capture::ChipScene(chip, light));
+        image::imageops::replace(&mut sheet, &scene, x + dx, 154);
+    }
+    let region = Region {
+        crop: Some((28, 154, 477, 28)),
+        masks: &[],
+    };
+    let theme = if light { "light" } else { "dark" };
+    assert_matches_board_in("SessionChips", theme, &sheet, region, SESSION_CHIPS)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn session_chips_case(_: bool, _: i64) -> Outcome {
+    macos_only()
+}
+
+/// The chips 8 px to the right do not pass.
+#[cfg(target_os = "macos")]
+fn session_chips_shift_fails() -> Outcome {
+    shifted_must_fail("a chip row 8 px off", || session_chips_case(false, 8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn session_chips_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -2949,6 +3021,9 @@ const CASES: &[Case] = &[
     ("composer::stop_ring_dark", || composer_stop_case(false)),
     ("composer::stop_ring_light", || composer_stop_case(true)),
     ("composer::shift_fails", composer_shift_fails),
+    ("session_chips::row_dark", || session_chips_case(false, 0)),
+    ("session_chips::row_light", || session_chips_case(true, 0)),
+    ("session_chips::shift_fails", session_chips_shift_fails),
     ("history::list_dark", || {
         history_case("list", false, 0, HISTORY_LIST)
     }),
