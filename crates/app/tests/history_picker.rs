@@ -15,7 +15,8 @@ mod cases {
     use aval_desktop_core::history::{Record, Store};
     use aval_desktop_core::settings::Theme;
     use gpui::{
-        AppContext, AssetSource, Entity, Focusable, VisualTestAppContext, WindowHandle, px, size,
+        AppContext, AssetSource, Entity, Focusable, Modifiers, VisualTestAppContext, WindowHandle,
+        point, px, size,
     };
 
     struct NoAssets;
@@ -191,6 +192,49 @@ mod cases {
         assert_eq!(mode(&o), Mode::List);
     }
 
+    /// The board draws the question 290 px down, its red button around (766, 435).
+    pub fn the_delete_question_is_where_the_board_draws_it() {
+        let mut o = open();
+        o.2.update(&mut o.0, |v, cx| {
+            v.state
+                .ask_delete(&record("a", "claude", "arreglar el login", 300));
+            cx.notify();
+        });
+        o.0.run_until_parked();
+        let red = point(px(766.), px(435.));
+        o.0.simulate_mouse_move(o.1.into(), red, None, Modifiers::default());
+        o.0.simulate_click(o.1.into(), red, Modifiers::default());
+        o.0.run_until_parked();
+        assert_eq!(*o.3.borrow(), [PickerEvent::Delete("a".into())]);
+    }
+
+    /// The mouse over a row shows its pencil and its trash, and they work; off the row they go.
+    pub fn the_mouse_over_a_row_offers_rename_and_delete() {
+        let mut o = open();
+        // The first row is 209..265 down; the buttons end 10 px from the row's right edge.
+        let (pencil, trash) = (point(px(919.), px(237.)), point(px(949.), px(237.)));
+        let over = |o: &mut Opened, at| {
+            o.0.simulate_mouse_move(o.1.into(), at, None, Modifiers::default());
+            o.0.run_until_parked();
+        };
+        over(&mut o, pencil);
+        o.0.simulate_click(o.1.into(), pencil, Modifiers::default());
+        o.0.run_until_parked();
+        assert!(
+            matches!(mode(&o), Mode::Rename { id, .. } if id == "a"),
+            "got {:?}",
+            o.3.borrow()
+        );
+        keys(&mut o, "escape");
+        over(&mut o, trash);
+        o.0.simulate_click(o.1.into(), trash, Modifiers::default());
+        o.0.run_until_parked();
+        assert!(matches!(mode(&o), Mode::Delete { id, .. } if id == "a"));
+        keys(&mut o, "escape");
+        over(&mut o, point(px(640.), px(150.)));
+        assert_eq!(o.2.read_with(&o.0, |v, _| v.hovered()), None);
+    }
+
     /// Opening lists what the desktop has and adds core's sessions to it.
     pub fn opening_asks_core_and_lists_both() {
         let found = vec![record("f", "claude", "de la terminal", 900)];
@@ -329,6 +373,14 @@ fn main() {
             (
                 "delete_asks_with_the_focus_on_cancel",
                 cases::delete_asks_with_the_focus_on_cancel,
+            ),
+            (
+                "the_delete_question_is_where_the_board_draws_it",
+                cases::the_delete_question_is_where_the_board_draws_it,
+            ),
+            (
+                "the_mouse_over_a_row_offers_rename_and_delete",
+                cases::the_mouse_over_a_row_offers_rename_and_delete,
             ),
             (
                 "opening_asks_core_and_lists_both",

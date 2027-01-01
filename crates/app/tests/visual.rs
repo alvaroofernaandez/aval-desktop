@@ -12,6 +12,8 @@ mod support {
     #[cfg(target_os = "macos")]
     pub mod frame;
     #[cfg(target_os = "macos")]
+    pub mod history;
+    #[cfg(target_os = "macos")]
     pub mod hub;
     #[cfg(target_os = "macos")]
     pub mod inbox;
@@ -94,6 +96,18 @@ const COMPOSER_SLASH_LIGHT: f64 = 0.022;
 const COMPOSER_MENTION_LIGHT: f64 = 0.029;
 const COMPOSER_MODEL_LIGHT: f64 = 0.066;
 const COMPOSER_OFFLINE_LIGHT: f64 = 0.096;
+/// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
+/// second line gave when the matched words broke it into several; see docs/build.md.
+const HISTORY_LIST: f64 = 0.088;
+const HISTORY_SEARCH: f64 = 0.055;
+const HISTORY_RENAME: f64 = 0.089;
+const HISTORY_DELETE: f64 = 0.079;
+const HISTORY_EMPTY: f64 = 0.03;
+const HISTORY_LIST_LIGHT: f64 = 0.090;
+const HISTORY_SEARCH_LIGHT: f64 = 0.055;
+const HISTORY_RENAME_LIGHT: f64 = 0.091;
+const HISTORY_DELETE_LIGHT: f64 = 0.087;
+const HISTORY_EMPTY_LIGHT: f64 = 0.03;
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const INK: Rgba<u8> = Rgba([26, 26, 26, 255]);
 
@@ -644,6 +658,25 @@ mod capture {
                     &DARK,
                 ),
             )
+        }
+    }
+
+    /// The picker of a History board scene, over the scrim: the dialog is 680 x 560, 120 px down.
+    pub struct HistoryScene(
+        pub &'static str,
+        pub bool,
+        pub Option<Entity<aval_desktop::features::history::picker::PickerView>>,
+    );
+
+    impl Render for HistoryScene {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (scene, light) = (self.0, self.1);
+            let view = self.2.get_or_insert_with(|| {
+                let view = cx.new(|cx| super::support::history::board_picker(scene, light, cx));
+                window.focus(&view.focus_handle(cx), cx);
+                view
+            });
+            div().relative().size_full().child(view.clone())
         }
     }
 
@@ -1225,6 +1258,38 @@ fn composer_shift_fails() -> Outcome {
 #[cfg(not(target_os = "macos"))]
 fn composer_shift_fails() -> Outcome {
     macos_only()
+}
+
+/// The picker of a History board scene, 680x560 at (300, 120) of the 1280x820 sheet.
+#[cfg(target_os = "macos")]
+fn history_case(scene: &'static str, light: bool, dx: u32, limit: f64) -> Outcome {
+    let picker = capture::shoot_tiled(680, 680, || capture::HistoryScene(scene, light, None));
+    let mut actual = image::RgbaImage::new(1280, 820);
+    image::imageops::replace(&mut actual, &picker, 300 + i64::from(dx), 0);
+    let theme = if light { "light" } else { "dark" };
+    let region = Region {
+        crop: Some((300, 120, 680, 560)),
+        masks: &[],
+    };
+    assert_matches_board_in(
+        "History",
+        &format!("{theme}-{scene}"),
+        &actual,
+        region,
+        limit,
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn history_case(_: &'static str, _: bool, _: u32, _: f64) -> Outcome {
+    macos_only()
+}
+
+/// The list 8 px to the right does not pass.
+fn history_shift_fails() -> Outcome {
+    shifted_must_fail("a history list 8 px off", || {
+        history_case("list", false, 8, HISTORY_LIST)
+    })
 }
 
 /// The Toasts board's copy and agent toasts, 360x132 at (900, 598) of the 1280x820 sheet.
@@ -2707,6 +2772,37 @@ const CASES: &[Case] = &[
     ("composer::model_light", composer_model_light),
     ("composer::offline_light", composer_offline_light),
     ("composer::shift_fails", composer_shift_fails),
+    ("history::list_dark", || {
+        history_case("list", false, 0, HISTORY_LIST)
+    }),
+    ("history::search_dark", || {
+        history_case("search", false, 0, HISTORY_SEARCH)
+    }),
+    ("history::rename_dark", || {
+        history_case("rename", false, 0, HISTORY_RENAME)
+    }),
+    ("history::delete_dark", || {
+        history_case("delete", false, 0, HISTORY_DELETE)
+    }),
+    ("history::empty_dark", || {
+        history_case("empty", false, 0, HISTORY_EMPTY)
+    }),
+    ("history::list_light", || {
+        history_case("list", true, 0, HISTORY_LIST_LIGHT)
+    }),
+    ("history::search_light", || {
+        history_case("search", true, 0, HISTORY_SEARCH_LIGHT)
+    }),
+    ("history::rename_light", || {
+        history_case("rename", true, 0, HISTORY_RENAME_LIGHT)
+    }),
+    ("history::delete_light", || {
+        history_case("delete", true, 0, HISTORY_DELETE_LIGHT)
+    }),
+    ("history::empty_light", || {
+        history_case("empty", true, 0, HISTORY_EMPTY_LIGHT)
+    }),
+    ("history::shift_fails", history_shift_fails),
     ("toasts::dark", toasts_dark),
     ("toasts::shift_fails", toasts_shift_fails),
     ("review::dark", review_dark),

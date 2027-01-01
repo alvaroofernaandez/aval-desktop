@@ -493,7 +493,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills Transcript Composer ComposerStates` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills Transcript Composer ComposerStates History` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -648,6 +648,13 @@ and compares it with the board PNG.
   button is disabled while offline. Gaps: the open menus (slash, mention, picker) and the
   model chip's open highlight are not compared (outside the crop or in the masked chips row);
   the right edge (hint and send button) was not re-measured.
+- **History board** (2027-01-01, #41, the picker, 680x560 at (300, 120), five scenes, dark and
+  light; the window behind is not drawn). Measured and limit, in %, dark list 7.23 / 8.8, search
+  4.12 / 5.5, rename 7.37 / 8.9, delete 6.34 / 7.9; light list 7.43 / 9.0, search 4.25 / 5.5,
+  rename 7.59 / 9.1, delete 7.19 / 8.7; empty is under 3.0 in both. Text edges, plus the board's
+  scrollbar, which the app does not draw. The search limit stays under the 5.64% the scene gave
+  when the matched words broke the second line into several. The list 8 px off differs on 10.53%
+  and fails.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,
