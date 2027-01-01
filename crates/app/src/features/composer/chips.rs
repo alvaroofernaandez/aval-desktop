@@ -1,9 +1,11 @@
 //! The chips row inside the box: the agent and the mode at the left, the context and
 //! the cost at the right, only when the agent reported usage.
 
+use aval_desktop_core::conversation::chips::Level;
 use gpui::{FontWeight, IntoElement, Role, SharedString, div, prelude::*, px};
 
 use super::picker_menu::brand_of;
+use super::ring;
 use crate::assets::Icon;
 use crate::brand::{Tone, mark};
 use crate::features::decisions::card::OnAnswer;
@@ -14,7 +16,8 @@ pub struct Chips {
     pub agent: String,
     pub agent_id: String,
     pub mode: Option<String>,
-    pub context: Option<String>,
+    /// How full the conversation is, 0 to 100.
+    pub context: Option<(u32, Level)>,
     pub cost: Option<String>,
     pub light: bool,
 }
@@ -67,19 +70,15 @@ pub fn view(s: &Chips, open: bool, c: &'static Colors, on: On) -> impl IntoEleme
         }))
 }
 
-/// The context and the cost, beside Enviar. The ring comes with its card (#42).
+/// The context and the cost, beside Enviar.
 pub fn usage(s: &Chips, c: &'static Colors) -> impl IntoElement {
-    let text = |t: &String, size: f32| {
-        div()
-            .text_size(px(size))
-            .child(SharedString::from(t.clone()))
-    };
     div()
         .flex()
         .items_center()
         .gap(px(10.))
         .font_family("JetBrains Mono")
         .text_color(c.muted)
-        .children(s.context.as_ref().map(|t| text(t, 11.)))
-        .children(s.cost.as_ref().map(|t| text(t, 12.)))
+        .text_size(px(12.))
+        .children(s.context.map(|(n, level)| ring::view(n, level, c)))
+        .children(s.cost.clone().map(SharedString::from))
 }

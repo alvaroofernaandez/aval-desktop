@@ -100,6 +100,39 @@ pub fn opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent
     assert_eq!(*spawns.lock().unwrap(), ["claude"]);
 }
 
+/// Relay is read as the conversation opens and again as it moves, so the ring warns from
+/// the thresholds relay has now; paused, it does not.
+pub fn the_conversation_follows_relay() {
+    use aval_desktop_core::conversation::{Update, chips::Level};
+    let (mut cx, window, frame, _commands, events, _) = opened();
+    let status = Arc::new(Mutex::new(super::hub_relay::relay(true)));
+    let now = status.clone();
+    let mut reads = super::hub::reads(0).0;
+    reads.relay = Arc::new(move || Ok(Some(now.lock().unwrap().clone())));
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "conversation.open");
+    let usage = Update::Usage {
+        used: 61,
+        size: 100,
+        cost_cents: None,
+    };
+    events.unbounded_send(Event::Update(usage)).unwrap();
+    cx.run_until_parked();
+    let context = |cx: &VisualTestAppContext| {
+        let session = frame.read_with(cx, |v, _| v.conversation_session());
+        session
+            .unwrap()
+            .read_with(cx, |s, _| s.chips(false).context)
+    };
+    assert_eq!(context(&cx), Some((61, Level::Full)));
+    status.lock().unwrap().status.paused = true;
+    events
+        .unbounded_send(Event::Finished(StopReason::EndTurn))
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(context(&cx), Some((61, Level::Normal)));
+}
+
 fn ask_review(cx: &mut VisualTestAppContext, frame: &Entity<FrameView>, file: &str) {
     let session = frame.read_with(cx, |v, _| v.conversation_session());
     let event = SessionEvent::OpenReview(Some(file.into()));
@@ -117,7 +150,9 @@ pub fn a_changed_file_opens_the_review_and_esc_comes_back_to_the_conversation() 
     let core = FakeCore::serve(dir.path(), scripts).unwrap();
     let (mut cx, window, frame, commands, _events, spawns) = opened();
     frame.update(&mut cx, |v, _| {
-        v.set_review_socket(core.socket().to_path_buf())
+        v.set_review_socket(core.socket().to_path_buf());
+        // Relay is read on its own connection, which the scripts do not have.
+        v.set_hub_reads(super::hub::reads(0).0);
     });
     act(&mut cx, window, "conversation.open");
     ask_review(&mut cx, &frame, "/a.rs");

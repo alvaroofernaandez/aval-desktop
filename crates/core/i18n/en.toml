@@ -1027,6 +1027,7 @@
 "conversation.command.exit" = "exit code {n}"
 "conversation.command.output" = "Terminal output"
 "conversation.chips.row" = "Conversation"
+"conversation.chips.context" = "This conversation is {n}% full"
 "conversation.chips.helpers" = "Helpers"
 "conversation.chips.helpers.aria" = "Helpers: {n} working of {of}"
 "conversation.chips.processes" = "Processes"

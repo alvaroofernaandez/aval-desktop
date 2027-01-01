@@ -643,8 +643,9 @@ and compares it with the board PNG.
   4.3% (measured + 1.5 points). All text edges (the app's text runs about 3% narrower than
   the board's Inter). Detener with its orbit ring, still as under reduced motion, is also compared
   alone (2027-01-01, 36x36 at (631, 67)): 2.01% dark and 2.16% light, limit 3.6%; without the ring
-  it gives 5.48% and 5.25%. Not compared: the ring turning. Masked: the chips row up to the context's number (attach, effort and
-  ring are not built, and the agent chip names the agent, not the model). Permission is compared on the `ComposerStates` sheet
+  it gives 5.48% and 5.25%. Not compared: the ring turning. Masked: the chips row up to the context's number (attach and
+  effort are not built, and the agent chip names the agent, not the model). The context ring under that mask is
+  checked by its own points, arc and track, not by a share of pixels (2027-01-01): without its arc it gives 11.75%, drawn right 12.50%. Permission is compared on the `ComposerStates` sheet
   at (28, 1018): the Composer shot of that state dims the box over the page's white, not
   over the window colour. The typing box shifted 8 px differs on 8.08% and fails.
   Slash, mention, model, offline and the light variants (2026-12-19, same crop and mask; the menus

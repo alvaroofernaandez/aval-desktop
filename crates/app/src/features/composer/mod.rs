@@ -9,6 +9,7 @@ pub mod mention_menu;
 pub mod offline_strip;
 pub mod picker_menu;
 pub mod queue_strip;
+pub mod ring;
 pub mod slash_menu;
 
 use aval_desktop_core::composer::{Action, Composer};

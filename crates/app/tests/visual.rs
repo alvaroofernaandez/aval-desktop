@@ -773,7 +773,7 @@ mod capture {
                     agent: "Claude Code".into(),
                     agent_id: "claude".into(),
                     mode: Some("Preguntar antes".into()),
-                    context: Some("38 %".into()),
+                    context: Some((38, aval_desktop_core::conversation::chips::Level::Normal)),
                     cost: Some("0,42 $".into()),
                     light: self.1,
                 },
@@ -1392,6 +1392,36 @@ fn composer_stop_case(light: bool) -> Outcome {
     let theme = if light { "light" } else { "dark" };
     let view = format!("{theme}-running");
     assert_matches_board_in("Composer", &view, &scene, region, COMPOSER_STOP)
+}
+
+/// The context ring at 38 %: full from the top clockwise, and the
+/// track for the rest. Its edges weigh more than its arc, so a share of pixels says nothing:
+/// without the arc it gives 11.75%, drawn right 12.50%.
+#[cfg(target_os = "macos")]
+fn composer_context_case(light: bool) -> Outcome {
+    use aval_desktop::theme::colors::{DARK, LIGHT};
+    let scene = capture::shoot_view(680, 112, capture::ComposerScene("idle", light));
+    let colors = if light { &LIGHT } else { &DARK };
+    // 1 px left of the board's: GPUI rounds up the width of the two texts beside it.
+    let (cx, cy) = (530_f32, 85_f32);
+    let red = |x: f32, y: f32| f32::from(scene.get_pixel(x as u32, y as u32)[0]) / 255.;
+    let empty = red(cx, cy);
+    for pct in (5..100).step_by(10) {
+        let a = std::f32::consts::TAU * pct as f32 / 100.;
+        let ink = red(cx + 6. * a.sin(), cy - 6. * a.cos());
+        let near = |x: f32, y: f32| (ink - x).abs() < (ink - y).abs();
+        assert_eq!(near(colors.fg.r, colors.border.r), pct < 38, "at {pct} %");
+        assert!(
+            near(colors.border.r, empty) || pct < 38,
+            "no track at {pct} %"
+        );
+    }
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn composer_context_case(_: bool) -> Outcome {
+    macos_only()
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -3177,6 +3207,12 @@ const CASES: &[Case] = &[
     ("composer::offline_light", composer_offline_light),
     ("composer::stop_ring_dark", || composer_stop_case(false)),
     ("composer::stop_ring_light", || composer_stop_case(true)),
+    ("composer::context_ring_dark", || {
+        composer_context_case(false)
+    }),
+    ("composer::context_ring_light", || {
+        composer_context_case(true)
+    }),
     ("composer::shift_fails", composer_shift_fails),
     ("session_chips::row_dark", || session_chips_case(false, 0)),
     ("session_chips::row_light", || session_chips_case(true, 0)),
