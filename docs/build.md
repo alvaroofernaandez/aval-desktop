@@ -670,6 +670,9 @@ and compares it with the board PNG.
   so over the whole row the chips drift by up to 4 px. Measured 6.20% dark and 5.77% light, so the
   limit is 7.7%; what is left is text edges. Shifted 8 px it differs on 19.74% and fails. The
   helpers' pulse is drawn at its lowest, as the sheet was shot.
+  The processes card (460x178 at (860, 528)) is shot with the pointer on its last row, as drawn.
+  Measured 2.24% dark and 1.85% light, all text edges, so the limit is 3.8%. Shifted 8 px it
+  differs on 8.54% and fails.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,

@@ -286,6 +286,84 @@ mod cases {
         assert_eq!(asked.get(), 1);
     }
 
+    /// A second click or Esc closes the card, and Esc leaves the conversation open;
+    /// a row shows the terminal of its process.
+    pub fn the_processes_card_opens_closes_and_shows_a_terminal() {
+        use aval_desktop_core::conversation::chips::Kind;
+        use aval_desktop_protocol::acp::terminals::Observed;
+        let mut o = open();
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let sink = asked.clone();
+        let _sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| match ev {
+                SessionEvent::OpenTerminal(id) => sink.borrow_mut().push(id.clone()),
+                SessionEvent::Close => sink.borrow_mut().push("closed".into()),
+                _ => {}
+            })
+        });
+        let started = Observed::Started {
+            id: "core-1".into(),
+            command: "pnpm dev".into(),
+            cwd: "/work".into(),
+        };
+        for event in [
+            Event::Terminal(started),
+            Event::Finished(StopReason::EndTurn),
+        ] {
+            o.events.unbounded_send(event).unwrap();
+        }
+        o.view.update(&mut o.cx, |s, cx| {
+            s.set_openable(["core-1".to_string()].into(), cx)
+        });
+        o.cx.run_until_parked();
+        let card = |o: &Open| o.view.read_with(&o.cx, |s, _| s.card());
+        let click = |o: &mut Open, x: f32, y: f32| {
+            o.cx.simulate_click(
+                o.window.into(),
+                gpui::point(px(x), px(y)),
+                Default::default(),
+            );
+            o.cx.run_until_parked();
+        };
+        // The chip is 28 px high, 8 px over the box; the card ends 8 px over the chip.
+        let chip = HEIGHT - 16. - 112. - 8. - 14.;
+        click(&mut o, 140., chip);
+        assert_eq!(card(&o), Some(Kind::Processes));
+        click(&mut o, 140., chip);
+        assert_eq!(card(&o), None, "the second click closes it");
+        click(&mut o, 140., chip);
+        o.cx.simulate_keystrokes(o.window.into(), "escape");
+        o.cx.run_until_parked();
+        assert_eq!(card(&o), None, "Esc closes it");
+        assert!(asked.borrow().is_empty(), "and only the card");
+        click(&mut o, 140., chip);
+        click(&mut o, 200., chip - 14. - 8. - 6. - 20.);
+        assert_eq!(*asked.borrow(), ["core-1"]);
+        assert_eq!(card(&o), None, "the terminal takes its place");
+        click(&mut o, 140., chip);
+        let names = vec![SlashCommand {
+            name: "test".into(),
+            description: String::new(),
+        }];
+        let names = Event::Update(Update::Commands(names));
+        o.events.unbounded_send(names).unwrap();
+        o.cx.simulate_keystrokes(o.window.into(), "/");
+        o.cx.run_until_parked();
+        assert_eq!(card(&o), None, "a menu of the box takes its place");
+        o.cx.simulate_keystrokes(o.window.into(), "backspace");
+        o.events.unbounded_send(ask()).unwrap();
+        o.cx.run_until_parked();
+        assert_eq!(card(&o), Some(Kind::Processes));
+        o.cx.simulate_keystrokes(o.window.into(), "escape");
+        o.cx.run_until_parked();
+        assert_eq!(card(&o), None);
+        let pending = |s: &Session| s.transcript().pending.is_some();
+        assert!(
+            o.view.read_with(&o.cx, |s, _| pending(s)),
+            "that Esc is not an answer"
+        );
+    }
+
     /// With the core link down the message waits in the box; coming back does not send it.
     pub fn offline_keeps_the_draft_and_reconnecting_does_not_send_it() {
         let mut o = open();
@@ -539,6 +617,10 @@ fn main() {
             (
                 "the_tasks_chip_asks_for_the_plan",
                 cases::the_tasks_chip_asks_for_the_plan,
+            ),
+            (
+                "the_processes_card_opens_closes_and_shows_a_terminal",
+                cases::the_processes_card_opens_closes_and_shows_a_terminal,
             ),
         ];
         let mut failed = 0;

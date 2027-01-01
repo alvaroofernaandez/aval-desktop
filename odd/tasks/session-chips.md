@@ -41,8 +41,10 @@ two edits of the same lines count twice, as the turn footer does.
   RED first: `conversation_chips::chip_hidden_when_empty`.
 - [x] **T2** the chip row over the box, `conversation.chips.*` in es and en; Tareas opens the plan panel.
   RED first: a view test that a chip appears with its first item.
-- [ ] **T3** the cards of Ayudantes, Cambios and Procesos: one at a time, Esc or a second click closes;
-  a file opens Review, a process its terminal.
+- [ ] **T3** the cards, one at a time; Esc or a second click closes. Three PRs, to stay under the size limit:
+  - [x] **T3a** the card itself and Procesos: a process opens its terminal, a failed one is red until its card opens.
+  - [ ] **T3b** Cambios: a file opens Review on it.
+  - [ ] **T3c** Ayudantes: the list of helpers. Opening a helper's activity waits for its view (#39).
 - [ ] **T4** the ring and its card: total, "Hacer sitio" only if the agent lists its compact command,
   relay state and thresholds. "Seguir en una conversación nueva" only if relay can be started from here.
 - [ ] **T5** visual cases for the other SessionChips scenes, dark and light (the row came with T2).

@@ -14,14 +14,17 @@ use crate::theme::motion::pulse;
 /// The board draws three dots at most, whatever the number of helpers.
 const DOTS: usize = 3;
 
-/// The row; `on` is what a click on a chip does, and `at` the clock of the pulse.
+/// The row; `on` is what a click on a chip does, `card` the open one with its chip,
+/// and `at` the clock of the pulse.
 pub fn row(
     chips: &[Chip],
+    card: Option<(Kind, AnyElement)>,
     at: Option<u64>,
     reduce: bool,
     c: &'static Colors,
     on: impl Fn(Kind) -> Option<OnAnswer>,
 ) -> impl IntoElement {
+    let (open, mut card) = card.unzip();
     div()
         .id("session-chips")
         .role(Role::Toolbar)
@@ -29,9 +32,11 @@ pub fn row(
         .flex()
         .flex_wrap()
         .gap(px(6.))
-        .children(chips.iter().map(|chip| {
+        .children(chips.iter().enumerate().map(|(i, chip)| {
+            let shown = open == Some(chip.kind);
             let (fg, count, border, bg) = match chip.failed {
                 true => (c.fail, c.fail, c.fail_bg, c.fail_bg),
+                false if shown => (c.fg, c.muted, c.strong, c.sel),
                 false => (c.fg, c.muted, c.border, c.panel),
             };
             let view = div()
@@ -60,14 +65,26 @@ pub fn row(
                         .text_color(count)
                         .child(SharedString::from(chip.text())),
                 );
-            match on(chip.kind) {
+            let view = match on(chip.kind) {
                 Some(on) => view
                     .role(Role::Button)
+                    .when(chip.kind != Kind::Tasks, |d| d.aria_expanded(shown))
                     .cursor_pointer()
-                    .hover(|d| d.bg(c.hover))
+                    .when(!shown, |d| d.hover(|d| d.bg(c.hover)))
                     .on_click(on),
                 None => view.role(Role::Status),
-            }
+            };
+            // The board's card starts left of its chip; over the first one there is no room.
+            let left = match chip.kind {
+                Kind::Processes if i > 0 => -18.,
+                _ => 0.,
+            };
+            let card = card.take_if(|_| shown);
+            div()
+                .relative()
+                .flex_none()
+                .child(view)
+                .children(card.map(|card| div().absolute().bottom_0().left(px(left)).child(card)))
         }))
 }
 
