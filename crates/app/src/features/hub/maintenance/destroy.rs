@@ -64,17 +64,15 @@ impl HubView {
         c: &'static Colors,
         cx: &mut Context<Self>,
     ) -> Div {
+        if let Destroy::Restore(id) = what {
+            return self.restore_preview(body, id, d.restore.as_ref(), c, cx);
+        }
         let stem = what.stem();
         let key = |part: &str| format!("hub.destroy.{stem}.{part}");
         let target = [("name", what.target())];
-        let body = body
-            .child(title(t_with(&key("title"), &target)))
-            .child(muted(t_with(&key("lede"), &target), c));
-        let body = match &d.restore {
-            Some(info) => self.restore_contents(body, info, c),
-            None => body,
-        };
-        body.child(div().text_color(c.fail).child(t("hub.destroy.undo")))
+        body.child(title(t_with(&key("title"), &target)))
+            .child(muted(t_with(&key("lede"), &target), c))
+            .child(div().text_color(c.fail).child(t("hub.destroy.undo")))
             .child(mono(format!("aval {}", what.args().join(" ")), c))
             .child(self.safe_buttons(t(&key("ok")), true, true, c, cx))
     }
