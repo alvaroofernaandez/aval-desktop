@@ -2909,6 +2909,14 @@ fn main() {
                 cases::conversation::opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent,
             ),
             (
+                "a_changed_file_opens_the_review_and_esc_comes_back_to_the_conversation",
+                cases::conversation::a_changed_file_opens_the_review_and_esc_comes_back_to_the_conversation,
+            ),
+            (
+                "a_review_that_does_not_open_leaves_the_conversation",
+                cases::conversation::a_review_that_does_not_open_leaves_the_conversation,
+            ),
+            (
                 "the_action_again_closes_the_conversation",
                 cases::conversation::the_action_again_closes_the_conversation,
             ),

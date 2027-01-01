@@ -364,6 +364,60 @@ mod cases {
         );
     }
 
+    /// The Cambios chip opens its card: a file, or all of them, asks for the review.
+    pub fn the_changes_card_opens_the_review() {
+        use aval_desktop_core::conversation::chips::Kind;
+        use aval_desktop_core::conversation::{Diff, StepKind, StepState, ToolCall};
+        let mut o = open();
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let sink = asked.clone();
+        let _sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| {
+                if let SessionEvent::OpenReview(file) = ev {
+                    sink.borrow_mut().push(file.clone())
+                }
+            })
+        });
+        let edit = ToolCall {
+            id: "1".into(),
+            title: "Edit".into(),
+            kind: StepKind::Edit,
+            state: StepState::Done,
+            diff: Some(Diff {
+                path: "src/a.rs".into(),
+                old: "a".into(),
+                new: "b".into(),
+            }),
+            parent: None,
+        };
+        for event in [
+            Event::Update(Update::Call(edit)),
+            Event::Finished(StopReason::EndTurn),
+        ] {
+            o.events.unbounded_send(event).unwrap();
+        }
+        o.cx.run_until_parked();
+        let card = |o: &Open| o.view.read_with(&o.cx, |s, _| s.card());
+        let click = |o: &mut Open, x: f32, y: f32| {
+            o.cx.simulate_click(
+                o.window.into(),
+                gpui::point(px(x), px(y)),
+                Default::default(),
+            );
+            o.cx.run_until_parked();
+        };
+        let chip = HEIGHT - 16. - 112. - 8. - 14.;
+        // The card ends 22 px over the middle of the chip: 47 px of footer, then the row.
+        for y in [chip - 22. - 54. - 16., chip - 22. - 24.] {
+            click(&mut o, 140., chip);
+            assert_eq!(card(&o), Some(Kind::Changes));
+            click(&mut o, 480., y);
+            assert_eq!(card(&o), None, "the review takes its place");
+        }
+        let file = std::path::PathBuf::from("~/code/aval/src/a.rs");
+        assert_eq!(*asked.borrow(), [Some(file), None]);
+    }
+
     /// With the core link down the message waits in the box; coming back does not send it.
     pub fn offline_keeps_the_draft_and_reconnecting_does_not_send_it() {
         let mut o = open();
@@ -565,6 +619,10 @@ fn main() {
             (
                 "the_menu_scrolls_to_the_selected_row",
                 cases::the_menu_scrolls_to_the_selected_row,
+            ),
+            (
+                "the_changes_card_opens_the_review",
+                cases::the_changes_card_opens_the_review,
             ),
             (
                 "escape_cancels_a_pending_request",

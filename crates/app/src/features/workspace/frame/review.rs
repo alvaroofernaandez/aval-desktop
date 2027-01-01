@@ -34,6 +34,8 @@ pub(super) struct Mount {
     again: bool,
     _feed: Option<Feed>,
     _close: Subscription,
+    /// It took the place of the conversation, which comes back when it closes.
+    over_conversation: bool,
 }
 
 /// Everything the background half of `review.open` brings back.
@@ -47,7 +49,7 @@ struct Opened {
 
 /// Connects, reads the first diff and starts the watch: blocking calls, so
 /// only ever on the background executor. `None` when core cannot be reached.
-fn connect(socket: &Path, cwd: &str, changes: UnboundedSender<Change>) -> Option<Opened> {
+fn connect(socket: &Path, plan: Plan, changes: UnboundedSender<Change>) -> Option<Opened> {
     let open = |what: &str| match Connection::open(socket) {
         Ok(conn) => Some(Link::new(conn)),
         Err(err) => {
@@ -56,9 +58,10 @@ fn connect(socket: &Path, cwd: &str, changes: UnboundedSender<Change>) -> Option
         }
     };
     let mut fetch = open("reads")?;
-    let loaded = load(&mut fetch, Plan::open(cwd));
+    let cwd = plan.cwd.clone();
+    let loaded = load(&mut fetch, plan);
     let agents = agents(&mut fetch).unwrap_or_default();
-    let feed = follow::watch(socket, cwd, move |change| {
+    let feed = follow::watch(socket, &cwd, move |change| {
         let _ = changes.unbounded_send(change);
     });
     let writer = open("writes")?;
@@ -82,23 +85,32 @@ impl FrameView {
         if self.review_opening.take().is_some() {
             return;
         }
-        let (Some(socket), Some(pane)) = (self.review_socket.clone(), self.focused_box()) else {
-            tracing::info!("review.open: no core wired or no pane focused");
+        let Some(pane) = self.focused_box() else {
+            tracing::info!("review.open: no pane focused");
             return;
         };
-        let cwd = self.cwd_of(&pane.terminal);
+        let plan = Plan::open(&self.cwd_of(&pane.terminal));
+        self.open_review(plan, window, cx);
+    }
+
+    /// Opens the review `plan` asks for, in the place of any other.
+    pub(super) fn open_review(&mut self, plan: Plan, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(socket) = self.review_socket.clone() else {
+            tracing::info!("review.open: no core wired");
+            return;
+        };
         self.review_gen += 1;
         let id = self.review_gen;
         self.review_opening = Some(id);
         let (tx, mut changes) = futures::channel::mpsc::unbounded();
         let task = {
-            let cwd = cwd.clone();
-            cx.background_spawn(async move { connect(&socket, &cwd, tx) })
+            let plan = plan.clone();
+            cx.background_spawn(async move { connect(&socket, plan, tx) })
         };
         cx.spawn_in(window, async move |this, cx| {
             let opened = task.await;
             let shown = this.update_in(cx, |frame, window, cx| {
-                frame.review_opened(id, cwd, opened, window, cx)
+                frame.review_opened(id, plan.cwd, opened, window, cx)
             });
             if !shown.unwrap_or(false) {
                 return;
@@ -143,6 +155,7 @@ impl FrameView {
         let close = cx.subscribe(&view, |this, _, ReviewEvent::Close, cx| {
             this.close_review(cx)
         });
+        let over_conversation = self.hide_conversation();
         self.review = Some(Mount {
             view,
             id,
@@ -151,6 +164,7 @@ impl FrameView {
             again: false,
             _feed: opened.feed,
             _close: close,
+            over_conversation,
         });
         if polling {
             self.poll_review(id, cx);
@@ -161,7 +175,9 @@ impl FrameView {
 
     /// Drops the view; dropping the watch tells core to stop it.
     fn close_review(&mut self, cx: &mut Context<Self>) {
-        self.review = None;
+        if self.review.take().is_some_and(|m| m.over_conversation) {
+            self.unhide_conversation();
+        }
         self.focus_pending = true;
         cx.notify();
     }

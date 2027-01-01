@@ -77,6 +77,7 @@ pub fn row(
             // The board's card starts left of its chip; over the first one there is no room.
             let left = match chip.kind {
                 Kind::Processes if i > 0 => -18.,
+                Kind::Changes if i > 0 => -43.,
                 _ => 0.,
             };
             let card = card.take_if(|_| shown);

@@ -394,6 +394,22 @@ fn a_load_at_a_file_opens_that_file() {
     }
 }
 
+/// git says the root with its symlinks resolved; the agent, as the folder was opened.
+#[cfg(unix)]
+#[test]
+fn a_load_at_a_file_follows_symlinks() {
+    let dir = tempfile::tempdir().unwrap();
+    let (real, link) = (dir.path().join("real"), dir.path().join("link"));
+    std::fs::create_dir_all(real.join("src")).unwrap();
+    std::fs::write(real.join("src/core.rs"), "").unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let mut core = fake();
+    core.root = real.canonicalize().unwrap().to_string_lossy().into();
+    let mut s = Session::new(fake(), "/w".into());
+    s.apply(load(&mut core, Plan::at(&link.join("src/core.rs"))));
+    assert_eq!(s.selected().unwrap().path, "src/core.rs");
+}
+
 /// The reads of a refresh need no session: they run on another core (another
 /// thread) and the session only takes the answers.
 #[test]

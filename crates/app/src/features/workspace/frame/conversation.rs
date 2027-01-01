@@ -13,6 +13,7 @@ use super::FrameView;
 use crate::features::conversation::driver::{self, Command, Event};
 use crate::features::conversation::session::{Session, SessionEvent};
 use crate::features::hub::reads::aval_path;
+use crate::features::review::session::Plan;
 use aval_desktop_core::history::Record;
 use aval_desktop_protocol::link::LinkState;
 
@@ -91,6 +92,19 @@ impl FrameView {
         }
     }
 
+    /// Takes the conversation off the screen, for the review; whether it was there.
+    pub(super) fn hide_conversation(&mut self) -> bool {
+        let open = self.conversation.open.as_mut().filter(|o| !o.hidden);
+        open.map(|o| o.hidden = true).is_some()
+    }
+
+    /// Puts back what `hide_conversation` took, if it still is open.
+    pub(super) fn unhide_conversation(&mut self) {
+        if let Some(open) = self.conversation.open.as_mut() {
+            open.hidden = false;
+        }
+    }
+
     /// Continues a past conversation, or shows it if it is the open one.
     pub(super) fn resume_conversation(
         &mut self,
@@ -161,6 +175,13 @@ impl FrameView {
                 SessionEvent::OpenPlan => {
                     let folder = view.read(cx).folder().into();
                     this.toggle_plan_of(Some(folder), window, cx);
+                }
+                SessionEvent::OpenReview(file) => {
+                    let plan = match file {
+                        Some(file) => Plan::at(file),
+                        None => Plan::open(view.read(cx).folder()),
+                    };
+                    this.open_review(plan, window, cx);
                 }
                 SessionEvent::OpenSettings => this.open_settings(window, cx),
                 SessionEvent::OpenTerminal(id) => {

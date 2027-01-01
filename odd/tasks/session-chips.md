@@ -43,7 +43,7 @@ two edits of the same lines count twice, as the turn footer does.
   RED first: a view test that a chip appears with its first item.
 - [ ] **T3** the cards, one at a time; Esc or a second click closes. Three PRs, to stay under the size limit:
   - [x] **T3a** the card itself and Procesos: a process opens its terminal, a failed one is red until its card opens.
-  - [ ] **T3b** Cambios: a file opens Review on it.
+  - [x] **T3b** Cambios: a file opens Review on it.
   - [ ] **T3c** Ayudantes: the list of helpers. Opening a helper's activity waits for its view (#39).
 - [ ] **T4** the ring and its card: total, "Hacer sitio" only if the agent lists its compact command,
   relay state and thresholds. "Seguir en una conversación nueva" only if relay can be started from here.

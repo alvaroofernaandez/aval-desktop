@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use aval_desktop_core::composer::picker;
 use aval_desktop_core::composer::{Action, Composer};
+use aval_desktop_core::conversation::changed::Group;
 use aval_desktop_core::conversation::chips::{Chip, Kind};
 use aval_desktop_core::conversation::{Choice, Transcript, Update};
 use aval_desktop_core::i18n::{active_locale, format_cost, t_with};
@@ -22,6 +23,7 @@ use gpui::{
 };
 
 use super::driver::{Command, Event, reduce};
+use super::repo::repo_of;
 use super::{chip_cards, chips as session_chips, new_session, permission, transcript};
 use crate::features::composer::{self, chips, files, input};
 use crate::features::decisions::card::OnAnswer;
@@ -37,6 +39,8 @@ pub enum SessionEvent {
     Close,
     /// "Abrir en la terminal": show the pane of this core terminal.
     OpenTerminal(String),
+    /// Show the changes of this file, or of the whole folder.
+    OpenReview(Option<PathBuf>),
     /// The Tareas chip: show or close the plan of the conversation's folder.
     OpenPlan,
     /// The picker chose another agent: a new conversation with it.
@@ -51,6 +55,11 @@ pub enum SessionEvent {
 const TICK: Duration = Duration::from_millis(100);
 
 impl EventEmitter<SessionEvent> for Session {}
+
+/// Minutes since midnight as "14:32".
+fn clock(minutes: &u16) -> String {
+    format!("{:02}:{:02}", minutes / 60, minutes % 60)
+}
 
 pub struct Session {
     transcript: Transcript,
@@ -80,6 +89,10 @@ pub struct Session {
     card: Option<Kind>,
     /// When each command began, in local minutes since midnight.
     began: HashMap<String, u16>,
+    /// When the agent last finished, in the same minutes; none before it does here.
+    settled: Option<u16>,
+    /// What the changes card lists, found when it opens and when a turn ends.
+    groups: Vec<Group>,
 }
 
 impl Session {
@@ -103,6 +116,8 @@ impl Session {
             ticking: false,
             card: None,
             began: HashMap::new(),
+            settled: None,
+            groups: Vec::new(),
         }
     }
 
@@ -168,8 +183,23 @@ impl Session {
         if [self.card, card].contains(&Some(Kind::Processes)) {
             self.transcript.see_failed();
         }
+        if card == Some(Kind::Changes) {
+            self.group_changes();
+        }
         self.card = card;
         cx.notify();
+    }
+
+    fn group_changes(&mut self) {
+        self.groups = self
+            .transcript
+            .change_groups(Path::new(&self.folder), repo_of);
+    }
+
+    /// Asks the window for the review of `file`, or of the whole folder.
+    fn open_review(&mut self, file: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.set_card(None, cx);
+        cx.emit(SessionEvent::OpenReview(file));
     }
 
     /// The open card, drawn.
@@ -184,10 +214,9 @@ impl Session {
             Kind::Processes => {
                 let rows = self.transcript.processes().into_iter().map(|p| {
                     let id = p.terminal.clone();
-                    let at = self.began.get(&id).copied().unwrap_or_default();
                     chip_cards::Process {
                         job: p.job(self.now()),
-                        at: format!("{:02}:{:02}", at / 60, at % 60),
+                        at: self.began.get(&id).map_or_else(String::new, clock),
                         open: self.can_open(&id).then(|| -> OnAnswer {
                             Box::new(cx.listener(move |this, _, _, cx| this.open_terminal(&id, cx)))
                         }),
@@ -195,7 +224,14 @@ impl Session {
                 });
                 chip_cards::processes(rows.collect(), reduce, c)
             }
-            Kind::Helpers | Kind::Changes | Kind::Tasks => return None,
+            Kind::Changes => {
+                let at = self.settled.as_ref().map(clock);
+                chip_cards::changes(&self.groups, at, reduce, c, |file| {
+                    let file = file.map(Path::to_path_buf);
+                    Box::new(cx.listener(move |this, _, _, cx| this.open_review(file.clone(), cx)))
+                })
+            }
+            Kind::Helpers | Kind::Tasks => return None,
         };
         Some((kind, view))
     }
@@ -277,7 +313,13 @@ impl Session {
             }
             _ => {}
         }
+        if matches!(event, Event::Finished(_) | Event::Failed(_) | Event::Exited) {
+            self.settled = Some(local_minutes());
+        }
         reduce(&mut self.transcript, event, now, &self.agent);
+        if self.card == Some(Kind::Changes) {
+            self.group_changes();
+        }
         self.composer.set_locked(self.transcript.pending.is_some());
         if moved {
             cx.emit(SessionEvent::Moved);
@@ -549,13 +591,13 @@ impl Render for Session {
                             Kind::Tasks => Some(Box::new(
                                 cx.listener(|_, _, _, cx| cx.emit(SessionEvent::OpenPlan)),
                             )),
-                            Kind::Processes => {
+                            Kind::Processes | Kind::Changes => {
                                 Some(Box::new(cx.listener(move |this, _, _, cx| {
                                     let open = this.card() == Some(kind);
                                     this.set_card((!open).then_some(kind), cx)
                                 })))
                             }
-                            Kind::Helpers | Kind::Changes => None,
+                            Kind::Helpers => None,
                         })
                     }))
                     .child(input::view(&self.composer, state, c, on)),
