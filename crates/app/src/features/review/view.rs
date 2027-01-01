@@ -183,7 +183,7 @@ fn mono(text: impl Into<SharedString>) -> Div {
     div().font_family("JetBrains Mono").child(text.into())
 }
 
-fn icon(i: Icon, size: f32) -> gpui::Svg {
+fn icon(i: Icon, size: f32) -> crate::assets::IconView {
     i.view(size)
 }
 
