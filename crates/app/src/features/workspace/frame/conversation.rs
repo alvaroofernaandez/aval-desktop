@@ -12,9 +12,11 @@ use gpui::{AppContext, Context, Entity, Focusable, Subscription, Window};
 use super::FrameView;
 use crate::features::conversation::driver::{self, Command, Event};
 use crate::features::conversation::session::{Session, SessionEvent};
-use crate::features::hub::reads::aval_path;
+use crate::features::hub::reads::{self, aval_path};
 use crate::features::review::session::Plan;
 use aval_desktop_core::history::Record;
+use aval_desktop_core::hub::Load;
+use aval_desktop_core::hub_relay::{State, state};
 use aval_desktop_protocol::link::LinkState;
 
 /// The agent the conversation talks to: its command.
@@ -171,7 +173,10 @@ impl FrameView {
                     this.conversation.open = None;
                     this.start_conversation(id, None, window, cx);
                 }
-                SessionEvent::Moved => this.note_conversation(cx),
+                SessionEvent::Moved => {
+                    this.note_conversation(cx);
+                    this.read_relay(cx);
+                }
                 SessionEvent::OpenPlan => {
                     let folder = view.read(cx).folder().into();
                     this.toggle_plan_of(Some(folder), window, cx);
@@ -199,7 +204,29 @@ impl FrameView {
             _events: events,
         });
         self.feed_conversation(cx);
+        self.read_relay(cx);
         cx.notify();
+    }
+
+    /// Asks core whether relay acts on the conversation's folder. A read that fails
+    /// leaves the ring as it was.
+    fn read_relay(&mut self, cx: &mut Context<Self>) {
+        let Some(view) = self.conversation_session() else {
+            return;
+        };
+        // Only an absolute folder: core refuses a relative `cwd`.
+        let folder = Some(view.read(cx).folder().to_string()).filter(|f| f.starts_with('/'));
+        let reads = (self.hub_reads.clone())
+            .unwrap_or_else(|| reads::real(self.review_socket.clone(), folder));
+        let read = cx.background_spawn(async move { reads::relay(&reads) });
+        let view = view.downgrade();
+        cx.spawn(async move |_, cx| {
+            if let Load::Ready(relay) = read.await {
+                let on = state(&relay.status) == State::Active;
+                let _ = view.update(cx, |s, cx| s.set_relay(on, cx));
+            }
+        })
+        .detach();
     }
 
     /// Keeps the open conversation in the history, as far as it has gone.

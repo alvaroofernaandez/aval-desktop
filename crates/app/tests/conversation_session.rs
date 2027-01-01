@@ -8,6 +8,7 @@ mod cases {
 
     use aval_desktop::features::conversation::driver::{Command, Event};
     use aval_desktop::features::conversation::session::{Session, SessionEvent};
+    use aval_desktop_core::conversation::chips::Level;
     use aval_desktop_core::conversation::{
         Item, Permission, PlanEntry, SlashCommand, StopReason, Update,
     };
@@ -255,8 +256,25 @@ mod cases {
         let after = chips(&o);
         let cost =
             aval_desktop_core::i18n::format_cost(aval_desktop_core::i18n::active_locale(), 0.42);
-        assert_eq!(after.context.as_deref(), Some("38 %"));
+        assert_eq!(after.context, Some((38, Level::Normal)));
         assert_eq!(after.cost, Some(cost));
+    }
+
+    /// The ring warns from relay's thresholds, and only while relay is on.
+    pub fn the_ring_warns_while_relay_is_on() {
+        let mut o = open();
+        let usage = Update::Usage {
+            used: 52,
+            size: 100,
+            cost_cents: None,
+        };
+        o.events.unbounded_send(Event::Update(usage)).unwrap();
+        o.cx.run_until_parked();
+        for (on, level) in [(true, Level::Warn), (false, Level::Normal)] {
+            o.view.update(&mut o.cx, |s, cx| s.set_relay(on, cx));
+            let context = o.view.read_with(&o.cx, |s, _| s.chips(false).context);
+            assert_eq!(context, Some((52, level)));
+        }
     }
 
     /// The chip is over the box, and a click on it asks the window for the plan.
@@ -700,6 +718,10 @@ fn main() {
             (
                 "a_mode_row_sends_set_mode",
                 cases::a_mode_row_sends_set_mode,
+            ),
+            (
+                "the_ring_warns_while_relay_is_on",
+                cases::the_ring_warns_while_relay_is_on,
             ),
             (
                 "the_usage_chips_wait_for_usage_data",

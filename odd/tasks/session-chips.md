@@ -13,7 +13,7 @@ before the context is full.
 
 - `Transcript` already holds the sources: `helpers()`, `plan`, `usage`, the edit
   cards and the `Command` items. Nothing counts them for a chip.
-- `chips::usage` draws the context as text only; the ring is not drawn.
+- `chips::usage` drew the context as text only, before T4a.
 - `relay.status` is a core method now (`RelayStatus`, read by the hub), so
   `aval relay status --json` and its parser are not needed.
 - `usage_update` carries `used` and `size`, no breakdown by kind
@@ -45,8 +45,11 @@ two edits of the same lines count twice, as the turn footer does.
   - [x] **T3a** the card itself and Procesos: a process opens its terminal, a failed one is red until its card opens.
   - [x] **T3b** Cambios: a file opens Review on it.
   - [x] **T3c** Ayudantes: the list of helpers. Opening a helper's activity waits for its view (#39).
-- [ ] **T4** the ring and its card: total, "Hacer sitio" only if the agent lists its compact command,
-  relay state and thresholds. "Seguir en una conversación nueva" only if relay can be started from here.
+- [ ] **T4** the ring and its card. Two PRs, to stay under the size limit:
+  - [x] **T4a** the ring: amber from 50 %, red from 60 %, only while relay is on for the folder. Relay is read
+    when the conversation opens and each time it moves.
+  - [ ] **T4b** its card: total, "Hacer sitio" only if the agent lists its compact command, relay state and
+    thresholds. "Seguir en una conversación nueva" only if relay can be started from here.
 - [ ] **T5** visual cases for the other SessionChips scenes, dark and light (the row came with T2).
 
 ## Out of scope

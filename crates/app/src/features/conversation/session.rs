@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use aval_desktop_core::composer::picker;
 use aval_desktop_core::composer::{Action, Composer};
 use aval_desktop_core::conversation::changed::Group;
-use aval_desktop_core::conversation::chips::{Chip, Kind};
+use aval_desktop_core::conversation::chips::{Chip, Kind, ring};
 use aval_desktop_core::conversation::{Choice, Transcript, Update};
-use aval_desktop_core::i18n::{active_locale, format_cost, t_with};
+use aval_desktop_core::i18n::{active_locale, format_cost};
 use aval_desktop_core::settings::Theme;
 use aval_desktop_protocol::acp::terminals::Observed;
 use futures::StreamExt;
@@ -93,6 +93,8 @@ pub struct Session {
     settled: Option<u16>,
     /// What the changes card lists, found when it opens and when a turn ends.
     groups: Vec<Group>,
+    /// Relay acts on this folder.
+    relay: bool,
 }
 
 impl Session {
@@ -118,6 +120,7 @@ impl Session {
             began: HashMap::new(),
             settled: None,
             groups: Vec::new(),
+            relay: false,
         }
     }
 
@@ -286,6 +289,12 @@ impl Session {
         }
     }
 
+    /// Whether relay acts on this folder: then the ring warns from its thresholds.
+    pub fn set_relay(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.relay = on;
+        cx.notify();
+    }
+
     fn now(&self) -> u64 {
         self.clock.elapsed().as_millis() as u64
     }
@@ -427,12 +436,7 @@ impl Session {
             agent: self.agent.clone(),
             agent_id: self.agent_id.clone(),
             mode: mode.map(|m| m.name.clone()),
-            context: t.usage.filter(|(_, size)| *size > 0).map(|(used, size)| {
-                t_with(
-                    "composer.chip.context",
-                    &[("n", &(used * 100 / size).to_string())],
-                )
-            }),
+            context: ring(t.usage, self.relay),
             cost: t.cost_cents.map(|c| format_cost(locale, c as f64 / 100.0)),
             light,
         }

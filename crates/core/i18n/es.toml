@@ -1042,6 +1042,7 @@
 "conversation.command.exit" = "código de salida {n}"
 "conversation.command.output" = "Salida de la terminal"
 "conversation.chips.row" = "Conversación"
+"conversation.chips.context" = "Esta conversación está al {n} %"
 "conversation.chips.helpers" = "Ayudantes"
 "conversation.chips.helpers.aria" = "Ayudantes: {n} trabajando de {of}"
 "conversation.chips.processes" = "Procesos"
