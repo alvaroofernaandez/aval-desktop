@@ -364,6 +364,35 @@ mod cases {
         );
     }
 
+    /// The Ayudantes chip opens the list of helpers.
+    pub fn the_helpers_chip_opens_its_card() {
+        use aval_desktop_core::conversation::chips::Kind;
+        use aval_desktop_core::conversation::{StepKind, StepState, ToolCall};
+        let mut o = open();
+        for (id, parent) in [("h", None), ("s", Some("h"))] {
+            let call = ToolCall {
+                id: id.into(),
+                title: id.into(),
+                kind: StepKind::Other,
+                state: StepState::Working,
+                diff: None,
+                parent: parent.map(str::to_string),
+            };
+            let event = Event::Update(Update::Call(call));
+            o.events.unbounded_send(event).unwrap();
+        }
+        o.cx.run_until_parked();
+        for card in [Some(Kind::Helpers), None] {
+            o.cx.simulate_click(
+                o.window.into(),
+                gpui::point(px(140.), px(HEIGHT - 16. - 112. - 8. - 14.)),
+                Default::default(),
+            );
+            o.cx.run_until_parked();
+            assert_eq!(o.view.read_with(&o.cx, |s, _| s.card()), card);
+        }
+    }
+
     /// The Cambios chip opens its card: a file, or all of them, asks for the review.
     pub fn the_changes_card_opens_the_review() {
         use aval_desktop_core::conversation::chips::Kind;
@@ -619,6 +648,10 @@ fn main() {
             (
                 "the_menu_scrolls_to_the_selected_row",
                 cases::the_menu_scrolls_to_the_selected_row,
+            ),
+            (
+                "the_helpers_chip_opens_its_card",
+                cases::the_helpers_chip_opens_its_card,
             ),
             (
                 "the_changes_card_opens_the_review",

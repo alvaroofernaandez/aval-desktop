@@ -1,5 +1,5 @@
 use aval_desktop_core::app_life::Summary;
-use aval_desktop_core::conversation::helpers::stop_request;
+use aval_desktop_core::conversation::helpers::{stop_request, summary};
 use aval_desktop_core::conversation::*;
 use aval_desktop_core::dialogs::{Host, Key, Outcome};
 use serde_json::json;
@@ -82,6 +82,38 @@ fn nested_calls_are_not_top_level_lines_and_give_the_current_step() {
     assert_eq!(t.lines().len(), 1);
     let h = &t.helpers()[0];
     assert_eq!((h.steps, h.step.as_deref()), (2, Some("title c2")));
+}
+
+/// The chip's card: how many of each, and what each one does or how it ended.
+#[test]
+fn the_card_sums_up_the_helpers_of_this_turn() {
+    let mut t = Transcript::default();
+    call(&mut t, "old", None, StepState::Done);
+    call(&mut t, "o1", Some("old"), StepState::Done);
+    t.submit("x".into(), 0);
+    assert_eq!(t.turn_helpers(), []);
+    for (id, state) in [
+        ("a", StepState::Done),
+        ("b", StepState::Working),
+        ("c", StepState::Done),
+    ] {
+        call(&mut t, id, None, state);
+        call(&mut t, &format!("{id}1"), Some(id), state);
+    }
+    call(&mut t, "a2", Some("a"), StepState::Done);
+    let helpers = t.turn_helpers();
+    assert_eq!(summary(&helpers), "1 trabajando · 2 terminados");
+    let lines: Vec<String> = helpers.iter().map(Helper::line).collect();
+    assert_eq!(
+        lines,
+        [
+            "Terminado · 2 pasos",
+            "Trabajando · title b1",
+            "Terminado · 1 paso"
+        ]
+    );
+    t.stop_helper("b");
+    assert_eq!(t.turn_helpers()[1].line(), "Detenido · 1 paso");
 }
 
 #[test]

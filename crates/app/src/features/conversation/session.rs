@@ -205,6 +205,7 @@ impl Session {
     /// The open card, drawn.
     fn card_view(
         &self,
+        at: Option<u64>,
         reduce: bool,
         c: &'static Colors,
         cx: &mut Context<Self>,
@@ -231,7 +232,8 @@ impl Session {
                     Box::new(cx.listener(move |this, _, _, cx| this.open_review(file.clone(), cx)))
                 })
             }
-            Kind::Helpers | Kind::Tasks => return None,
+            Kind::Helpers => chip_cards::helpers(&self.transcript.turn_helpers(), at, reduce, c),
+            Kind::Tasks => return None,
         };
         Some((kind, view))
     }
@@ -498,9 +500,9 @@ impl Render for Session {
         let reduce = cx.reduce_motion();
         let blank = self.transcript.items().is_empty();
         let row = self.transcript.chip_row(self.card);
-        let card = self.card_view(reduce, c, cx);
         let pulses = |c: &Chip| c.kind == Kind::Helpers && c.count.n > 0;
         let at = row.iter().any(pulses).then(|| Clock::sample(cx)).flatten();
+        let card = self.card_view(at, reduce, c, cx);
         let state = input::State {
             running: self.busy(),
             locked: self.transcript.pending.is_some(),
@@ -591,13 +593,12 @@ impl Render for Session {
                             Kind::Tasks => Some(Box::new(
                                 cx.listener(|_, _, _, cx| cx.emit(SessionEvent::OpenPlan)),
                             )),
-                            Kind::Processes | Kind::Changes => {
+                            Kind::Helpers | Kind::Processes | Kind::Changes => {
                                 Some(Box::new(cx.listener(move |this, _, _, cx| {
                                     let open = this.card() == Some(kind);
                                     this.set_card((!open).then_some(kind), cx)
                                 })))
                             }
-                            Kind::Helpers => None,
                         })
                     }))
                     .child(input::view(&self.composer, state, c, on)),

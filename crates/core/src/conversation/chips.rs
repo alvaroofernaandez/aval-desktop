@@ -183,7 +183,7 @@ impl Transcript {
 
     /// The helpers of this turn: those at work over all of them.
     pub fn helpers_chip(&self) -> Option<Count> {
-        let helpers = self.helpers_from(self.turn_from);
+        let helpers = self.turn_helpers();
         let n = helpers.iter().filter(|h| h.state.running()).count();
         count(n, helpers.len())
     }
