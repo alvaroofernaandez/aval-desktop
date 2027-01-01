@@ -338,6 +338,29 @@ pub struct GuardPolicy {
 }
 request!(GuardLevels, "guard.levels", GuardPolicy);
 
+/// `guard.why` (aval#498): what the guard hook would decide for `command`; runs nothing.
+/// A relative `cwd` or an empty `command` is `bad_request`.
+#[derive(Clone, Debug, Serialize)]
+pub struct GuardWhy {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    pub command: String,
+}
+
+/// `decision` is `allow`, `ask` or `deny`; with no matching rule it is the only field.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct GuardVerdict {
+    pub decision: String,
+    pub rule: Option<String>,
+    pub level: Option<String>,
+    /// `built-in`, `global` or `project`.
+    pub layer: Option<String>,
+    /// The allow-list let the command pass the rule.
+    #[serde(default)]
+    pub allowed: bool,
+}
+request!(GuardWhy, "guard.why", GuardVerdict);
+
 /// `secrets.ls` (aval#467): the names in the keychain; `entries` only with a manifest.
 /// A value is never part of it.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -366,6 +389,8 @@ pub struct SecretEntry {
 pub struct DokployTarget {
     pub url: String,
     pub app: String,
+    /// RFC 3339 UTC of the last push (aval#498); absent for old targets.
+    pub pushed: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
