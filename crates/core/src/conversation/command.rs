@@ -12,6 +12,8 @@ pub struct Command {
     pub started: u64,
     pub ended: Option<u64>,
     pub exit: Option<i32>,
+    /// The turn that started it ended and it was still working.
+    pub(super) background: bool,
     raw: Vec<u8>,
 }
 
@@ -38,6 +40,7 @@ impl Command {
             started: now,
             ended: None,
             exit: None,
+            background: false,
             raw: Vec::new(),
         }
     }

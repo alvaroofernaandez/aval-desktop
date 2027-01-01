@@ -1,6 +1,7 @@
 //! The transcript reducer: ACP updates in, transcript lines out. No I/O and
 //! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
+pub mod chips;
 pub mod command;
 pub mod edit;
 pub mod helpers;
@@ -153,6 +154,8 @@ pub struct Transcript {
     pub cost_cents: Option<u64>,
     pub pending: Option<Permission>,
     pub(crate) stopped: Vec<String>,
+    /// As of the end of the last turn.
+    pub(crate) changes: Vec<chips::Changes>,
     pub(crate) led: Led,
     pub(crate) turn_from: usize,
     pub(crate) turn_start: Option<u64>,

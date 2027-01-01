@@ -1,6 +1,6 @@
 //! A file the agent edits, as the edit card shows it.
 
-use super::Diff;
+use super::{Diff, Item, Step, StepState};
 use crate::i18n::t_with;
 
 pub const MAX_ROWS: usize = 12;
@@ -68,6 +68,14 @@ impl EditCard {
             n => Some(t_with("conversation.edit.more", &[("n", &n.to_string())])),
         }
     }
+}
+
+/// The edits that went through: a failed one (not allowed, say) changed nothing.
+pub(super) fn edits(items: &[Item]) -> impl Iterator<Item = (&Step, &EditCard)> {
+    items.iter().filter_map(|i| match i {
+        Item::Step(s) if s.call.state != StepState::Failed => Some((s, s.edit.as_ref()?)),
+        _ => None,
+    })
 }
 
 fn rows(old: &str, new: &str) -> Vec<Row> {

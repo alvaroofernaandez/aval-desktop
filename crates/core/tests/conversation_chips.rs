@@ -1,0 +1,181 @@
+mod conversation_chips {
+    use aval_desktop_core::conversation::chips::{Changed, Changes, Count, Level, ring};
+    use aval_desktop_core::conversation::command::Phase;
+    use aval_desktop_core::conversation::*;
+
+    fn call(t: &mut Transcript, id: &str, parent: Option<&str>, state: StepState) {
+        edit(t, id, parent, state, None);
+    }
+
+    fn edit(
+        t: &mut Transcript,
+        id: &str,
+        parent: Option<&str>,
+        state: StepState,
+        diff: Option<(&str, &str, &str)>,
+    ) {
+        let call = ToolCall {
+            id: id.into(),
+            title: format!("title {id}"),
+            kind: match diff {
+                Some(_) => StepKind::Edit,
+                None => StepKind::Other,
+            },
+            state,
+            diff: diff.map(|(path, old, new)| Diff {
+                path: path.into(),
+                old: old.into(),
+                new: new.into(),
+            }),
+            parent: parent.map(str::to_string),
+        };
+        t.apply(Update::Call(call), 0);
+    }
+
+    fn file(path: &str, added: usize, removed: usize) -> Changed {
+        Changed {
+            path: path.into(),
+            added,
+            removed,
+        }
+    }
+
+    #[test]
+    fn chip_hidden_when_empty() {
+        let mut t = Transcript::default();
+        t.submit("hola".into(), 0);
+        t.finish(StopReason::EndTurn, 1);
+        assert_eq!(t.helpers_chip(), None);
+        assert_eq!(t.tasks_chip(), None);
+        assert!(t.changes().is_empty());
+        assert!(t.processes().is_empty());
+    }
+
+    #[test]
+    fn helpers_count_those_at_work_over_those_of_this_turn() {
+        let mut t = Transcript::default();
+        t.submit("uno".into(), 0);
+        call(&mut t, "old", None, StepState::Working);
+        call(&mut t, "old-1", Some("old"), StepState::Working);
+        t.submit("dos".into(), 1);
+        for (id, state) in [
+            ("a", StepState::Working),
+            ("b", StepState::Working),
+            ("c", StepState::Done),
+        ] {
+            call(&mut t, id, None, state);
+            call(&mut t, &format!("{id}-1"), Some(id), state);
+        }
+        t.pending = Permission::from_request(
+            &serde_json::json!(1),
+            &serde_json::json!({"toolCall": {"toolCallId": "b-1", "title": "x"}, "options": []}),
+        );
+        assert_eq!(t.helpers_chip(), Some(Count { n: 2, of: 3 }));
+    }
+
+    #[test]
+    fn tasks_count_the_steps_done() {
+        let mut t = Transcript::default();
+        let entry = |done| PlanEntry {
+            text: "x".into(),
+            high: false,
+            done,
+        };
+        t.apply(Update::Plan(vec![entry(true), entry(false)]), 0);
+        assert_eq!(t.tasks_chip(), Some(Count { n: 1, of: 2 }));
+    }
+
+    #[test]
+    fn changes_sum_each_file_by_owner_and_move_when_a_turn_ends() {
+        let mut t = Transcript::default();
+        t.submit("hola".into(), 0);
+        call(&mut t, "h", None, StepState::Working);
+        let done = StepState::Done;
+        edit(&mut t, "1", Some("h"), done, Some(("n.md", "", "a")));
+        edit(&mut t, "2", None, done, Some(("a.rs", "a", "b\nc")));
+        edit(&mut t, "3", None, done, Some(("a.rs", "x\ny", "x")));
+        edit(&mut t, "4", None, done, Some(("b.rs", "", "b")));
+        assert!(t.changes().is_empty(), "moved before the turn ended");
+        t.finish(StopReason::EndTurn, 1);
+        assert_eq!(
+            t.changes(),
+            [
+                Changes {
+                    helper: None,
+                    files: vec![file("a.rs", 2, 2), file("b.rs", 1, 0)],
+                },
+                Changes {
+                    helper: Some("title h".into()),
+                    files: vec![file("n.md", 1, 0)],
+                },
+            ]
+        );
+    }
+
+    /// An edit the person did not allow changed nothing, for the chip and for the footer.
+    #[test]
+    fn a_failed_edit_is_not_a_change() {
+        let mut t = Transcript::default();
+        t.submit("hola".into(), 0);
+        let diff = Some(("a.rs", "a", "b"));
+        edit(&mut t, "1", None, StepState::Failed, diff);
+        t.finish(StopReason::EndTurn, 1);
+        assert!(t.changes().is_empty());
+        let footer = t.items().iter().find_map(|i| match i {
+            Item::Footer(f) => Some(f.files),
+            _ => None,
+        });
+        assert_eq!(footer, Some(0));
+    }
+
+    #[test]
+    fn a_loaded_conversation_shows_its_past_changes() {
+        let mut t = Transcript::default();
+        let diff = Some(("a.rs", "a", "b"));
+        edit(&mut t, "1", None, StepState::Done, diff);
+        t.resumed(1);
+        assert_eq!(t.changes().len(), 1);
+    }
+
+    #[test]
+    fn a_process_is_what_still_runs_when_the_turn_ends_newest_first() {
+        let mut t = Transcript::default();
+        t.submit("uno".into(), 0);
+        t.command_started("t1", "cargo build", "/w", 1);
+        t.command_exited("t1", 0, 2);
+        t.command_started("t2", "pnpm lint", "/w", 3);
+        t.command_started("t3", "pnpm dev", "/w", 4);
+        assert!(t.processes().is_empty(), "the turn still waits for them");
+        t.finish(StopReason::EndTurn, 5);
+        t.command_exited("t2", 2, 6);
+        let seen: Vec<_> = t
+            .processes()
+            .iter()
+            .map(|c| (c.command.as_str(), c.phase(), c.exit))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("pnpm dev", Phase::Working, None),
+                ("pnpm lint", Phase::Failed, Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_ring_warns_only_with_relay_on() {
+        let at = |used, relay| ring(Some((used, 200)), relay);
+        assert_eq!(at(76, true), Some((38, Level::Normal)));
+        assert_eq!(at(99, true), Some((49, Level::Normal)));
+        assert_eq!(at(100, true), Some((50, Level::Warn)));
+        assert_eq!(at(119, true), Some((59, Level::Warn)));
+        assert_eq!(at(120, true), Some((60, Level::Full)));
+        assert_eq!(at(180, false), Some((90, Level::Normal)));
+    }
+
+    #[test]
+    fn no_usage_no_ring() {
+        assert_eq!(ring(None, true), None);
+        assert_eq!(ring(Some((5, 0)), true), None);
+    }
+}

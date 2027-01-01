@@ -20,6 +20,11 @@ pub enum HelperState {
 }
 
 impl HelperState {
+    /// Working, or waiting for an answer.
+    pub fn running(self) -> bool {
+        matches!(self, HelperState::Working | HelperState::WaitsForYou)
+    }
+
     pub fn label(self) -> String {
         t(match self {
             HelperState::Pending => "conversation.helper.pending",
@@ -52,8 +57,13 @@ impl Transcript {
 
     /// One per tool call that has others nested under it, in call order.
     pub fn helpers(&self) -> Vec<Helper> {
+        self.helpers_from(0)
+    }
+
+    /// The helpers whose call is at `from` or later in the items.
+    pub(super) fn helpers_from(&self, from: usize) -> Vec<Helper> {
         let waiting = self.pending.as_ref().map(|p| p.call_id.as_str());
-        self.items
+        self.items[from.min(self.items.len())..]
             .iter()
             .filter_map(|i| match i {
                 super::Item::Step(s) if self.children(&s.call.id).next().is_some() => Some(s),
@@ -100,9 +110,8 @@ impl Transcript {
     /// What quitting would leave running, to add to the window's summary:
     /// the agent if it works, and its helpers that do.
     pub fn add_to_quit(&self, summary: &mut Summary) {
-        let running =
-            |h: &Helper| matches!(h.state, HelperState::Working | HelperState::WaitsForYou);
-        summary.helpers += self.helpers().iter().filter(|h| running(h)).count();
+        let helpers = self.helpers();
+        summary.helpers += helpers.iter().filter(|h| h.state.running()).count();
         if matches!(
             self.led(),
             super::Led::Thinking | super::Led::Tool | super::Led::Waiting
