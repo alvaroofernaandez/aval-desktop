@@ -7,7 +7,7 @@ mod cases {
     use std::sync::mpsc::{self, Receiver};
 
     use aval_desktop::features::conversation::driver::{Command, Event};
-    use aval_desktop::features::conversation::session::{Session, SessionEvent};
+    use aval_desktop::features::conversation::session::{Card, Session, SessionEvent};
     use aval_desktop_core::conversation::chips::Level;
     use aval_desktop_core::conversation::{
         Item, Permission, PlanEntry, SlashCommand, StopReason, Update,
@@ -277,6 +277,64 @@ mod cases {
         }
     }
 
+    /// A click on the ring opens its card, another closes it, and Esc closes it without
+    /// closing the conversation. Its button sends the agent's command past the draft.
+    pub fn the_ring_opens_its_card_and_makes_room() {
+        let mut o = open();
+        let closed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let sink = closed.clone();
+        let _sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| {
+                sink.set(sink.get() || matches!(ev, SessionEvent::Close))
+            })
+        });
+        let usage = Update::Usage {
+            used: 52,
+            size: 100,
+            cost_cents: None,
+        };
+        let compact = Update::Commands(vec![SlashCommand {
+            name: "compact".into(),
+            description: String::new(),
+        }]);
+        for update in [usage, compact] {
+            o.events.unbounded_send(Event::Update(update)).unwrap();
+        }
+        o.cx.run_until_parked();
+        let card = |o: &Open| o.view.read_with(&o.cx, |s, _| s.card());
+        let click = |o: &mut Open, x: f32, y: f32| {
+            let at = gpui::point(px(x), px(y));
+            o.cx.simulate_click(o.window.into(), at, Default::default());
+            o.cx.run_until_parked();
+        };
+        // The ring ends 10 px left of Enviar, in the last 32 px of the box.
+        let ring = (715., HEIGHT - 16. - 11. - 16.);
+        for shown in [Some(Card::Context), None, Some(Card::Context)] {
+            click(&mut o, ring.0, ring.1);
+            assert_eq!(card(&o), shown);
+        }
+        o.cx.simulate_keystrokes(o.window.into(), "escape");
+        assert_eq!(card(&o), None);
+        assert!(!closed.get(), "Esc closed the conversation");
+
+        o.cx.simulate_keystrokes(o.window.into(), "h i");
+        click(&mut o, ring.0, ring.1);
+        // The button and its two lines end the card, 8 px over the box.
+        click(
+            &mut o,
+            370.,
+            HEIGHT - 16. - 112. - 8. - 15. - 32. - 6. - 14.,
+        );
+        assert_eq!(card(&o), None);
+        let sent = match o.commands.try_recv() {
+            Ok(Command::Prompt(text, _)) => Some(text),
+            _ => None,
+        };
+        assert_eq!(sent.as_deref(), Some("/compact"));
+        let draft = (o.view).read_with(&o.cx, |s, _| s.composer().text().to_string());
+        assert_eq!(draft, "hi");
+    }
+
     /// The chip is over the box, and a click on it asks the window for the plan.
     pub fn the_tasks_chip_asks_for_the_plan() {
         let mut o = open();
@@ -346,7 +404,7 @@ mod cases {
         // The chip is 28 px high, 8 px over the box; the card ends 8 px over the chip.
         let chip = HEIGHT - 16. - 112. - 8. - 14.;
         click(&mut o, 140., chip);
-        assert_eq!(card(&o), Some(Kind::Processes));
+        assert_eq!(card(&o), Some(Card::Chip(Kind::Processes)));
         click(&mut o, 140., chip);
         assert_eq!(card(&o), None, "the second click closes it");
         click(&mut o, 140., chip);
@@ -371,7 +429,7 @@ mod cases {
         o.cx.simulate_keystrokes(o.window.into(), "backspace");
         o.events.unbounded_send(ask()).unwrap();
         o.cx.run_until_parked();
-        assert_eq!(card(&o), Some(Kind::Processes));
+        assert_eq!(card(&o), Some(Card::Chip(Kind::Processes)));
         o.cx.simulate_keystrokes(o.window.into(), "escape");
         o.cx.run_until_parked();
         assert_eq!(card(&o), None);
@@ -400,7 +458,7 @@ mod cases {
             o.events.unbounded_send(event).unwrap();
         }
         o.cx.run_until_parked();
-        for card in [Some(Kind::Helpers), None] {
+        for card in [Some(Card::Chip(Kind::Helpers)), None] {
             o.cx.simulate_click(
                 o.window.into(),
                 gpui::point(px(140.), px(HEIGHT - 16. - 112. - 8. - 14.)),
@@ -457,7 +515,7 @@ mod cases {
         // The card ends 22 px over the middle of the chip: 47 px of footer, then the row.
         for y in [chip - 22. - 54. - 16., chip - 22. - 24.] {
             click(&mut o, 140., chip);
-            assert_eq!(card(&o), Some(Kind::Changes));
+            assert_eq!(card(&o), Some(Card::Chip(Kind::Changes)));
             click(&mut o, 480., y);
             assert_eq!(card(&o), None, "the review takes its place");
         }
@@ -722,6 +780,10 @@ fn main() {
             (
                 "the_ring_warns_while_relay_is_on",
                 cases::the_ring_warns_while_relay_is_on,
+            ),
+            (
+                "the_ring_opens_its_card_and_makes_room",
+                cases::the_ring_opens_its_card_and_makes_room,
             ),
             (
                 "the_usage_chips_wait_for_usage_data",

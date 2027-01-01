@@ -5,6 +5,7 @@
 pub mod chip_cards;
 pub mod chips;
 pub mod command_card;
+pub mod context_card;
 pub mod driver;
 pub mod edit_card;
 pub mod markdown;

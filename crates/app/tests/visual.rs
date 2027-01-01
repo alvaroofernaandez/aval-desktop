@@ -758,6 +758,7 @@ mod capture {
                 stop: Box::new(|_, _, _| {}),
                 unqueue: Box::new(|_, _, _| {}),
                 chips: aval_desktop::features::composer::chips::On {
+                    context: Box::new(|_, _, _| {}),
                     agent: Box::new(|_, _, _| {}),
                     mode: Box::new(|_, _, _| {}),
                 },
@@ -774,6 +775,7 @@ mod capture {
                     agent_id: "claude".into(),
                     mode: Some("Preguntar antes".into()),
                     context: Some((38, aval_desktop_core::conversation::chips::Level::Normal)),
+                    context_open: false,
                     cost: Some("0,42 $".into()),
                     light: self.1,
                 },
