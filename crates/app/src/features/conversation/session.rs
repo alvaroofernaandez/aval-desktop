@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use aval_desktop_core::composer::picker;
 use aval_desktop_core::composer::{Action, Composer};
 use aval_desktop_core::conversation::changed::Group;
-use aval_desktop_core::conversation::chips::{Chip, Kind, ring};
+use aval_desktop_core::conversation::chips::{Chip, Kind, Level, ring};
 use aval_desktop_core::conversation::{Choice, Transcript, Update};
 use aval_desktop_core::i18n::{active_locale, format_cost};
 use aval_desktop_core::settings::Theme;
@@ -24,7 +24,9 @@ use gpui::{
 
 use super::driver::{Command, Event, reduce};
 use super::repo::repo_of;
-use super::{chip_cards, chips as session_chips, new_session, permission, transcript};
+use super::{
+    chip_cards, chips as session_chips, context_card, new_session, permission, transcript,
+};
 use crate::features::composer::{self, chips, files, input};
 use crate::features::decisions::card::OnAnswer;
 use crate::features::water::local_minutes;
@@ -51,8 +53,19 @@ pub enum SessionEvent {
     OpenSettings,
 }
 
+/// What a card hangs from: one shows at a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Card {
+    Chip(Kind),
+    /// The context ring.
+    Context,
+}
+
 /// How often the clock of a working command card is redrawn.
 const TICK: Duration = Duration::from_millis(100);
+
+/// From the end of the box to its card, as the board draws it.
+const CONTEXT_RIGHT: f32 = 103.;
 
 impl EventEmitter<SessionEvent> for Session {}
 
@@ -85,8 +98,8 @@ pub struct Session {
     /// The core terminals the workspace can show, for "Abrir en la terminal".
     openable: HashSet<String>,
     ticking: bool,
-    /// The chip whose card was opened; `card` says whether it still shows.
-    card: Option<Kind>,
+    /// The card that was opened; `card` says whether it still shows.
+    card: Option<Card>,
     /// When each command began, in local minutes since midnight.
     began: HashMap<String, u16>,
     /// When the agent last finished, in the same minutes; none before it does here.
@@ -172,21 +185,41 @@ impl Session {
         Record::of(self.id()?, &self.agent_id, &self.folder, items, now)
     }
 
-    /// The chip whose card shows: one that lost its chip is gone, and a menu of the box
+    /// The card that shows: one that lost its chip is gone, and a menu of the box
     /// takes the same place.
-    pub fn card(&self) -> Option<Kind> {
-        let row = self.transcript.chip_row(self.card);
-        let has_chip = |kind: &Kind| row.iter().any(|c| c.kind == *kind);
+    pub fn card(&self) -> Option<Card> {
+        let drawn = |card: &Card| match card {
+            Card::Chip(kind) => self.chip_row().iter().any(|c| c.kind == *kind),
+            Card::Context => self.context().is_some(),
+        };
         self.card
-            .filter(|kind| !self.composer.menu_open() && has_chip(kind))
+            .filter(|card| !self.composer.menu_open() && drawn(card))
+    }
+
+    fn chip_row(&self) -> Vec<Chip> {
+        self.transcript.chip_row(match self.card {
+            Some(Card::Chip(kind)) => Some(kind),
+            _ => None,
+        })
+    }
+
+    /// The ring; it warns only while relay acts on this folder.
+    fn context(&self) -> Option<(u32, Level)> {
+        ring(self.transcript.usage, self.relay)
+    }
+
+    /// Opens `card`, or closes it if it shows.
+    fn toggle_card(&mut self, card: Card, cx: &mut Context<Self>) {
+        let open = self.card() == Some(card);
+        self.set_card((!open).then_some(card), cx);
     }
 
     /// Opens the card of `card`, over any other, or closes it.
-    fn set_card(&mut self, card: Option<Kind>, cx: &mut Context<Self>) {
-        if [self.card, card].contains(&Some(Kind::Processes)) {
+    fn set_card(&mut self, card: Option<Card>, cx: &mut Context<Self>) {
+        if [self.card, card].contains(&Some(Card::Chip(Kind::Processes))) {
             self.transcript.see_failed();
         }
-        if card == Some(Kind::Changes) {
+        if card == Some(Card::Chip(Kind::Changes)) {
             self.group_changes();
         }
         self.card = card;
@@ -205,7 +238,7 @@ impl Session {
         cx.emit(SessionEvent::OpenReview(file));
     }
 
-    /// The open card, drawn.
+    /// The open card of a chip, drawn.
     fn card_view(
         &self,
         at: Option<u64>,
@@ -213,7 +246,9 @@ impl Session {
         c: &'static Colors,
         cx: &mut Context<Self>,
     ) -> Option<(Kind, AnyElement)> {
-        let kind = self.card()?;
+        let Card::Chip(kind) = self.card()? else {
+            return None;
+        };
         let view = match kind {
             Kind::Processes => {
                 let rows = self.transcript.processes().into_iter().map(|p| {
@@ -239,6 +274,38 @@ impl Session {
             Kind::Tasks => return None,
         };
         Some((kind, view))
+    }
+
+    /// The ring's card, drawn while it is the open one.
+    fn context_view(
+        &self,
+        reduce: bool,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.card() != Some(Card::Context) {
+            return None;
+        }
+        let (used, size) = self.transcript.usage?;
+        let (pct, level) = self.context()?;
+        let card = context_card::Context {
+            used,
+            size,
+            pct,
+            level,
+        };
+        let compact = self.transcript.compact();
+        let compact = compact.filter(|_| self.composer.accepts());
+        let on = context_card::On {
+            compact: compact.map(|text| -> OnAnswer {
+                Box::new(cx.listener(move |this, _, _, cx| {
+                    this.set_card(None, cx);
+                    let action = this.composer.submit(text.clone());
+                    this.run(action, cx)
+                }))
+            }),
+        };
+        Some(context_card::view(&card, on, reduce, c))
     }
 
     /// The folder the agent works in.
@@ -328,7 +395,7 @@ impl Session {
             self.settled = Some(local_minutes());
         }
         reduce(&mut self.transcript, event, now, &self.agent);
-        if self.card == Some(Kind::Changes) {
+        if self.card == Some(Card::Chip(Kind::Changes)) {
             self.group_changes();
         }
         self.composer.set_locked(self.transcript.pending.is_some());
@@ -436,7 +503,8 @@ impl Session {
             agent: self.agent.clone(),
             agent_id: self.agent_id.clone(),
             mode: mode.map(|m| m.name.clone()),
-            context: ring(t.usage, self.relay),
+            context: self.context(),
+            context_open: self.card() == Some(Card::Context),
             cost: t.cost_cents.map(|c| format_cost(locale, c as f64 / 100.0)),
             light,
         }
@@ -503,10 +571,11 @@ impl Render for Session {
         let c = palette.colors;
         let reduce = cx.reduce_motion();
         let blank = self.transcript.items().is_empty();
-        let row = self.transcript.chip_row(self.card);
+        let row = self.chip_row();
         let pulses = |c: &Chip| c.kind == Kind::Helpers && c.count.n > 0;
         let at = row.iter().any(pulses).then(|| Clock::sample(cx)).flatten();
         let card = self.card_view(at, reduce, c, cx);
+        let context = self.context_view(reduce, c, cx);
         let state = input::State {
             running: self.busy(),
             locked: self.transcript.pending.is_some(),
@@ -530,6 +599,9 @@ impl Render for Session {
             chips: chips::On {
                 agent: Box::new(cx.listener(|this, _, _, cx| this.open_agents(cx))),
                 mode: Box::new(cx.listener(|this, _, _, cx| this.open_modes(cx))),
+                context: Box::new(
+                    cx.listener(|this, _, _, cx| this.toggle_card(Card::Context, cx)),
+                ),
             },
         };
         div()
@@ -599,13 +671,20 @@ impl Render for Session {
                             )),
                             Kind::Helpers | Kind::Processes | Kind::Changes => {
                                 Some(Box::new(cx.listener(move |this, _, _, cx| {
-                                    let open = this.card() == Some(kind);
-                                    this.set_card((!open).then_some(kind), cx)
+                                    this.toggle_card(Card::Chip(kind), cx)
                                 })))
                             }
                         })
                     }))
-                    .child(input::view(&self.composer, state, c, on)),
+                    .child(
+                        div()
+                            .relative()
+                            .child(input::view(&self.composer, state, c, on))
+                            .children(context.map(|card| {
+                                let right = CONTEXT_RIGHT + context_card::WIDTH;
+                                div().absolute().top_0().right(px(right)).child(card)
+                            })),
+                    ),
             )
     }
 }

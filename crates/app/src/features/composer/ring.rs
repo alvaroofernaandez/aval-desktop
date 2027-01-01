@@ -10,6 +10,7 @@ use gpui::{
     div, point, prelude::*, px,
 };
 
+use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
 
 const SIZE: f32 = 16.;
@@ -45,11 +46,25 @@ fn arc(pct: u32, ink: Rgba) -> impl IntoElement {
     .size_full()
 }
 
-pub fn view(pct: u32, level: Level, c: &'static Colors) -> impl IntoElement {
-    let (ink, text) = match level {
-        Level::Normal => (c.fg, c.muted),
-        Level::Warn => (c.warn, c.warn),
-        Level::Full => (c.fail, c.fail),
+pub fn ink(level: Level, c: &'static Colors) -> Rgba {
+    match level {
+        Level::Normal => c.fg,
+        Level::Warn => c.warn,
+        Level::Full => c.fail,
+    }
+}
+
+/// The ring and its number; a click opens or closes its card.
+pub fn view(
+    pct: u32,
+    level: Level,
+    open: bool,
+    c: &'static Colors,
+    on: OnAnswer,
+) -> impl IntoElement {
+    let text = match level {
+        Level::Normal => c.muted,
+        _ => ink(level, c),
     };
     let n = pct.to_string();
     let track = div()
@@ -60,7 +75,11 @@ pub fn view(pct: u32, level: Level, c: &'static Colors) -> impl IntoElement {
         .border_color(c.border);
     div()
         .id("chip-context")
-        .role(Role::Meter)
+        .role(Role::Button)
+        .aria_expanded(open)
+        .h(px(28.))
+        .cursor_pointer()
+        .on_click(on)
         .aria_label(SharedString::from(t_with(
             "conversation.chips.context",
             &[("n", &n)],
@@ -76,7 +95,7 @@ pub fn view(pct: u32, level: Level, c: &'static Colors) -> impl IntoElement {
                 .relative()
                 .size(px(SIZE))
                 .child(track)
-                .child(arc(pct, ink)),
+                .child(arc(pct, ink(level, c))),
         )
         .child(SharedString::from(t_with(
             "composer.chip.context",

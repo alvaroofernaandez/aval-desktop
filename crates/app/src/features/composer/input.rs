@@ -155,7 +155,13 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                         .justify_between()
                         .gap(px(10.))
                         .text_size(px(12.))
-                        .child(chips::view(&s.chips, agents, c, on.chips))
+                        .child(chips::view(
+                            &s.chips,
+                            agents,
+                            c,
+                            on.chips.agent,
+                            on.chips.mode,
+                        ))
                         .child(
                             div()
                                 .flex()
@@ -169,7 +175,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                                         div().text_color(c.muted).child(t("composer.hint.stop")),
                                     )
                                 })
-                                .child(chips::usage(&s.chips, c))
+                                .child(chips::usage(&s.chips, c, on.chips.context))
                                 .child(match s.running {
                                     true => stop(s.reduce, c, on.stop).into_any_element(),
                                     false => send(sendable, c, on.send).into_any_element(),
