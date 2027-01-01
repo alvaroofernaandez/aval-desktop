@@ -31,6 +31,8 @@ mod conversation_chips {
                 new: new.into(),
             }),
             parent: parent.map(str::to_string),
+            prompt: None,
+            result: None,
         };
         t.apply(Update::Call(call), 0);
     }

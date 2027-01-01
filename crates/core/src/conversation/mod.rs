@@ -12,7 +12,7 @@ pub mod turn;
 pub mod wire;
 
 pub use command::Command;
-pub use helpers::{Helper, HelperState};
+pub use helpers::{Activity, Helper, HelperState};
 pub use permission::{Choice, Permission};
 pub use turn::{Footer, Led, Notice, StopReason};
 
@@ -53,6 +53,11 @@ pub struct ToolCall {
     pub state: StepState,
     pub diff: Option<Diff>,
     pub parent: Option<String>,
+    /// What it was asked, when it hands work to a helper.
+    pub prompt: Option<String>,
+    /// The text it gave back; kept only with a prompt or calls nested under it,
+    /// because a plain read gives back a whole file.
+    pub result: Option<String>,
 }
 
 /// A `tool_call_update`: only what changed.
@@ -62,6 +67,8 @@ pub struct ToolPatch {
     pub title: Option<String>,
     pub state: Option<StepState>,
     pub diff: Option<Diff>,
+    pub prompt: Option<String>,
+    pub result: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -191,8 +198,9 @@ impl Transcript {
                     ended: None,
                 }),
             },
-            Update::Call(call) => {
+            Update::Call(mut call) => {
                 self.fold_thought(now);
+                call.result = call.result.filter(|_| call.prompt.is_some());
                 let ended = finished(call.state).then_some(now);
                 let edit = match (call.kind, &call.diff) {
                     (StepKind::Edit, Some(d)) => Some(edit::EditCard::new(d)),
@@ -206,6 +214,7 @@ impl Transcript {
                 }));
             }
             Update::Patch(p) => {
+                let nests = self.children(&p.id).next().is_some();
                 let step = self.items.iter_mut().rev().find_map(|i| match i {
                     Item::Step(s) if s.call.id == p.id => Some(s),
                     _ => None,
@@ -224,6 +233,10 @@ impl Transcript {
                         s.edit = Some(edit::EditCard::new(d));
                     }
                     s.call.diff = p.diff.or(s.call.diff.take());
+                    s.call.prompt = p.prompt.or(s.call.prompt.take());
+                    if nests || s.call.prompt.is_some() {
+                        s.call.result = p.result.or(s.call.result.take());
+                    }
                 }
             }
             Update::Plan(entries) => self.plan = entries,

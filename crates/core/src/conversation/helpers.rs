@@ -3,7 +3,7 @@
 //! whether stopping reaches the agent or only the view is one too, so
 //! `stop_helper` changes the view and nothing else.
 
-use super::turn::plural;
+use super::turn::{duration, plural};
 use super::{Step, StepState, Transcript};
 use crate::app_life::{Summary, confirm};
 use crate::dialogs::Request;
@@ -76,13 +76,51 @@ pub fn summary(helpers: &[Helper]) -> String {
     counts.collect::<Vec<_>>().join(" · ")
 }
 
+/// What one helper was asked, what it did and how it ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Activity<'a> {
+    pub helper: Helper,
+    pub prompt: Option<&'a str>,
+    /// In the order it took them.
+    pub steps: Vec<&'a Step>,
+    pub started: u64,
+    pub ended: Option<u64>,
+    pub result: Option<&'a str>,
+}
+
+impl Activity<'_> {
+    /// "Trabajando · 6 pasos · 1 min 7 s", with the time it took once it ended.
+    pub fn meta(&self, now: u64) -> String {
+        let steps = plural("conversation.helper.steps", self.steps.len());
+        let time = duration(self.ended.unwrap_or(now).saturating_sub(self.started));
+        format!("{} · {steps} · {time}", self.helper.state.label())
+    }
+}
+
 impl Transcript {
+    /// `None` when `id` is not a helper's.
+    pub fn activity<'a>(&'a self, id: &'a str) -> Option<Activity<'a>> {
+        let helper = self.helpers().into_iter().find(|h| h.id == id)?;
+        let own = self.items.iter().find_map(|i| match i {
+            super::Item::Step(s) if s.call.id == id => Some(s),
+            _ => None,
+        })?;
+        Some(Activity {
+            helper,
+            prompt: own.call.prompt.as_deref(),
+            steps: self.children(id).collect(),
+            started: own.started,
+            ended: own.ended,
+            result: own.call.result.as_deref(),
+        })
+    }
+
     /// Those started in the current turn, which the chip counts.
     pub fn turn_helpers(&self) -> Vec<Helper> {
         self.helpers_from(self.turn_from)
     }
 
-    fn children<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Step> {
+    pub(super) fn children<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Step> {
         self.items.iter().filter_map(move |i| match i {
             super::Item::Step(s) if s.call.parent.as_deref() == Some(id) => Some(s),
             _ => None,

@@ -1,0 +1,32 @@
+{
+  "title": "La actividad de un ayudante",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · conversación", "title": "Ver qué está haciendo cada ayudante", "lede": "Eliges un ayudante y, al lado de la conversación, lees su encargo, sus pasos y cómo acabó.", "note": "Es parte de la issue 39 de aval desktop y desbloquea lo que queda de la 42."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy la lista de ayudantes no lleva a nada", "items": [
+      {"title": "Solo una línea", "text": "Se ve su estado y su paso actual, nada más.", "tone": "warn"},
+      {"title": "Encargo perdido", "text": "La app recibe lo que se le pidió y lo descarta.", "tone": "warn"},
+      {"title": "Solo para mirar", "text": "Sus filas no responden al clic ni al teclado.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cuatro entregas pequeñas, en orden", "items": [
+      {"title": "Los datos", "text": "Guardar el encargo y el resultado de cada ayudante."},
+      {"title": "El panel", "text": "Un clic en un ayudante abre su actividad; Esc la cierra."},
+      {"title": "El teclado", "text": "Las flechas eligen un ayudante y Enter lo abre."},
+      {"title": "La comparación", "text": "El panel se compara con el diseño.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Segunda parte", "title": "Por dentro", "lede": "Core reúne la actividad a partir de la conversación; la app solo la dibuja."},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["El panel es de la conversación", "Los datos ya viven ahí", "Otro hueco en la ventana"],
+      ["Leer el encargo en un solo sitio", "Si el formato real difiere, se cambia una vez", "Leerlo en la vista"],
+      ["No dibujar «Detener»", "Diría «Detenido» y el ayudante seguiría", "Un botón que solo cambia la vista"],
+      ["Ocultar lo que no llega", "No se inventa nada", "Títulos vacíos"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Límites", "title": "Lo que queda fuera o sin comprobar", "items": [
+      {"title": "Formato del encargo", "text": "Es una hipótesis hasta capturar un agente real (aval#471)."},
+      {"title": "Detener un ayudante", "text": "Espera a que se le pueda pedir al agente."},
+      {"title": "Modelo y tokens", "text": "Nadie los da por ayudante, así que no se dibujan."},
+      {"title": "Resto de la 39", "text": "Tarjetas en el texto, lista lateral y aviso al salir."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por los datos", "lede": "Primero una prueba que falla: la actividad trae el encargo y los pasos en orden."}
+  ]
+}

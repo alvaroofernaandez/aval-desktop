@@ -14,6 +14,8 @@ fn edit(id: &str, path: &str, old: &str, new: &str) -> Update {
             new: new.into(),
         }),
         parent: None,
+        prompt: None,
+        result: None,
     })
 }
 
@@ -127,6 +129,8 @@ fn the_light_follows_the_traffic() {
             state: StepState::Working,
             diff: None,
             parent: None,
+            prompt: None,
+            result: None,
         }),
         2,
     );
@@ -159,6 +163,8 @@ fn groups_read_like_the_board() {
                 state: StepState::Done,
                 diff: None,
                 parent: None,
+                prompt: None,
+                result: None,
             }),
             0,
         );
@@ -204,6 +210,8 @@ fn a_group_takes_the_time_of_its_steps() {
             state: StepState::Done,
             diff: None,
             parent: None,
+            prompt: None,
+            result: None,
         },
         started,
         ended,
