@@ -12,13 +12,13 @@ use std::time::Duration;
 
 use aval_desktop_core::conversation::turn::stop_reason;
 use aval_desktop_core::conversation::{Permission, StopReason, Transcript, Update, wire};
-use aval_desktop_protocol::acp::client::{AcpClient, Agent, Poll};
+use aval_desktop_protocol::acp::client::{AcpClient, AcpError, Agent, Poll};
 use aval_desktop_protocol::acp::host::Host;
 use aval_desktop_protocol::acp::hypothesis::ResourceLink;
 use aval_desktop_protocol::acp::messages::Incoming;
 use aval_desktop_protocol::acp::socket_terminals::SocketTerminals;
 use aval_desktop_protocol::acp::terminals::{CoreTerminals, Observed};
-use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use futures::channel::mpsc::{UnboundedReceiver, unbounded};
 use serde_json::Value;
 
 /// How long the child gets to end by itself once its stdin closes.
@@ -38,6 +38,10 @@ pub enum Event {
     Failed(String),
     /// The agent's stream ended.
     Exited,
+    /// The loaded session has replayed its past: prompts may go.
+    Resumed,
+    /// The agent cannot load sessions, or refused this one.
+    NotResumed,
 }
 
 pub enum Command {
@@ -170,6 +174,8 @@ pub fn reduce(transcript: &mut Transcript, event: Event, now: u64, agent: &str) 
         Event::Terminal(Observed::Output { id, bytes }) => transcript.command_output(&id, &bytes),
         Event::Terminal(Observed::Exit { id, code }) => transcript.command_exited(&id, code, now),
         Event::Terminal(Observed::Stopped { id }) => transcript.command_stopped(&id, now),
+        Event::Resumed => transcript.resumed(now),
+        Event::NotResumed => transcript.not_resumed(agent),
         Event::Failed(_) | Event::Exited => transcript.exited(agent, now),
     }
 }
@@ -177,41 +183,64 @@ pub fn reduce(transcript: &mut Transcript, event: Event, now: u64, agent: &str) 
 /// Starts `aval acp -- <agent>` in `cwd` on its own thread. The sender drives it
 /// and the receiver brings its events; dropping the sender ends the loop and
 /// the child. If the agent never starts, the receiver gets `Exited`. The agent's
-/// terminals run in core at `socket`.
+/// terminals run in core at `socket`. With `load` the agent continues that past
+/// session, and its replay ends with `Resumed`; if it cannot, `NotResumed` ends it.
 pub fn spawn(
     aval: &Path,
     agent: &str,
     cwd: &Path,
     socket: Option<&Path>,
+    load: Option<&str>,
 ) -> (Sender<Command>, UnboundedReceiver<Event>) {
     let (tx, commands) = mpsc::channel();
     let (events, rx) = unbounded();
     let (aval, cwd) = (aval.to_path_buf(), cwd.to_path_buf());
     let socket = socket.map(Path::to_path_buf);
+    let load = load.map(str::to_string);
     let args = ["acp".to_string(), "--".to_string(), agent.to_string()];
     thread::spawn(move || {
-        let gone = |events: &UnboundedSender<Event>| {
-            let _ = events.unbounded_send(Event::Exited);
+        let send = |event: Event| {
+            let _ = events.unbounded_send(event);
         };
         let Ok(mut child) = Agent::spawn(&aval, &args, &cwd, GRACE) else {
-            return gone(&events);
+            return send(Event::Exited);
         };
         let cwd = cwd.to_string_lossy();
-        let started = child
-            .client
-            .initialize()
-            .and_then(|_| child.client.new_session_result(&cwd));
-        let Ok(result) = started else {
-            return gone(&events);
+        let client = &mut child.client;
+        let Ok(offered) = client.initialize() else {
+            return send(Event::Exited);
         };
-        let session = result["sessionId"].as_str().unwrap_or_default().to_string();
+        let started = match &load {
+            Some(_) if !offered.load_session => return send(Event::NotResumed),
+            Some(past) => client.load_session(past, &cwd),
+            None => client.new_session_result(&cwd),
+        };
+        let result = match started {
+            Ok(result) => result,
+            Err(AcpError::Rpc(_)) if load.is_some() => return send(Event::NotResumed),
+            Err(_) => return send(Event::Exited),
+        };
+        let resumed = load.is_some();
+        let session = load
+            .or_else(|| result["sessionId"].as_str().map(str::to_string))
+            .unwrap_or_default();
         if let Some(modes) = wire::modes(&result) {
-            let _ = events.unbounded_send(Event::Update(modes));
+            send(Event::Update(modes));
         }
         let mut host = Host::new(SocketTerminals::new(socket), Path::new(&*cwd), OUTPUT_CAP);
-        run(&mut child.client, &session, commands, &mut host, |e| {
-            let _ = events.unbounded_send(e);
-        });
+        if resumed {
+            // The replay came before the answer: it goes out before any prompt does.
+            while let Some(line) = client.buffered() {
+                // A failed write shows up again in `run`, which ends the loop.
+                if answer(client, &mut host, &line).is_none()
+                    && let Some(event) = translate(line, None)
+                {
+                    send(event);
+                }
+            }
+            send(Event::Resumed);
+        }
+        run(client, &session, commands, &mut host, send);
     });
     (tx, rx)
 }

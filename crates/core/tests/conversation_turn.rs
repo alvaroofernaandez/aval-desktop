@@ -220,3 +220,34 @@ fn a_group_takes_the_time_of_its_steps() {
         "a step still open adds nothing"
     );
 }
+
+#[test]
+fn a_replayed_session_ends_at_rest() {
+    let mut t = Transcript::default();
+    t.apply(Update::User("hola".into()), 0);
+    t.apply(Update::Thought("mmm".into()), 10);
+    t.resumed(20);
+    assert_eq!(t.led(), Led::Idle);
+    assert!(matches!(
+        t.items().last(),
+        Some(Item::Thought {
+            ended: Some(20),
+            ..
+        })
+    ));
+}
+
+#[test]
+fn a_session_that_cannot_be_resumed_leaves_a_notice() {
+    let mut t = Transcript::default();
+    t.not_resumed("Claude Code");
+    let notice = Notice::NotResumed {
+        agent: "Claude Code".into(),
+    };
+    assert_eq!(
+        notice.text(),
+        "Claude Code no ha podido reanudar esta conversación. Empieza una nueva."
+    );
+    assert_eq!(t.items(), [Item::Notice(notice)]);
+    assert_eq!(t.led(), Led::Error);
+}

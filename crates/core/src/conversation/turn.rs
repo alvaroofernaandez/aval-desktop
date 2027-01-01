@@ -66,6 +66,10 @@ pub enum Notice {
     },
     Timeout,
     NotInstalled,
+    /// The agent cannot load sessions, or refused this one.
+    NotResumed {
+        agent: String,
+    },
 }
 
 impl Notice {
@@ -81,6 +85,9 @@ impl Notice {
             }
             Notice::Timeout => t("conversation.notice.timeout"),
             Notice::NotInstalled => t("conversation.notice.not_installed"),
+            Notice::NotResumed { agent } => {
+                t_with("conversation.notice.not_resumed", &[("agent", agent)])
+            }
         }
     }
 
@@ -215,6 +222,20 @@ impl Transcript {
             }
         }
         self.items.push(Item::Notice(Notice::AgentClosed {
+            agent: agent.into(),
+        }));
+        self.led = Led::Error;
+    }
+
+    /// A loaded session has replayed its past: nothing is in progress.
+    pub fn resumed(&mut self, now: u64) {
+        self.fold_thought(now);
+        self.led = Led::Idle;
+    }
+
+    /// The session could not be loaded; no agent is behind the box.
+    pub fn not_resumed(&mut self, agent: &str) {
+        self.items.push(Item::Notice(Notice::NotResumed {
             agent: agent.into(),
         }));
         self.led = Led::Error;
