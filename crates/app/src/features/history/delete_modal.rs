@@ -83,8 +83,9 @@ pub fn view(
     };
     div()
         .absolute()
-        .size_full()
+        .inset_0()
         .flex()
+        .items_start()
         .justify_center()
         .pt(px(TOP))
         .bg(faded(c.scrim, 0.65 * c.scrim.a))
