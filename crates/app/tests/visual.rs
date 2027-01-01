@@ -108,6 +108,7 @@ const COMPOSER_STOP: f64 = 0.036;
 /// + 1.5 points.
 const SESSION_CHIPS: f64 = 0.077;
 const PROCESSES_CARD: f64 = 0.038;
+const CHANGES_CARD: f64 = 0.043;
 /// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
 /// second line gave when the matched words broke it into several; see docs/build.md.
 const HISTORY_LIST: f64 = 0.088;
@@ -878,6 +879,54 @@ mod capture {
         }
     }
 
+    /// The SessionChips board's changes card, on its own.
+    pub struct ChangesCardScene(pub bool);
+
+    impl Render for ChangesCardScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::conversation::chip_cards::changes;
+            use aval_desktop_core::conversation::changed::{Group, Row};
+            let c: &'static Colors = if self.0 { &LIGHT } else { &DARK };
+            let row = |dir: &str, name: &str, added, removed| Row {
+                file: name.into(),
+                dir: dir.into(),
+                name: name.into(),
+                added,
+                removed,
+            };
+            let group = |(name, place): (&str, &str), rows| Group {
+                name: name.into(),
+                place: place.into(),
+                rows,
+            };
+            let groups = [
+                group(
+                    ("aval-desktop", "este proyecto"),
+                    vec![
+                        row("crates/app/src/session/", "chips.rs", 54, 12),
+                        row("crates/app/src/session/", "composer.rs", 11, 6),
+                        row("crates/protocol/src/", "acp.rs", 3, 0),
+                    ],
+                ),
+                group(
+                    ("Explore", "su propia copia del proyecto"),
+                    vec![row("docs/notes/", "core-link-callers.md", 18, 5)],
+                ),
+            ];
+            let card = changes(&groups, Some("14:32".into()), true, c, |_| {
+                Box::new(|_, _, _| {})
+            });
+            // The card floats 36 px over the bottom of its chip.
+            let chip = div().absolute().left_0().bottom(px(-36.));
+            div()
+                .relative()
+                .size_full()
+                .bg(c.win)
+                .font_family("Inter")
+                .child(chip.child(card))
+        }
+    }
+
     /// The Toasts board's top two toasts, with the stack's 20 px margin around.
     pub struct ToastsScene;
 
@@ -1411,6 +1460,36 @@ fn processes_card_case(light: bool, dx: i64) -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn processes_card_case(_: bool, _: i64) -> Outcome {
+    macos_only()
+}
+
+/// The changes card with the pointer on its first file, as the SessionChips sheet draws it.
+#[cfg(target_os = "macos")]
+fn changes_card_case(light: bool, dx: i64) -> Outcome {
+    let (x, y, w, h) = (948, 155, 440, 289);
+    let scene = capture::shoot_hovered(w, h, (200., 95.), capture::ChangesCardScene(light));
+    let mut sheet = image::RgbaImage::from_pixel(1440, 1080, Rgba([0, 0, 0, 255]));
+    image::imageops::replace(&mut sheet, &scene, i64::from(x) + dx, i64::from(y));
+    let region = Region {
+        crop: Some((x, y, w, h)),
+        masks: &[],
+    };
+    let theme = if light { "light" } else { "dark" };
+    assert_matches_board_in("SessionChips", theme, &sheet, region, CHANGES_CARD)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn changes_card_case(_: bool, _: i64) -> Outcome {
+    macos_only()
+}
+
+#[cfg(target_os = "macos")]
+fn changes_card_shift_fails() -> Outcome {
+    shifted_must_fail("a changes card 8 px off", || changes_card_case(false, 8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn changes_card_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -3111,6 +3190,16 @@ const CASES: &[Case] = &[
     (
         "session_chips::processes_shift_fails",
         processes_card_shift_fails,
+    ),
+    ("session_chips::changes_dark", || {
+        changes_card_case(false, 0)
+    }),
+    ("session_chips::changes_light", || {
+        changes_card_case(true, 0)
+    }),
+    (
+        "session_chips::changes_shift_fails",
+        changes_card_shift_fails,
     ),
     ("history::list_dark", || {
         history_case("list", false, 0, HISTORY_LIST)

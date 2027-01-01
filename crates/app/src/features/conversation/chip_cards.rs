@@ -1,11 +1,14 @@
 //! The cards the chips open (#42, design/canvas/SessionChips.dc.html): one at a
 //! time, over its chip.
 
+use std::path::Path;
+
+use aval_desktop_core::conversation::changed::{Group, Row};
 use aval_desktop_core::conversation::chips::Job;
 use aval_desktop_core::conversation::command::Phase;
-use aval_desktop_core::i18n::t;
+use aval_desktop_core::i18n::{t, t_with};
 use gpui::{
-    Animation, AnimationExt, AnyElement, FontWeight, IntoElement, Role, SharedString, div,
+    Animation, AnimationExt, AnyElement, Div, FontWeight, IntoElement, Role, SharedString, div,
     prelude::*, px,
 };
 
@@ -31,33 +34,220 @@ pub struct Process {
 /// "Procesos en segundo plano", newest first.
 pub fn processes(rows: Vec<Process>, reduce: bool, c: &'static Colors) -> AnyElement {
     let rows = rows.into_iter().enumerate();
-    card(
-        460.,
-        t("conversation.chips.processes.title"),
-        t("conversation.chips.processes.subtitle"),
-        rows.map(|(i, p)| process(i, p, reduce, c).into_any_element())
-            .collect(),
-        reduce,
-        c,
-    )
+    let rows = rows.map(|(i, p)| process(i, p, reduce, c).into_any_element());
+    let parts = Parts {
+        width: 460.,
+        title: t("conversation.chips.processes.title"),
+        total: None,
+        subtitle: t("conversation.chips.processes.subtitle"),
+        rows: rows.collect(),
+        footer: None,
+    };
+    card(parts, reduce, c)
 }
 
-fn card(
-    width: f32,
-    title: String,
-    subtitle: String,
-    rows: Vec<AnyElement>,
+/// "Cambios en esta conversación", by copy of the project. `at` is when the agent
+/// finished, as "14:32"; `open` shows the review of a file, or of everything.
+pub fn changes(
+    groups: &[Group],
+    at: Option<String>,
     reduce: bool,
     c: &'static Colors,
+    open: impl Fn(Option<&Path>) -> OnAnswer,
 ) -> AnyElement {
-    let title = SharedString::from(title);
+    let files = || groups.iter().flat_map(|g| &g.rows);
+    let (added, removed) = files().fold((0, 0), |(a, r), f| (a + f.added, r + f.removed));
+    let n = files().count();
+    let key = match n {
+        1 => "conversation.chips.changes.files.one",
+        _ => "conversation.chips.changes.files.other",
+    };
+    let count = t_with(key, &[("n", &n.to_string())]);
+    let subtitle = match at {
+        Some(at) => t_with(
+            "conversation.chips.changes.updated",
+            &[("files", &count), ("time", &at)],
+        ),
+        None => count,
+    };
+    let mut rows = Vec::new();
+    for group in groups {
+        rows.push(head(group, c).into_any_element());
+        for row in &group.rows {
+            let id = rows.len();
+            rows.push(file(id, row, open(Some(&row.file)), c).into_any_element());
+        }
+    }
+    let parts = Parts {
+        width: 440.,
+        title: t("conversation.chips.changes.title"),
+        total: Some(
+            mono(12., 16.)
+                .flex()
+                .gap(px(7.))
+                .child(div().text_color(c.ok).child(format!("+{added}")))
+                .child(div().text_color(c.fail).child(format!("−{removed}")))
+                .into_any_element(),
+        ),
+        subtitle,
+        rows,
+        footer: Some(footer(open(None), c).into_any_element()),
+    };
+    card(parts, reduce, c)
+}
+
+fn mono(size: f32, line: f32) -> Div {
+    div()
+        .font_family(MONO)
+        .text_size(px(size))
+        .line_height(px(line))
+}
+
+fn head(group: &Group, c: &'static Colors) -> impl IntoElement {
+    div()
+        .h(px(28.))
+        .flex_none()
+        .px(px(8.))
+        .pb(px(6.))
+        .flex()
+        .items_end()
+        .gap(px(6.))
+        .text_size(px(11.))
+        .line_height(px(14.))
+        .text_color(c.muted)
+        .child(
+            mono(11., 14.)
+                .min_w_0()
+                .truncate()
+                .child(SharedString::from(group.name.clone())),
+        )
+        .child(
+            div()
+                .flex_none()
+                .child(SharedString::from(format!("· {}", group.place))),
+        )
+}
+
+fn file(id: usize, row: &Row, open: OnAnswer, c: &'static Colors) -> impl IntoElement {
+    let count = |text: String, color| mono(12., 16.).flex_none().text_color(color).child(text);
+    div()
+        .id(("chip-card-file", id))
+        .role(Role::Button)
+        .aria_label(SharedString::from(row.aria()))
+        .group("chip-card-row")
+        .h(px(32.))
+        .flex_none()
+        .px(px(8.))
+        .rounded(px(8.))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .cursor_pointer()
+        .hover(|d| d.bg(c.hover))
+        .on_click(open)
+        .child(Icon::FileDiff.view(14.).text_color(c.muted))
+        .child(
+            // A long folder is cut, never the name.
+            mono(12., 16.)
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .flex()
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(c.muted)
+                        .child(SharedString::from(row.dir.clone())),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .child(SharedString::from(row.name.clone())),
+                ),
+        )
+        .child(count(format!("+{}", row.added), c.ok))
+        .child(
+            count(format!("−{}", row.removed), c.fail)
+                .min_w(px(28.))
+                .text_right(),
+        )
+        .child(arrow(true))
+}
+
+/// Says on hover that the row opens something.
+fn arrow(opens: bool) -> Div {
+    div()
+        .size(px(12.))
+        .flex_none()
+        .opacity(0.)
+        .when(opens, |d| d.group_hover("chip-card-row", |s| s.opacity(1.)))
+        .child(Icon::ArrowRight.view(12.))
+}
+
+fn footer(open: OnAnswer, c: &'static Colors) -> impl IntoElement {
+    div()
+        .flex_none()
+        .mt(px(6.))
+        .mx(px(-6.))
+        .border_t_1()
+        .border_color(c.border)
+        .child(
+            div()
+                .h(px(40.))
+                .pt(px(6.))
+                .pl(px(14.))
+                .pr(px(8.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(8.))
+                .whitespace_nowrap()
+                .child(
+                    div()
+                        .text_color(c.muted)
+                        .child(t("conversation.chips.changes.hint")),
+                )
+                .child(
+                    div()
+                        .id("chip-card-all")
+                        .role(Role::Button)
+                        .aria_label(t("conversation.chips.changes.all"))
+                        .h(px(28.))
+                        .px(px(10.))
+                        .flex()
+                        .items_center()
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(c.border)
+                        .font_weight(FontWeight::MEDIUM)
+                        .cursor_pointer()
+                        .hover(|d| d.bg(c.hover))
+                        .on_click(open)
+                        .child(t("conversation.chips.changes.all")),
+                ),
+        )
+}
+
+struct Parts {
+    width: f32,
+    title: String,
+    /// At the end of the title's line.
+    total: Option<AnyElement>,
+    subtitle: String,
+    rows: Vec<AnyElement>,
+    footer: Option<AnyElement>,
+}
+
+fn card(parts: Parts, reduce: bool, c: &'static Colors) -> AnyElement {
+    let title = SharedString::from(parts.title);
     div()
         .id("chip-card")
         .role(Role::Dialog)
         .aria_label(title.clone())
         .absolute()
         .occlude()
-        .w(px(width))
+        .w(px(parts.width))
         .p(px(6.))
         .flex()
         .flex_col()
@@ -81,12 +271,19 @@ fn card(
                 .gap(px(2.))
                 .child(
                     div()
-                        .text_size(px(13.))
-                        .line_height(px(18.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
+                        .flex()
+                        .justify_between()
+                        .items_baseline()
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .line_height(px(18.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(title),
+                        )
+                        .children(parts.total),
                 )
-                .child(div().text_color(c.muted).child(subtitle)),
+                .child(div().text_color(c.muted).child(parts.subtitle)),
         )
         .child(
             div()
@@ -95,8 +292,9 @@ fn card(
                 .flex()
                 .flex_col()
                 .overflow_y_scroll()
-                .children(rows),
+                .children(parts.rows),
         )
+        .children(parts.footer)
         .with_animation(
             "chip-card-pop",
             Animation::new(MOTION.pop.duration(false)),
@@ -167,16 +365,7 @@ fn process(i: usize, p: Process, reduce: bool, c: &'static Colors) -> impl IntoE
                         .child(SharedString::from(code))
                 })),
         )
-        .child(
-            div()
-                .size(px(12.))
-                .flex_none()
-                .opacity(0.)
-                .when(p.open.is_some(), |d| {
-                    d.group_hover("chip-card-row", |s| s.opacity(1.))
-                })
-                .child(Icon::ArrowRight.view(12.)),
-        );
+        .child(arrow(p.open.is_some()));
     match p.open {
         Some(open) => row
             .role(Role::Button)
