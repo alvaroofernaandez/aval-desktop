@@ -117,7 +117,9 @@ mod cases {
         let events: Events = Rc::default();
         let mut entity = None;
         let window = cx
-            .open_offscreen_window(size(px(1280.), px(820.)), |window, cx| {
+            // macOS clips a window to the display, 1024 px wide on the CI runner: the clicks below
+            // are for a width that fits there.
+            .open_offscreen_window(size(px(1000.), px(640.)), |window, cx| {
                 let view = cx.new(|cx| {
                     PickerView::new(store, search, "/w/aval", (1_000, 0), Theme::Dark, cx)
                 });
@@ -201,7 +203,7 @@ mod cases {
             cx.notify();
         });
         o.0.run_until_parked();
-        let red = point(px(766.), px(435.));
+        let red = point(px(626.), px(435.));
         o.0.simulate_mouse_move(o.1.into(), red, None, Modifiers::default());
         o.0.simulate_click(o.1.into(), red, Modifiers::default());
         o.0.run_until_parked();
@@ -212,7 +214,7 @@ mod cases {
     pub fn the_mouse_over_a_row_offers_rename_and_delete() {
         let mut o = open();
         // The first row is 209..265 down; the buttons end 10 px from the row's right edge.
-        let (pencil, trash) = (point(px(919.), px(237.)), point(px(949.), px(237.)));
+        let (pencil, trash) = (point(px(779.), px(237.)), point(px(809.), px(237.)));
         let over = |o: &mut Opened, at| {
             o.0.simulate_mouse_move(o.1.into(), at, None, Modifiers::default());
             o.0.run_until_parked();
@@ -231,7 +233,7 @@ mod cases {
         o.0.run_until_parked();
         assert!(matches!(mode(&o), Mode::Delete { id, .. } if id == "a"));
         keys(&mut o, "escape");
-        over(&mut o, point(px(640.), px(150.)));
+        over(&mut o, point(px(500.), px(150.)));
         assert_eq!(o.2.read_with(&o.0, |v, _| v.hovered()), None);
     }
 
