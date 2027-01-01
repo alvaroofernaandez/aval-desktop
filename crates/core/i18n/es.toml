@@ -1027,6 +1027,7 @@
 "conversation.command.open" = "Abrir en la terminal"
 "conversation.command.exit" = "código de salida {n}"
 "conversation.command.output" = "Salida de la terminal"
+"conversation.resuming" = "Reanudando «{title}»…"
 "conversation.new.title" = "¿En qué trabajamos?"
 "conversation.new.where" = "{agent} en {folder}"
 "conversation.new.hint" = "Sus comandos se abren en una terminal real de la que puedes tomar el control."

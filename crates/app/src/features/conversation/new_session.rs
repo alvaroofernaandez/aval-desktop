@@ -16,6 +16,52 @@ const SUGGESTIONS: [(Icon, &str); 3] = [
     (Icon::FileText, "conversation.new.suggestion.3"),
 ];
 
+/// While the agent loads a past conversation: its title, and where it ran.
+pub fn resuming(
+    title: &str,
+    agent: &str,
+    folder: &str,
+    reduce: bool,
+    c: &'static Colors,
+) -> impl IntoElement {
+    let text = t_with("conversation.resuming", &[("title", title)]);
+    div()
+        .id("resuming")
+        .role(Role::Status)
+        .aria_label(SharedString::from(text.clone()))
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(12.))
+        .text_color(c.fg)
+        .child(led(LedState::Thinking, LedSize::Lg, c, reduce))
+        .child(
+            div()
+                .mt(px(8.))
+                .max_w(px(480.))
+                .truncate()
+                .text_size(px(15.))
+                .line_height(px(22.))
+                .child(text),
+        )
+        .child(place(agent, folder, c))
+}
+
+/// "Claude Code in ~/code/aval".
+fn place(agent: &str, folder: &str, c: &Colors) -> impl IntoElement {
+    div()
+        .font_family(MONO)
+        .text_size(px(12.))
+        .text_color(c.muted)
+        .child(t_with(
+            "conversation.new.where",
+            &[("agent", agent), ("folder", folder)],
+        ))
+}
+
 /// `on_pick` gets the text of the suggestion the person clicks.
 pub fn view(
     agent: &str,
@@ -42,16 +88,7 @@ pub fn view(
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(t("conversation.new.title")),
         )
-        .child(
-            div()
-                .font_family(MONO)
-                .text_size(px(12.))
-                .text_color(c.muted)
-                .child(t_with(
-                    "conversation.new.where",
-                    &[("agent", agent), ("folder", folder)],
-                )),
-        )
+        .child(place(agent, folder, c))
         .child(
             div()
                 .text_size(px(13.))

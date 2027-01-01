@@ -42,7 +42,7 @@ Worktree `.claude/worktrees/history-core`. Needs aval#507 (`history.search`).
   and error states, older pages through `before`, a list that scrolls to the selection.
 - [x] **T2a** `feat/history-07-load`: the driver starts with `session/new` or
   `session/load`, and says when the replay ended or the session could not load.
-- [ ] **T2b** `feat/history-07-resume`: `Resume` opens the conversation in the row's
+- [x] **T2b** `feat/history-07-resume`: `Resume` opens the conversation in the row's
   folder, or shows it if it is the open one; `NewWith` starts one and sends the text.
 - [ ] **T3** `feat/history-08-own-records`: a conversation started here is recorded
   (title, first answer line, turns, last time), so agents other than Claude Code

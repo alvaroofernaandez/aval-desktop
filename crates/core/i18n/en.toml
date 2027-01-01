@@ -1012,6 +1012,7 @@
 "conversation.command.open" = "Open in terminal"
 "conversation.command.exit" = "exit code {n}"
 "conversation.command.output" = "Terminal output"
+"conversation.resuming" = "Resuming “{title}”…"
 "conversation.new.title" = "What are we working on?"
 "conversation.new.where" = "{agent} in {folder}"
 "conversation.new.hint" = "Its commands open in a real terminal you can take over."

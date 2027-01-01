@@ -55,6 +55,8 @@ pub struct Session {
     /// What `aval acp -- <id>` runs.
     agent_id: String,
     folder: String,
+    /// The title of the past conversation still loading.
+    resuming: Option<String>,
     commands: Option<Sender<Command>>,
     clock: Instant,
     /// The core terminals the workspace can show, for "Abrir en la terminal".
@@ -74,11 +76,24 @@ impl Session {
             agent: picker::find(agent).map_or(agent, |a| a.name).into(),
             agent_id: agent.into(),
             folder: folder.into(),
+            resuming: None,
             commands: None,
             clock: Instant::now(),
             openable: HashSet::new(),
             ticking: false,
         }
+    }
+
+    /// This conversation is a past one, `title`, that its agent still has to load.
+    /// What is typed until then waits in the queue.
+    pub fn resuming(&mut self, title: &str) {
+        self.resuming = Some(title.into());
+        self.composer.set_running(true);
+    }
+
+    /// A turn runs, so there is something to stop. Loading the past is not one.
+    fn busy(&self) -> bool {
+        self.composer.running() && self.resuming.is_none()
     }
 
     /// Wires the driver thread: its events reduce into the transcript as they arrive.
@@ -159,7 +174,14 @@ impl Session {
             Event::Update(Update::Commands(names)) => self.composer.set_commands(names.clone()),
             // A failed turn is over too: the queue goes on.
             Event::Finished(_) | Event::Failed(_) => next = self.composer.finished(),
-            Event::Exited => self.composer.set_running(false),
+            Event::Resumed => {
+                self.resuming = None;
+                next = self.composer.finished();
+            }
+            Event::Exited | Event::NotResumed => {
+                self.resuming = None;
+                self.composer.set_running(false);
+            }
             _ => {}
         }
         reduce(&mut self.transcript, event, now, &self.agent);
@@ -218,7 +240,7 @@ impl Session {
     }
 
     /// A suggestion of the new-conversation screen: sent as typed.
-    fn suggest(&mut self, text: &str, cx: &mut Context<Self>) {
+    pub fn suggest(&mut self, text: &str, cx: &mut Context<Self>) {
         let action = match self.composer.insert(text) {
             Action::None => self.composer.enter(),
             refused => refused,
@@ -293,7 +315,7 @@ impl Session {
             return;
         }
         self.refused = false;
-        let idle = !self.composer.running() && !self.composer.menu_open();
+        let idle = !self.busy() && !self.composer.menu_open();
         if ks.key == "escape" && idle {
             return cx.emit(SessionEvent::Close);
         }
@@ -325,7 +347,7 @@ impl Render for Session {
         let reduce = cx.reduce_motion();
         let blank = self.transcript.items().is_empty();
         let state = input::State {
-            running: self.composer.running(),
+            running: self.busy(),
             locked: self.transcript.pending.is_some(),
             refused: self.refused,
             caret: self.focus.is_focused(window),
@@ -357,14 +379,18 @@ impl Render for Session {
             .items_center()
             .bg(c.panel)
             .text_color(c.fg)
-            .child(match blank {
-                true => {
+            .child(match (&self.resuming, blank) {
+                (Some(title), _) => {
+                    new_session::resuming(title, &self.agent, &self.folder, reduce, c)
+                        .into_any_element()
+                }
+                (None, true) => {
                     new_session::view(&self.agent, &self.folder, reduce, c, |text| -> OnAnswer {
                         Box::new(cx.listener(move |this, _, _, cx| this.suggest(&text, cx)))
                     })
                     .into_any_element()
                 }
-                false => div()
+                (None, false) => div()
                     .id("transcript")
                     .flex_1()
                     .min_h_0()

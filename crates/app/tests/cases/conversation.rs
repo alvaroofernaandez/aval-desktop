@@ -28,10 +28,12 @@ fn opened() -> Opened {
     let spawns = Arc::new(Mutex::new(Vec::new()));
     let counted = spawns.clone();
     frame.update(&mut cx, |v, _| {
-        v.set_conversation_spawn(Box::new(move |_: &Path, _: Option<&Path>, agent: &str| {
-            counted.lock().unwrap().push(agent.to_string());
-            pair.take().expect("one conversation")
-        }));
+        v.set_conversation_spawn(Box::new(
+            move |_: &Path, _: Option<&Path>, agent: &str, _: Option<&str>| {
+                counted.lock().unwrap().push(agent.to_string());
+                pair.take().expect("one conversation")
+            },
+        ));
     });
     (cx, window, frame, commands, events, spawns)
 }
@@ -105,13 +107,15 @@ pub fn picking_another_agent_starts_a_new_conversation_with_it() {
     let kept = Arc::new(Mutex::new(Vec::new()));
     let (counted, held) = (spawns.clone(), kept.clone());
     frame.update(&mut cx, |v, _| {
-        v.set_conversation_spawn(Box::new(move |_: &Path, _: Option<&Path>, agent: &str| {
-            counted.lock().unwrap().push(agent.to_string());
-            let (tx, commands) = mpsc::channel();
-            let (events, rx) = unbounded();
-            held.lock().unwrap().push((commands, events));
-            (tx, rx)
-        }));
+        v.set_conversation_spawn(Box::new(
+            move |_: &Path, _: Option<&Path>, agent: &str, _: Option<&str>| {
+                counted.lock().unwrap().push(agent.to_string());
+                let (tx, commands) = mpsc::channel();
+                let (events, rx) = unbounded();
+                held.lock().unwrap().push((commands, events));
+                (tx, rx)
+            },
+        ));
     });
     act(&mut cx, window, "conversation.open");
     cx.simulate_keystrokes(window.into(), "ctrl-k down enter");

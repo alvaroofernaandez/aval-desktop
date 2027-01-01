@@ -2,10 +2,14 @@
 //! rename or a delete of such a row is kept in the desktop's own file.
 
 use super::*;
+use aval_desktop::features::conversation::driver::{Command, Event};
 use aval_desktop::features::history::picker::PickerEvent;
 use aval_desktop::features::history::read::Found;
 use aval_desktop::features::history::store::Held;
 use aval_desktop_core::history::Record;
+use futures::channel::mpsc::{UnboundedSender, unbounded};
+use std::path::Path;
+use std::sync::mpsc;
 
 pub fn a_found_session_can_be_renamed_and_deleted() {
     let dir = tempfile::tempdir().unwrap();
@@ -48,4 +52,92 @@ pub fn a_found_session_can_be_renamed_and_deleted() {
     let kept = Held::open(Some(path)).store;
     assert_eq!(kept.records[0].title, "Mi nombre");
     assert_eq!(kept.deleted, ["y"]);
+}
+
+/// The folder, agent and loaded session of each start.
+type Starts = Arc<Mutex<Vec<(String, String, Option<String>)>>>;
+/// The window's end of each driver: dropping one would close its channel.
+type Ends = Arc<Mutex<Vec<(mpsc::Receiver<Command>, UnboundedSender<Event>)>>>;
+
+/// A window whose picker lists `x`, of another folder, and whose conversations are fake.
+fn with_past() -> (
+    VisualTestAppContext,
+    WindowHandle<FrameView>,
+    Entity<FrameView>,
+    Starts,
+    Ends,
+) {
+    let (mut cx, window, frame) = open();
+    feed(&mut cx, window, ready(&[]));
+    let (starts, ends) = (Starts::default(), Ends::default());
+    let (started, kept) = (starts.clone(), ends.clone());
+    frame.update(&mut cx, |v, _| {
+        v.set_history(
+            Held::open(None),
+            Arc::new(|_, _| {
+                Ok(Some(Found {
+                    rows: vec![Record {
+                        id: "x".into(),
+                        agent: "codex".into(),
+                        project: "/w/otro".into(),
+                        title: "arregla el login".into(),
+                        last: 1,
+                        ..Record::default()
+                    }],
+                    ..Found::default()
+                }))
+            }),
+        );
+        v.set_conversation_spawn(Box::new(
+            move |cwd: &Path, _: Option<&Path>, agent: &str, load: Option<&str>| {
+                started.lock().unwrap().push((
+                    cwd.to_string_lossy().into(),
+                    agent.into(),
+                    load.map(Into::into),
+                ));
+                let (tx, commands) = mpsc::channel();
+                let (events, rx) = unbounded();
+                kept.lock().unwrap().push((commands, events));
+                (tx, rx)
+            },
+        ));
+    });
+    (cx, window, frame, starts, ends)
+}
+
+/// Enter on a row loads that session in its own folder; picking it again shows the
+/// same conversation instead of starting a second agent.
+pub fn resuming_opens_the_session_in_its_folder_once() {
+    let (mut cx, window, frame, starts, _ends) = with_past();
+    for _ in 0..2 {
+        act(&mut cx, window, "history.open");
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        assert!(frame.read_with(&cx, |v, _| v.history_view().is_none()));
+        assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
+        assert_eq!(
+            *starts.lock().unwrap(),
+            [("/w/otro".into(), "codex".into(), Some("x".into()))]
+        );
+    }
+    // The keyboard is in the conversation: Esc closes it.
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert!(!frame.read_with(&cx, |v, _| v.conversation_open()));
+}
+
+/// A search that finds nothing starts a new conversation with its text.
+pub fn a_new_conversation_from_the_picker_sends_the_text() {
+    let (mut cx, window, frame, starts, ends) = with_past();
+    act(&mut cx, window, "history.open");
+    let view = frame.read_with(&cx, |v, _| v.history_view()).unwrap();
+    view.update(&mut cx, |_, cx| {
+        cx.emit(PickerEvent::NewWith("arregla el CI".into()))
+    });
+    cx.run_until_parked();
+    assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
+    let starts = starts.lock().unwrap();
+    assert_eq!((starts.len(), &starts[0].2), (1, &None));
+    let ends = ends.lock().unwrap();
+    assert!(matches!(ends[0].0.try_recv(), Ok(Command::Prompt(t, _)) if t == "arregla el CI"));
 }
