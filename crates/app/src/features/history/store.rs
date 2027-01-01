@@ -4,9 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use aval_desktop_core::agents::epoch;
-use aval_desktop_core::history::{Record, Store};
-use aval_desktop_protocol::history_cli::Found;
+use aval_desktop_core::history::Store;
 
 use crate::features::panels::store::state_path;
 use crate::features::settings::store::write_atomic;
@@ -14,20 +12,6 @@ use crate::features::settings::store::write_atomic;
 /// `${XDG_STATE_HOME:-~/.local/state}/aval/desktop/history.json`.
 pub fn history_path(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     state_path(var, "history.json")
-}
-
-/// What `aval history` found, as a record. It knows no title, answer or turn
-/// count, so the first prompt stands in for the title.
-pub fn record_from(found: Found) -> Record {
-    Record {
-        id: found.id,
-        agent: "claude".into(),
-        project: found.cwd,
-        title: found.excerpt.clone(),
-        prompt: found.excerpt,
-        last: epoch(&found.last).map_or(0, |s| s as i64),
-        ..Record::default()
-    }
 }
 
 /// The store in memory and the file it is kept in.

@@ -1,0 +1,42 @@
+{
+  "title": "El historial, de verdad",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · historial (#41)", "title": "Encuentra una conversación anterior y sigue donde estaba", "lede": "El selector mostrará tus sesiones reales, y Reanudar y Nueva conversación harán lo que dicen.", "note": "El selector ya está dibujado; este plan lo conecta."},
+    {"layout": "statement", "eyebrow": "Primero, una palabra", "title": "Reanudar es volver a cargar una conversación en el agente", "lede": "El agente recupera lo hablado y sigue en la misma carpeta. No es abrir una copia para leerla."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy el selector se abre, pero no sirve", "items": [
+      {"title": "Sale vacío", "text": "Nada guarda las conversaciones y nada lee las de Claude Code.", "tone": "warn"},
+      {"title": "Reanudar no hace nada", "text": "Cierra la ventana y se queda ahí.", "tone": "warn"},
+      {"title": "No se desplaza", "text": "Las filas que no caben en la caja no se pueden alcanzar.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funcionará", "title": "Del atajo a la conversación, en cuatro pasos", "items": [
+      {"title": "Abrir", "text": "Cmd+Mayús+O muestra las últimas, primero las de este proyecto."},
+      {"title": "Buscar", "text": "Cada palabra se busca en todos tus mensajes, aun con una errata."},
+      {"title": "Reanudar", "text": "Enter la abre en la carpeta donde ocurrió.", "tone": "good"},
+      {"title": "O empezar otra", "text": "Si no hay resultados, Enter envía ese texto en una nueva.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Parte dos", "title": "Por dentro: cómo se construye", "lede": "El core busca, el selector dibuja y el conductor habla con el agente."},
+    {"layout": "flow", "eyebrow": "Las piezas", "title": "Cada pieza tiene un solo trabajo", "items": [
+      {"title": "Core", "text": "Busca en las sesiones y responde por páginas."},
+      {"title": "Selector", "text": "Une esas filas con las propias y las dibuja.", "tone": "good"},
+      {"title": "Conductor", "text": "Arranca el agente con una sesión nueva o una anterior."}
+    ]},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Quitar el lector de aval history", "Nadie lo usa y el core lo sustituye", "Mantener dos lecturas"],
+      ["Mostrar 50 de 200+", "El core no da un total", "Inventar la cifra"],
+      ["Reanudar en la carpeta de la fila", "Ahí ocurrió la sesión", "Usar la del panel activo"],
+      ["Avisar si el agente no sabe reanudar", "Debe quedar claro que no se cargó", "Empezar otra en silencio"]
+    ]},
+    {"layout": "steps", "eyebrow": "El camino", "title": "Tres PR pequeños, cada uno útil por sí mismo", "items": [
+      {"title": "Leer del core", "text": "Filas reales, búsqueda, carga, error y desplazamiento.", "tone": "good"},
+      {"title": "Reanudar y empezar", "text": "Las dos acciones que faltan."},
+      {"title": "Guardar las propias", "text": "Aparecen también las de otros agentes."}
+    ]},
+    {"layout": "checklist", "eyebrow": "Límites", "title": "Lo que aún no está comprobado", "items": [
+      {"title": "Reanudar con un agente real", "text": "Solo se prueba con el agente falso; falta tu inicio de sesión (aval#471).", "tone": "warn"},
+      {"title": "La primera lectura puede ser lenta", "text": "Se midieron 41 s sin índice; el selector mostrará que está cargando.", "tone": "warn"},
+      {"title": "Una conversación a la vez", "text": "Abrir otra cierra la actual, como ya pasa al cambiar de agente.", "tone": "muted"}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por leer del core", "lede": "Primer test: una sesión que el core encontró sigue en la lista aunque su primer mensaje no contenga la palabra."}
+  ]
+}

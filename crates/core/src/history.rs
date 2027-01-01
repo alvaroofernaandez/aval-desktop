@@ -1,6 +1,6 @@
 //! The past-conversations picker, pure: records, fuzzy search, grouping,
 //! paging, time labels and tombstones. No I/O and no clock: `now` is an
-//! argument. The search follows the ranking idea of `aval history`.
+//! argument. The search follows the ranking idea of core's `history.search`.
 
 pub mod picker;
 
@@ -11,7 +11,7 @@ use crate::i18n::{active_locale, format_date, format_relative, t, t_with};
 /// Rows per page: "50 de 214".
 pub const PAGE: usize = 50;
 
-/// One past conversation, from the desktop's own store or `aval history`.
+/// One past conversation, from the desktop's own store or core's `history.search`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Record {
@@ -25,10 +25,16 @@ pub struct Record {
     pub answer: String,
     /// First user message.
     pub prompt: String,
-    /// Unknown for conversations that `aval history` found.
+    /// Unknown for conversations that core found.
     pub turns: Option<u32>,
     /// Unix seconds.
     pub last: i64,
+    /// Core says it ran inside this workspace's repository, maybe in a subfolder.
+    #[serde(skip)]
+    pub here: bool,
+    /// Core matched it for the search on screen, maybe by a later message than `prompt`.
+    #[serde(skip)]
+    pub matched: bool,
 }
 
 /// A piece of a row's second line; `hit` pieces are the matched words.
@@ -56,6 +62,8 @@ pub struct Listing {
     pub shown: usize,
     pub total: usize,
     pub searching: bool,
+    /// Core holds more than these: the total is a floor ("200+").
+    pub unread: bool,
 }
 
 impl Listing {
@@ -64,13 +72,14 @@ impl Listing {
         self.here.iter().chain(&self.other).collect()
     }
 
+    /// An older page exists: here, or in core (a search has none there).
     pub fn more(&self) -> bool {
-        self.shown < self.total
+        self.shown < self.total || (self.unread && !self.searching)
     }
 
-    /// "50 de 214", or "3 resultados" while searching.
+    /// "50 de 214", or "3 resultados" while searching; "200+" when core holds more.
     pub fn count_label(&self) -> String {
-        let n = self.total.to_string();
+        let n = format!("{}{}", self.total, if self.unread { "+" } else { "" });
         if !self.searching {
             return t_with(
                 "history.count.page",
@@ -90,8 +99,8 @@ pub fn can_resume(agent: &str) -> bool {
     !NO_LOAD.contains(&agent)
 }
 
-/// The records minus the deleted ids: `aval history` still reports a deleted
-/// Claude Code conversation, so the desktop keeps its ids.
+/// The records minus the deleted ids: core still reports a deleted Claude Code
+/// conversation, so the desktop keeps its ids.
 pub fn live(records: Vec<Record>, tombstones: &[String]) -> Vec<Record> {
     records
         .into_iter()
@@ -225,14 +234,15 @@ pub fn list(records: &[Record], text: &str, workspace: &str, pages: usize) -> Li
         .iter()
         .enumerate()
         .filter_map(|(i, r)| match searching {
-            true => score(r, &query).map(|s| (s, i)),
+            true => score(r, &query).or(r.matched.then_some(0)).map(|s| (s, i)),
             false => Some((0, i)),
         })
         .collect();
+    let here = |r: &Record| r.here || r.project == workspace;
     // The record list is not assumed sorted. A search ranks by score; a plain list puts this
     // workspace first, so page one never shows other projects while its own rows wait on page two.
     found.sort_by_key(|(s, i)| {
-        let away = !searching && records[*i].project != workspace;
+        let away = !searching && !here(&records[*i]);
         (
             away,
             std::cmp::Reverse(*s),
@@ -254,7 +264,7 @@ pub fn list(records: &[Record], text: &str, workspace: &str, pages: usize) -> Li
             .then(|| user_parts(&r.prompt, &query))
             .flatten()
             .unwrap_or_else(|| plain(&r.answer));
-        let group = if r.project == workspace {
+        let group = if here(r) {
             &mut listing.here
         } else {
             &mut listing.other
@@ -297,9 +307,9 @@ pub fn project_name(path: &str) -> &str {
 }
 
 /// The desktop's own record file (`history.json`): what it started or renamed,
-/// and the ids it deleted. The deleted ids stay because `aval history` has no
-/// delete and would list them again.
-#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// and the ids it deleted. The deleted ids stay because core has no delete and
+/// would list them again.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Store {
     pub records: Vec<Record>,
@@ -368,9 +378,16 @@ impl Store {
         }
     }
 
-    /// Our records, then what `aval history` found that we do not have, minus the deleted.
+    /// Our records, then what core found that we do not have, minus the deleted. Ours keep
+    /// their title and answer, and take from core when they last ran and whether they match.
     pub fn merged(&self, found: Vec<Record>) -> Vec<Record> {
         let mut all = self.records.clone();
+        for r in &mut all {
+            let core = found.iter().find(|f| f.id == r.id);
+            r.here = core.is_some_and(|f| f.here);
+            r.matched = core.is_some_and(|f| f.matched);
+            r.last = core.map_or(r.last, |f| f.last.max(r.last));
+        }
         all.extend(
             found
                 .into_iter()

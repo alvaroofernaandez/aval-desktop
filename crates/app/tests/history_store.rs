@@ -1,6 +1,7 @@
-use aval_desktop::features::history::store::{Held, history_path, record_from};
+use aval_desktop::features::history::read::record_from;
+use aval_desktop::features::history::store::{Held, history_path};
 use aval_desktop_core::history::Record;
-use aval_desktop_protocol::history_cli::Found;
+use aval_desktop_protocol::types::HistoryRow;
 
 fn tmp() -> std::path::PathBuf {
     tempfile::tempdir()
@@ -53,18 +54,20 @@ fn an_invalid_file_is_left_untouched() {
 }
 
 #[test]
-fn a_found_conversation_becomes_a_claude_record() {
-    let r = record_from(Found {
+fn a_row_of_core_becomes_a_record() {
+    let row = HistoryRow {
         id: "i".into(),
+        agent: "claude".into(),
         cwd: "/w/app".into(),
-        last: "2026-12-10T10:00:00Z".into(),
+        last: "2026-12-10T10:00:00.512Z".into(),
         excerpt: "arregla el fallo".into(),
-        ..Found::default()
-    });
+        here: true,
+    };
+    let r = record_from(row, true);
     assert_eq!((r.agent.as_str(), r.project.as_str()), ("claude", "/w/app"));
     assert_eq!(
         (r.last, r.title.as_str()),
         (1_796_896_800, "arregla el fallo")
     );
-    assert_eq!(r.turns, None);
+    assert_eq!((r.turns, r.here, r.matched), (None, true, true));
 }

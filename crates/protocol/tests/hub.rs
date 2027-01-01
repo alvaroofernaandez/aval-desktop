@@ -4,9 +4,9 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksCheck, DecksGet, DecksLs, DevLs, DoctorRun, GuardLevels, HooksLs, LessonsLs,
-    MemorySearch, MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs,
-    UpdateCheck,
+    BackupsLs, DecksCheck, DecksGet, DecksLs, DevLs, DoctorRun, GuardLevels, HistorySearch,
+    HooksLs, LessonsLs, MemorySearch, MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet,
+    RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -511,4 +511,28 @@ fn an_older_core_does_not_list_decks_build_and_refuses_it() {
         panic!("expected a core error");
     };
     assert_eq!((e.code, e.data), (ErrorCode::BadRequest, None));
+}
+
+#[test]
+fn history_search_decodes_a_page_and_sends_no_empty_params() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-history")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let page = conn.call(&HistorySearch {
+        query: "kanban".into(),
+        cwd: Some("/work/repo".into()),
+        limit: Some(2),
+        before: Some("2026-12-19T00:00:00Z".into()),
+    });
+    assert!(page.is_ok(), "{page:?}");
+    let page = page.unwrap();
+    assert!(page.more);
+    assert_eq!(page.rows.len(), 2);
+    assert_eq!(
+        (page.rows[0].cwd.as_str(), page.rows[0].here),
+        ("/work/repo/crates", true)
+    );
+    assert!(!page.rows[1].here, "absent is false");
+    let none = conn.call(&HistorySearch::default()).unwrap();
+    assert!(none.rows.is_empty() && !none.more);
 }

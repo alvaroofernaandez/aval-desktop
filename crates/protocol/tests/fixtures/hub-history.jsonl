@@ -1,0 +1,6 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["hello", "history.search"]}}}
+{"recv": {"id": "@s", "method": "history.search", "params": {"query": "kanban", "cwd": "/work/repo", "limit": 2, "before": "2026-12-19T00:00:00Z"}}}
+{"send": {"id": "@s", "result": {"rows": [{"id": "7c1e0d52-3a94-4b8a-9f41-2d6a1c0e8b17", "agent": "claude", "cwd": "/work/repo/crates", "project": "crates", "excerpt": "mover tarjetas del kanban", "last": "2026-12-18T17:42:10.512Z", "resume": "cd /work/repo/crates && claude --resume 7c1e0d52-3a94-4b8a-9f41-2d6a1c0e8b17", "here": true}, {"id": "b2", "agent": "claude", "cwd": "/work/my site", "project": "my site", "excerpt": "un kanban", "last": "2026-12-10T10:00:00Z", "resume": "cd '/work/my site' && claude --resume b2", "new_key": 1}], "more": true}}}
+{"recv": {"id": "@e", "method": "history.search", "params": {}}}
+{"send": {"id": "@e", "result": {"rows": [], "more": false}}}

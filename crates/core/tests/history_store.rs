@@ -44,6 +44,25 @@ mod store {
     }
 
     #[test]
+    fn our_record_takes_what_core_just_said_of_it() {
+        let found = |last, matched| Record {
+            last,
+            matched,
+            here: true,
+            ..rec("c", "from claude")
+        };
+        let mut s = Store::default();
+        s.rename(&found(5, true), "Nuevo");
+        let of = |all: Vec<Record>| (all[0].title.clone(), all[0].last, all[0].matched);
+        // It went on since the rename, and the search on screen matches it.
+        let all = s.merged(vec![found(9, true)]);
+        assert!(all[0].here);
+        assert_eq!(of(all), ("Nuevo".into(), 9, true));
+        // The match belongs to the search it was renamed in, not to the next one.
+        assert_eq!(of(s.merged(Vec::new())), ("Nuevo".into(), 5, false));
+    }
+
+    #[test]
     fn the_file_round_trips_and_an_invalid_one_is_reported() {
         let mut s = Store::default();
         s.upsert(rec("a", "t"));
