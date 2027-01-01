@@ -2,7 +2,10 @@
 
 use std::borrow::Cow;
 
-use gpui::{AssetSource, SharedString, Styled, Svg, px, svg};
+use gpui::{
+    App, AssetSource, IntoElement, RenderOnce, SharedString, StyleRefinement, Styled, Svg,
+    TimedTransformation, Window, px, svg,
+};
 
 use crate::brand::Brand;
 
@@ -191,9 +194,34 @@ impl Icon {
         format!("ui/{}.svg", ICONS[self as usize].0).into()
     }
 
-    /// The icon `size` px square; colour it with `text_color`.
-    pub fn view(self, size: f32) -> Svg {
-        svg().path(self.path()).size(px(size)).flex_none()
+    /// The icon `size` px square, in the text colour of its parent unless
+    /// `text_color` sets another.
+    pub fn view(self, size: f32) -> IconView {
+        IconView(svg().path(self.path()).size(px(size)).flex_none())
+    }
+}
+
+/// GPUI draws no SVG without a colour of its own, so this one inherits it.
+#[derive(IntoElement)]
+pub struct IconView(Svg);
+
+impl IconView {
+    pub fn with_timed_transformation(self, turn: TimedTransformation) -> Self {
+        IconView(self.0.with_timed_transformation(turn))
+    }
+}
+
+impl Styled for IconView {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.0.style()
+    }
+}
+
+impl RenderOnce for IconView {
+    fn render(mut self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        let inherited = window.text_style().color;
+        self.0.style().text.color.get_or_insert(inherited);
+        self.0
     }
 }
 

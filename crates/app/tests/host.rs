@@ -805,6 +805,38 @@ mod cases {
         assert!(frame.read_with(&cx, |v, _| v.docked_card().is_none()));
     }
 
+    struct Tinted;
+    impl gpui::Render for Tinted {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            _: &mut gpui::Context<Self>,
+        ) -> impl gpui::IntoElement {
+            use gpui::prelude::*;
+            gpui::div()
+                .size_full()
+                .text_color(gpui::rgb(0xff0000))
+                .child(aval_desktop::assets::Icon::Search.view(22.))
+        }
+    }
+
+    /// GPUI draws no SVG without a colour of its own.
+    pub fn an_icon_takes_the_color_of_its_parent() {
+        let mut cx = VisualTestAppContext::with_asset_source(
+            gpui_platform::current_platform(false),
+            Arc::new(aval_desktop::assets::Assets),
+        );
+        let window = cx
+            .open_offscreen_window(size(px(40.), px(40.)), |_, cx| cx.new(|_| Tinted))
+            .unwrap();
+        cx.run_until_parked();
+        let shot = cx.capture_screenshot(window.into()).unwrap();
+        assert!(
+            shot.pixels().any(|p| p.0[0] > 200 && p.0[1] < 50),
+            "the icon is not drawn"
+        );
+    }
+
     /// The queue hangs under the title-bar pill, at the board's top and right
     /// offsets, and draws no scrim over the rest of the window.
     pub fn the_queue_hangs_under_the_pill_without_a_scrim() {
@@ -2134,6 +2166,10 @@ fn main() {
             (
                 "the_docked_card_keeps_its_answers_off_and_follows_the_agent",
                 cases::the_docked_card_keeps_its_answers_off_and_follows_the_agent,
+            ),
+            (
+                "an_icon_takes_the_color_of_its_parent",
+                cases::an_icon_takes_the_color_of_its_parent,
             ),
             (
                 "the_queue_hangs_under_the_pill_without_a_scrim",
