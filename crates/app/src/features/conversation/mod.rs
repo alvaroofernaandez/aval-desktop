@@ -11,6 +11,7 @@ pub mod markdown;
 pub mod new_session;
 pub mod notice;
 pub mod permission;
+pub mod repo;
 pub mod session;
 pub mod transcript;
 
