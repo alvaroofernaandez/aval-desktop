@@ -44,7 +44,7 @@ Worktree `.claude/worktrees/history-core`. Needs aval#507 (`history.search`).
   `session/load`, and says when the replay ended or the session could not load.
 - [x] **T2b** `feat/history-07-resume`: `Resume` opens the conversation in the row's
   folder, or shows it if it is the open one; `NewWith` starts one and sends the text.
-- [ ] **T3** `feat/history-08-own-records`: a conversation started here is recorded
+- [x] **T3** `feat/history-08-own-records`: a conversation started here is recorded
   (title, first answer line, turns, last time), so agents other than Claude Code
   appear too.
 

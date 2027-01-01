@@ -78,4 +78,61 @@ mod store {
             "unknown keys are ignored"
         );
     }
+
+    #[test]
+    fn a_record_sums_up_the_transcript() {
+        use aval_desktop_core::conversation::Item;
+        let of = |items: &[Item]| Record::of("s1", "codex", "/w", items, 7);
+        assert_eq!(of(&[]), None, "nothing was said");
+        let items = [
+            Item::User("\n  Arregla el login\ny los tests".into()),
+            Item::Answer("\nHecho.\nCambié dos ficheros.".into()),
+            Item::User("gracias".into()),
+            Item::Answer("De nada.".into()),
+        ];
+        assert_eq!(
+            of(&items),
+            Some(Record {
+                id: "s1".into(),
+                agent: "codex".into(),
+                project: "/w".into(),
+                title: "Arregla el login".into(),
+                answer: "Hecho.".into(),
+                prompt: "\n  Arregla el login\ny los tests".into(),
+                turns: Some(2),
+                last: 7,
+                ..Record::default()
+            })
+        );
+        assert_eq!(of(&items[..1]).unwrap().answer, "", "not answered yet");
+    }
+
+    #[test]
+    fn noting_keeps_a_chosen_title_and_never_brings_back_a_deleted_one() {
+        let titles = |s: &Store| {
+            s.records
+                .iter()
+                .map(|r| r.title.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut s = Store::default();
+        s.note(rec("a", "first message"), None);
+        assert_eq!(titles(&s), ["first message"]);
+        s.rename(&rec("a", ""), "Mi nombre");
+        let moved = Record {
+            last: 9,
+            ..rec("a", "first message")
+        };
+        s.note(moved, None);
+        assert_eq!(
+            (titles(&s), s.records[0].last),
+            (vec!["Mi nombre".into()], 9)
+        );
+        // A past one that core found keeps the title the picker showed.
+        s.note(rec("b", "replayed"), Some(&rec("b", "from core")));
+        assert_eq!(titles(&s), ["Mi nombre", "from core"]);
+        s.delete("a");
+        s.note(rec("a", "again"), None);
+        assert_eq!(titles(&s), ["from core"]);
+    }
 }

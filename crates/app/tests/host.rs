@@ -2629,6 +2629,10 @@ fn main() {
                 cases::history::a_new_conversation_from_the_picker_sends_the_text,
             ),
             (
+                "a_conversation_started_here_is_kept_as_it_goes",
+                cases::history::a_conversation_started_here_is_kept_as_it_goes,
+            ),
+            (
                 "typing_searches_after_a_pause_and_a_chip_searches_with_its_type",
                 cases::hub_memory::typing_searches_after_a_pause_and_a_chip_searches_with_its_type,
             ),

@@ -39,7 +39,7 @@ struct Open {
     view: Entity<Session>,
     hidden: bool,
     /// The past session it continues.
-    resumed: Option<String>,
+    past: Option<Record>,
     _events: Subscription,
 }
 
@@ -99,7 +99,7 @@ impl FrameView {
         cx: &mut Context<Self>,
     ) {
         let open = self.conversation.open.as_ref();
-        if open.is_some_and(|o| o.resumed.as_ref() == Some(&past.id)) {
+        if open.is_some_and(|o| o.view.read(cx).id() == Some(&past.id)) {
             return self.show_conversation(window, cx);
         }
         self.start_conversation(&past.agent, Some(past), window, cx);
@@ -137,7 +137,7 @@ impl FrameView {
         let view = cx.new(|cx| {
             let mut session = Session::new(theme, agent, &cwd, cx);
             if let Some(past) = past {
-                session.resuming(&past.title);
+                session.resuming(&past.id, &past.title);
             }
             session.connect(commands, events, cx);
             session
@@ -158,6 +158,7 @@ impl FrameView {
                         this.conversation.open = None;
                         this.start_conversation(id, None, window, cx);
                     }
+                    SessionEvent::Moved => this.note_conversation(cx),
                     SessionEvent::OpenSettings => this.open_settings(window, cx),
                     SessionEvent::OpenTerminal(id) => {
                         if let Some(open) = this.conversation.open.as_mut() {
@@ -170,11 +171,23 @@ impl FrameView {
         self.conversation.open = Some(Open {
             view,
             hidden: false,
-            resumed: past.map(|p| p.id.clone()),
+            past: past.cloned(),
             _events: events,
         });
         self.feed_conversation(cx);
         cx.notify();
+    }
+
+    /// Keeps the open conversation in the history, as far as it has gone.
+    fn note_conversation(&mut self, cx: &mut Context<Self>) {
+        let Some(open) = &self.conversation.open else {
+            return;
+        };
+        let (now, _) = crate::features::history::clock();
+        if let Some(record) = open.view.read(cx).record(now) {
+            self.history_store
+                .edit(|s| s.note(record, open.past.as_ref()));
+        }
     }
 
     /// Tells the open conversation which core terminals the workspace can show.

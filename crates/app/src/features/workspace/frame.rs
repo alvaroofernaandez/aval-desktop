@@ -416,7 +416,7 @@ pub struct FrameView {
     keys: Keys,
     palette: Option<Entity<PaletteView>>,
     history: Option<Entity<crate::features::history::picker::PickerView>>,
-    history_store: Option<crate::features::history::store::Held>,
+    history_store: crate::features::history::store::Held,
     /// The picker's search when a test fakes it; else core's.
     history_search: Option<crate::features::history::read::Search>,
     /// The window's own focus: what a dialog returns to when nothing else opened it.
@@ -513,7 +513,7 @@ impl FrameView {
             keys: Keys::default(),
             palette: None,
             history: None,
-            history_store: None,
+            history_store: crate::features::history::store::Held::open(None),
             history_search: None,
             focus: None,
             host: Host::default(),
@@ -1457,13 +1457,19 @@ impl FrameView {
         self.history.is_some()
     }
 
+    /// Keeps the history in the file at `path`; without it the history ends with the window.
+    pub fn with_history(mut self, path: Option<PathBuf>) -> Self {
+        self.history_store = crate::features::history::store::Held::open(path);
+        self
+    }
+
     /// Replaces the records and the search of the picker (tests fake them).
     pub fn set_history(
         &mut self,
         store: crate::features::history::store::Held,
         search: crate::features::history::read::Search,
     ) {
-        self.history_store = Some(store);
+        self.history_store = store;
         self.history_search = Some(search);
     }
 
@@ -1478,15 +1484,11 @@ impl FrameView {
             self,
             picker::{PickerEvent, PickerView},
             read,
-            store::Held,
         };
         if self.history.is_some() {
             return;
         }
-        let held = self.history_store.get_or_insert_with(|| {
-            Held::open(history::store::history_path(|k| std::env::var(k).ok()))
-        });
-        let store = held.store.clone();
+        let store = self.history_store.store.clone();
         let workspace = self.shell.home.clone().unwrap_or_default();
         let search = self
             .history_search
@@ -1497,17 +1499,18 @@ impl FrameView {
         window.focus(&view.read(cx).focus_handle(cx), cx);
         cx.subscribe_in(&view, window, |this, view, ev: &PickerEvent, window, cx| {
             let changed = match ev {
-                PickerEvent::Rename { record, title } => this.history_store.as_mut().map(|held| {
-                    held.edit(|s| s.rename(record, title));
-                    held.store.clone()
-                }),
-                PickerEvent::Delete(id) => this.history_store.as_mut().map(|held| {
-                    held.edit(|s| s.delete(id));
-                    held.store.clone()
-                }),
-                PickerEvent::Close | PickerEvent::Resume(_) | PickerEvent::NewWith(_) => None,
+                PickerEvent::Rename { record, title } => {
+                    this.history_store.edit(|s| s.rename(record, title));
+                    true
+                }
+                PickerEvent::Delete(id) => {
+                    this.history_store.edit(|s| s.delete(id));
+                    true
+                }
+                PickerEvent::Close | PickerEvent::Resume(_) | PickerEvent::NewWith(_) => false,
             };
-            if let Some(store) = changed {
+            if changed {
+                let store = this.history_store.store.clone();
                 return view.update(cx, |v, cx| v.set_store(store, cx));
             }
             this.history = None;

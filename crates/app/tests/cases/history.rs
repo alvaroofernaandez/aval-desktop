@@ -6,6 +6,7 @@ use aval_desktop::features::conversation::driver::{Command, Event};
 use aval_desktop::features::history::picker::PickerEvent;
 use aval_desktop::features::history::read::Found;
 use aval_desktop::features::history::store::Held;
+use aval_desktop_core::conversation::{StopReason, Update};
 use aval_desktop_core::history::Record;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use std::path::Path;
@@ -140,4 +141,48 @@ pub fn a_new_conversation_from_the_picker_sends_the_text() {
     assert_eq!((starts.len(), &starts[0].2), (1, &None));
     let ends = ends.lock().unwrap();
     assert!(matches!(ends[0].0.try_recv(), Ok(Command::Prompt(t, _)) if t == "arregla el CI"));
+}
+
+/// A conversation started here is in the file from its first message, follows its turns,
+/// and the picker shows it instead of loading it a second time.
+pub fn a_conversation_started_here_is_kept_as_it_goes() {
+    let (mut cx, window, frame, starts, ends) = with_past();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("history.json");
+    frame.update(&mut cx, |v, _| {
+        v.set_history(
+            Held::open(Some(path.clone())),
+            Arc::new(|_, _| Ok(Some(Found::default()))),
+        )
+    });
+    act(&mut cx, window, "conversation.open");
+    let session = frame
+        .read_with(&cx, |v, _| v.conversation_session())
+        .unwrap();
+    session.update(&mut cx, |s, cx| s.suggest("arregla el CI", cx));
+    let send = |cx: &mut VisualTestAppContext, event| {
+        ends.lock().unwrap()[0].1.unbounded_send(event).unwrap();
+        cx.run_until_parked();
+    };
+    let kept = || Held::open(Some(path.clone())).store.records;
+    // The message may leave before the agent has given the session an id.
+    send(&mut cx, Event::Started("s1".into()));
+    assert_eq!(kept().len(), 1, "kept from its first message");
+    send(
+        &mut cx,
+        Event::Update(Update::Answer("Hecho.\nYa pasa.".into())),
+    );
+    send(&mut cx, Event::Finished(StopReason::EndTurn));
+    let rec = kept().remove(0);
+    assert_eq!(
+        (rec.id.as_str(), rec.agent.as_str(), rec.title.as_str()),
+        ("s1", "claude", "arregla el CI")
+    );
+    assert_eq!((rec.answer.as_str(), rec.turns), ("Hecho.", Some(1)));
+    assert!(rec.last > 0 && rec.project == starts.lock().unwrap()[0].0);
+    act(&mut cx, window, "history.open");
+    cx.simulate_keystrokes(window.into(), "enter");
+    cx.run_until_parked();
+    assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
+    assert_eq!(starts.lock().unwrap().len(), 1, "shown, not loaded again");
 }

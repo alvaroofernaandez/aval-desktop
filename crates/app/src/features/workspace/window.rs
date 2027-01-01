@@ -12,6 +12,7 @@ use super::Started;
 use super::frame::{FrameModel, FrameView};
 use super::link::{Update, Workspace};
 use crate::features::app_life::updater::Updater;
+use crate::features::history::store::history_path;
 use crate::features::keys::state::Keys;
 use crate::theme::motion::Prefs;
 
@@ -130,7 +131,8 @@ pub fn open(cx: &mut App, started: Started) {
                 .with_home(std::env::var("HOME").ok())
                 .with_updater(Updater::live(state.clone()))
                 .with_notifications(notifications)
-                .with_water(water);
+                .with_water(water)
+                .with_history(history_path(|k| std::env::var(k).ok()));
             let view = match state {
                 Some(path) => view.with_state(path),
                 None => view,

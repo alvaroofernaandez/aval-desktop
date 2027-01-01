@@ -6,6 +6,7 @@ pub mod picker;
 
 use serde::{Deserialize, Serialize};
 
+use crate::conversation::Item;
 use crate::i18n::{active_locale, format_date, format_relative, t, t_with};
 
 /// Rows per page: "50 de 214".
@@ -35,6 +36,38 @@ pub struct Record {
     /// Core matched it for the search on screen, maybe by a later message than `prompt`.
     #[serde(skip)]
     pub matched: bool,
+}
+
+impl Record {
+    /// What a conversation held here is kept as: `items` is its transcript and `last` when
+    /// it moved, in Unix seconds. None before its first message.
+    pub fn of(id: &str, agent: &str, project: &str, items: &[Item], last: i64) -> Option<Record> {
+        let mut said = items.iter().filter_map(|i| match i {
+            Item::User(text) => Some(text),
+            _ => None,
+        });
+        let prompt = said.next()?.clone();
+        let answer = items.iter().find_map(|i| match i {
+            Item::Answer(a) => Some(first_line(&a.text)),
+            _ => None,
+        });
+        Some(Record {
+            id: id.into(),
+            agent: agent.into(),
+            project: project.into(),
+            title: first_line(&prompt),
+            answer: answer.unwrap_or_default(),
+            prompt,
+            turns: Some(1 + said.count() as u32),
+            last,
+            ..Record::default()
+        })
+    }
+}
+
+fn first_line(text: &str) -> String {
+    let mut lines = text.lines().map(str::trim);
+    lines.find(|l| !l.is_empty()).unwrap_or_default().into()
 }
 
 /// A piece of a row's second line; `hit` pieces are the matched words.
@@ -331,6 +364,15 @@ impl Store {
             Some(r) => *r = record,
             None => self.records.push(record),
         }
+    }
+
+    /// Keeps the conversation as it goes, under the title it already had here or in `past`.
+    pub fn note(&mut self, mut record: Record, past: Option<&Record>) {
+        let known = self.records.iter().find(|r| r.id == record.id);
+        if let Some(known) = known.or(past) {
+            record.title = known.title.clone();
+        }
+        self.upsert(record);
     }
 
     /// Keeps `record` under a new title; false for an empty title.

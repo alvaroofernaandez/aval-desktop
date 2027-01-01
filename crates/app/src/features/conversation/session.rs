@@ -24,6 +24,7 @@ use super::{new_session, permission, transcript};
 use crate::features::composer::{self, chips, files, input};
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::palette;
+use aval_desktop_core::history::Record;
 
 /// What the window needs to hear from the conversation.
 pub enum SessionEvent {
@@ -33,6 +34,8 @@ pub enum SessionEvent {
     OpenTerminal(String),
     /// The picker chose another agent: a new conversation with it.
     SwitchAgent(String),
+    /// A message left or a turn ended: there is something new to keep.
+    Moved,
     /// "Añade o quita agentes en Ajustes".
     OpenSettings,
 }
@@ -55,6 +58,8 @@ pub struct Session {
     /// What `aval acp -- <id>` runs.
     agent_id: String,
     folder: String,
+    /// The agent's id for this session, once it has one.
+    id: Option<String>,
     /// The title of the past conversation still loading.
     resuming: Option<String>,
     commands: Option<Sender<Command>>,
@@ -76,6 +81,7 @@ impl Session {
             agent: picker::find(agent).map_or(agent, |a| a.name).into(),
             agent_id: agent.into(),
             folder: folder.into(),
+            id: None,
             resuming: None,
             commands: None,
             clock: Instant::now(),
@@ -84,9 +90,10 @@ impl Session {
         }
     }
 
-    /// This conversation is a past one, `title`, that its agent still has to load.
+    /// This conversation is the past one `id`, `title`, that its agent still has to load.
     /// What is typed until then waits in the queue.
-    pub fn resuming(&mut self, title: &str) {
+    pub fn resuming(&mut self, id: &str, title: &str) {
+        self.id = Some(id.into());
         self.resuming = Some(title.into());
         self.composer.set_running(true);
     }
@@ -119,6 +126,16 @@ impl Session {
             }
         })
         .detach();
+    }
+
+    pub fn id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+
+    /// What the history keeps of it, moved at `now` (Unix seconds).
+    pub fn record(&self, now: i64) -> Option<Record> {
+        let items = self.transcript.items();
+        Record::of(self.id()?, &self.agent_id, &self.folder, items, now)
     }
 
     pub fn composer(&self) -> &Composer {
@@ -170,7 +187,12 @@ impl Session {
     fn event(&mut self, event: Event, cx: &mut Context<Self>) {
         let now = self.now();
         let mut next = Action::None;
+        let moved = matches!(
+            event,
+            Event::Started(_) | Event::Finished(_) | Event::Failed(_)
+        );
         match &event {
+            Event::Started(id) => self.id = Some(id.clone()),
             Event::Update(Update::Commands(names)) => self.composer.set_commands(names.clone()),
             // A failed turn is over too: the queue goes on.
             Event::Finished(_) | Event::Failed(_) => next = self.composer.finished(),
@@ -186,6 +208,9 @@ impl Session {
         }
         reduce(&mut self.transcript, event, now, &self.agent);
         self.composer.set_locked(self.transcript.pending.is_some());
+        if moved {
+            cx.emit(SessionEvent::Moved);
+        }
         self.run(next, cx);
         self.scroll.scroll_to_bottom();
         self.tick(cx);
@@ -228,7 +253,10 @@ impl Session {
             _ => false,
         };
         match action {
-            Action::Send(text) if sent => self.transcript.submit(text, self.now()),
+            Action::Send(text) if sent => {
+                self.transcript.submit(text, self.now());
+                cx.emit(SessionEvent::Moved);
+            }
             // Never left: the text goes back to the box instead of getting lost.
             Action::Send(text) => self.composer.unsent(text),
             Action::TooLong => self.refused = true,
