@@ -45,12 +45,12 @@ two edits of the same lines count twice, as the turn footer does.
   - [x] **T3a** the card itself and Procesos: a process opens its terminal, a failed one is red until its card opens.
   - [x] **T3b** Cambios: a file opens Review on it.
   - [x] **T3c** Ayudantes: the list of helpers. Opening a helper's activity waits for its view (#39).
-- [ ] **T4** the ring and its card. Two PRs, to stay under the size limit:
+- [x] **T4** the ring and its card. Two PRs, to stay under the size limit:
   - [x] **T4a** the ring: amber from 50 %, red from 60 %, only while relay is on for the folder. Relay is read
     when the conversation opens and each time it moves.
   - [x] **T4b** its card: total, "Hacer sitio" only if the agent lists its compact command, relay state and
     thresholds. "Seguir en una conversación nueva" only if relay can be started from here.
-- [ ] **T5** visual cases for the other SessionChips scenes, dark and light (the row came with T2).
+- [x] **T5** visual cases for the other SessionChips scenes, dark and light (the row came with T2).
 
 ## Out of scope
 

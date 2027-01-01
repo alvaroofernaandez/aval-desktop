@@ -682,6 +682,13 @@ and compares it with the board PNG.
   so the limit is 3.2%; shifted 8 px it differs on 11.09%. Masked, because nothing reports them:
   the breakdown by kind (aval#471) and "Hacer sitio automáticamente". Nor is "Seguir en una
   conversación nueva" drawn: core has no way to start a relay.
+  The states out of the row are compared one by one, each with its limit: "Ayudantes 0/3" (140x28 at
+  (732, 790), 3.72%, limit 5.2%), "Procesos 1 falló" (150x28 at (964, 790), 4.93%, 6.4%), and with
+  their card open Cambios (104x28 at (991, 452), 7.66%, 9.2%) and Procesos (107x28 at (878, 714),
+  12.38%, 13.9%). Dark and light; the figure is the higher of the two, all text edges. The open ones
+  drawn closed differ on more than 82% and fail. The ring at 52% and 61% is checked point by point,
+  as in the box: its arc, its track and its colour. Gap: the board draws the plan's bars in
+  "Tareas 2/7" only among the states, not in its own row; the app follows the row.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,

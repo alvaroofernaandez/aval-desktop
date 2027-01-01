@@ -317,7 +317,7 @@ mod capture {
     use aval_desktop::theme::colors::{Colors, DARK, LIGHT};
     use aval_desktop::theme::led::{LedSize, LedState, led};
     use aval_desktop::theme::motion::MOTION;
-    use aval_desktop_core::conversation::chips::Chip;
+    use aval_desktop_core::conversation::chips::{Chip, Level};
     use aval_desktop_core::keys::{Context as KeysContext, Leader, LeaderKey};
     use aval_desktop_core::settings::{Settings, Theme};
     use gpui::{
@@ -823,27 +823,48 @@ mod capture {
         }
     }
 
-    /// One chip of the SessionChips board's row, the helpers' pulse at its lowest, as the
-    /// sheet was shot.
-    pub struct ChipScene(pub Chip, pub bool);
+    /// One chip of the SessionChips board, with its card open or not, the helpers' pulse at
+    /// its lowest, as the sheet was shot.
+    pub struct ChipScene {
+        pub chip: Chip,
+        pub open: bool,
+        pub light: bool,
+    }
 
     impl Render for ChipScene {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             use aval_desktop::features::conversation::chips::row;
-            let colors: &'static Colors = if self.1 { &LIGHT } else { &DARK };
+            let colors: &'static Colors = if self.light { &LIGHT } else { &DARK };
             let low = Some(MOTION.pulse.ms / 2);
+            let card = (self.open).then(|| (self.chip.kind, div().into_any_element()));
             div()
                 .size_full()
                 .bg(colors.win)
                 .font_family("Inter")
                 .child(row(
-                    std::slice::from_ref(&self.0),
-                    None,
+                    std::slice::from_ref(&self.chip),
+                    card,
                     low,
                     true,
                     colors,
                     |_| None,
                 ))
+        }
+    }
+
+    /// The context ring on its own, in the colour of its level.
+    pub struct RingScene(pub u32, pub Level, pub bool);
+
+    impl Render for RingScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::composer::ring::view;
+            let colors: &'static Colors = if self.2 { &LIGHT } else { &DARK };
+            let on = Box::new(|_: &_, _: &mut _, _: &mut _| {});
+            div()
+                .size_full()
+                .bg(colors.win)
+                .font_family("JetBrains Mono")
+                .child(view(self.0, self.1, false, colors, on))
         }
     }
 
@@ -1427,28 +1448,40 @@ fn composer_stop_case(light: bool) -> Outcome {
     assert_matches_board_in("Composer", &view, &scene, region, COMPOSER_STOP)
 }
 
-/// The context ring at 38 %: full from the top clockwise, and the
-/// track for the rest. Its edges weigh more than its arc, so a share of pixels says nothing:
-/// without the arc it gives 11.75%, drawn right 12.50%.
+/// A context ring centred on `at`: `ink` from the top clockwise up to `pct`, and the track
+/// for the rest. Its edges weigh more than its arc, so a share of pixels says nothing:
+/// at 38 %, without the arc it gives 11.75%, drawn right 12.50%.
+#[cfg(target_os = "macos")]
+fn assert_ring(image: &image::RgbaImage, at: (f32, f32), pct: u32, ink: gpui::Rgba, light: bool) {
+    use aval_desktop::theme::colors::{DARK, LIGHT};
+    let track = if light { LIGHT.border } else { DARK.border };
+    let pixel = |x: f32, y: f32| {
+        let p = image.get_pixel((at.0 + x) as u32, (at.1 + y) as u32).0;
+        [p[0], p[1], p[2]].map(|v| f32::from(v) / 255.)
+    };
+    // Green tells every ink from the track in both themes.
+    let empty = pixel(0., 0.)[1];
+    // The round cap reaches 3 points past the end, so a short arc shows only just before it.
+    for p in (4..=96).filter(|p| *p < pct || *p >= pct + 4) {
+        let a = std::f32::consts::TAU * p as f32 / 100.;
+        let drawn = pixel(6. * a.sin(), -6. * a.cos())[1];
+        let near = |x: f32, y: f32| (drawn - x).abs() < (drawn - y).abs();
+        assert_eq!(near(ink.g, track.g), p < pct, "at {p} % of {pct} %");
+        assert!(near(track.g, empty) || p < pct, "no track at {p} %");
+    }
+    // At a quarter the stroke covers the whole pixel.
+    let solid = pixel(6., 0.);
+    let off = [solid[0] - ink.r, solid[1] - ink.g, solid[2] - ink.b];
+    assert!(off.iter().all(|d| d.abs() < 0.05), "ink {solid:?}, {ink:?}");
+}
+
 #[cfg(target_os = "macos")]
 fn composer_context_case(light: bool) -> Outcome {
     use aval_desktop::theme::colors::{DARK, LIGHT};
     let scene = capture::shoot_view(680, 112, capture::ComposerScene("idle", light));
-    let colors = if light { &LIGHT } else { &DARK };
+    let ink = if light { LIGHT.fg } else { DARK.fg };
     // 1 px left of the board's: GPUI rounds up the width of the two texts beside it.
-    let (cx, cy) = (530_f32, 85_f32);
-    let red = |x: f32, y: f32| f32::from(scene.get_pixel(x as u32, y as u32)[0]) / 255.;
-    let empty = red(cx, cy);
-    for pct in (5..100).step_by(10) {
-        let a = std::f32::consts::TAU * pct as f32 / 100.;
-        let ink = red(cx + 6. * a.sin(), cy - 6. * a.cos());
-        let near = |x: f32, y: f32| (ink - x).abs() < (ink - y).abs();
-        assert_eq!(near(colors.fg.r, colors.border.r), pct < 38, "at {pct} %");
-        assert!(
-            near(colors.border.r, empty) || pct < 38,
-            "no track at {pct} %"
-        );
-    }
+    assert_ring(&scene, (530., 85.), 38, ink, light);
     Outcome::Pass
 }
 
@@ -1479,7 +1512,15 @@ fn session_chips_case(light: bool, dx: i64) -> Outcome {
             count: Count { n, of },
             failed: false,
         };
-        let scene = capture::shoot_view(w, 28, capture::ChipScene(chip, light));
+        let scene = capture::shoot_view(
+            w,
+            28,
+            capture::ChipScene {
+                chip,
+                open: false,
+                light,
+            },
+        );
         image::imageops::replace(&mut sheet, &scene, x + dx, 154);
     }
     let region = Region {
@@ -1503,6 +1544,73 @@ fn session_chips_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn session_chips_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The chips the SessionChips sheet draws out of its row: every helper done, a process that
+/// failed, and the two with their card open, each with its own limit: the higher measure of
+/// both themes (3.72, 4.93, 7.66 and 12.38%) + 1.5 points. `open` false draws those two
+/// closed.
+#[cfg(target_os = "macos")]
+fn chip_states_case(light: bool, open: bool) -> Outcome {
+    use aval_desktop_core::conversation::chips::{Chip, Count, Kind};
+    let theme = if light { "light" } else { "dark" };
+    let mut outcome = Outcome::Pass;
+    for (kind, n, of, failed, opens, (x, y, w), limit) in [
+        (Kind::Helpers, 0, 3, false, false, (732, 790, 140), 0.052),
+        (Kind::Processes, 1, 1, true, false, (964, 790, 150), 0.064),
+        (Kind::Changes, 4, 4, false, true, (991, 452, 104), 0.092),
+        (Kind::Processes, 1, 1, false, true, (878, 714, 107), 0.139),
+    ] {
+        let chip = Chip {
+            kind,
+            count: Count { n, of },
+            failed,
+        };
+        let open = open && opens;
+        let scene = capture::shoot_view(w, 28, capture::ChipScene { chip, open, light });
+        let mut sheet = image::RgbaImage::from_pixel(1440, 1080, Rgba([0, 0, 0, 255]));
+        image::imageops::replace(&mut sheet, &scene, i64::from(x), i64::from(y));
+        let region = Region {
+            crop: Some((x, y, w, 28)),
+            masks: &[],
+        };
+        outcome = assert_matches_board_in("SessionChips", theme, &sheet, region, limit);
+    }
+    outcome
+}
+
+#[cfg(not(target_os = "macos"))]
+fn chip_states_case(_: bool, _: bool) -> Outcome {
+    macos_only()
+}
+
+/// An open chip drawn as a closed one does not pass.
+#[cfg(target_os = "macos")]
+fn chip_states_closed_fails() -> Outcome {
+    shifted_must_fail("a closed chip", || chip_states_case(false, false))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn chip_states_closed_fails() -> Outcome {
+    macos_only()
+}
+
+/// The ring past relay's two thresholds, with the arcs and colours of the SessionChips sheet.
+#[cfg(target_os = "macos")]
+fn ring_levels_case(light: bool) -> Outcome {
+    use aval_desktop::theme::colors::{DARK, LIGHT};
+    use aval_desktop_core::conversation::chips::Level;
+    let c = if light { &LIGHT } else { &DARK };
+    for (pct, level, ink) in [(52, Level::Warn, c.warn), (61, Level::Full, c.fail)] {
+        let scene = capture::shoot_view(48, 28, capture::RingScene(pct, level, light));
+        assert_ring(&scene, (8., 14.), pct, ink, light);
+    }
+    Outcome::Pass
+}
+
+#[cfg(not(target_os = "macos"))]
+fn ring_levels_case(_: bool) -> Outcome {
     macos_only()
 }
 
@@ -3285,6 +3393,18 @@ const CASES: &[Case] = &[
     ("session_chips::row_dark", || session_chips_case(false, 0)),
     ("session_chips::row_light", || session_chips_case(true, 0)),
     ("session_chips::shift_fails", session_chips_shift_fails),
+    ("session_chips::states_dark", || {
+        chip_states_case(false, true)
+    }),
+    ("session_chips::states_light", || {
+        chip_states_case(true, true)
+    }),
+    (
+        "session_chips::states_closed_fails",
+        chip_states_closed_fails,
+    ),
+    ("session_chips::ring_dark", || ring_levels_case(false)),
+    ("session_chips::ring_light", || ring_levels_case(true)),
     ("session_chips::processes_dark", || {
         processes_card_case(false, 0)
     }),
