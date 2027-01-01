@@ -66,6 +66,9 @@ impl Plan {
     /// The first load of the repository that holds `file`, on that file.
     pub fn at(file: &Path) -> Self {
         let dir = file.parent().unwrap_or(file);
+        // git says the root with its symlinks resolved.
+        let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+        let file = dir.join(file.file_name().unwrap_or_default());
         Plan {
             keep: Some(file.to_string_lossy().into_owned()),
             ..Plan::open(&dir.to_string_lossy())

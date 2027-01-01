@@ -3,6 +3,7 @@
 
 use super::*;
 use aval_desktop::features::conversation::driver::{Command, Event};
+use aval_desktop::features::conversation::session::SessionEvent;
 use aval_desktop_core::conversation::StopReason;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use std::path::Path;
@@ -97,6 +98,51 @@ pub fn opening_a_terminal_from_a_card_hides_the_conversation_and_keeps_the_agent
     act(&mut cx, window, "conversation.open");
     assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
     assert_eq!(*spawns.lock().unwrap(), ["claude"]);
+}
+
+fn ask_review(cx: &mut VisualTestAppContext, frame: &Entity<FrameView>, file: &str) {
+    let session = frame.read_with(cx, |v, _| v.conversation_session());
+    let event = SessionEvent::OpenReview(Some(file.into()));
+    session.expect("open").update(cx, |_, cx| cx.emit(event));
+    cx.run_until_parked();
+}
+
+/// A file of the Cambios card shows the review in the place of the conversation; Esc
+/// brings it back with the keys, and the agent never stopped.
+pub fn a_changed_file_opens_the_review_and_esc_comes_back_to_the_conversation() {
+    let dir = tempfile::tempdir().unwrap();
+    let scripts = [REVIEW_OPEN, WATCH_OK, WRITER]
+        .map(|s| Script::parse("review", s).unwrap())
+        .into();
+    let core = FakeCore::serve(dir.path(), scripts).unwrap();
+    let (mut cx, window, frame, commands, _events, spawns) = opened();
+    frame.update(&mut cx, |v, _| {
+        v.set_review_socket(core.socket().to_path_buf())
+    });
+    act(&mut cx, window, "conversation.open");
+    ask_review(&mut cx, &frame, "/a.rs");
+    assert_eq!(review_state(&cx, &frame), Some((ReviewState::Ready, 1)));
+    assert!(!frame.read_with(&cx, |v, _| v.conversation_open()));
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(review_state(&cx, &frame), None);
+    assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
+    cx.simulate_keystrokes(window.into(), "h o l a enter");
+    cx.run_until_parked();
+    assert!(matches!(commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "hola"));
+    assert_eq!(*spawns.lock().unwrap(), ["claude"]);
+    assert_eq!(core.finish(), Ok(()));
+}
+
+/// With core gone there is no review to show: the conversation stays.
+pub fn a_review_that_does_not_open_leaves_the_conversation() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut cx, window, frame, _commands, _events, _) = opened();
+    frame.update(&mut cx, |v, _| v.set_review_socket(dir.path().join("gone")));
+    act(&mut cx, window, "conversation.open");
+    ask_review(&mut cx, &frame, "/a.rs");
+    assert_eq!(review_state(&cx, &frame), None);
+    assert!(frame.read_with(&cx, |v, _| v.conversation_open()));
 }
 
 /// Picking another agent in the box ends the conversation and starts a new one with it.

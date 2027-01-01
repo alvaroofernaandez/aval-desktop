@@ -1828,10 +1828,13 @@ impl Render for FrameView {
                 .iter()
                 .flat_map(|c| &c.panes)
                 .find(|p| p.focused);
-            match focused.and_then(|p| self.terminals.get(&p.terminal)) {
-                Some(view) => window.focus(&view.read(cx).focus_handle(), cx),
+            let terminal = focused.and_then(|p| self.terminals.get(&p.terminal));
+            match (self.conversation_view(), terminal) {
+                // It covers the panes: the keys are its own.
+                (Some(talk), _) => window.focus(&talk.read(cx).focus_handle(cx), cx),
+                (_, Some(view)) => window.focus(&view.read(cx).focus_handle(), cx),
                 // No terminal to give it to (a window with no core): the window keeps it.
-                None => window.focus(&focus, cx),
+                (None, None) => window.focus(&focus, cx),
             }
         }
         self.focus_ask(window, cx);
