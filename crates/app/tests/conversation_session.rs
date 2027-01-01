@@ -26,6 +26,9 @@ mod cases {
         }
     }
 
+    /// A taller window is clipped by the display of the macOS CI runner.
+    const HEIGHT: f32 = 640.;
+
     struct Open {
         cx: VisualTestAppContext,
         window: WindowHandle<Session>,
@@ -44,7 +47,7 @@ mod cases {
         let (events, rx) = unbounded();
         let mut entity = None;
         let window = cx
-            .open_offscreen_window(size(px(900.), px(700.)), |_, cx| {
+            .open_offscreen_window(size(px(900.), px(HEIGHT)), |_, cx| {
                 let view = cx.new(|cx| {
                     let mut s = Session::new(Theme::Dark, "claude", "~/code/aval", cx);
                     s.connect(tx, rx, cx);
@@ -267,7 +270,7 @@ mod cases {
             })
         });
         // The column is 680 px wide in 900; the box is 112 px high, 16 px over the edge.
-        let chip = gpui::point(px(110. + 30.), px(700. - 16. - 112. - 8. - 14.));
+        let chip = gpui::point(px(110. + 30.), px(HEIGHT - 16. - 112. - 8. - 14.));
         o.cx.simulate_click(o.window.into(), chip, Default::default());
         assert_eq!(asked.get(), 0, "a chip with nothing to show");
         let entry = PlanEntry {
@@ -323,7 +326,7 @@ mod cases {
             o.cx.run_until_parked();
         };
         // The chip is 28 px high, 8 px over the box; the card ends 8 px over the chip.
-        let chip = 700. - 16. - 112. - 8. - 14.;
+        let chip = HEIGHT - 16. - 112. - 8. - 14.;
         click(&mut o, 140., chip);
         assert_eq!(card(&o), Some(Kind::Processes));
         click(&mut o, 140., chip);
