@@ -4,7 +4,10 @@
 use aval_desktop_core::composer::picker::find;
 use aval_desktop_core::history::{Part, Record, can_resume, project_name, turns_label, when_label};
 use aval_desktop_core::i18n::{t, t_with};
-use gpui::{AnyElement, FontWeight, IntoElement, Role, SharedString, div, prelude::*, px};
+use gpui::{
+    AnyElement, FontWeight, HighlightStyle, IntoElement, Role, SharedString, StyledText, div,
+    prelude::*, px,
+};
 
 use crate::assets::Icon;
 use crate::brand::{Tone, mark};
@@ -19,6 +22,8 @@ pub struct Row<'a> {
     pub parts: &'a [Part],
     pub selected: bool,
     pub hovered: bool,
+    /// The app asks whether to delete this row: its icons stay, with the trash in red.
+    pub deleting: bool,
     /// The rename field's text while this row is being renamed.
     pub editing: Option<&'a str>,
     /// Shown as an "other project" row, with its project chip.
@@ -32,10 +37,13 @@ fn button(
     id: (&'static str, usize),
     icon: Icon,
     label: String,
-    tint: Option<(gpui::Rgba, gpui::Rgba)>,
+    red: bool,
     c: &Colors,
 ) -> gpui::Stateful<gpui::Div> {
-    let (bg, fg) = tint.unwrap_or((faded(c.muted, 0.), c.muted));
+    let (bg, fg) = match red {
+        true => (c.fail_bg, c.fail),
+        false => (faded(c.muted, 0.), c.muted),
+    };
     div()
         .id(id)
         .role(Role::Button)
@@ -50,11 +58,32 @@ fn button(
         .child(icon.view(14.))
 }
 
-/// The row; the callbacks get the click of the row, of rename and of delete.
+/// The pieces as one text, so they share a line and its ellipsis; the matched words in bold ink.
+fn second_line(parts: &[Part], c: &Colors) -> StyledText {
+    let mut text = String::new();
+    let mut hits = Vec::new();
+    for p in parts {
+        let from = text.len();
+        text.push_str(&p.text);
+        if p.hit {
+            let bold = HighlightStyle {
+                color: Some(c.fg.into()),
+                font_weight: Some(FontWeight::SEMIBOLD),
+                ..Default::default()
+            };
+            hits.push((from..text.len(), bold));
+        }
+    }
+    StyledText::new(text).with_highlights(hits)
+}
+
+/// The row; the callbacks get the mouse coming in or out, and the click of the
+/// row, of rename and of delete.
 pub fn view(
     at: usize,
     r: &Row,
     c: &'static Colors,
+    on_hover: impl Fn(bool, &mut gpui::App) + 'static,
     on_open: impl Fn(&mut gpui::Window, &mut gpui::App) + 'static,
     on_rename: impl Fn(&mut gpui::Window, &mut gpui::App) + 'static,
     on_delete: impl Fn(&mut gpui::Window, &mut gpui::App) + 'static,
@@ -70,6 +99,7 @@ pub fn view(
     let turns = turns_label(rec.turns);
     let resumable = can_resume(&rec.agent);
     let lit = r.selected || r.editing.is_some();
+    let hovered = r.hovered || r.deleting;
     let label = [title.as_str(), agent, &when, &turns].join(", ");
     let name = |editing: Option<&str>| match editing {
         Some(text) => div()
@@ -150,11 +180,12 @@ pub fn view(
         .aria_selected(r.selected)
         .bg(if lit {
             c.sel
-        } else if r.hovered {
+        } else if hovered {
             c.hover
         } else {
             faded(c.hover, 0.)
         })
+        .on_hover(move |over, _, cx| on_hover(*over, cx))
         .on_click(move |_, w, cx| on_open(w, cx))
         .child(
             div()
@@ -195,16 +226,10 @@ pub fn view(
                         .text_size(px(12.))
                         .line_height(px(16.))
                         .text_color(c.muted)
-                        .children(r.parts.iter().map(|p| {
-                            div()
-                                .when(p.hit, |d| {
-                                    d.font_weight(FontWeight::SEMIBOLD).text_color(c.fg)
-                                })
-                                .child(p.text.clone())
-                        })),
+                        .child(second_line(r.parts, c)),
                 ),
         )
-        .when(r.hovered && r.editing.is_none(), |d| {
+        .when(hovered && r.editing.is_none(), |d| {
             d.child(
                 div()
                     .flex()
@@ -214,7 +239,7 @@ pub fn view(
                             ("history-rename", at),
                             Icon::Pencil,
                             t_with("history.rename.aria", &[("title", title)]),
-                            None,
+                            false,
                             c,
                         )
                         .on_click(move |_, w, cx| {
@@ -227,7 +252,7 @@ pub fn view(
                             ("history-delete", at),
                             Icon::Trash2,
                             t_with("history.delete.aria", &[("title", title)]),
-                            None,
+                            r.deleting,
                             c,
                         )
                         .on_click(move |_, w, cx| {
@@ -237,7 +262,7 @@ pub fn view(
                     ),
             )
         })
-        .when(!r.hovered && r.editing.is_none(), |d| {
+        .when(!hovered && r.editing.is_none(), |d| {
             d.child(
                 div()
                     .w(px(84.))

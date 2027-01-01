@@ -47,6 +47,11 @@ Worktree `.claude/worktrees/history-core`. Needs aval#507 (`history.search`).
 - [x] **T3** `feat/history-08-own-records`: a conversation started here is recorded
   (title, first answer line, turns, last time), so agents other than Claude Code
   appear too.
+- [x] **T4** `test/history-09-visual`: the History board's five scenes, dark and light.
+  Comparing them found what no test saw: nobody reported the mouse, so the rename and
+  delete icons never came; the delete question was 120 px too low and stretched to the
+  window's end; a search's matched words broke the second line into several, over the
+  rows next to it.
 
 ## Unverified
 
@@ -58,4 +63,4 @@ Worktree `.claude/worktrees/history-core`. Needs aval#507 (`history.search`).
 
 - Several conversations at once, and "open in another tab" for other projects.
 - Deleting the transcript file: a delete stays a tombstone.
-- T4 of `history.md` (visual cases).
+- The list's scrollbar: the board draws one, the app scrolls without it.

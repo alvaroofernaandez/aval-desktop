@@ -275,8 +275,19 @@ impl PickerView {
         -f32::from(self.scroll.offset().y)
     }
 
-    pub fn set_hover(&mut self, at: Option<usize>, cx: &mut Context<Self>) {
-        self.hover = at;
+    /// The row under the mouse, for the tests.
+    pub fn hovered(&self) -> Option<usize> {
+        self.hover
+    }
+
+    /// The mouse entered or left a row. Leaving counts only for the row that
+    /// has it: the next row may have taken it already.
+    pub fn hover_row(&mut self, at: usize, over: bool, cx: &mut Context<Self>) {
+        if over {
+            self.hover = Some(at);
+        } else if self.hover == Some(at) {
+            self.hover = None;
+        }
         cx.notify();
     }
 
@@ -423,6 +434,7 @@ impl Render for PickerView {
                     parts: &hit.parts,
                     selected: me == self.state.selected,
                     hovered: self.hover == Some(me),
+                    deleting: matches!(&self.state.mode, Mode::Delete { id, .. } if *id == record.id),
                     editing: editing.filter(|(id, _)| *id == record.id).map(|(_, t)| t),
                     other,
                     now: self.now,
@@ -435,11 +447,11 @@ impl Render for PickerView {
                     me,
                     &row,
                     c,
+                    move |over, cx| h.update(cx, |v, cx| v.hover_row(me, over, cx)),
                     move |_, cx| a.update(cx, |v, cx| v.open_row(me, cx)),
                     move |_, cx| b.update(cx, |v, cx| v.rename_row(me, cx)),
                     move |_, cx| d.update(cx, |v, cx| v.delete_row(me, cx)),
                 ));
-                let _ = &h;
                 at += 1;
             }
         }
