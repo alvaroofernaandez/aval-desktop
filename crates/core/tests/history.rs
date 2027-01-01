@@ -13,6 +13,7 @@ mod history {
             prompt: prompt.into(),
             turns: Some(3),
             last,
+            ..Record::default()
         }
     }
 
@@ -32,6 +33,50 @@ mod history {
         assert_eq!(ids(&records, &l.here), ["exact", "inside", "typo"]);
         let l = list(&records, "eror acces", "/w", 1);
         assert_eq!(ids(&records, &l.here), ["typo", "exact"]);
+    }
+
+    #[test]
+    fn a_row_core_matched_stays_below_the_rows_that_match_here() {
+        // Core searches every message; the record only holds the first one.
+        let deep = Record {
+            matched: true,
+            ..rec("deep", "/w", "other", "arregla el login", 9)
+        };
+        let records = [deep, rec("near", "/w", "kanban", "kanban", 1)];
+        let l = list(&records, "kanban", "/w", 1);
+        assert_eq!(ids(&records, &l.here), ["near", "deep"]);
+    }
+
+    #[test]
+    fn a_session_of_a_subfolder_belongs_to_this_workspace() {
+        let sub = Record {
+            here: true,
+            ..rec("sub", "/w/crates/core", "t", "p", 1)
+        };
+        let records = [rec("o", "/other", "t", "p", 9), sub];
+        let l = list(&records, "", "/w", 1);
+        assert_eq!(ids(&records, &l.here), ["sub"]);
+        assert_eq!(ids(&records, &l.other), ["o"]);
+        // It also fills page one before the other projects.
+        assert_eq!(l.order()[0].index, 1);
+    }
+
+    #[test]
+    fn a_total_core_has_not_told_is_a_floor() {
+        let records: Vec<_> = (0..200)
+            .map(|i| rec(&i.to_string(), "/w", "t", "kanban", i))
+            .collect();
+        let mut l = list(&records, "", "/w", 4);
+        assert!(!l.more());
+        l.unread = true;
+        assert_eq!((l.count_label().as_str(), l.more()), ("200 de 200+", true));
+        // A search has no older page: core answers its best rows only.
+        let mut l = list(&records, "kanban", "/w", 4);
+        l.unread = true;
+        assert_eq!(
+            (l.count_label().as_str(), l.more()),
+            ("200+ resultados", false)
+        );
     }
 
     #[test]

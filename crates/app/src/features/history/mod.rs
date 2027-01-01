@@ -2,6 +2,7 @@
 
 pub mod delete_modal;
 pub mod picker;
+pub mod read;
 pub mod row;
 pub mod store;
 

@@ -7,7 +7,6 @@ pub mod errors;
 pub mod events;
 pub mod fake;
 pub mod framing;
-pub mod history_cli;
 pub mod link;
 pub mod notify;
 pub mod path;

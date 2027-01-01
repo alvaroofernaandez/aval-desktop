@@ -1134,3 +1134,41 @@ pub struct ReviewUnwatch {
     pub cwd: String,
 }
 request!(ReviewUnwatch, "review.unwatch", Empty);
+
+/// `history.search` (aval#499): past agent sessions. A blank `query` lists every one, newest
+/// first; with words every word must match, best first. `limit` is 1 to 200 (core's default
+/// is 50) and `before` (RFC 3339) keeps the sessions last active earlier.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct HistorySearch {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub query: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct HistoryRow {
+    pub id: String,
+    pub agent: String,
+    /// The absolute folder the session ran in.
+    pub cwd: String,
+    /// The first prompt, shortened, with credentials masked.
+    pub excerpt: String,
+    /// RFC 3339.
+    pub last: String,
+    /// It ran inside the repository holding the request's `cwd`; absent otherwise.
+    #[serde(default)]
+    pub here: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct HistoryPage {
+    pub rows: Vec<HistoryRow>,
+    /// Rows were left out.
+    pub more: bool,
+}
+request!(HistorySearch, "history.search", HistoryPage);
