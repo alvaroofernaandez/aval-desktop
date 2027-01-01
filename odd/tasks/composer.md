@@ -43,7 +43,7 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
 - [x] **T9** the open menus and the chips drawn as the board does and compared with it; the `/` and `@` rows
   scroll to the selected one (they were cut at 256 px while the arrows went on). RED first:
   `conversation_session::the_menu_scrolls_to_the_selected_row`.
-- [ ] **T10** the 2.4 s orbit around Detener, a static ring with reduced motion.
+- [x] **T10** the 2.4 s orbit around Detener, a static ring with reduced motion. RED first: `composer::stop_ring_{dark,light}`.
 
 ## Out of scope
 

@@ -1,16 +1,22 @@
 //! The box: the text, the queue strip, the `/` menu and Enviar or Detener.
 //! The attach button (#43), the effort chip and the context ring (#42) are not drawn yet.
 
+use std::time::Duration;
+
 use aval_desktop_core::composer::Composer;
 use aval_desktop_core::composer::picker::Kind;
 use aval_desktop_core::i18n::t;
-use gpui::{IntoElement, Role, ScrollHandle, SharedString, div, prelude::*, px};
+use gpui::{
+    IntoElement, Role, ScrollHandle, SharedString, TimedTransformation, Transformation, div,
+    prelude::*, px,
+};
 
 use super::chips::{self, Chips};
 use super::{mention_menu, offline_strip, picker_menu, queue_strip, slash_menu};
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
+use crate::theme::motion::MOTION;
 
 /// What the box needs besides the composer.
 pub struct State {
@@ -19,6 +25,8 @@ pub struct State {
     /// A paste was refused: say so instead of the hint.
     pub refused: bool,
     pub caret: bool,
+    /// Reduced motion: the ring around Detener stays still.
+    pub reduce: bool,
     /// The scroll of the `/` and `@` rows.
     pub menu: ScrollHandle,
     pub chips: Chips,
@@ -163,7 +171,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                                 })
                                 .child(chips::usage(&s.chips, c))
                                 .child(match s.running {
-                                    true => stop(c, on.stop).into_any_element(),
+                                    true => stop(s.reduce, c, on.stop).into_any_element(),
                                     false => send(sendable, c, on.send).into_any_element(),
                                 }),
                         ),
@@ -200,12 +208,26 @@ fn send(on: bool, c: &'static Colors, press: OnAnswer) -> impl IntoElement {
     }
 }
 
-fn stop(c: &'static Colors, press: OnAnswer) -> impl IntoElement {
-    round()
+fn stop(reduce: bool, c: &'static Colors, press: OnAnswer) -> impl IntoElement {
+    let ring = Icon::Orbit
+        .view(36.)
+        .absolute()
+        .top(px(-2.))
+        .left(px(-2.))
+        .text_color(c.fg);
+    let ring = match reduce {
+        true => ring,
+        false => ring.with_timed_transformation(TimedTransformation::rotation(
+            Duration::from_millis(MOTION.orbit.ms),
+            Transformation::default(),
+        )),
+    };
+    let button = round()
         .id("stop")
         .role(Role::Button)
         .aria_label(SharedString::from(t("composer.stop")))
         .bg(c.fail)
         .on_click(press)
-        .child(div().size(px(10.)).rounded(px(2.)).bg(gpui::white()))
+        .child(div().size(px(10.)).rounded(px(2.)).bg(gpui::white()));
+    div().relative().flex_none().child(button).child(ring)
 }

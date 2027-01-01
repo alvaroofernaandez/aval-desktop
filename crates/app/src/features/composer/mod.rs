@@ -1,6 +1,6 @@
 //! The message box under the transcript (issue #40): the rules are
 //! `aval_desktop_core::composer`; these are its keys and its views. Not built
-//! yet: the effort chip and the orbit.
+//! yet: the effort chip.
 
 pub mod chips;
 pub mod files;

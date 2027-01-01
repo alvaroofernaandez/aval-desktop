@@ -61,10 +61,11 @@ pub enum Icon {
     GitBranch,
     File,
     Shield,
+    Orbit,
 }
 
 /// In `Icon` order: file name and bytes.
-const ICONS: [(&str, &[u8]); 49] = [
+const ICONS: [(&str, &[u8]); 50] = [
     ("gear", include_bytes!("../assets/ui/gear.svg")),
     ("search", include_bytes!("../assets/ui/search.svg")),
     ("x", include_bytes!("../assets/ui/x.svg")),
@@ -156,10 +157,11 @@ const ICONS: [(&str, &[u8]); 49] = [
     ("git-branch", include_bytes!("../assets/ui/git-branch.svg")),
     ("file", include_bytes!("../assets/ui/file.svg")),
     ("shield", include_bytes!("../assets/ui/shield.svg")),
+    ("orbit", include_bytes!("../assets/ui/orbit.svg")),
 ];
 
 impl Icon {
-    pub const ALL: [Icon; 49] = [
+    pub const ALL: [Icon; 50] = [
         Icon::Gear,
         Icon::Search,
         Icon::X,
@@ -209,6 +211,7 @@ impl Icon {
         Icon::GitBranch,
         Icon::File,
         Icon::Shield,
+        Icon::Orbit,
     ];
 
     pub fn path(self) -> SharedString {
