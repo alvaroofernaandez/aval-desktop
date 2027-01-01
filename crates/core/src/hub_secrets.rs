@@ -41,6 +41,8 @@ pub struct Entry {
 pub struct Target {
     pub url: String,
     pub app: String,
+    /// RFC 3339: when it was pushed; none when core does not say.
+    pub pushed: Option<String>,
 }
 
 /// What `secrets.ls` knows: the rows, asked-for ones first.

@@ -5,7 +5,7 @@
 use aval_desktop_core::hub::{Load, checked_ago};
 use aval_desktop_core::hub_guard::{Block, Layer, Level, Policy, Preset, Row, blocked, tilde};
 use aval_desktop_core::i18n::{has_key, t, t_with};
-use gpui::{Context, Div, FontWeight, Role, SharedString, div, prelude::*, px};
+use gpui::{Context, Div, FontWeight, Role, SharedString, Window, div, prelude::*, px};
 
 use super::reads;
 use super::shell::HubView;
@@ -13,10 +13,10 @@ use crate::assets::Icon;
 use crate::features::app_life::updater::unix_now;
 use crate::theme::colors::Colors;
 
-const MONO: &str = "JetBrains Mono";
+pub(super) const MONO: &str = "JetBrains Mono";
 
 /// The copy of a rule; one the board does not draw shows its id.
-fn meaning(id: &str) -> String {
+pub(super) fn meaning(id: &str) -> String {
     let key = format!("hub.guard.rule.{id}");
     match has_key(&key) {
         true => t(&key),
@@ -47,9 +47,11 @@ fn layer_word(layer: Layer) -> String {
 }
 
 impl HubView {
-    /// Reads `guard.levels` in the background; the page shows a placeholder meanwhile.
+    /// Reads `guard.levels` in the background; the page shows a placeholder meanwhile. The
+    /// probed command is asked again, since the rules may have changed.
     pub fn read_guard(&mut self, cx: &mut Context<Self>) {
         self.guard = Load::Loading;
+        self.probe_now(cx);
         let reads = self.reads.clone();
         let task = cx.background_spawn(async move { reads::guard(&reads) });
         cx.spawn(async move |this, cx| {
@@ -63,7 +65,12 @@ impl HubView {
         cx.notify();
     }
 
-    pub(super) fn guard_page(&self, c: &'static Colors, cx: &mut Context<Self>) -> Div {
+    pub(super) fn guard_page(
+        &self,
+        window: &Window,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let muted = |key: &str| div().text_color(c.muted).child(t(key));
         let policy = match &self.guard {
             Load::Loading => return div().text_color(c.muted).child("…"),
@@ -108,7 +115,7 @@ impl HubView {
                         .child(self.preset_card(policy, c, cx))
                         .child(table),
                 )
-                .child(side(policy, c)),
+                .child(side(policy, c).child(self.probe_card(window, c))),
         )
     }
 

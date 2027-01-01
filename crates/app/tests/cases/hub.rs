@@ -141,6 +141,7 @@ pub(super) fn reads(doctor_fails: usize) -> (Reads, Arc<Mutex<Vec<&'static str>>
         }),
         relay: Arc::new(|| Ok(None)),
         guard: Arc::new(|| Ok(None)),
+        probe: Arc::new(|_| Ok(None)),
         secrets: Arc::new(|| Ok(None)),
         relay_note: Arc::new(|_| Ok(())),
         task_rm: Arc::new(|_| Ok(false)),
@@ -675,6 +676,123 @@ pub fn a_floor_rule_cannot_be_loosened() {
     });
     assert_eq!(dialog(&frame, &cx), None);
     assert!(jobs.lock().unwrap().is_empty());
+}
+
+/// Probar un comando: typing waits for a pause and asks with the whole command, a write that
+/// changes the rules asks again, and a blank command asks nothing.
+pub fn a_probed_command_asks_guard_after_a_pause_and_again_when_a_rule_changes() {
+    use aval_desktop_core::hub::Load;
+    use aval_desktop_core::hub_guard::{Level, Verdict};
+    let verdict = Verdict {
+        level: Level::Ask,
+        rule: Some("docker-prune".into()),
+        allowed: false,
+    };
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let (mut reads, _) = reads(0);
+    guard_reads(&mut reads);
+    let (a, answer) = (asked.clone(), verdict.clone());
+    reads.probe = Arc::new(move |command| {
+        a.lock().unwrap().push(command.into());
+        Ok(Some(answer.clone()))
+    });
+    let (mut cx, window, frame) = open();
+    frame.update(&mut cx, |v, _| {
+        v.set_hub_reads(reads);
+        v.set_hub_runner(runner(0, "").0);
+    });
+    act(&mut cx, window, "hub.open_guard");
+    cx.run_until_parked();
+    let pause = |cx: &mut VisualTestAppContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        cx.run_until_parked();
+    };
+    let shown = |cx: &VisualTestAppContext| frame.read_with(cx, |v, cx| v.hub_probe(cx)).unwrap();
+
+    window
+        .update(&mut cx, |v, window, cx| v.hub_focus_probe(window, cx))
+        .unwrap();
+    cx.simulate_input(window.into(), "docker system prune");
+    cx.run_until_parked();
+    assert!(asked.lock().unwrap().is_empty(), "nothing before the pause");
+    pause(&mut cx);
+    assert_eq!(*asked.lock().unwrap(), ["docker system prune"]);
+    assert_eq!(
+        shown(&cx),
+        ("docker system prune".into(), Some(Load::Ready(verdict)))
+    );
+
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level("docker-prune", Level::Deny, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(asked.lock().unwrap().len(), 2, "the rules changed");
+
+    window
+        .update(&mut cx, |v, window, cx| v.hub_focus_probe(window, cx))
+        .unwrap();
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(" -af".into()));
+    cx.simulate_keystrokes(window.into(), "cmd-v enter");
+    cx.run_until_parked();
+    assert_eq!(asked.lock().unwrap()[2], "docker system prune -af");
+
+    for _ in 0.."docker system prune -af".len() {
+        cx.simulate_keystrokes(window.into(), "backspace");
+    }
+    pause(&mut cx);
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        3,
+        "a blank command asks nothing"
+    );
+    assert_eq!(shown(&cx), (String::new(), None));
+}
+
+/// The dialog of a write takes the focus; once it closes the sheet has it back, so Esc works.
+pub fn the_sheet_has_the_keyboard_back_after_a_dialog() {
+    let (mut cx, window, frame, _, _) = on_guard(0);
+    frame.update(&mut cx, |v, cx| {
+        v.hub_pick_level(
+            "docker-prune",
+            aval_desktop_core::hub_guard::Level::Allow,
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(dialog(&frame, &cx), None, "the first Esc closes the dialog");
+    assert!(overview(&frame, &cx).is_some(), "the sheet is still open");
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert!(
+        overview(&frame, &cx).is_none(),
+        "the second closes the sheet"
+    );
+}
+
+/// A core without `guard.why` and a failed question are told apart.
+pub fn an_old_core_and_a_failed_probe_are_told_apart() {
+    use aval_desktop_core::hub::Load;
+    for (answer, expected) in [
+        (Ok(None), Load::Unsupported),
+        (Err("boom".to_string()), Load::Failed("boom".into())),
+    ] {
+        let (mut reads, _) = reads(0);
+        guard_reads(&mut reads);
+        reads.probe = Arc::new(move |_| answer.clone());
+        let (mut cx, window, frame) = open();
+        frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+        act(&mut cx, window, "hub.open_guard");
+        window
+            .update(&mut cx, |v, window, cx| v.hub_focus_probe(window, cx))
+            .unwrap();
+        cx.simulate_keystrokes(window.into(), "l s enter");
+        cx.run_until_parked();
+        let (_, result) = frame.read_with(&cx, |v, cx| v.hub_probe(cx)).unwrap();
+        assert_eq!(result, Some(expected));
+    }
 }
 
 /// Secretos with one asked-for and one stored name; counts each read.

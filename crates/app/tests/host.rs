@@ -2849,6 +2849,18 @@ fn main() {
                 cases::hub::a_floor_rule_cannot_be_loosened,
             ),
             (
+                "a_probed_command_asks_guard_after_a_pause_and_again_when_a_rule_changes",
+                cases::hub::a_probed_command_asks_guard_after_a_pause_and_again_when_a_rule_changes,
+            ),
+            (
+                "the_sheet_has_the_keyboard_back_after_a_dialog",
+                cases::hub::the_sheet_has_the_keyboard_back_after_a_dialog,
+            ),
+            (
+                "an_old_core_and_a_failed_probe_are_told_apart",
+                cases::hub::an_old_core_and_a_failed_probe_are_told_apart,
+            ),
+            (
                 "secretos_lists_names_and_generar_reads_again_after_exit_zero",
                 cases::hub::secretos_lists_names_and_generar_reads_again_after_exit_zero,
             ),

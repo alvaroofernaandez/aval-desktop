@@ -434,6 +434,24 @@ impl FrameView {
         }
     }
 
+    pub fn hub_focus_probe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hub {
+            window.focus(&view.read(cx).probe.focus.clone(), cx);
+        }
+    }
+
+    /// The command typed in Probar un comando and what guard would do with it.
+    pub fn hub_probe(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(
+        String,
+        Option<aval_desktop_core::hub::Load<aval_desktop_core::hub_guard::Verdict>>,
+    )> {
+        let probe = &self.hub.as_ref()?.read(cx).probe;
+        Some((probe.command.clone(), probe.result.clone()))
+    }
+
     /// What Guard shows now and the receipt of its last write.
     pub fn hub_guard(
         &self,

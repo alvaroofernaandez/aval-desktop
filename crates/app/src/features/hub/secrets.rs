@@ -189,6 +189,12 @@ impl HubView {
         let names = all.push_names(env);
         let n = names.len();
         let label = t_with("hub.secrets.send", &[("count", &n.to_string())]);
+        let sent = checked_ago(target.pushed.as_deref(), unix_now()).map(|time| {
+            div()
+                .text_size(px(12.))
+                .text_color(c.muted)
+                .child(t_with("hub.secrets.sent", &[("time", &time)]))
+        });
         let (url, app) = (target.url.clone(), target.app.clone());
         let button = action("hub-secrets-send", label, c)
             .w_full()
@@ -235,6 +241,7 @@ impl HubView {
                         .overflow_hidden()
                         .child(format!("{} · {}", target.url, target.app)),
                 )
+                .children(sent)
                 .child(button)
                 .child(
                     div()

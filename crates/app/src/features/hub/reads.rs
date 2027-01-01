@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aval_desktop_core::hub::{Check, HookCounts, Load, Status, serves};
-use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
+use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row, Verdict};
 use aval_desktop_core::hub_relay::{self as model, Relay};
 use aval_desktop_core::hub_run::Env;
 use aval_desktop_core::hub_secrets::{Entry, Secrets, State, Target};
@@ -19,8 +19,8 @@ use aval_desktop_protocol::client::Connection;
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::spawn::find_aval;
 use aval_desktop_protocol::types::{
-    DoctorRun, GuardLevels, HooksLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs, TaskRm,
-    UpdateCheck,
+    DoctorRun, GuardLevels, GuardWhy, HooksLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs,
+    TaskRm, UpdateCheck,
 };
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
@@ -37,6 +37,9 @@ pub enum TaskRmError {
 
 /// `task.rm` of a copy by name: whether its branch was kept.
 pub type TaskRmRead = Arc<dyn Fn(&str) -> Result<bool, TaskRmError> + Send + Sync>;
+
+/// `guard.why` of a command.
+pub type ProbeRead = Arc<dyn Fn(&str) -> Result<Option<Verdict>, String> + Send + Sync>;
 
 /// The reads of Resumen.
 ///
@@ -57,6 +60,8 @@ pub struct Reads {
     pub relay_note: Arc<dyn Fn(bool) -> Result<(), String> + Send + Sync>,
     /// Core's `guard.levels`; none when core does not serve it.
     pub guard: Read<Option<Policy>>,
+    /// Core's `guard.why` for a command, which it never runs; none when core lacks it.
+    pub probe: ProbeRead,
     /// Core's `secrets.ls`: names and states, never a value; none when core lacks it.
     pub secrets: Read<Option<Secrets>>,
     /// Core's `task.rm` of a copy by name: whether its branch was kept.
@@ -266,6 +271,26 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         });
         Ok(Some(policy))
     });
+    let (o, probe_cwd) = (open.clone(), cwd.clone());
+    let probe = Arc::new(move |command: &str| {
+        let mut conn = o()?;
+        if !serves(&conn.hello().methods, "guard.why") {
+            return Ok(None);
+        }
+        let got = conn
+            .call(&GuardWhy {
+                cwd: probe_cwd.clone(),
+                command: command.into(),
+            })
+            .map_err(|e| e.to_string())?;
+        let level = Level::parse(&got.decision)
+            .ok_or_else(|| format!("unknown guard decision {}", got.decision))?;
+        Ok(Some(Verdict {
+            level,
+            rule: got.rule,
+            allowed: got.allowed,
+        }))
+    });
     let (o, secrets_cwd) = (open.clone(), cwd.clone());
     let secrets = Arc::new(move || {
         let mut conn = o()?;
@@ -295,6 +320,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         secrets.dokploy = got.dokploy.map(|d| Target {
             url: d.url,
             app: d.app,
+            pushed: d.pushed,
         });
         Ok(Some(secrets))
     });
@@ -338,6 +364,7 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         relay,
         relay_note,
         guard,
+        probe,
         secrets,
         task_rm,
     }
@@ -405,6 +432,18 @@ pub fn guard(reads: &Reads) -> Load<Policy> {
     }
 }
 
+/// What guard would do with `command`.
+pub fn probe(reads: &Reads, command: &str) -> Load<Verdict> {
+    match (reads.probe)(command) {
+        Ok(Some(verdict)) => Load::Ready(verdict),
+        Ok(None) => Load::Unsupported,
+        Err(err) => {
+            tracing::warn!("hub: guard not asked about a command: {err}");
+            Load::Failed(err)
+        }
+    }
+}
+
 /// The Secretos page.
 pub fn secrets(reads: &Reads) -> Load<Secrets> {
     match (reads.secrets)() {
@@ -442,6 +481,7 @@ mod tests {
             relay: Arc::new(move || Err(why.into())),
             relay_note: Arc::new(move |_| Err(why.into())),
             guard: Arc::new(move || Err(why.into())),
+            probe: Arc::new(move |_| Err(why.into())),
             secrets: Arc::new(move || Err(why.into())),
             task_rm: Arc::new(|_| Err(TaskRmError::Dirty)),
         }

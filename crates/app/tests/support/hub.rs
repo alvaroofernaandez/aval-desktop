@@ -10,7 +10,7 @@ use aval_desktop::features::hub::reads::{Reads, Update};
 use aval_desktop::features::hub::shell::HubView;
 use aval_desktop::theme::palette;
 use aval_desktop_core::hub::{Load, Page};
-use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row};
+use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row, Verdict};
 use aval_desktop_core::hub_memory::Chip;
 use aval_desktop_core::hub_run::Outcome;
 use aval_desktop_core::hub_secrets::{Entry, Secrets, State, Target};
@@ -38,6 +38,7 @@ fn silent() -> Reads {
         relay: std::sync::Arc::new(|| Ok(None)),
         relay_note: std::sync::Arc::new(|_| Ok(())),
         guard: std::sync::Arc::new(|| Ok(None)),
+        probe: std::sync::Arc::new(|_| Ok(None)),
         secrets: std::sync::Arc::new(|| Ok(None)),
         task_rm: std::sync::Arc::new(|_| Ok(false)),
     }
@@ -257,6 +258,12 @@ pub fn guard(view: &mut HubView, _: &mut Context<HubView>) {
         rule: "pipe-to-shell".into(),
     });
     view.guard = aval_desktop_core::hub::Load::Ready(policy);
+    view.probe.command = "git push --force origin main".into();
+    view.probe.result = Some(aval_desktop_core::hub::Load::Ready(Verdict {
+        level: Deny,
+        rule: Some("git-force-push".into()),
+        allowed: false,
+    }));
 }
 
 /// The HubSecrets board's table.
@@ -287,6 +294,7 @@ pub fn secrets(view: &mut HubView, _: &mut Context<HubView>) {
     secrets.dokploy = Some(Target {
         url: "https://dokploy.example.com".into(),
         app: "app-1".into(),
+        pushed: Some(ago(2 * 86_400)),
     });
     view.secrets = aval_desktop_core::hub::Load::Ready(secrets);
 }

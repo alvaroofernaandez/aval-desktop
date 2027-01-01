@@ -19,6 +19,7 @@ use super::maintenance::Dialog;
 use super::memory::Memory;
 use super::notes::NotesPage;
 use super::overview::{Card, Overview};
+use super::probe::Probe;
 use super::reads::Reads;
 use super::runner::Runner;
 use super::skills::SkillsPage;
@@ -67,6 +68,8 @@ pub struct HubView {
     pub guard: Load<Policy>,
     /// What the last Guard write set, until the page is left.
     pub guard_receipt: Option<Level>,
+    /// Probar un comando: what is typed and what guard would do with it.
+    pub probe: Probe,
     /// What Secretos reads; read when the page opens.
     pub secrets: Load<Secrets>,
     /// The environment tab of Secretos.
@@ -121,6 +124,7 @@ impl HubView {
             relay_error: None,
             guard: Load::Loading,
             guard_receipt: None,
+            probe: Probe::new(cx.focus_handle()),
             secrets_env: Env::Dev,
             secrets: Load::Loading,
             cancel: cx.focus_handle(),
@@ -179,6 +183,10 @@ impl Render for HubView {
         if std::mem::take(&mut self.focus_cancel) {
             window.focus(&self.cancel, cx);
         }
+        // A closed dialog takes its focused button with it: without this no key reaches the sheet.
+        if self.dialog.is_none() && self.cancel.is_focused(window) {
+            window.focus(&self.focus, cx);
+        }
         self.cancel_focused = self.cancel.is_focused(window);
         scrim(&focus).bg(c.scrim).child(
             div()
@@ -200,6 +208,9 @@ impl Render for HubView {
                     }
                     if typing && ev.keystroke.key != "escape" {
                         this.notes_key(&ev.keystroke, window, cx);
+                    }
+                    if this.probe.focus.is_focused(window) && ks.key != "escape" {
+                        this.probe_key(ks, cx);
                     }
                     if this.page == Page::Memory && this.dialog.is_none() {
                         this.memory_key(ev, cx);
@@ -296,7 +307,7 @@ impl HubView {
                 Page::Relay => self.relay_page(c, cx).into_any_element(),
                 Page::Backups => self.backups_view(c, cx).into_any_element(),
                 Page::Notes => self.notes_page(window, c, cx).into_any_element(),
-                Page::Guard => self.guard_page(c, cx).into_any_element(),
+                Page::Guard => self.guard_page(window, c, cx).into_any_element(),
                 Page::Secrets => self.secrets_page(c, cx).into_any_element(),
                 Page::Decks => self.decks_page(c, cx).into_any_element(),
                 Page::Memory => self.memory_page(window, c, cx).into_any_element(),

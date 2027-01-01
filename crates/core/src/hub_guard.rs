@@ -73,6 +73,16 @@ pub const RULES: [Spec; 11] = [
     spec("guard-write", Level::Deny, true),
 ];
 
+/// What guard would do with a typed command (`guard.why`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Verdict {
+    pub level: Level,
+    /// The rule that matched; none when nothing in the command is risky.
+    pub rule: Option<String>,
+    /// It runs because the exact command is in the allow-list.
+    pub allowed: bool,
+}
+
 /// What a level change does to how much guard watches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
