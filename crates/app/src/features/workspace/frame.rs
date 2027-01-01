@@ -1495,7 +1495,7 @@ impl FrameView {
         let (clock, theme) = (history::clock(), self.theme);
         let view = cx.new(|cx| PickerView::new(store, search, &workspace, clock, theme, cx));
         window.focus(&view.read(cx).focus_handle(cx), cx);
-        cx.subscribe_in(&view, window, |this, view, ev: &PickerEvent, _, cx| {
+        cx.subscribe_in(&view, window, |this, view, ev: &PickerEvent, window, cx| {
             let changed = match ev {
                 PickerEvent::Rename { record, title } => this.history_store.as_mut().map(|held| {
                     held.edit(|s| s.rename(record, title));
@@ -1505,14 +1505,17 @@ impl FrameView {
                     held.edit(|s| s.delete(id));
                     held.store.clone()
                 }),
-                // Resuming and a new conversation with the text come with the session wiring.
                 PickerEvent::Close | PickerEvent::Resume(_) | PickerEvent::NewWith(_) => None,
             };
             if let Some(store) = changed {
                 return view.update(cx, |v, cx| v.set_store(store, cx));
             }
             this.history = None;
-            this.focus_pending = true;
+            match ev {
+                PickerEvent::Resume(past) => this.resume_conversation(past, window, cx),
+                PickerEvent::NewWith(text) => this.converse(text, window, cx),
+                _ => this.focus_pending = true,
+            }
             cx.notify();
         })
         .detach();

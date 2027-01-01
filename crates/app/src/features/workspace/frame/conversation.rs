@@ -13,14 +13,22 @@ use super::FrameView;
 use crate::features::conversation::driver::{self, Command, Event};
 use crate::features::conversation::session::{Session, SessionEvent};
 use crate::features::hub::reads::aval_path;
+use aval_desktop_core::history::Record;
 use aval_desktop_protocol::link::LinkState;
 
 /// The agent the conversation talks to: its command.
 const AGENT: &str = "claude";
 
-/// Starts the driver of an agent for a folder, with core's socket for the agent's terminals.
-pub type Spawn =
-    Box<dyn FnMut(&Path, Option<&Path>, &str) -> (Sender<Command>, UnboundedReceiver<Event>)>;
+/// Starts the driver of an agent for a folder, with core's socket for the agent's terminals
+/// and the past session to load, if any.
+pub type Spawn = Box<
+    dyn FnMut(
+        &Path,
+        Option<&Path>,
+        &str,
+        Option<&str>,
+    ) -> (Sender<Command>, UnboundedReceiver<Event>),
+>;
 
 pub(super) struct Wiring {
     spawn: Spawn,
@@ -30,14 +38,16 @@ pub(super) struct Wiring {
 struct Open {
     view: Entity<Session>,
     hidden: bool,
+    /// The past session it continues.
+    resumed: Option<String>,
     _events: Subscription,
 }
 
 impl Default for Wiring {
     fn default() -> Self {
         Wiring {
-            spawn: Box::new(|cwd, socket, agent| match aval_path() {
-                Ok(aval) => driver::spawn(&aval, agent, cwd, socket, None),
+            spawn: Box::new(|cwd, socket, agent, load| match aval_path() {
+                Ok(aval) => driver::spawn(&aval, agent, cwd, socket, load),
                 // No `aval`: the conversation opens and says the agent is gone.
                 Err(_) => {
                     let (events, rx) = unbounded();
@@ -62,31 +72,73 @@ impl FrameView {
 
     /// `conversation.open`: a new conversation in the focused pane's folder, or closes it.
     pub(super) fn toggle_conversation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(open) = self.conversation.open.as_mut().filter(|o| o.hidden) {
-            open.hidden = false;
-            window.focus(&open.view.read(cx).focus_handle(cx), cx);
-            cx.notify();
-            return;
+        if self.conversation.open.as_ref().is_some_and(|o| o.hidden) {
+            return self.show_conversation(window, cx);
         }
         if self.conversation.open.take().is_some() {
             self.focus_pending = true;
             cx.notify();
             return;
         }
-        self.start_conversation(AGENT, window, cx);
+        self.start_conversation(AGENT, None, window, cx);
     }
 
-    /// A fresh conversation with `agent` in the focused pane's folder.
-    fn start_conversation(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let cwd = match self.focused_box() {
-            Some(pane) => self.cwd_of(&pane.terminal),
-            None => self.start_cwd(None),
+    fn show_conversation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(open) = self.conversation.open.as_mut() {
+            open.hidden = false;
+            window.focus(&open.view.read(cx).focus_handle(cx), cx);
+            cx.notify();
+        }
+    }
+
+    /// Continues a past conversation, or shows it if it is the open one.
+    pub(super) fn resume_conversation(
+        &mut self,
+        past: &Record,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let open = self.conversation.open.as_ref();
+        if open.is_some_and(|o| o.resumed.as_ref() == Some(&past.id)) {
+            return self.show_conversation(window, cx);
+        }
+        self.start_conversation(&past.agent, Some(past), window, cx);
+    }
+
+    /// A new conversation whose first message is `text`.
+    pub(super) fn converse(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.start_conversation(AGENT, None, window, cx);
+        if let Some(session) = self.conversation_session() {
+            session.update(cx, |s, cx| s.suggest(text, cx));
+        }
+    }
+
+    /// A conversation with `agent`: `past` in the folder it ran in, or a fresh one in
+    /// the focused pane's folder. It replaces the open one, and ends its agent.
+    fn start_conversation(
+        &mut self,
+        agent: &str,
+        past: Option<&Record>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let cwd = match (past, self.focused_box()) {
+            (Some(past), _) => past.project.clone(),
+            (None, Some(pane)) => self.cwd_of(&pane.terminal),
+            (None, None) => self.start_cwd(None),
         };
-        let (commands, events) =
-            (self.conversation.spawn)(Path::new(&cwd), self.review_socket.as_deref(), agent);
+        let (commands, events) = (self.conversation.spawn)(
+            Path::new(&cwd),
+            self.review_socket.as_deref(),
+            agent,
+            past.map(|p| p.id.as_str()),
+        );
         let theme = self.theme;
         let view = cx.new(|cx| {
             let mut session = Session::new(theme, agent, &cwd, cx);
+            if let Some(past) = past {
+                session.resuming(&past.title);
+            }
             session.connect(commands, events, cx);
             session
         });
@@ -104,7 +156,7 @@ impl FrameView {
                     // Another agent is another process: the old conversation ends, a new one starts.
                     SessionEvent::SwitchAgent(id) => {
                         this.conversation.open = None;
-                        this.start_conversation(id, window, cx);
+                        this.start_conversation(id, None, window, cx);
                     }
                     SessionEvent::OpenSettings => this.open_settings(window, cx),
                     SessionEvent::OpenTerminal(id) => {
@@ -118,6 +170,7 @@ impl FrameView {
         self.conversation.open = Some(Open {
             view,
             hidden: false,
+            resumed: past.map(|p| p.id.clone()),
             _events: events,
         });
         self.feed_conversation(cx);

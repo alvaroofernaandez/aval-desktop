@@ -2621,6 +2621,14 @@ fn main() {
                 cases::history::a_found_session_can_be_renamed_and_deleted,
             ),
             (
+                "resuming_opens_the_session_in_its_folder_once",
+                cases::history::resuming_opens_the_session_in_its_folder_once,
+            ),
+            (
+                "a_new_conversation_from_the_picker_sends_the_text",
+                cases::history::a_new_conversation_from_the_picker_sends_the_text,
+            ),
+            (
                 "typing_searches_after_a_pause_and_a_chip_searches_with_its_type",
                 cases::hub_memory::typing_searches_after_a_pause_and_a_chip_searches_with_its_type,
             ),

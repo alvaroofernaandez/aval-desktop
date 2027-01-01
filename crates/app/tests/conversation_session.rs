@@ -7,7 +7,7 @@ mod cases {
     use std::sync::mpsc::{self, Receiver};
 
     use aval_desktop::features::conversation::driver::{Command, Event};
-    use aval_desktop::features::conversation::session::Session;
+    use aval_desktop::features::conversation::session::{Session, SessionEvent};
     use aval_desktop_core::conversation::{Item, Permission, SlashCommand, StopReason, Update};
     use aval_desktop_core::settings::Theme;
     use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -82,6 +82,45 @@ mod cases {
         assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "hola"));
         let items = o.view.read_with(&o.cx, |s, _| s.transcript().items().len());
         assert_eq!(items, 1);
+    }
+
+    /// What is typed while the past loads waits for it, so it lands after the replay.
+    pub fn a_message_typed_while_resuming_goes_after_the_replay() {
+        let mut o = open();
+        o.view
+            .update(&mut o.cx, |s, _| s.resuming("arregla el login"));
+        o.cx.simulate_keystrokes(o.window.into(), "h o l a enter");
+        o.cx.run_until_parked();
+        assert!(o.commands.try_recv().is_err(), "sent before the replay");
+        for event in [Event::Update(Update::User("antes".into())), Event::Resumed] {
+            o.events.unbounded_send(event).unwrap();
+        }
+        o.cx.run_until_parked();
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "hola"));
+        let items = o
+            .view
+            .read_with(&o.cx, |s, _| s.transcript().items().to_vec());
+        assert_eq!(
+            items,
+            [Item::User("antes".into()), Item::User("hola".into())]
+        );
+    }
+
+    /// Nothing runs yet: Esc leaves instead of arming a cancel.
+    pub fn esc_while_resuming_closes() {
+        let mut o = open();
+        o.view
+            .update(&mut o.cx, |s, _| s.resuming("arregla el login"));
+        let closed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let seen = closed.clone();
+        let _sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| {
+                seen.set(matches!(ev, SessionEvent::Close))
+            })
+        });
+        o.cx.simulate_keystrokes(o.window.into(), "escape");
+        o.cx.run_until_parked();
+        assert!(closed.get());
     }
 
     /// Key 1 answers the card with the offered option; Esc then has nothing to cancel.
@@ -370,6 +409,14 @@ fn main() {
             (
                 "typing_and_enter_send_a_prompt",
                 cases::typing_and_enter_send_a_prompt,
+            ),
+            (
+                "a_message_typed_while_resuming_goes_after_the_replay",
+                cases::a_message_typed_while_resuming_goes_after_the_replay,
+            ),
+            (
+                "esc_while_resuming_closes",
+                cases::esc_while_resuming_closes,
             ),
             (
                 "a_permission_request_answers_with_its_key",
