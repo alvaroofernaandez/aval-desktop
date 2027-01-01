@@ -1,0 +1,128 @@
+//! What the chips over the message box count, and how full the ring is (#42).
+
+use super::command::Phase;
+use super::edit::edits;
+use super::{Command, Item, Transcript};
+use crate::hub_relay::{RELAY_AT, WARN_AT, fill_pct};
+
+/// Done or active, over all of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Count {
+    pub n: usize,
+    pub of: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Changed {
+    pub path: String,
+    pub added: usize,
+    pub removed: usize,
+}
+
+/// The files one copy of the project changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Changes {
+    /// The helper's name; none for the conversation itself.
+    pub helper: Option<String>,
+    pub files: Vec<Changed>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    Normal,
+    /// Relay starts.
+    Warn,
+    /// Relay runs as soon as the agent finishes.
+    Full,
+}
+
+impl Transcript {
+    /// The helpers of this turn: those at work over all of them.
+    pub fn helpers_chip(&self) -> Option<Count> {
+        let helpers = self.helpers_from(self.turn_from);
+        let n = helpers.iter().filter(|h| h.state.running()).count();
+        count(n, helpers.len())
+    }
+
+    /// The plan: the steps done over all of them.
+    pub fn tasks_chip(&self) -> Option<Count> {
+        count(self.plan.iter().filter(|e| e.done).count(), self.plan.len())
+    }
+
+    /// The files changed up to the end of the last turn, by who changed them:
+    /// the conversation first, then its helpers by their first edit.
+    pub fn changes(&self) -> &[Changes] {
+        &self.changes
+    }
+
+    /// The commands the agent left running when a turn ended, newest first.
+    pub fn processes(&self) -> Vec<&Command> {
+        let commands = self.items.iter().rev().filter_map(|i| match i {
+            Item::Command(c) if c.background => Some(c),
+            _ => None,
+        });
+        commands.collect()
+    }
+
+    /// A turn ended: what still works is in the background, and the changes are final.
+    pub(super) fn settle_chips(&mut self) {
+        for item in &mut self.items {
+            if let Item::Command(c) = item {
+                c.background |= c.phase() == Phase::Working;
+            }
+        }
+        let mut owners: Vec<(Option<&str>, Vec<Changed>)> = vec![(None, Vec::new())];
+        for (step, card) in edits(&self.items) {
+            let parent = step.call.parent.as_deref();
+            let at = owners.iter().position(|(o, _)| *o == parent);
+            let at = at.unwrap_or_else(|| {
+                owners.push((parent, Vec::new()));
+                owners.len() - 1
+            });
+            let files = &mut owners[at].1;
+            match files.iter_mut().find(|f| f.path == card.path) {
+                Some(f) => {
+                    f.added += card.added();
+                    f.removed += card.removed();
+                }
+                None => files.push(Changed {
+                    path: card.path.clone(),
+                    added: card.added(),
+                    removed: card.removed(),
+                }),
+            }
+        }
+        let name = |id: &str| {
+            self.items.iter().find_map(|i| match i {
+                Item::Step(s) if s.call.id == id => Some(s.call.title.clone()),
+                _ => None,
+            })
+        };
+        let changes = owners
+            .into_iter()
+            .filter(|(_, files)| !files.is_empty())
+            .map(|(owner, files)| Changes {
+                // A helper whose own call never came still gets its group.
+                helper: owner.map(|id| name(id).unwrap_or_else(|| id.to_string())),
+                files,
+            })
+            .collect();
+        self.changes = changes;
+    }
+}
+
+fn count(n: usize, of: usize) -> Option<Count> {
+    (of > 0).then_some(Count { n, of })
+}
+
+/// How full the conversation is, 0 to 100; none when the agent does not say.
+pub fn ring(usage: Option<(u64, u64)>, relay: bool) -> Option<(u32, Level)> {
+    let (used, size) = usage?;
+    let pct = fill_pct(used, size)?;
+    let level = match relay {
+        true if pct >= RELAY_AT.into() => Level::Full,
+        true if pct >= WARN_AT.into() => Level::Warn,
+        _ => Level::Normal,
+    };
+    Some((pct, level))
+}

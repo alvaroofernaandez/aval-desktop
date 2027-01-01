@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
+use super::edit::edits;
 use super::{Item, Step, StepKind, StepState, Transcript, Update};
 use crate::i18n::{t, t_with};
 
@@ -170,6 +171,7 @@ impl Transcript {
 
     /// `session/prompt` answered with `reason`.
     pub fn finish(&mut self, reason: StopReason, now: u64) {
+        self.settle_chips();
         let elapsed = now.saturating_sub(self.turn_start.unwrap_or(now));
         match reason {
             StopReason::EndTurn => {
@@ -195,13 +197,7 @@ impl Transcript {
     fn footer(&self, elapsed_ms: u64) -> Footer {
         let mut paths = BTreeSet::new();
         let (mut added, mut removed) = (0, 0);
-        let cards = self.items[self.turn_from.min(self.items.len())..]
-            .iter()
-            .filter_map(|i| match i {
-                Item::Step(s) => s.edit.as_ref(),
-                _ => None,
-            });
-        for card in cards {
+        for (_, card) in edits(&self.items[self.turn_from.min(self.items.len())..]) {
             paths.insert(card.path.as_str());
             added += card.added();
             removed += card.removed();
@@ -221,6 +217,7 @@ impl Transcript {
                 c.stop(now);
             }
         }
+        self.settle_chips();
         self.items.push(Item::Notice(Notice::AgentClosed {
             agent: agent.into(),
         }));
@@ -230,6 +227,7 @@ impl Transcript {
     /// A loaded session has replayed its past: nothing is in progress.
     pub fn resumed(&mut self, now: u64) {
         self.fold_thought(now);
+        self.settle_chips();
         self.led = Led::Idle;
     }
 

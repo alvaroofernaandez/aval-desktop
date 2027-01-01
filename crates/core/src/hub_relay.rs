@@ -146,11 +146,15 @@ const fn mark(at: u8, key: &'static str, tone: Tone) -> Mark {
     Mark { at, key, tone }
 }
 
+/// From here relay may start, and from `RELAY_AT` it always does; in percent.
+pub const WARN_AT: u8 = 50;
+pub const RELAY_AT: u8 = 60;
+
 /// The board's bar: the summary is prepared early, aval warns at 50 and 80 %, relays at 60.
 pub const MARKS: [Mark; 5] = [
     mark(4, "hub.relay.mark.summary", Tone::Ok),
-    mark(50, "hub.relay.mark.warn50", Tone::Warn),
-    mark(60, "hub.relay.mark.relay", Tone::Warn),
+    mark(WARN_AT, "hub.relay.mark.warn50", Tone::Warn),
+    mark(RELAY_AT, "hub.relay.mark.relay", Tone::Warn),
     mark(80, "hub.relay.mark.warn80", Tone::Fail),
     mark(100, "hub.relay.mark.full", Tone::Fail),
 ];

@@ -1,0 +1,33 @@
+{
+  "title": "Chips de la conversación",
+  "lang": "es",
+  "slides": [
+    {"layout": "cover", "eyebrow": "plan · conversación", "title": "Ver de un vistazo qué hace la conversación", "lede": "Unos chips sobre el cuadro de mensaje y un anillo que avisa antes de que la conversación se llene.", "note": "Es la issue 42 de aval desktop."},
+    {"layout": "cards", "eyebrow": "El problema", "title": "Hoy hay que buscarlo en el texto", "items": [
+      {"title": "Trabajo repartido", "text": "No se ve cuántos ayudantes siguen trabajando.", "tone": "warn"},
+      {"title": "Procesos olvidados", "text": "Un comando puede fallar sin que nadie lo vea.", "tone": "warn"},
+      {"title": "Sin aviso", "text": "El tanto por ciento es un número gris, aunque quede poco sitio.", "tone": "warn"}
+    ]},
+    {"layout": "steps", "eyebrow": "Cómo funciona", "title": "Cinco entregas pequeñas, en orden", "items": [
+      {"title": "Las cuentas", "text": "Ayudantes, cambios, procesos, tareas y nivel del anillo."},
+      {"title": "La fila de chips", "text": "Cada chip aparece solo cuando tiene algo."},
+      {"title": "Las tarjetas", "text": "Un clic abre una; Esc o un segundo clic la cierra."},
+      {"title": "El anillo", "text": "Ámbar desde el 50 % y rojo desde el 60 % con relay activado."},
+      {"title": "La comparación", "text": "Cada escena se compara con el diseño.", "tone": "good"}
+    ]},
+    {"layout": "section", "eyebrow": "Segunda parte", "title": "Por dentro", "lede": "Las cuentas van en core, sin reloj ni red; la app solo dibuja."},
+    {"layout": "table", "eyebrow": "Decisiones", "title": "Por qué se hace así", "columns": ["Decidimos", "Porque", "En vez de"], "rows": [
+      ["Cambios sale de las ediciones del agente", "Distingue esta conversación y cada ayudante", "El diff de toda la carpeta"],
+      ["Proceso: lo que sigue al acabar el turno", "Es lo que queda en segundo plano", "Todos los comandos"],
+      ["Leer relay desde core", "El hub ya lo hace", "Interpretar la salida del CLI"],
+      ["Mostrar solo el total", "Ningún agente da el reparto", "Inventar tamaños"]
+    ]},
+    {"layout": "checklist", "eyebrow": "Límites", "title": "Lo que queda fuera o sin comprobar", "items": [
+      {"title": "Cambios hechos por comandos", "text": "No llegan como edición, así que el chip no los cuenta."},
+      {"title": "Reparto por tipo", "text": "Espera a la captura de un agente real (aval#471)."},
+      {"title": "Hacer sitio automáticamente", "text": "No se dibuja: hoy no hay nada que lo ejecute."},
+      {"title": "Seguir en otra conversación", "text": "Sin comprobar si relay se puede iniciar desde aquí."}
+    ]},
+    {"layout": "closing", "eyebrow": "Siguiente paso", "title": "Empezar por las cuentas", "lede": "Primero una prueba que falla: un chip vacío no se dibuja."}
+  ]
+}
