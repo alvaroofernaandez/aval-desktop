@@ -472,6 +472,63 @@ mod cases {
         }
     }
 
+    /// A row of the helpers card opens that helper's activity beside the conversation.
+    pub fn a_helper_row_opens_its_activity() {
+        use aval_desktop_core::conversation::chips::Kind;
+        use aval_desktop_core::conversation::wire;
+        let mut o = open();
+        let closed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let seen = closed.clone();
+        let _sub = o.cx.update(|cx| {
+            cx.subscribe(&o.view, move |_, ev: &SessionEvent, _| {
+                if matches!(ev, SessionEvent::Close) {
+                    seen.set(true)
+                }
+            })
+        });
+        for (id, parent) in [
+            ("h1", None),
+            ("s1", Some("h1")),
+            ("h2", None),
+            ("s2", Some("h2")),
+        ] {
+            let call = json!({"update": {"sessionUpdate": "tool_call", "toolCallId": id,
+                "title": id, "status": "in_progress", "rawInput": {"prompt": "Look"},
+                "_meta": {"claudeCode": {"parentToolUseId": parent}}}});
+            let event = Event::Update(wire::update(&call).unwrap());
+            o.events.unbounded_send(event).unwrap();
+        }
+        o.cx.run_until_parked();
+        let click = |o: &mut Open, x: f32, y: f32| {
+            o.cx.simulate_click(
+                o.window.into(),
+                gpui::point(px(x), px(y)),
+                Default::default(),
+            );
+            o.cx.run_until_parked();
+        };
+        let shown = |o: &Open| {
+            o.view
+                .read_with(&o.cx, |s, _| (s.activity().map(str::to_string), s.card()))
+        };
+        // The chip, then the last row: 48 px high, over the card's edge and the 8 px gap.
+        let chip = HEIGHT - 16. - 112. - 8. - 14.;
+        let last = chip - 14. - 8. - 7. - 24.;
+        click(&mut o, 140., chip);
+        click(&mut o, 200., last);
+        assert_eq!(shown(&o), (Some("h2".into()), None));
+        o.cx.simulate_keystrokes(o.window.into(), "escape");
+        o.cx.run_until_parked();
+        assert_eq!(shown(&o), (None, None), "Esc closes the panel");
+        assert!(!closed.get(), "and only the panel");
+        click(&mut o, 140., chip);
+        click(&mut o, 200., last - 48.);
+        assert_eq!(shown(&o).0.as_deref(), Some("h1"));
+        // "Volver a los ayudantes": 28 px wide, 8 px into the 260 px panel.
+        click(&mut o, 900. - 260. + 8. + 14., 18.);
+        assert_eq!(shown(&o), (None, Some(Card::Chip(Kind::Helpers))));
+    }
+
     /// The Cambios chip opens its card: a file, or all of them, asks for the review.
     pub fn the_changes_card_opens_the_review() {
         use aval_desktop_core::conversation::chips::Kind;
@@ -733,6 +790,10 @@ fn main() {
             (
                 "the_helpers_chip_opens_its_card",
                 cases::the_helpers_chip_opens_its_card,
+            ),
+            (
+                "a_helper_row_opens_its_activity",
+                cases::a_helper_row_opens_its_activity,
             ),
             (
                 "the_changes_card_opens_the_review",

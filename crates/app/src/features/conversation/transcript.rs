@@ -17,7 +17,7 @@ use crate::theme::led::{LedSize, LedState, led};
 pub const COLUMN: f32 = 680.;
 const MONO: &str = "JetBrains Mono";
 
-fn icon(kind: StepKind) -> Icon {
+pub(super) fn icon(kind: StepKind) -> Icon {
     match kind {
         StepKind::Read => Icon::FileText,
         StepKind::Search | StepKind::Fetch => Icon::Search,

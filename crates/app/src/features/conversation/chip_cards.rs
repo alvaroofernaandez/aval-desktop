@@ -97,17 +97,18 @@ pub fn changes(
     card(parts, reduce, c)
 }
 
-/// The helpers of this turn. Their rows open nothing until the activity view exists (#39).
+/// The helpers of this turn; `open` shows the activity of the one with that id.
 pub fn helpers(
     helpers: &[Helper],
     at: Option<u64>,
     reduce: bool,
     c: &'static Colors,
+    open: impl Fn(&str) -> OnAnswer,
 ) -> AnyElement {
     let rows = helpers
         .iter()
         .enumerate()
-        .map(|(i, h)| helper(i, h, at, c).into_any_element());
+        .map(|(i, h)| helper(i, h, at, open(&h.id), c).into_any_element());
     let parts = Parts {
         width: 440.,
         title: t("conversation.chips.helpers"),
@@ -119,7 +120,13 @@ pub fn helpers(
     card(parts, reduce, c)
 }
 
-fn helper(i: usize, h: &Helper, at: Option<u64>, c: &'static Colors) -> impl IntoElement {
+fn helper(
+    i: usize,
+    h: &Helper,
+    at: Option<u64>,
+    open: OnAnswer,
+    c: &'static Colors,
+) -> impl IntoElement {
     let (dot, line) = match h.state {
         HelperState::Working => (c.fg, c.muted),
         HelperState::WaitsForYou => (c.warn, c.warn),
@@ -130,11 +137,15 @@ fn helper(i: usize, h: &Helper, at: Option<u64>, c: &'static Colors) -> impl Int
     let says = h.line();
     div()
         .id(("chip-card-helper", i))
-        .role(Role::ListItem)
+        .role(Role::Button)
         .aria_label(SharedString::from(format!("{}. {says}", h.name)))
         .h(px(48.))
         .flex_none()
         .px(px(8.))
+        .rounded(px(8.))
+        .cursor_pointer()
+        .hover(|d| d.bg(c.hover))
+        .on_click(open)
         .flex()
         .flex_col()
         .justify_center()
