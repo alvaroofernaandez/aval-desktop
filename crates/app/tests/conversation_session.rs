@@ -88,7 +88,7 @@ mod cases {
     pub fn a_message_typed_while_resuming_goes_after_the_replay() {
         let mut o = open();
         o.view
-            .update(&mut o.cx, |s, _| s.resuming("arregla el login"));
+            .update(&mut o.cx, |s, _| s.resuming("s7", "arregla el login"));
         o.cx.simulate_keystrokes(o.window.into(), "h o l a enter");
         o.cx.run_until_parked();
         assert!(o.commands.try_recv().is_err(), "sent before the replay");
@@ -110,7 +110,7 @@ mod cases {
     pub fn esc_while_resuming_closes() {
         let mut o = open();
         o.view
-            .update(&mut o.cx, |s, _| s.resuming("arregla el login"));
+            .update(&mut o.cx, |s, _| s.resuming("s7", "arregla el login"));
         let closed = std::rc::Rc::new(std::cell::Cell::new(false));
         let seen = closed.clone();
         let _sub = o.cx.update(|cx| {

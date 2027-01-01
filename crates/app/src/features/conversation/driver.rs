@@ -38,6 +38,8 @@ pub enum Event {
     Failed(String),
     /// The agent's stream ended.
     Exited,
+    /// A new session has this id.
+    Started(String),
     /// The loaded session has replayed its past: prompts may go.
     Resumed,
     /// The agent cannot load sessions, or refused this one.
@@ -174,6 +176,7 @@ pub fn reduce(transcript: &mut Transcript, event: Event, now: u64, agent: &str) 
         Event::Terminal(Observed::Output { id, bytes }) => transcript.command_output(&id, &bytes),
         Event::Terminal(Observed::Exit { id, code }) => transcript.command_exited(&id, code, now),
         Event::Terminal(Observed::Stopped { id }) => transcript.command_stopped(&id, now),
+        Event::Started(_) => {}
         Event::Resumed => transcript.resumed(now),
         Event::NotResumed => transcript.not_resumed(agent),
         Event::Failed(_) | Event::Exited => transcript.exited(agent, now),
@@ -224,6 +227,9 @@ pub fn spawn(
         let session = load
             .or_else(|| result["sessionId"].as_str().map(str::to_string))
             .unwrap_or_default();
+        if !resumed {
+            send(Event::Started(session.clone()));
+        }
         if let Some(modes) = wire::modes(&result) {
             send(Event::Update(modes));
         }

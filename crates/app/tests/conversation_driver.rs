@@ -316,7 +316,7 @@ fn a_mode_change_reaches_the_agent_as_set_mode() {
 }
 
 #[test]
-fn the_modes_session_new_lists_are_the_first_event() {
+fn the_id_and_the_modes_of_a_new_session_come_first() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let script = dir.path().join("aval");
@@ -331,15 +331,16 @@ fn the_modes_session_new_lists_are_the_first_event() {
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let (tx, mut events) = spawn(&script, "claude", dir.path(), None, None);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    let first = loop {
+    let mut first = Vec::new();
+    while first.len() < 2 {
         match events.try_recv() {
-            Ok(event) => break Some(event),
+            Ok(event) => first.push(event),
             Err(_) if std::time::Instant::now() < deadline => {
                 std::thread::sleep(std::time::Duration::from_millis(20))
             }
-            Err(_) => break None,
+            Err(_) => break,
         }
-    };
+    }
     drop(tx);
     let mode = aval_desktop_core::conversation::Mode {
         id: "default".into(),
@@ -347,10 +348,13 @@ fn the_modes_session_new_lists_are_the_first_event() {
     };
     assert_eq!(
         first,
-        Some(Event::Update(Update::Modes {
-            available: vec![mode],
-            current: Some("default".into())
-        }))
+        [
+            Event::Started("s1".into()),
+            Event::Update(Update::Modes {
+                available: vec![mode],
+                current: Some("default".into())
+            })
+        ]
     );
 }
 
