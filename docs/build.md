@@ -639,17 +639,18 @@ and compares it with the board PNG.
   and the hover actions, none of which are built.
 - **Composer board** (2026-12-18, #40, the box alone, 680x112, dark only; shot with
   `node design/tools/shoot.mjs Composer ComposerStates`). Measured 5.32% idle, 5.26%
-  typing, 8.52% running and 2.83% permission, so the limits are 6.9%, 6.8%, 10.0% and
+  typing, 8.38% running and 2.83% permission, so the limits are 6.9%, 6.8%, 9.9% and
   4.3% (measured + 1.5 points). All text edges (the app's text runs about 3% narrower than
-  the board's Inter) plus, in running, the board's orbit ring around Detener, which is a
-  plain button here. Masked: the chips row up to the context's number (attach, effort and
+  the board's Inter). Detener with its orbit ring, still as under reduced motion, is also compared
+  alone (2027-01-01, 36x36 at (631, 67)): 2.01% dark and 2.16% light, limit 3.6%; without the ring
+  it gives 5.48% and 5.25%. Not compared: the ring turning. Masked: the chips row up to the context's number (attach, effort and
   ring are not built, and the agent chip names the agent, not the model). Permission is compared on the `ComposerStates` sheet
   at (28, 1018): the Composer shot of that state dims the box over the page's white, not
   over the window colour. The typing box shifted 8 px differs on 8.08% and fails.
   Slash, mention, model, offline and the light variants (2026-12-19, same crop and mask; the menus
   and the picker open above the box, outside the 680x112 crop): measured and limit, in %, dark
   slash 2.18 / 3.7, mention 2.54 / 4.1, model 5.27 / 6.8, offline 8.34 / 9.9; light idle 5.08 / 6.6,
-  typing 5.13 / 6.7, running 6.97 / 8.5, permission 2.94 / 4.5 (on `ComposerStates`), slash
+  typing 5.13 / 6.7, running 6.95 / 8.5, permission 2.94 / 4.5 (on `ComposerStates`), slash
   0.64 / 2.2, mention 1.36 / 2.9, model 5.06 / 6.6, offline 8.10 / 9.6. The offline strip now
   draws as the board does (plain text, no pill), the box border is the fail colour and the send
   button is disabled while offline. The open menus (2027-01-01) are

@@ -36,16 +36,16 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
   mention becomes a `resource_link` in `session/prompt`. RED first: `mention::fuzzy_matches_subsequences_and_prefers_the_file_name`.
 - [x] **T5** agent and model picker "Agente y modelo" (Ctrl+K), mode chip and list (Shift+Tab, `session/set_mode`), context
   and cost chips only with `usage_update`. Settings holds no agent list (#32 has none): the picker lists a catalogue in core
-  (`composer/picker.rs`); only "Modelo predeterminado" rows, no model choice until aval#418 settles it.
+  (`composer/picker.rs`); only "Modelo predeterminado" rows, no model choice until #371.
 - [x] **T6** offline wiring: the session sets the composer offline when the core link drops.
 - [x] **T7** command descriptions in the `/` menu if `available_commands_update` carries them.
 - [x] **T8** visual cases for the slash, mention, model and offline scenes.
 - [x] **T9** the open menus and the chips drawn as the board does and compared with it; the `/` and `@` rows
   scroll to the selected one (they were cut at 256 px while the arrows went on). RED first:
   `conversation_session::the_menu_scrolls_to_the_selected_row`.
-- [ ] **T10** the 2.4 s orbit around Detener, a static ring with reduced motion.
+- [x] **T10** the 2.4 s orbit around Detener, a static ring with reduced motion. RED first: `composer::stop_ring_{dark,light}`.
 
 ## Out of scope
 
 - attachments (#43), the context ring and its card (#42).
-- choosing a model and the effort chip: wait for aval#418.
+- choosing a model and the effort chip: #371, blocked by aval#471.

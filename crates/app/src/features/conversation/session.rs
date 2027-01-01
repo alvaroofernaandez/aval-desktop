@@ -388,6 +388,7 @@ impl Render for Session {
             locked: self.transcript.pending.is_some(),
             refused: self.refused,
             caret: self.focus.is_focused(window),
+            reduce,
             menu: self.menu.clone(),
             chips: self.chips(palette.is_light()),
         };

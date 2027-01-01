@@ -77,17 +77,17 @@ const REVIEW_MASKS: [(u32, u32, u32, u32); 2] = [(682, 36, 320, 570), (96, 528, 
 /// edges and the board's syntax colours; an 8 px shift differs on 7.40%; see docs/build.md.
 const ANSWER_DIFF_RATIO: f64 = 0.055;
 const TRANSCRIPT_DIFF_RATIO: f64 = 0.065;
-/// Composer board (2026-12-18), measured + 1.5 points: 5.32%, 5.26%, 8.52% and 2.83%; see docs/build.md.
+/// Composer board (2026-12-18), measured + 1.5 points: 5.32%, 5.26%, 8.38% and 2.83%; see docs/build.md.
 const COMPOSER_IDLE: f64 = 0.069;
 const COMPOSER_TYPING: f64 = 0.068;
-const COMPOSER_RUNNING: f64 = 0.100;
+const COMPOSER_RUNNING: f64 = 0.099;
 const COMPOSER_PERMISSION: f64 = 0.043;
 /// Slash, mention, model and offline (2026-12-19), measured + 1.5 points: 2.18%, 2.54%, 5.27% and 8.34%.
 const COMPOSER_SLASH: f64 = 0.037;
 const COMPOSER_MENTION: f64 = 0.041;
 const COMPOSER_MODEL: f64 = 0.068;
 const COMPOSER_OFFLINE: f64 = 0.099;
-/// Light variants (2026-12-19), measured + 1.5 points: 5.08, 5.13, 6.97, 2.94, 0.64, 1.36, 5.06 and 8.10%.
+/// Light variants (2026-12-19), measured + 1.5 points: 5.08, 5.13, 6.95, 2.94, 0.64, 1.36, 5.06 and 8.10%.
 const COMPOSER_IDLE_LIGHT: f64 = 0.066;
 const COMPOSER_TYPING_LIGHT: f64 = 0.067;
 const COMPOSER_RUNNING_LIGHT: f64 = 0.085;
@@ -101,6 +101,9 @@ const COMPOSER_MENU_SLASH: f64 = 0.062;
 const COMPOSER_MENU_SLASH_LIGHT: f64 = 0.065;
 const COMPOSER_MENU_MENTION: f64 = 0.021;
 const COMPOSER_MENU_MENTION_LIGHT: f64 = 0.023;
+/// Detener and its ring alone (2027-01-01), the higher measure (2.01 and 2.16%) + 1.5 points;
+/// without the ring it gives 5.48 and 5.25%.
+const COMPOSER_STOP: f64 = 0.036;
 /// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
 /// second line gave when the matched words broke it into several; see docs/build.md.
 const HISTORY_LIST: f64 = 0.088;
@@ -748,6 +751,7 @@ mod capture {
                 locked: self.0 == "permission",
                 refused: false,
                 caret: focused,
+                reduce: true,
                 menu: Default::default(),
                 chips: aval_desktop::features::composer::chips::Chips {
                     agent: "Claude Code".into(),
@@ -1252,6 +1256,24 @@ fn composer_case(state: &'static str, light: bool, dx: u32, limit: f64) -> Outco
         region,
         limit,
     )
+}
+
+/// Detener with its orbit ring, 36x36: over the whole box a missing ring is about 0.1%.
+#[cfg(target_os = "macos")]
+fn composer_stop_case(light: bool) -> Outcome {
+    let scene = capture::shoot_view(680, 112, capture::ComposerScene("running", light));
+    let region = Region {
+        crop: Some((631, 67, 36, 36)),
+        masks: &[],
+    };
+    let theme = if light { "light" } else { "dark" };
+    let view = format!("{theme}-running");
+    assert_matches_board_in("Composer", &view, &scene, region, COMPOSER_STOP)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn composer_stop_case(_: bool) -> Outcome {
+    macos_only()
 }
 
 /// An open menu, where the ComposerStates sheet draws it. The sheet's "modelo" menu covers
@@ -2924,6 +2946,8 @@ const CASES: &[Case] = &[
     ("composer::mention_light", composer_mention_light),
     ("composer::model_light", composer_model_light),
     ("composer::offline_light", composer_offline_light),
+    ("composer::stop_ring_dark", || composer_stop_case(false)),
+    ("composer::stop_ring_light", || composer_stop_case(true)),
     ("composer::shift_fails", composer_shift_fails),
     ("history::list_dark", || {
         history_case("list", false, 0, HISTORY_LIST)
