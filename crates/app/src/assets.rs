@@ -55,11 +55,13 @@ pub enum Icon {
     ArrowUp,
     Pencil,
     History,
+    KeyRound,
+    Box,
     ArchiveRestore,
 }
 
 /// In `Icon` order: file name and bytes.
-const ICONS: [(&str, &[u8]); 44] = [
+const ICONS: [(&str, &[u8]); 46] = [
     ("gear", include_bytes!("../assets/ui/gear.svg")),
     ("search", include_bytes!("../assets/ui/search.svg")),
     ("x", include_bytes!("../assets/ui/x.svg")),
@@ -142,6 +144,8 @@ const ICONS: [(&str, &[u8]); 44] = [
     ("arrow-up", include_bytes!("../assets/ui/arrow-up.svg")),
     ("pencil", include_bytes!("../assets/ui/pencil.svg")),
     ("history", include_bytes!("../assets/ui/history.svg")),
+    ("key-round", include_bytes!("../assets/ui/key-round.svg")),
+    ("box", include_bytes!("../assets/ui/box.svg")),
     (
         "archive-restore",
         include_bytes!("../assets/ui/archive-restore.svg"),
@@ -149,7 +153,7 @@ const ICONS: [(&str, &[u8]); 44] = [
 ];
 
 impl Icon {
-    pub const ALL: [Icon; 44] = [
+    pub const ALL: [Icon; 46] = [
         Icon::Gear,
         Icon::Search,
         Icon::X,
@@ -193,6 +197,8 @@ impl Icon {
         Icon::ArrowUp,
         Icon::Pencil,
         Icon::History,
+        Icon::KeyRound,
+        Icon::Box,
         Icon::ArchiveRestore,
     ];
 

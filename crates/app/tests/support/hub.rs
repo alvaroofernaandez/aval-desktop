@@ -10,6 +10,7 @@ use aval_desktop::features::hub::reads::{Reads, Update};
 use aval_desktop::features::hub::shell::HubView;
 use aval_desktop::theme::palette;
 use aval_desktop_core::hub::{Load, Page};
+use aval_desktop_core::hub_destroy::Destroy;
 use aval_desktop_core::hub_guard::{Last, Layer, Level, Policy, Row, Verdict};
 use aval_desktop_core::hub_memory::Chip;
 use aval_desktop_core::hub_run::Outcome;
@@ -272,7 +273,7 @@ pub fn secrets(view: &mut HubView, _: &mut Context<HubView>) {
         name: name.into(),
         state,
         reason: None,
-        env: None,
+        env: Some(aval_desktop_core::hub_run::Env::Dev),
         last_used: Some(ago(240)),
     };
     let mut secrets = Secrets::new(
@@ -338,6 +339,79 @@ pub fn backups(view: &mut HubView, cx: &mut Context<HubView>) {
     view.backups.sandboxes = Ready(vec![sandbox("dev-1", true), sandbox("dev-2", true)]);
     // The board shows the open Restaurar dialog of the second backup, over a dimmed sheet.
     view.open_restore("20261217-2310", cx);
+}
+
+/// A dialog of the ModalsDestructive board: what it asks, where it is on the board's page and
+/// on the app's sheet, and what the app does not draw the same.
+pub struct Asked {
+    pub fill: Fill,
+    board: Crop,
+    app: (u32, u32),
+    masks: &'static [Crop],
+}
+
+/// The board's second row is Creado, which core does not say; the app shows the folder.
+const CREATED: &[Crop] = &[(20, 100, 480, 22)];
+
+pub const ASK_SECRET: Asked = Asked {
+    fill: |v, cx| {
+        secrets(v, cx);
+        v.open_destroy(Destroy::Secret("STRIPE_SECRET_KEY".into()), cx)
+    },
+    board: (32, 586, 520, 317),
+    app: (332, 213),
+    masks: &[],
+};
+pub const ASK_RESET: Asked = Asked {
+    fill: |v, cx| {
+        try_reconnect(v);
+        v.open_destroy(Destroy::SandboxReset("try-reconnect".into()), cx)
+    },
+    board: (32, 1278, 520, 249),
+    app: (332, 247),
+    masks: CREATED,
+};
+pub const ASK_REMOVE: Asked = Asked {
+    fill: |v, cx| {
+        try_reconnect(v);
+        v.open_destroy(Destroy::SandboxRemove("try-reconnect".into()), cx)
+    },
+    board: (584, 1278, 520, 249),
+    app: (332, 247),
+    masks: CREATED,
+};
+/// From "Se conservan tus notes" down: above it the app says only what uninstall does, and has
+/// no "Ver los 12 sitios que cambia".
+pub const ASK_UNINSTALL: Asked = Asked {
+    fill: |v, cx| v.open_destroy(Destroy::Uninstall, cx),
+    board: (32, 1782, 640, 126),
+    app: (272, 375),
+    masks: &[],
+};
+
+fn try_reconnect(view: &mut HubView) {
+    view.backups.sandboxes =
+        aval_desktop_core::hub::Load::Ready(vec![aval_desktop_core::hub_backups::Sandbox {
+            name: "try-reconnect".into(),
+            root: "/tmp/aval-try-reconnect".into(),
+            ready: true,
+        }]);
+}
+
+/// Sets the app's dialog of `fill` against `asked` on the board.
+pub fn check_asked(light: bool, fill: Fill, asked: &Asked, limit: f64) -> Case {
+    let sheet = shoot(light, Page::Overview, fill);
+    let ((x, y), (.., w, h)) = (asked.app, asked.board);
+    let app = sheet.view(x, y, w, h).to_image();
+    let view = if light { "light" } else { "dark" };
+    check_crop(
+        "ModalsDestructive",
+        view,
+        &app,
+        asked.board,
+        asked.masks,
+        limit,
+    )
 }
 
 /// The Decks board: four plans, the first one's deck out of date.

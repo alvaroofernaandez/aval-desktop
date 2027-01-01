@@ -2877,6 +2877,10 @@ fn main() {
                 cases::hub::each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm,
             ),
             (
+                "a_destructive_dialog_lists_only_what_aval_knows_about_its_target",
+                cases::hub::a_destructive_dialog_lists_only_what_aval_knows_about_its_target,
+            ),
+            (
                 "deleting_a_secret_reads_the_names_again",
                 cases::hub::deleting_a_secret_reads_the_names_again,
             ),

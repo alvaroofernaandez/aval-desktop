@@ -1,4 +1,4 @@
-//! The destructive dialogs of ModalsDestructive (#47) that have no undo: what each asks and
+//! The destructive dialogs of ModalsDestructive (#47): what each asks, whether aval can undo it and
 //! the `aval` arguments its confirm runs. Pure.
 
 /// One thing the user may destroy.
@@ -45,6 +45,12 @@ impl Destroy {
         }
     }
 
+    /// Whether aval keeps what it takes away: uninstall saves a copy first, and a restore
+    /// moves what aval did not write into the copy's `.displaced` folder.
+    pub fn undoable(&self) -> bool {
+        matches!(self, Destroy::Uninstall | Destroy::Restore(_))
+    }
+
     /// What it names: the secret, the environment or the copy.
     pub fn target(&self) -> &str {
         match self {
@@ -84,6 +90,19 @@ mod tests {
             Destroy::SandboxRemove("-x".into()).args(),
             ["dev", "rm", "--name=-x"]
         );
+    }
+
+    #[test]
+    fn only_what_aval_copies_first_can_be_undone() {
+        let undoable = [
+            Destroy::Secret("JWT".into()),
+            Destroy::SandboxReset("t1".into()),
+            Destroy::SandboxRemove("t1".into()),
+            Destroy::Uninstall,
+            Destroy::Restore("b1".into()),
+        ]
+        .map(|d| d.undoable());
+        assert_eq!(undoable, [false, false, false, true, true]);
     }
 
     #[test]

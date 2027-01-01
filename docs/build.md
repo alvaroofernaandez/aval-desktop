@@ -493,7 +493,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills Transcript Composer ComposerStates History` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills ModalsDestructive Transcript Composer ComposerStates History` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -523,7 +523,12 @@ and compares it with the board PNG.
   7.36 and 9.43% (limits 8.9% and 10.9%), 8.16 and 9.93% (9.7% and 11.4%). The
   dialog draws the board's meter bar, "Vista previa" chip, icons, "esc para
   cancelar" hint and five-line change list; what is left is the frame offset
-  every hub page has. A page with no dialog differs on 75.79% and fails. Memoria: the `Memory` board draws a 260 px
+  every hub page has. A page with no dialog differs on 75.79% and fails.
+  ModalsDestructive (#47) is compared dialog by dialog, each cropped from its
+  place on the sheet: the secret 7.70 and 7.68% (limit 9.2%), the test
+  environment's reset 7.97 and 8.08% (9.5% and 9.6%) and removal 7.55 and 7.71%
+  (9.1% and 9.2%), uninstall 9.71 and 9.87% (11.2% and 11.4%); what is left is
+  text edges. The secret dialog in the removal's place fails. Memoria: the `Memory` board draws a 260 px
   sidebar panel, not a hub sheet, so the app's memory column is drawn at the
   panel's 242 px width, where the board puts it, and the 242x620 crop from
   (1023, 119) is compared for each filter, dark only: all 11.60% (limit 13.1%),
