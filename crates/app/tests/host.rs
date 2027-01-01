@@ -2893,6 +2893,10 @@ fn main() {
                 cases::hub::a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog,
             ),
             (
+                "a_copy_with_terminals_takes_to_the_first_one",
+                cases::hub::a_copy_with_terminals_takes_to_the_first_one,
+            ),
+            (
                 "the_conversation_opens_talks_and_closing_drops_the_driver",
                 cases::conversation::the_conversation_opens_talks_and_closing_drops_the_driver,
             ),

@@ -6,7 +6,7 @@ use gpui::{Context, Div, KeyDownEvent, Stateful, div, prelude::*, px};
 
 use super::super::shell::HubView;
 use super::MONO;
-use crate::features::dialogs::view::{Look, action, hint, ring};
+use crate::features::dialogs::view::{Look, Safety, action, hint, ring, safety};
 use crate::theme::colors::Colors;
 
 /// A label and its value in mono, 20 px high.
@@ -31,6 +31,16 @@ pub(super) fn row(label: &str, value: &str, c: &'static Colors) -> Div {
                 .font_family(MONO)
                 .child(value.to_string()),
         )
+}
+
+/// What stays as it was: the board's green shield and its line, 19 px high for one line.
+pub(super) fn note(text: String, c: &'static Colors) -> Div {
+    shield(&Safety::Undoable(text), c)
+}
+
+/// The safety line of a dialog that asks; the board's icon makes one line 19 px high.
+pub(super) fn shield(line: &Safety, c: &'static Colors) -> Div {
+    safety(line, c).text_color(c.fg).gap(px(6.)).min_h(px(19.))
 }
 
 impl HubView {
@@ -61,8 +71,25 @@ impl HubView {
             .flex()
             .items_center()
             .gap(px(8.))
-            .child(hint(true, c))
+            .child(hint(t("dialogs.hint.cancel"), true, c))
             .child(ring(cancel, self.cancel_focused, c))
             .child(ring(ok, false, c))
+    }
+
+    /// esc, `other` and Cerrar with the focus ring: nothing is left to ask.
+    pub(super) fn close_footer(
+        &self,
+        other: Option<Stateful<Div>>,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let close = self.cancels(action(&t("hub.run.close"), Look::Solid, c), cx);
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(hint(t("hub.run.close"), true, c))
+            .children(other.map(|b| ring(b, false, c)))
+            .child(ring(close, self.cancel_focused, c))
     }
 }

@@ -37,9 +37,11 @@ const HEIGHT: f32 = 744.;
 const RADIUS: f32 = 14.;
 
 /// What the sheet asks of the window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HubEvent {
     Close,
+    /// Close, and show the pane of this terminal.
+    Terminal(String),
 }
 
 pub struct HubView {

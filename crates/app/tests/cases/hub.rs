@@ -954,6 +954,16 @@ type OnTaskRm = (
     Arc<Mutex<Vec<String>>>,
 );
 
+fn copy(name: &str) -> aval_desktop_protocol::types::TaskInfo {
+    aval_desktop_protocol::types::TaskInfo {
+        name: name.into(),
+        path: format!("/w/.worktrees/{name}"),
+        branch: name.into(),
+        port: 3100,
+        workspace: format!("task-{name}"),
+    }
+}
+
 fn on_task_rm(answer: RmAnswer) -> OnTaskRm {
     let (mut reads, _) = reads(0);
     let asked = Arc::new(Mutex::new(Vec::new()));
@@ -972,7 +982,7 @@ fn on_task_rm(answer: RmAnswer) -> OnTaskRm {
 /// Nothing is asked of core before the confirm; the answer says if the branch stayed.
 pub fn removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stayed() {
     let (mut cx, window, frame, asked) = on_task_rm(Ok(true));
-    frame.update(&mut cx, |v, cx| v.hub_task_rm("fix-login", cx));
+    frame.update(&mut cx, |v, cx| v.hub_task_rm(copy("fix-login"), cx));
     cx.run_until_parked();
     assert_eq!(dialog(&frame, &cx), Some((Kind::TaskRm, Phase::Preview)));
     assert!(
@@ -995,10 +1005,15 @@ pub fn removing_a_copy_asks_first_then_calls_task_rm_and_says_if_the_branch_stay
 /// `dirty` and `has_children` each keep the copy and say why.
 pub fn a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog() {
     use aval_desktop::features::hub::reads::TaskRmError;
-    for error in [TaskRmError::Dirty, TaskRmError::HasChildren] {
-        let (mut cx, _, frame, _) = on_task_rm(Err(error.clone()));
-        frame.update(&mut cx, |v, cx| v.hub_task_rm("fix-login", cx));
-        frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    for error in [
+        TaskRmError::Dirty,
+        TaskRmError::HasChildren(vec!["main.t2".into()]),
+    ] {
+        let (mut cx, window, frame, _) = on_task_rm(Err(error.clone()));
+        frame.update(&mut cx, |v, cx| v.hub_task_rm(copy("fix-login"), cx));
+        cx.run_until_parked();
+        // "Eliminar la copia", with the mouse.
+        cx.simulate_click(window.into(), point(px(830.), px(511.)), Modifiers::none());
         cx.run_until_parked();
         assert!(matches!(
             dialog(&frame, &cx),
@@ -1008,5 +1023,29 @@ pub fn a_dirty_copy_and_a_copy_with_terminals_are_refused_with_their_own_dialog(
             frame.read_with(&cx, |v, cx| v.hub_task_result(cx)),
             Some((Some(error), false))
         );
+        let focused = window
+            .update(&mut cx, |v, window, cx| v.hub_cancel_focused(window, cx))
+            .unwrap();
+        assert!(focused, "Cerrar holds the focus");
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        assert_eq!(dialog(&frame, &cx), None, "Enter on Cerrar closes it");
     }
+}
+
+/// "Ver terminales" closes the hub and focuses the pane of the first one that runs.
+pub fn a_copy_with_terminals_takes_to_the_first_one() {
+    use aval_desktop::features::hub::reads::TaskRmError;
+    let running = vec!["main.t2".into(), "main.t1".into()];
+    let (mut cx, window, frame, _) = on_task_rm(Err(TaskRmError::HasChildren(running)));
+    feed(&mut cx, window, ready(&[]));
+    assert_eq!(focused_pane(&cx, &frame), "main.p0");
+    frame.update(&mut cx, |v, cx| v.hub_task_rm(copy("fix-login"), cx));
+    frame.update(&mut cx, |v, cx| v.hub_confirm(cx));
+    cx.run_until_parked();
+    // The button at the left of Cerrar; the `ask::running` visual case pins where it is.
+    cx.simulate_click(window.into(), point(px(740.), px(487.)), Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(page(&frame, &cx), None, "the hub is closed");
+    assert_eq!(focused_pane(&cx, &frame), "main.p2");
 }

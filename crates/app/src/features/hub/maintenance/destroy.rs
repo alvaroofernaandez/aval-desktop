@@ -13,10 +13,10 @@ use gpui::{Context, Div, div, prelude::*, px};
 use super::super::runner::Job;
 use super::super::secrets::env_label;
 use super::super::shell::HubView;
-use super::ask::row;
+use super::ask::{row, shield};
 use super::{Dialog, Kind, close_row, details, muted, title};
 use crate::assets::Icon;
-use crate::features::dialogs::view::{Look, Safety, heading, safety, tile};
+use crate::features::dialogs::view::{Look, Safety, heading, tile};
 use crate::theme::colors::Colors;
 
 /// Where this system keeps the secrets.
@@ -136,13 +136,11 @@ impl HubView {
             false => Safety::Irreversible(safe),
         };
         let uninstall = *what == Destroy::Uninstall;
-        // The board's icon makes a one-line safety note 19 px high.
-        let safe = safety(&safe, c).text_color(c.fg).gap(px(6.)).min_h(px(19.));
         body.child(heading(tile(icon, c.fail, c.fail_bg), &title, &lede, c))
             .when(!uninstall, |b| b.child(rows))
             .child(t(&key("text")))
             .when(uninstall, |b| b.child(muted(t(&key("kept")), c)))
-            .child(safe)
+            .child(shield(&safe, c))
             .child(self.ask_footer(&t(&key("ok")), Look::Danger, c, cx))
     }
 

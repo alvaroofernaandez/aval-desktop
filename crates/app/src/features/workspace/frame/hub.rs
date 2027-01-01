@@ -500,10 +500,14 @@ impl FrameView {
         view.map(|v| v.destroy_rows(what)).unwrap_or_default()
     }
 
-    /// Quitar the copy `name` (the copies page opens it).
-    pub fn hub_task_rm(&mut self, name: &str, cx: &mut Context<Self>) {
+    /// Eliminar the copy of `task` (the copies page opens it).
+    pub fn hub_task_rm(
+        &mut self,
+        task: aval_desktop_protocol::types::TaskInfo,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(view) = &self.hub {
-            view.update(cx, |v, cx| v.open_task_rm(name, cx));
+            view.update(cx, |v, cx| v.open_task_rm(task, cx));
         }
     }
 
@@ -635,9 +639,12 @@ impl FrameView {
             view
         });
         window.focus(&view.read(cx).focus_handle(cx), cx);
-        cx.subscribe_in(&view, window, |this, _, _: &HubEvent, _, cx| {
+        cx.subscribe_in(&view, window, |this, _, ev: &HubEvent, _, cx| {
             this.hub = None;
             this.focus_pending = true;
+            if let HubEvent::Terminal(id) = ev {
+                this.show_terminal(id, cx);
+            }
             cx.notify();
         })
         .detach();

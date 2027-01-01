@@ -309,3 +309,19 @@ fn diff_changed_names_the_root_as_git_prints_it() {
         }
     );
 }
+
+#[test]
+fn a_refused_task_rm_names_the_terminals_that_run() {
+    let error = |data: Value| -> CoreError {
+        let mut e = json!({"code": "has_children", "message": "fix has running terminals: t1 t2"});
+        if !data.is_null() {
+            e["data"] = data;
+        }
+        serde_json::from_value(e).unwrap()
+    };
+    let refused = error(json!({"terminals": ["t1", "t2"]}));
+    assert_eq!(running_terminals(&refused), ["t1", "t2"]);
+    for other in [Value::Null, json!({"problems": []})] {
+        assert!(running_terminals(&error(other)).is_empty());
+    }
+}

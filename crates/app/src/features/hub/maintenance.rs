@@ -50,7 +50,7 @@ pub enum Kind {
     Secret,
     /// A no-undo action of `hub_destroy`: Cancelar has the focus.
     Destroy,
-    /// Quitar una copia de trabajo: `task.rm` over the socket.
+    /// Eliminar la copia de una tarea: `task.rm` over the socket.
     TaskRm,
     /// Rehacer / Crear el deck: `aval deck build`, rereads the decks on exit 0.
     DeckBuild,
@@ -315,12 +315,14 @@ impl HubView {
     /// The open dialog over the sheet, with its own scrim.
     pub(super) fn dialog_layer(&self, c: &'static Colors, cx: &mut Context<Self>) -> Option<Div> {
         let dialog = self.dialog.as_ref().filter(|d| d.kind != Kind::Sync)?;
-        let asks = dialog.destroy.is_some();
+        let asks = dialog.destroy.is_some() || dialog.task.is_some();
         let card = div()
             .id("hub-dialog")
             .occlude()
-            .role(match (dialog.change(), &dialog.destroy) {
-                (Some(hub_guard::Change::Loosen), _) | (_, Some(_)) => Role::AlertDialog,
+            .role(match (dialog.change(), &dialog.destroy, dialog.kind) {
+                (Some(hub_guard::Change::Loosen), ..) | (_, Some(_), _) => Role::AlertDialog,
+                // Core's answer asks nothing.
+                (.., Kind::TaskRm) if dialog.phase == Phase::Preview => Role::AlertDialog,
                 _ => Role::Dialog,
             })
             .w(px(match (dialog.kind, &dialog.destroy) {

@@ -209,7 +209,7 @@ shows `message` as UI copy. It logs `message` with the method and the id.
 | `not_running` | `send` or a `run` parent that has exited, or `review.send` to an exited terminal | Mark the terminal exited in the view. Do not retry. |
 | `timeout` | `wait` or `ui.wait` ran out of `timeout_ms` | Not an error. Call again if the screen still needs the answer. |
 | `stale` | `ui.answer` or `ui.wait` names an old `rev` of a panel | Drop the answer. Show the newer revision from the `ui.shown` event. |
-| `has_children` | `kill` of a terminal with live sub-agents and no `children` | Ask the person. Send `kill` again with `children:true` on yes. |
+| `has_children` | `kill` of a terminal with live sub-agents and no `children`; `task.rm` of a worktree where terminals run (aval#508), their ids in `data.terminals` | `kill`: ask the person, and send it again with `children:true` on yes. `task.rm`: say how many run and offer to show the first. |
 | `agent_busy` | `review.send` to an agent that is `working` or `blocked` | Show the "agent is busy" state. The comments stay. |
 | `ambiguous` | `review.send` with several agents and no `terminal` | Ask which agent, then send with `terminal`. |
 | `dirty` | `task.rm` of a worktree with uncommitted changes | Show the destructive modal for a dirty task. |
@@ -291,7 +291,7 @@ except where noted.
 | `ui.wait` | `{id, rev, timeout_ms?}` | `{answer}` | `not_found`, `stale`, `timeout`, `internal` | `internal/core/api/ui_unix.go:75-110`, `internal/core/api/ui.go:42-53` |
 | `task.new` | `{cwd, name, base?}` | `TaskInfo` | `bad_request`, `not_found` | `internal/core/api/task_unix.go:25-35`, `internal/core/api/task.go:8-35` |
 | `task.ls` | `{cwd}` | `TaskInfo[]` | `bad_request` | `internal/core/api/task_unix.go:37-51` |
-| `task.rm` | `{cwd, name}` | `{branch_kept}` | `bad_request`, `not_found`, `dirty` | `internal/core/api/task_unix.go:53-63`, `internal/core/api/task.go:37-41` |
+| `task.rm` | `{cwd, name}` | `{branch_kept}` | `bad_request`, `not_found`, `has_children`, `dirty` | `internal/core/api/task_unix.go:53-63`, `internal/core/api/task.go:37-41` |
 | `review.diff` | `{cwd, path?}` | `{root, branch, files[]}`; with `path`, that file carries `rows[]` | `bad_request`, `internal` | `internal/core/api/review_unix.go:53-66`, `internal/diffreview/read.go:30-34` |
 | `review.ls` | `{cwd, machine?}` | `Comment[]` (treat `null` as empty) | `bad_request`, `internal` | `internal/core/api/review_unix.go:68-82` |
 | `review.add` | `{cwd, machine?, path, side, line, code, text}` | `Comment` | `bad_request`, `not_found`, `internal` | `internal/core/api/review_unix.go:84-98`, `internal/core/api/review.go:24-34` |
