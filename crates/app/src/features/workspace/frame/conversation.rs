@@ -16,7 +16,8 @@ use crate::features::hub::reads::{self, aval_path};
 use crate::features::review::session::Plan;
 use aval_desktop_core::history::Record;
 use aval_desktop_core::hub::Load;
-use aval_desktop_core::hub_relay::{State, state};
+use aval_desktop_core::hub::Page;
+use aval_desktop_core::hub_relay::state;
 use aval_desktop_protocol::link::LinkState;
 
 /// The agent the conversation talks to: its command.
@@ -189,6 +190,7 @@ impl FrameView {
                     this.open_review(plan, window, cx);
                 }
                 SessionEvent::OpenSettings => this.open_settings(window, cx),
+                SessionEvent::OpenRelay => this.open_hub(Page::Relay, window, cx),
                 SessionEvent::OpenTerminal(id) => {
                     if let Some(open) = this.conversation.open.as_mut() {
                         open.hidden = true;
@@ -208,9 +210,9 @@ impl FrameView {
         cx.notify();
     }
 
-    /// Asks core whether relay acts on the conversation's folder. A read that fails
+    /// Asks core what relay does on the conversation's folder. A read that fails
     /// leaves the ring as it was.
-    fn read_relay(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn read_relay(&mut self, cx: &mut Context<Self>) {
         let Some(view) = self.conversation_session() else {
             return;
         };
@@ -222,8 +224,8 @@ impl FrameView {
         let view = view.downgrade();
         cx.spawn(async move |_, cx| {
             if let Load::Ready(relay) = read.await {
-                let on = state(&relay.status) == State::Active;
-                let _ = view.update(cx, |s, cx| s.set_relay(on, cx));
+                let state = state(&relay.status);
+                let _ = view.update(cx, |s, cx| s.set_relay(state, cx));
             }
         })
         .detach();

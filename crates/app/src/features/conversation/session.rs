@@ -34,6 +34,7 @@ use crate::theme::colors::Colors;
 use crate::theme::motion::Clock;
 use crate::theme::palette;
 use aval_desktop_core::history::Record;
+use aval_desktop_core::hub_relay::State as Relay;
 
 /// What the window needs to hear from the conversation.
 pub enum SessionEvent {
@@ -43,6 +44,8 @@ pub enum SessionEvent {
     OpenTerminal(String),
     /// Show the changes of this file, or of the whole folder.
     OpenReview(Option<PathBuf>),
+    /// "Ajustes" of the ring's card: the hub's page of relay.
+    OpenRelay,
     /// The Tareas chip: show or close the plan of the conversation's folder.
     OpenPlan,
     /// The picker chose another agent: a new conversation with it.
@@ -106,8 +109,8 @@ pub struct Session {
     settled: Option<u16>,
     /// What the changes card lists, found when it opens and when a turn ends.
     groups: Vec<Group>,
-    /// Relay acts on this folder.
-    relay: bool,
+    /// Relay on this folder; none until core says.
+    relay: Option<Relay>,
 }
 
 impl Session {
@@ -133,7 +136,7 @@ impl Session {
             began: HashMap::new(),
             settled: None,
             groups: Vec::new(),
-            relay: false,
+            relay: None,
         }
     }
 
@@ -205,7 +208,7 @@ impl Session {
 
     /// The ring; it warns only while relay acts on this folder.
     fn context(&self) -> Option<(u32, Level)> {
-        ring(self.transcript.usage, self.relay)
+        ring(self.transcript.usage, self.relay == Some(Relay::Active))
     }
 
     /// Opens `card`, or closes it if it shows.
@@ -293,6 +296,7 @@ impl Session {
             size,
             pct,
             level,
+            relay: self.relay,
         };
         let compact = self.transcript.compact();
         let compact = compact.filter(|_| self.composer.accepts());
@@ -304,6 +308,10 @@ impl Session {
                     this.run(action, cx)
                 }))
             }),
+            relay: Box::new(cx.listener(|this, _, _, cx| {
+                this.set_card(None, cx);
+                cx.emit(SessionEvent::OpenRelay)
+            })),
         };
         Some(context_card::view(&card, on, reduce, c))
     }
@@ -356,9 +364,9 @@ impl Session {
         }
     }
 
-    /// Whether relay acts on this folder: then the ring warns from its thresholds.
-    pub fn set_relay(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.relay = on;
+    /// What relay does on this folder: the ring warns from its thresholds while it acts.
+    pub fn set_relay(&mut self, state: Relay, cx: &mut Context<Self>) {
+        self.relay = Some(state);
         cx.notify();
     }
 

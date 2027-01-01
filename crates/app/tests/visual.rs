@@ -109,6 +109,7 @@ const COMPOSER_STOP: f64 = 0.036;
 const SESSION_CHIPS: f64 = 0.077;
 const PROCESSES_CARD: f64 = 0.038;
 const CHANGES_CARD: f64 = 0.043;
+const CONTEXT_CARD: f64 = 0.032;
 /// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
 /// second line gave when the matched words broke it into several; see docs/build.md.
 const HISTORY_LIST: f64 = 0.088;
@@ -929,6 +930,36 @@ mod capture {
         }
     }
 
+    /// The SessionChips board's ring card, on its own.
+    pub struct ContextCardScene(pub bool);
+
+    impl Render for ContextCardScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::conversation::context_card::{self, On};
+            use aval_desktop_core::conversation::chips::Level;
+            let c: &'static Colors = if self.0 { &LIGHT } else { &DARK };
+            let card = context_card::Context {
+                used: 76_000,
+                size: 200_000,
+                pct: 38,
+                level: Level::Normal,
+                relay: Some(aval_desktop_core::hub_relay::State::Active),
+            };
+            let on = On {
+                compact: Some(Box::new(|_, _, _| {})),
+                relay: Box::new(|_, _, _| {}),
+            };
+            // The card floats 8 px over its parent.
+            let over = div().absolute().left_0().bottom(px(-8.));
+            div()
+                .relative()
+                .size_full()
+                .bg(c.win)
+                .font_family("Inter")
+                .child(over.child(context_card::view(&card, on, true, c)))
+        }
+    }
+
     /// The Toasts board's top two toasts, with the stack's 20 px margin around.
     pub struct ToastsScene;
 
@@ -1512,6 +1543,41 @@ fn changes_card_case(light: bool, dx: i64) -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn changes_card_case(_: bool, _: i64) -> Outcome {
+    macos_only()
+}
+
+/// The ring's card, in the three parts it shares with the SessionChips sheet: the title,
+/// "Hacer sitio" and relay. The sheet also draws what no agent or core reports.
+#[cfg(target_os = "macos")]
+fn context_card_case(light: bool, dx: i64) -> Outcome {
+    const X: u32 = 233;
+    let scene = capture::shoot_view(372, 322, capture::ContextCardScene(light));
+    let mut sheet = image::RgbaImage::from_pixel(1440, 1080, Rgba([0, 0, 0, 255]));
+    // Where each part starts in the card and in the sheet, and its height.
+    for (from, to, h) in [(0, 362, 47), (67, 507, 79), (158, 658, 105)] {
+        let part = image::imageops::crop_imm(&scene, 0, from, 372, h).to_image();
+        image::imageops::replace(&mut sheet, &part, i64::from(X) + dx, to);
+    }
+    let region = Region {
+        crop: Some((X, 362, 372, 401)),
+        masks: &[(0, 47, 372, 98), (0, 224, 372, 72)],
+    };
+    let theme = if light { "light" } else { "dark" };
+    assert_matches_board_in("SessionChips", theme, &sheet, region, CONTEXT_CARD)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn context_card_case(_: bool, _: i64) -> Outcome {
+    macos_only()
+}
+
+#[cfg(target_os = "macos")]
+fn context_card_shift_fails() -> Outcome {
+    shifted_must_fail("a context card 8 px off", || context_card_case(false, 8))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn context_card_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -3238,6 +3304,16 @@ const CASES: &[Case] = &[
     (
         "session_chips::changes_shift_fails",
         changes_card_shift_fails,
+    ),
+    ("session_chips::context_dark", || {
+        context_card_case(false, 0)
+    }),
+    ("session_chips::context_light", || {
+        context_card_case(true, 0)
+    }),
+    (
+        "session_chips::context_shift_fails",
+        context_card_shift_fails,
     ),
     ("history::list_dark", || {
         history_case("list", false, 0, HISTORY_LIST)

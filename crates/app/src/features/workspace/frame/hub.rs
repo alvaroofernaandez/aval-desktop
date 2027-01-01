@@ -645,6 +645,8 @@ impl FrameView {
             if let HubEvent::Terminal(id) = ev {
                 this.show_terminal(id, cx);
             }
+            // Relay may have been paused there.
+            this.read_relay(cx);
             cx.notify();
         })
         .detach();
