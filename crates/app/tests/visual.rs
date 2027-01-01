@@ -1286,10 +1286,16 @@ fn history_case(_: &'static str, _: bool, _: u32, _: f64) -> Outcome {
 }
 
 /// The list 8 px to the right does not pass.
+#[cfg(target_os = "macos")]
 fn history_shift_fails() -> Outcome {
     shifted_must_fail("a history list 8 px off", || {
         history_case("list", false, 8, HISTORY_LIST)
     })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn history_shift_fails() -> Outcome {
+    macos_only()
 }
 
 /// The Toasts board's copy and agent toasts, 360x132 at (900, 598) of the 1280x820 sheet.
