@@ -112,6 +112,59 @@ mod conversation_chips {
         );
     }
 
+    /// The card says whose files they are, and a helper's own copy only when it is one.
+    #[test]
+    fn change_groups_name_the_project_and_each_helpers_copy() {
+        use aval_desktop_core::conversation::changed::Repo;
+        use std::path::Path;
+        let mut t = Transcript::default();
+        t.submit("hola".into(), 0);
+        let done = StepState::Done;
+        for (id, parent, path) in [
+            ("1", None, "/w/aval/src/a.rs"),
+            ("2", None, "b.rs"),
+            ("3", None, "/etc/hosts"),
+            ("4", Some("h"), "/w/aval/.wt/h/docs/n.md"),
+            ("5", Some("i"), "/w/aval/src/c.rs"),
+            ("6", Some("j"), "/w/other/d.rs"),
+        ] {
+            edit(&mut t, id, parent, done, Some((path, "", "a")));
+        }
+        t.finish(StopReason::EndTurn, 1);
+        let repo = |p: &Path| {
+            let of = |root: &str, store: &str| Repo {
+                root: root.into(),
+                store: store.into(),
+            };
+            [
+                of("/w/aval/.wt/h", "/w/aval/.git"),
+                of("/w/aval", "/w/aval/.git"),
+                of("/w/other", "/w/other/.git"),
+            ]
+            .into_iter()
+            .find(|r| p.starts_with(&r.root))
+        };
+        let groups = t.change_groups(Path::new("/w/aval"), repo);
+        let read: Vec<_> = groups
+            .iter()
+            .map(|g| {
+                let rows = g.rows.iter().map(|r| (r.dir.as_str(), r.name.as_str()));
+                (g.name.as_str(), g.place.as_str(), rows.collect::<Vec<_>>())
+            })
+            .collect();
+        let here = vec![("src/", "a.rs"), ("", "b.rs"), ("/etc/", "hosts")];
+        assert_eq!(
+            read,
+            [
+                ("aval", "este proyecto", here),
+                ("h", "su propia copia del proyecto", vec![("docs/", "n.md")]),
+                ("i", "un ayudante", vec![("src/", "c.rs")]),
+                ("j", "un ayudante", vec![("/w/other/", "d.rs")]),
+            ]
+        );
+        assert_eq!(groups[0].rows[1].file, Path::new("/w/aval/b.rs"));
+    }
+
     /// An edit the person did not allow changed nothing, for the chip and for the footer.
     #[test]
     fn a_failed_edit_is_not_a_change() {

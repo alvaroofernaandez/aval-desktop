@@ -1,5 +1,7 @@
 //! The review session: what the view shows and what it asks core (#6).
 
+use std::path::Path;
+
 use aval_desktop_core::i18n::error_text;
 use aval_desktop_core::review::{
     Agent, Block, Comment, Editor, File, Gate, Groups, Marks, Picker, Row, Save, Target, block_at,
@@ -60,6 +62,15 @@ impl Plan {
             comments: true,
         }
     }
+
+    /// The first load of the repository that holds `file`, on that file.
+    pub fn at(file: &Path) -> Self {
+        let dir = file.parent().unwrap_or(file);
+        Plan {
+            keep: Some(file.to_string_lossy().into_owned()),
+            ..Plan::open(&dir.to_string_lossy())
+        }
+    }
 }
 
 /// The answers of a load, ready to put in a session. Fetching them needs only
@@ -95,10 +106,11 @@ pub fn load<C: ReviewCore>(core: &mut C, plan: Plan) -> Loaded {
                 .unwrap_or_default(),
         );
     }
-    out.index = plan
-        .keep
-        .and_then(|p| diff.files.iter().position(|f| f.path == p))
-        .unwrap_or(0);
+    // Core's paths start at the root; `Plan::at` has the whole one.
+    let keep = plan.keep.as_deref().map(Path::new);
+    let keep = keep.map(|p| p.strip_prefix(&diff.root).unwrap_or(p));
+    let kept = |f: &File| Some(Path::new(&f.path)) == keep;
+    out.index = diff.files.iter().position(kept).unwrap_or(0);
     let path = diff.files[out.index].path.clone();
     out.rows = core.rows(&plan.cwd, &path).unwrap_or_default();
     out

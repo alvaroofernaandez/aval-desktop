@@ -1,8 +1,10 @@
 //! The review session over a fake core (#6): what it asks core and what it
 //! shows. No window: the view only draws this state.
 
+use std::path::Path;
+
 use aval_desktop::features::review::session::{
-    Diff, Failure, Reply, ReviewCore, Session, State, load,
+    Diff, Failure, Plan, Reply, ReviewCore, Session, State, load,
 };
 use aval_desktop_core::app_life::AgentState;
 use aval_desktop_core::review::{
@@ -374,6 +376,22 @@ fn a_refresh_keeps_the_file_the_line_and_the_open_editor() {
     assert_eq!(s.selected().unwrap().path, "src/core.rs");
     assert_eq!(s.cursor(), 2);
     assert_eq!(s.editor().unwrap().text(), "a medias");
+}
+
+/// The Cambios card opens it on a file: its folder finds the repository, whose root
+/// makes the path one of core's. A file that changed no more leaves the first one.
+#[test]
+fn a_load_at_a_file_opens_that_file() {
+    for (file, want) in [
+        ("src/core.rs", "src/core.rs"),
+        ("src/gone.rs", &fake().files[0].path),
+    ] {
+        let mut s = Session::new(fake(), "/w".into());
+        let plan = Plan::at(&Path::new(&fake().root).join(file));
+        assert!(plan.cwd.ends_with("/src"), "{}", plan.cwd);
+        s.apply(load(&mut fake(), plan));
+        assert_eq!(s.selected().unwrap().path, want);
+    }
 }
 
 /// The reads of a refresh need no session: they run on another core (another

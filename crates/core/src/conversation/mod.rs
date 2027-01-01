@@ -1,6 +1,7 @@
 //! The transcript reducer: ACP updates in, transcript lines out. No I/O and
 //! no clock; time arrives as milliseconds on the caller's clock (issue #39).
 
+pub mod changed;
 pub mod chips;
 pub mod command;
 pub mod edit;
