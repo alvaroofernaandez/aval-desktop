@@ -6,6 +6,7 @@ use std::path::Path;
 use aval_desktop_core::conversation::changed::{Group, Row};
 use aval_desktop_core::conversation::chips::Job;
 use aval_desktop_core::conversation::command::Phase;
+use aval_desktop_core::conversation::helpers::{Helper, HelperState, summary};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{
     Animation, AnimationExt, AnyElement, Div, FontWeight, IntoElement, Role, SharedString, div,
@@ -16,7 +17,7 @@ use super::command_card::spinner;
 use crate::assets::Icon;
 use crate::features::decisions::card::OnAnswer;
 use crate::theme::colors::Colors;
-use crate::theme::motion::{MOTION, POP_RISE};
+use crate::theme::motion::{MOTION, POP_RISE, pulse};
 
 const MONO: &str = "JetBrains Mono";
 /// The chip and the 8 px between it and its card.
@@ -94,6 +95,80 @@ pub fn changes(
         footer: Some(footer(open(None), c).into_any_element()),
     };
     card(parts, reduce, c)
+}
+
+/// The helpers of this turn. Their rows open nothing until the activity view exists (#39).
+pub fn helpers(
+    helpers: &[Helper],
+    at: Option<u64>,
+    reduce: bool,
+    c: &'static Colors,
+) -> AnyElement {
+    let rows = helpers
+        .iter()
+        .enumerate()
+        .map(|(i, h)| helper(i, h, at, c).into_any_element());
+    let parts = Parts {
+        width: 440.,
+        title: t("conversation.chips.helpers"),
+        total: None,
+        subtitle: summary(helpers),
+        rows: rows.collect(),
+        footer: None,
+    };
+    card(parts, reduce, c)
+}
+
+fn helper(i: usize, h: &Helper, at: Option<u64>, c: &'static Colors) -> impl IntoElement {
+    let (dot, line) = match h.state {
+        HelperState::Working => (c.fg, c.muted),
+        HelperState::WaitsForYou => (c.warn, c.warn),
+        HelperState::Done => (c.ok, c.muted),
+        HelperState::Failed => (c.fail, c.fail),
+        HelperState::Pending | HelperState::Stopped => (c.muted, c.muted),
+    };
+    let says = h.line();
+    div()
+        .id(("chip-card-helper", i))
+        .role(Role::ListItem)
+        .aria_label(SharedString::from(format!("{}. {says}", h.name)))
+        .h(px(48.))
+        .flex_none()
+        .px(px(8.))
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(px(2.))
+        .child(
+            div()
+                .h(px(18.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .size(px(7.))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(dot)
+                        .when(h.state == HelperState::Working, |d| d.opacity(pulse(at))),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(SharedString::from(h.name.clone())),
+                ),
+        )
+        .child(
+            div()
+                .pl(px(15.))
+                .truncate()
+                .text_color(line)
+                .child(SharedString::from(says)),
+        )
 }
 
 fn mono(size: f32, line: f32) -> Div {

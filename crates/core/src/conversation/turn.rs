@@ -37,7 +37,7 @@ pub struct Footer {
     pub elapsed_ms: u64,
 }
 
-fn plural(base: &str, n: usize) -> String {
+pub(super) fn plural(base: &str, n: usize) -> String {
     let key = format!("{base}.{}", if n == 1 { "one" } else { "other" });
     t_with(&key, &[("n", &n.to_string())])
 }

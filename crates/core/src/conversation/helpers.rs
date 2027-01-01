@@ -3,6 +3,7 @@
 //! whether stopping reaches the agent or only the view is one too, so
 //! `stop_helper` changes the view and nothing else.
 
+use super::turn::plural;
 use super::{Step, StepState, Transcript};
 use crate::app_life::{Summary, confirm};
 use crate::dialogs::Request;
@@ -47,7 +48,40 @@ pub struct Helper {
     pub steps: usize,
 }
 
+impl Helper {
+    /// What it is doing, or how it ended.
+    pub fn line(&self) -> String {
+        let more = match &self.step {
+            Some(step) if self.state.running() => step.clone(),
+            _ => plural("conversation.helper.steps", self.steps),
+        };
+        format!("{} · {more}", self.state.label())
+    }
+}
+
+/// "1 trabajando · 2 terminados": only the states someone is in.
+pub fn summary(helpers: &[Helper]) -> String {
+    let states = [
+        (HelperState::Working, "conversation.helper.count.working"),
+        (HelperState::WaitsForYou, "conversation.helper.count.waits"),
+        (HelperState::Done, "conversation.helper.count.done"),
+        (HelperState::Failed, "conversation.helper.count.failed"),
+        (HelperState::Stopped, "conversation.helper.count.stopped"),
+        (HelperState::Pending, "conversation.helper.count.pending"),
+    ];
+    let counts = states.into_iter().filter_map(|(state, key)| {
+        let n = helpers.iter().filter(|h| h.state == state).count();
+        (n > 0).then(|| plural(key, n))
+    });
+    counts.collect::<Vec<_>>().join(" · ")
+}
+
 impl Transcript {
+    /// Those started in the current turn, which the chip counts.
+    pub fn turn_helpers(&self) -> Vec<Helper> {
+        self.helpers_from(self.turn_from)
+    }
+
     fn children<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Step> {
         self.items.iter().filter_map(move |i| match i {
             super::Item::Step(s) if s.call.parent.as_deref() == Some(id) => Some(s),
