@@ -18,8 +18,8 @@ use aval_desktop_protocol::acp::terminals::Observed;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
-    AnyElement, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render,
-    ScrollHandle, Window, div, prelude::*, px,
+    AnyElement, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    Keystroke, Render, ScrollHandle, Window, div, prelude::*, px,
 };
 
 use super::driver::{Command, Event, reduce};
@@ -103,6 +103,9 @@ pub struct Session {
     ticking: bool,
     /// The card that was opened; `card` says whether it still shows.
     card: Option<Card>,
+    /// The rows of the helpers card, and the one Enter opens.
+    helpers: ScrollHandle,
+    chosen: Option<usize>,
     /// The helper whose activity was opened; `activity` says whether it still shows.
     activity: Option<String>,
     /// When each command began, in local minutes since midnight.
@@ -135,6 +138,8 @@ impl Session {
             openable: HashSet::new(),
             ticking: false,
             card: None,
+            helpers: ScrollHandle::new(),
+            chosen: None,
             activity: None,
             began: HashMap::new(),
             settled: None,
@@ -257,8 +262,39 @@ impl Session {
         if card == Some(Card::Chip(Kind::Changes)) {
             self.group_changes();
         }
+        if card == Some(Card::Chip(Kind::Helpers)) {
+            self.choose(0);
+        }
         self.card = card;
         cx.notify();
+    }
+
+    fn choose(&mut self, row: usize) {
+        self.chosen = Some(row);
+        self.helpers.scroll_to_item(row);
+    }
+
+    /// ↑ ↓ choose in the helpers card and Enter opens the chosen one. Any other key
+    /// is for the box, and gives Enter back to it. Says whether it took the key.
+    fn helper_key(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
+        if self.card() != Some(Card::Chip(Kind::Helpers)) {
+            return false;
+        }
+        let helpers = self.transcript.turn_helpers();
+        let last = helpers.len().saturating_sub(1);
+        let chosen = self.chosen.take();
+        cx.notify();
+        match ks.key.as_str() {
+            _ if ks.modifiers.modified() => return false,
+            "up" => self.choose(chosen.filter(|i| *i > 0).map_or(last, |i| i - 1)),
+            "down" => self.choose(chosen.filter(|i| *i < last).map_or(0, |i| i + 1)),
+            "enter" => match chosen.and_then(|i| helpers.get(i)) {
+                Some(helper) => self.open_activity(&helper.id, cx),
+                None => return false,
+            },
+            _ => return false,
+        }
+        true
     }
 
     fn group_changes(&mut self) {
@@ -306,7 +342,9 @@ impl Session {
                 })
             }
             Kind::Helpers => {
-                chip_cards::helpers(&self.transcript.turn_helpers(), at, reduce, c, |id| {
+                let helpers = self.transcript.turn_helpers();
+                let chosen = (self.chosen, &self.helpers);
+                chip_cards::helpers(&helpers, chosen, at, reduce, c, |id| {
                     let id = id.to_string();
                     Box::new(cx.listener(move |this, _, _, cx| this.open_activity(&id, cx)))
                 })
@@ -561,6 +599,11 @@ impl Session {
         }
     }
 
+    /// How far the helpers card is scrolled, for the tests.
+    pub fn helpers_scrolled(&self) -> f32 {
+        -f32::from(self.helpers.offset().y)
+    }
+
     /// How far the open menu is scrolled, for the tests.
     pub fn menu_scrolled(&self) -> f32 {
         -f32::from(self.menu.offset().y)
@@ -578,6 +621,9 @@ impl Session {
         // Before a pending question: this Esc is for the card, not an answer.
         if ks.key == "escape" && self.card().is_some() {
             return self.set_card(None, cx);
+        }
+        if self.helper_key(ks, cx) {
+            return;
         }
         // A menu of the box is over the panel, so Esc closes that first.
         if ks.key == "escape" && self.activity().is_some() && !self.composer.menu_open() {
