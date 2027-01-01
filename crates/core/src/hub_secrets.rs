@@ -87,6 +87,14 @@ impl Secrets {
         }
     }
 
+    /// The only environment `name` is for; none is every one. Two entries may share a name, one
+    /// per environment, and aval limits a name the manifest does not list to none.
+    pub fn only_env(&self, name: &str) -> Option<Env> {
+        let mut envs = self.entries.iter().filter(|e| e.name == name);
+        let first = envs.next()?.env?;
+        envs.all(|e| e.env == Some(first)).then_some(first)
+    }
+
     /// The stored names `aval secrets push dokploy` sends for `env`.
     pub fn push_names(&self, env: Env) -> Vec<String> {
         let stored = self.in_env(env);
@@ -143,6 +151,24 @@ mod tests {
             |env| -> Vec<String> { s.in_env(env).entries.into_iter().map(|e| e.name).collect() };
         assert_eq!(names(Env::Dev), ["DEV_ONLY", "BOTH"]);
         assert_eq!(names(Env::Prod), ["PROD_ONLY", "BOTH"]);
+    }
+
+    #[test]
+    fn a_name_is_for_one_environment_only_when_all_its_entries_are() {
+        let s = Secrets::new(
+            vec![],
+            vec![
+                for_env("DEV_TWICE", State::Stored, Env::Dev),
+                for_env("DEV_TWICE", State::Stored, Env::Dev),
+                for_env("SPLIT", State::Stored, Env::Dev),
+                for_env("SPLIT", State::Stored, Env::Prod),
+                for_env("WIDER", State::Stored, Env::Prod),
+                entry("WIDER", State::Stored),
+                entry("SHARED", State::Stored),
+            ],
+        );
+        let envs = ["DEV_TWICE", "SPLIT", "WIDER", "SHARED", "UNLISTED"].map(|n| s.only_env(n));
+        assert_eq!(envs, [Some(Env::Dev), None, None, None, None]);
     }
 
     #[test]

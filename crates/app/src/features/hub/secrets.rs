@@ -288,10 +288,7 @@ impl HubView {
                     ),
             )
             .child(div().w(px(86.)).text_color(tone).child(t(key)))
-            .child(div().w(px(44.)).text_color(c.muted).child(match e.env {
-                Some(Env::Prod) => "prod",
-                _ => "dev",
-            }))
+            .child(div().w(px(44.)).text_color(c.muted).child(env_label(e.env)))
             .child(
                 div()
                     .w(px(84.))
@@ -314,6 +311,15 @@ impl HubView {
                         ))
                     })),
             )
+    }
+}
+
+/// The environment a secret is for, as the manifest writes it, or "todos".
+pub(super) fn env_label(env: Option<Env>) -> String {
+    match env {
+        Some(Env::Dev) => "dev".into(),
+        Some(Env::Prod) => "prod".into(),
+        None => t("hub.secrets.env.all"),
     }
 }
 

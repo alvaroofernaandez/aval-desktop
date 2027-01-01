@@ -490,6 +490,16 @@ impl FrameView {
         }
     }
 
+    /// What the dialog of `what` lists about it, label and value.
+    pub fn hub_destroy_rows(
+        &self,
+        what: &aval_desktop_core::hub_destroy::Destroy,
+        cx: &gpui::App,
+    ) -> Vec<(String, String)> {
+        let view = self.hub.as_ref().map(|v| v.read(cx));
+        view.map(|v| v.destroy_rows(what)).unwrap_or_default()
+    }
+
     /// Quitar the copy `name` (the copies page opens it).
     pub fn hub_task_rm(&mut self, name: &str, cx: &mut Context<Self>) {
         if let Some(view) = &self.hub {

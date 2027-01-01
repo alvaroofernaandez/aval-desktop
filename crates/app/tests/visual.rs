@@ -2274,6 +2274,46 @@ fn hub_preview_missing_fails() -> Outcome {
     macos_only()
 }
 
+/// A dialog of ModalsDestructive against its place on the board.
+macro_rules! asked_cases {
+    ($($name:ident => ($light:literal, $asked:ident, $limit:expr)),* $(,)?) => {
+        $(
+            #[cfg(target_os = "macos")]
+            fn $name() -> Outcome {
+                let asked = &support::hub::$asked;
+                support::hub::check_asked($light, asked.fill, asked, $limit)
+            }
+            #[cfg(not(target_os = "macos"))]
+            fn $name() -> Outcome { macos_only() }
+        )*
+    };
+}
+
+asked_cases!(
+    ask_secret_dark => (false, ASK_SECRET, 0.092),
+    ask_secret_light => (true, ASK_SECRET, 0.092),
+    ask_reset_dark => (false, ASK_RESET, 0.095),
+    ask_reset_light => (true, ASK_RESET, 0.096),
+    ask_remove_dark => (false, ASK_REMOVE, 0.091),
+    ask_remove_light => (true, ASK_REMOVE, 0.092),
+    ask_uninstall_dark => (false, ASK_UNINSTALL, 0.112),
+    ask_uninstall_light => (true, ASK_UNINSTALL, 0.114),
+);
+
+/// Another dialog in the same place is not a pass.
+#[cfg(target_os = "macos")]
+fn ask_wrong_dialog_fails() -> Outcome {
+    use support::hub::{ASK_REMOVE, ASK_SECRET, check_asked};
+    shifted_must_fail("the secret dialog against the remove one", || {
+        check_asked(false, ASK_SECRET.fill, &ASK_REMOVE, 0.091)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn ask_wrong_dialog_fails() -> Outcome {
+    macos_only()
+}
+
 hub_cases!(
     hub_guard_dark => ("HubGuard", "dark-table", false, Guard, guard, 0.17),
     hub_guard_light => ("HubGuard", "light-table", true, Guard, guard, 0.17),
@@ -2574,6 +2614,15 @@ const CASES: &[Case] = &[
     ("hub::preview_used_dark", hub_preview_used_dark),
     ("hub::preview_used_light", hub_preview_used_light),
     ("hub::preview_missing_fails", hub_preview_missing_fails),
+    ("ask::secret_dark", ask_secret_dark),
+    ("ask::secret_light", ask_secret_light),
+    ("ask::reset_dark", ask_reset_dark),
+    ("ask::reset_light", ask_reset_light),
+    ("ask::remove_dark", ask_remove_dark),
+    ("ask::remove_light", ask_remove_light),
+    ("ask::uninstall_dark", ask_uninstall_dark),
+    ("ask::uninstall_light", ask_uninstall_light),
+    ("ask::wrong_dialog_fails", ask_wrong_dialog_fails),
     ("memory::all", memory_all),
     ("memory::decision", memory_decision),
     ("memory::bug", memory_bug),

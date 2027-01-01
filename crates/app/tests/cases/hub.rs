@@ -903,6 +903,34 @@ pub fn each_destructive_dialog_focuses_cancelar_and_runs_only_on_confirm() {
     }
 }
 
+/// Each dialog lists what aval knows about its target; the value of a secret is not a row.
+pub fn a_destructive_dialog_lists_only_what_aval_knows_about_its_target() {
+    use aval_desktop_core::hub::Load;
+    use aval_desktop_core::hub_destroy::Destroy;
+    use aval_desktop_core::i18n::t;
+    let (cx, _, frame, _, _) = on_secrets(0);
+    assert!(matches!(
+        frame.read_with(&cx, |v, cx| v.hub_secrets(cx)),
+        Some(Load::Ready(_))
+    ));
+    let values = |what: Destroy| -> Vec<String> {
+        let rows = frame.read_with(&cx, |v, cx| v.hub_destroy_rows(&what, cx));
+        rows.into_iter().map(|(_, value)| value).collect()
+    };
+    let store = match cfg!(target_os = "macos") {
+        true => t("hub.destroy.store.macos"),
+        false => t("hub.destroy.store.other"),
+    };
+    // It is for every environment: naming one would hide what else stops working.
+    assert_eq!(
+        values(Destroy::Secret("JWT".into())),
+        ["JWT".to_string(), store, t("hub.secrets.env.all")]
+    );
+    // The page holds no environment of that name: its folder is not made up.
+    assert_eq!(values(Destroy::SandboxReset("t1".into())), ["t1"]);
+    assert!(values(Destroy::Uninstall).is_empty());
+}
+
 /// A deleted secret closes the dialog and the names are read again.
 pub fn deleting_a_secret_reads_the_names_again() {
     use aval_desktop_core::hub_destroy::Destroy;
