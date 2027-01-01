@@ -110,6 +110,8 @@ const SESSION_CHIPS: f64 = 0.077;
 const PROCESSES_CARD: f64 = 0.038;
 const CHANGES_CARD: f64 = 0.043;
 const CONTEXT_CARD: f64 = 0.032;
+/// A helper's panel (2027-01-02), the higher measure (4.72 and 3.92%) + 1.5 points.
+const HELPER_ACTIVITY: f64 = 0.062;
 /// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
 /// second line gave when the matched words broke it into several; see docs/build.md.
 const HISTORY_LIST: f64 = 0.088;
@@ -981,6 +983,73 @@ mod capture {
         }
     }
 
+    /// The panel of the Subagents board's `activity` scene, on its own. Its steps have only
+    /// the verb: the board sets what they act on in mono, and the agent sends one title.
+    pub struct HelperActivityScene(pub bool);
+
+    impl Render for HelperActivityScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::conversation::activity::view;
+            use aval_desktop_core::conversation::helpers::{Activity, Helper, HelperState};
+            use aval_desktop_core::conversation::{Step, StepKind, StepState, ToolCall};
+            let c: &'static Colors = if self.0 { &LIGHT } else { &DARK };
+            let steps: Vec<Step> = [
+                (StepKind::Search, "Buscando archivos"),
+                (StepKind::Read, "Leyendo"),
+                (StepKind::Search, "Buscando"),
+                (StepKind::Read, "Leyendo"),
+                (StepKind::Search, "Buscando"),
+                (StepKind::Read, "Leyendo"),
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (kind, title))| Step {
+                call: ToolCall {
+                    id: format!("s{i}"),
+                    title: title.into(),
+                    kind,
+                    state: if i == 5 {
+                        StepState::Working
+                    } else {
+                        StepState::Done
+                    },
+                    diff: None,
+                    parent: None,
+                    prompt: None,
+                    result: None,
+                },
+                edit: None,
+                started: 0,
+                ended: None,
+            })
+            .collect();
+            let activity = Activity {
+                helper: Helper {
+                    id: "h".into(),
+                    name: "a11y-auditor".into(),
+                    state: HelperState::Working,
+                    step: None,
+                    steps: steps.len(),
+                },
+                prompt: Some(
+                    "Revisa el teclado en el cuadro de mensaje: el orden del tabulador, el \
+                     anillo de foco, qué hace Esc y qué dice un lector de pantalla.",
+                ),
+                steps: steps.iter().collect(),
+                started: 0,
+                ended: None,
+                result: None,
+            };
+            let back = Box::new(|_: &_, _: &mut _, _: &mut _| {});
+            div()
+                .size_full()
+                .bg(c.panel)
+                .text_color(c.fg)
+                .font_family("Inter")
+                .child(view(&activity, 67_000, None, back, true, c))
+        }
+    }
+
     /// The Toasts board's top two toasts, with the stack's 20 px margin around.
     pub struct ToastsScene;
 
@@ -1708,6 +1777,48 @@ fn processes_card_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn processes_card_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The panel under the tabs of the Subagents sheet's aside, down to the result. Masked,
+/// because no agent reports them or the app cannot do them: "Detener" and what each step
+/// acts on, which the sheet sets in mono. "Detalles" is under the crop.
+#[cfg(target_os = "macos")]
+fn helper_activity_case(light: bool, dx: i64) -> Outcome {
+    let (x, y, w, h) = (1014, 83, 259, 420);
+    let scene = capture::shoot_view(w, h, capture::HelperActivityScene(light));
+    let mut sheet = image::RgbaImage::from_pixel(1280, 820, Rgba([0, 0, 0, 255]));
+    image::imageops::replace(&mut sheet, &scene, i64::from(x) + dx, i64::from(y));
+    let mut masks = vec![(177, 0, w - 177, 36)];
+    for (row, from) in (0..).zip([143, 84, 92, 84, 92, 84]) {
+        masks.push((from, 198 + 26 * row, w - from, 20));
+    }
+    let region = Region {
+        crop: Some((x, y, w, h)),
+        masks: &masks,
+    };
+    let view = if light {
+        "light-activity"
+    } else {
+        "dark-activity"
+    };
+    assert_matches_board_in("Subagents", view, &sheet, region, HELPER_ACTIVITY)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn helper_activity_case(_: bool, _: i64) -> Outcome {
+    macos_only()
+}
+
+#[cfg(target_os = "macos")]
+fn helper_activity_shift_fails() -> Outcome {
+    shifted_must_fail("a helper's panel 8 px off", || {
+        helper_activity_case(false, 8)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn helper_activity_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -3435,6 +3546,9 @@ const CASES: &[Case] = &[
         "session_chips::context_shift_fails",
         context_card_shift_fails,
     ),
+    ("helper_activity::dark", || helper_activity_case(false, 0)),
+    ("helper_activity::light", || helper_activity_case(true, 0)),
+    ("helper_activity::shift_fails", helper_activity_shift_fails),
     ("history::list_dark", || {
         history_case("list", false, 0, HISTORY_LIST)
     }),

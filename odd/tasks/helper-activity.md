@@ -42,7 +42,7 @@ Enter, and reads its activity without leaving the conversation.
   RED first: a view test that a click on a row opens that helper's activity.
 - [x] **T3** keys: ↑ ↓ choose in the helpers card, Enter opens; the chosen row is marked and announced.
   RED first: a view test that ↓ then Enter opens the second helper.
-- [ ] **T4** visual: the panel against `activity`, dark and light, and a case that must fail.
+- [x] **T4** visual: the panel against `activity`, dark and light, and a case that must fail.
 
 ## Out of scope
 

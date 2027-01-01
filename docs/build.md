@@ -493,7 +493,7 @@ and compares it with the board PNG.
   channel difference was 19, and 1.52% of the pixels differed by more than 16,
   none by more than 24. So a pixel differs above 24 of 255 and the 1.5% limit
   stays. Drawing `error` where the board has `done` differs on 12.12% and
-  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills ModalsDestructive Transcript Composer ComposerStates History SessionChips` before
+  fails. The `check` job runs `node design/tools/shoot.mjs Led Brand Settings TitleBar Sidebar Workspace CoreStates Modals DecisionQueue Palette Leader Agents Inbox Review Toasts AppLife Motion HubGuard HubSecrets HubRelay HubBackups Decks HubNotes HubSkills ModalsDestructive Transcript Composer ComposerStates History SessionChips Subagents` before
   the tests. unverified: text edges; the first screen with text rechecks both
   numbers.
 - **Brand board** (2026-12-10, #35, 38 views, 16 px marks on a 64 px page).
@@ -689,6 +689,13 @@ and compares it with the board PNG.
   drawn closed differ on more than 82% and fail. The ring at 52% and 61% is checked point by point,
   as in the box: its arc, its track and its colour. Gap: the board draws the plan's bars in
   "Tareas 2/7" only among the states, not in its own row; the app follows the row.
+- **Subagents board** (2027-01-02, #39, a helper's panel in the `activity` scene, 259x420 at
+  (1014, 83), dark and light). Measured 4.72% dark and 3.92% light, so the limit is 6.2%. What is
+  left is text edges, the frame of the animated mark, and the state line and the steps, whose text
+  sits 1 px higher than in the board. Shifted 8 px it differs on 15.08% and fails. Masked:
+  "Detener" (nothing in ACP stops one helper) and what each step acts on, which the board sets in
+  mono beside the verb and the agent sends in one title. "Detalles" is under the crop and is not
+  drawn: no source reports model or tokens per helper.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,
