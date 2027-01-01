@@ -12,6 +12,7 @@ mod cases {
     use aval_desktop_core::conversation::{
         Item, Permission, PlanEntry, SlashCommand, StopReason, Update,
     };
+    use aval_desktop_core::hub_relay::State;
     use aval_desktop_core::settings::Theme;
     use futures::channel::mpsc::{UnboundedSender, unbounded};
     use gpui::{AppContext, AssetSource, Entity, VisualTestAppContext, WindowHandle, px, size};
@@ -270,8 +271,8 @@ mod cases {
         };
         o.events.unbounded_send(Event::Update(usage)).unwrap();
         o.cx.run_until_parked();
-        for (on, level) in [(true, Level::Warn), (false, Level::Normal)] {
-            o.view.update(&mut o.cx, |s, cx| s.set_relay(on, cx));
+        for (state, level) in [(State::Active, Level::Warn), (State::Paused, Level::Normal)] {
+            o.view.update(&mut o.cx, |s, cx| s.set_relay(state, cx));
             let context = o.view.read_with(&o.cx, |s, _| s.chips(false).context);
             assert_eq!(context, Some((52, level)));
         }
@@ -319,7 +320,7 @@ mod cases {
 
         o.cx.simulate_keystrokes(o.window.into(), "h i");
         click(&mut o, ring.0, ring.1);
-        // The button and its two lines end the card, 8 px over the box.
+        // Without relay the button and its two lines end the card, 8 px over the box.
         click(
             &mut o,
             370.,

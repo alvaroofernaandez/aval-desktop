@@ -2913,6 +2913,10 @@ fn main() {
                 cases::conversation::the_conversation_follows_relay,
             ),
             (
+                "the_ring_card_opens_relay_and_follows_what_changed_there",
+                cases::conversation::the_ring_card_opens_relay_and_follows_what_changed_there,
+            ),
+            (
                 "a_changed_file_opens_the_review_and_esc_comes_back_to_the_conversation",
                 cases::conversation::a_changed_file_opens_the_review_and_esc_comes_back_to_the_conversation,
             ),

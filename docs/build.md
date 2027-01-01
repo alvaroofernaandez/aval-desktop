@@ -677,6 +677,11 @@ and compares it with the board PNG.
   The changes card (440x289 at (948, 155)) is shot with the pointer on its first file. Measured
   2.78% dark and 2.69% light: text edges, and the button, which says "Revisión" as the rest of the
   app does where the board says "Review". The limit is 4.3%; shifted 8 px it differs on 10.61%.
+  The ring's card (372 px wide at (233, 362)) is compared in the three parts it shares with the
+  board: the title, "Hacer sitio" and relay. Measured 1.70% dark and 1.44% light, all text edges,
+  so the limit is 3.2%; shifted 8 px it differs on 11.09%. Masked, because nothing reports them:
+  the breakdown by kind (aval#471) and "Hacer sitio automáticamente". Nor is "Seguir en una
+  conversación nueva" drawn: core has no way to start a relay.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,

@@ -133,6 +133,39 @@ pub fn the_conversation_follows_relay() {
     assert_eq!(context(&cx), Some((61, Level::Normal)));
 }
 
+/// "Ajustes" of the ring's card shows relay in the hub; what changed there is read
+/// again when the sheet closes, without waiting for the agent.
+pub fn the_ring_card_opens_relay_and_follows_what_changed_there() {
+    use aval_desktop_core::conversation::{Update, chips::Level};
+    use aval_desktop_core::hub::Page;
+    let (mut cx, window, frame, _commands, events, _) = opened();
+    let status = Arc::new(Mutex::new(super::hub_relay::relay(true)));
+    let now = status.clone();
+    let mut reads = super::hub::reads(0).0;
+    reads.relay = Arc::new(move || Ok(Some(now.lock().unwrap().clone())));
+    frame.update(&mut cx, |v, _| v.set_hub_reads(reads));
+    act(&mut cx, window, "conversation.open");
+    let usage = Update::Usage {
+        used: 61,
+        size: 100,
+        cost_cents: None,
+    };
+    events.unbounded_send(Event::Update(usage)).unwrap();
+    cx.run_until_parked();
+    let session = frame.read_with(&cx, |v, _| v.conversation_session());
+    let session = session.expect("open");
+    session.update(&mut cx, |_, cx| cx.emit(SessionEvent::OpenRelay));
+    cx.run_until_parked();
+    let page = |cx: &VisualTestAppContext| frame.read_with(cx, |v, cx| v.hub_page(cx));
+    assert_eq!(page(&cx), Some(Page::Relay));
+    status.lock().unwrap().status.paused = true;
+    cx.simulate_keystrokes(window.into(), "escape");
+    cx.run_until_parked();
+    assert_eq!(page(&cx), None);
+    let context = session.read_with(&cx, |s, _| s.chips(false).context);
+    assert_eq!(context, Some((61, Level::Normal)));
+}
+
 fn ask_review(cx: &mut VisualTestAppContext, frame: &Entity<FrameView>, file: &str) {
     let session = frame.read_with(cx, |v, _| v.conversation_session());
     let event = SessionEvent::OpenReview(Some(file.into()));
