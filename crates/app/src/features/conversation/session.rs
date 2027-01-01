@@ -2,7 +2,7 @@
 //! permission dock, and the channel pair of the driver thread. The transcript
 //! lives here (the reducer is pure); the thread owns the ACP client.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
@@ -13,17 +13,20 @@ use aval_desktop_core::conversation::chips::{Chip, Kind};
 use aval_desktop_core::conversation::{Choice, Transcript, Update};
 use aval_desktop_core::i18n::{active_locale, format_cost, t_with};
 use aval_desktop_core::settings::Theme;
+use aval_desktop_protocol::acp::terminals::Observed;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
-    Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle,
-    Window, div, prelude::*, px,
+    AnyElement, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render,
+    ScrollHandle, Window, div, prelude::*, px,
 };
 
 use super::driver::{Command, Event, reduce};
-use super::{chips as session_chips, new_session, permission, transcript};
+use super::{chip_cards, chips as session_chips, new_session, permission, transcript};
 use crate::features::composer::{self, chips, files, input};
 use crate::features::decisions::card::OnAnswer;
+use crate::features::water::local_minutes;
+use crate::theme::colors::Colors;
 use crate::theme::motion::Clock;
 use crate::theme::palette;
 use aval_desktop_core::history::Record;
@@ -73,6 +76,10 @@ pub struct Session {
     /// The core terminals the workspace can show, for "Abrir en la terminal".
     openable: HashSet<String>,
     ticking: bool,
+    /// The chip whose card was opened; `card` says whether it still shows.
+    card: Option<Kind>,
+    /// When each command began, in local minutes since midnight.
+    began: HashMap<String, u16>,
 }
 
 impl Session {
@@ -94,6 +101,8 @@ impl Session {
             clock: Instant::now(),
             openable: HashSet::new(),
             ticking: false,
+            card: None,
+            began: HashMap::new(),
         }
     }
 
@@ -145,6 +154,52 @@ impl Session {
         Record::of(self.id()?, &self.agent_id, &self.folder, items, now)
     }
 
+    /// The chip whose card shows: one that lost its chip is gone, and a menu of the box
+    /// takes the same place.
+    pub fn card(&self) -> Option<Kind> {
+        let row = self.transcript.chip_row(self.card);
+        let has_chip = |kind: &Kind| row.iter().any(|c| c.kind == *kind);
+        self.card
+            .filter(|kind| !self.composer.menu_open() && has_chip(kind))
+    }
+
+    /// Opens the card of `card`, over any other, or closes it.
+    fn set_card(&mut self, card: Option<Kind>, cx: &mut Context<Self>) {
+        if [self.card, card].contains(&Some(Kind::Processes)) {
+            self.transcript.see_failed();
+        }
+        self.card = card;
+        cx.notify();
+    }
+
+    /// The open card, drawn.
+    fn card_view(
+        &self,
+        reduce: bool,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Option<(Kind, AnyElement)> {
+        let kind = self.card()?;
+        let view = match kind {
+            Kind::Processes => {
+                let rows = self.transcript.processes().into_iter().map(|p| {
+                    let id = p.terminal.clone();
+                    let at = self.began.get(&id).copied().unwrap_or_default();
+                    chip_cards::Process {
+                        job: p.job(self.now()),
+                        at: format!("{:02}:{:02}", at / 60, at % 60),
+                        open: self.can_open(&id).then(|| -> OnAnswer {
+                            Box::new(cx.listener(move |this, _, _, cx| this.open_terminal(&id, cx)))
+                        }),
+                    }
+                });
+                chip_cards::processes(rows.collect(), reduce, c)
+            }
+            Kind::Helpers | Kind::Changes | Kind::Tasks => return None,
+        };
+        Some((kind, view))
+    }
+
     /// The folder the agent works in.
     pub fn folder(&self) -> &str {
         &self.folder
@@ -188,6 +243,7 @@ impl Session {
     /// Asks the window to show `terminal`; nothing if it cannot.
     pub fn open_terminal(&mut self, terminal: &str, cx: &mut Context<Self>) {
         if self.can_open(terminal) {
+            self.set_card(None, cx);
             cx.emit(SessionEvent::OpenTerminal(terminal.to_string()));
         }
     }
@@ -205,6 +261,9 @@ impl Session {
         );
         match &event {
             Event::Started(id) => self.id = Some(id.clone()),
+            Event::Terminal(Observed::Started { id, .. }) => {
+                self.began.insert(id.clone(), local_minutes());
+            }
             Event::Update(Update::Commands(names)) => self.composer.set_commands(names.clone()),
             // A failed turn is over too: the queue goes on.
             Event::Finished(_) | Event::Failed(_) => next = self.composer.finished(),
@@ -349,6 +408,10 @@ impl Session {
 
     fn key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
         let ks = &ev.keystroke;
+        // Before a pending question: this Esc is for the card, not an answer.
+        if ks.key == "escape" && self.card().is_some() {
+            return self.set_card(None, cx);
+        }
         if let Some(p) = &self.transcript.pending {
             let choice = match ks.key.as_str() {
                 "escape" => Some(Choice::Cancelled),
@@ -392,7 +455,8 @@ impl Render for Session {
         let c = palette.colors;
         let reduce = cx.reduce_motion();
         let blank = self.transcript.items().is_empty();
-        let row = self.transcript.chip_row(None);
+        let row = self.transcript.chip_row(self.card);
+        let card = self.card_view(reduce, c, cx);
         let pulses = |c: &Chip| c.kind == Kind::Helpers && c.count.n > 0;
         let at = row.iter().any(pulses).then(|| Clock::sample(cx)).flatten();
         let state = input::State {
@@ -481,10 +545,17 @@ impl Render for Session {
                     .flex_col()
                     .gap(px(8.))
                     .children((!row.is_empty()).then(|| {
-                        session_chips::row(&row, at, reduce, c, |kind| -> Option<OnAnswer> {
-                            (kind == Kind::Tasks).then(|| -> OnAnswer {
-                                Box::new(cx.listener(|_, _, _, cx| cx.emit(SessionEvent::OpenPlan)))
-                            })
+                        session_chips::row(&row, card, at, reduce, c, |kind| match kind {
+                            Kind::Tasks => Some(Box::new(
+                                cx.listener(|_, _, _, cx| cx.emit(SessionEvent::OpenPlan)),
+                            )),
+                            Kind::Processes => {
+                                Some(Box::new(cx.listener(move |this, _, _, cx| {
+                                    let open = this.card() == Some(kind);
+                                    this.set_card((!open).then_some(kind), cx)
+                                })))
+                            }
+                            Kind::Helpers | Kind::Changes => None,
                         })
                     }))
                     .child(input::view(&self.composer, state, c, on)),

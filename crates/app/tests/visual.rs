@@ -107,6 +107,7 @@ const COMPOSER_STOP: f64 = 0.036;
 /// The chip row of the SessionChips sheet (2027-01-01), the higher measure (6.20 and 5.77%)
 /// + 1.5 points.
 const SESSION_CHIPS: f64 = 0.077;
+const PROCESSES_CARD: f64 = 0.038;
 /// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
 /// second line gave when the matched words broke it into several; see docs/build.md.
 const HISTORY_LIST: f64 = 0.088;
@@ -352,6 +353,15 @@ mod capture {
     /// Renders `view` in an off-screen window of `width` x `height` px and captures it.
     pub fn shoot_view<V: Render>(width: u32, height: u32, view: V) -> RgbaImage {
         let (mut cx, window) = open(width, height, view);
+        cx.capture_screenshot(window.into()).unwrap()
+    }
+
+    /// [`shoot_view`] with the pointer at `at`.
+    pub fn shoot_hovered<V: Render>(width: u32, height: u32, at: (f32, f32), view: V) -> RgbaImage {
+        let (mut cx, window) = open(width, height, view);
+        let at = gpui::point(px(at.0), px(at.1));
+        cx.simulate_mouse_move(window.into(), at, None, Default::default());
+        cx.run_until_parked();
         cx.capture_screenshot(window.into()).unwrap()
     }
 
@@ -824,11 +834,47 @@ mod capture {
                 .font_family("Inter")
                 .child(row(
                     std::slice::from_ref(&self.0),
+                    None,
                     low,
                     true,
                     colors,
                     |_| None,
                 ))
+        }
+    }
+
+    /// The SessionChips board's processes card, on its own.
+    pub struct ProcessesCardScene(pub bool);
+
+    impl Render for ProcessesCardScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::conversation::chip_cards::{Process, processes};
+            use aval_desktop_core::conversation::command::Command;
+            let c: &'static Colors = if self.0 { &LIGHT } else { &DARK };
+            let rows = [
+                ("pnpm dev", "14:31", None, 61),
+                ("cargo build", "14:20", Some(0), 41),
+                ("pnpm lint", "14:12", Some(2), 8),
+            ];
+            let rows = rows.into_iter().map(|(name, at, code, secs)| {
+                let mut command = Command::new("t", name, "/w", 0);
+                if let Some(code) = code {
+                    command.finish(code, secs * 1000);
+                }
+                Process {
+                    job: command.job(secs * 1000),
+                    at: at.into(),
+                    open: Some(Box::new(|_, _, _| {})),
+                }
+            });
+            // The card floats 36 px over the bottom of its chip.
+            let chip = div().absolute().left_0().bottom(px(-36.));
+            div()
+                .relative()
+                .size_full()
+                .bg(c.win)
+                .font_family("Inter")
+                .child(chip.child(processes(rows.collect(), true, c)))
         }
     }
 
@@ -1345,6 +1391,38 @@ fn session_chips_shift_fails() -> Outcome {
 
 #[cfg(not(target_os = "macos"))]
 fn session_chips_shift_fails() -> Outcome {
+    macos_only()
+}
+
+/// The processes card with the pointer on its last row, as the SessionChips sheet draws it.
+#[cfg(target_os = "macos")]
+fn processes_card_case(light: bool, dx: i64) -> Outcome {
+    let (x, y, w, h) = (860, 528, 460, 178);
+    let scene = capture::shoot_hovered(w, h, (200., 150.), capture::ProcessesCardScene(light));
+    let mut sheet = image::RgbaImage::from_pixel(1440, 1080, Rgba([0, 0, 0, 255]));
+    image::imageops::replace(&mut sheet, &scene, i64::from(x) + dx, i64::from(y));
+    let region = Region {
+        crop: Some((x, y, w, h)),
+        masks: &[],
+    };
+    let theme = if light { "light" } else { "dark" };
+    assert_matches_board_in("SessionChips", theme, &sheet, region, PROCESSES_CARD)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn processes_card_case(_: bool, _: i64) -> Outcome {
+    macos_only()
+}
+
+#[cfg(target_os = "macos")]
+fn processes_card_shift_fails() -> Outcome {
+    shifted_must_fail("a processes card 8 px off", || {
+        processes_card_case(false, 8)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn processes_card_shift_fails() -> Outcome {
     macos_only()
 }
 
@@ -3024,6 +3102,16 @@ const CASES: &[Case] = &[
     ("session_chips::row_dark", || session_chips_case(false, 0)),
     ("session_chips::row_light", || session_chips_case(true, 0)),
     ("session_chips::shift_fails", session_chips_shift_fails),
+    ("session_chips::processes_dark", || {
+        processes_card_case(false, 0)
+    }),
+    ("session_chips::processes_light", || {
+        processes_card_case(true, 0)
+    }),
+    (
+        "session_chips::processes_shift_fails",
+        processes_card_shift_fails,
+    ),
     ("history::list_dark", || {
         history_case("list", false, 0, HISTORY_LIST)
     }),
