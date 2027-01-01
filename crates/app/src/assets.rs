@@ -65,10 +65,11 @@ pub enum Icon {
     FileDiff,
     ListChecks,
     Shrink,
+    ChevronLeft,
 }
 
 /// In `Icon` order: file name and bytes.
-const ICONS: [(&str, &[u8]); 53] = [
+const ICONS: [(&str, &[u8]); 54] = [
     ("gear", include_bytes!("../assets/ui/gear.svg")),
     ("search", include_bytes!("../assets/ui/search.svg")),
     ("x", include_bytes!("../assets/ui/x.svg")),
@@ -167,10 +168,14 @@ const ICONS: [(&str, &[u8]); 53] = [
         include_bytes!("../assets/ui/list-checks.svg"),
     ),
     ("shrink", include_bytes!("../assets/ui/shrink.svg")),
+    (
+        "chevron-left",
+        include_bytes!("../assets/ui/chevron-left.svg"),
+    ),
 ];
 
 impl Icon {
-    pub const ALL: [Icon; 53] = [
+    pub const ALL: [Icon; 54] = [
         Icon::Gear,
         Icon::Search,
         Icon::X,
@@ -224,6 +229,7 @@ impl Icon {
         Icon::FileDiff,
         Icon::ListChecks,
         Icon::Shrink,
+        Icon::ChevronLeft,
     ];
 
     pub fn path(self) -> SharedString {

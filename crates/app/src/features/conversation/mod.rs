@@ -2,6 +2,7 @@
 //! `aval_desktop_core::conversation`, and the driver that runs the agent. Not
 //! built yet: the shell view, helpers.
 
+pub mod activity;
 pub mod chip_cards;
 pub mod chips;
 pub mod command_card;

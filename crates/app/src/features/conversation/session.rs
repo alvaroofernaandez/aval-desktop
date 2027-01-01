@@ -25,7 +25,7 @@ use gpui::{
 use super::driver::{Command, Event, reduce};
 use super::repo::repo_of;
 use super::{
-    chip_cards, chips as session_chips, context_card, new_session, permission, transcript,
+    activity, chip_cards, chips as session_chips, context_card, new_session, permission, transcript,
 };
 use crate::features::composer::{self, chips, files, input};
 use crate::features::decisions::card::OnAnswer;
@@ -103,6 +103,8 @@ pub struct Session {
     ticking: bool,
     /// The card that was opened; `card` says whether it still shows.
     card: Option<Card>,
+    /// The helper whose activity was opened; `activity` says whether it still shows.
+    activity: Option<String>,
     /// When each command began, in local minutes since midnight.
     began: HashMap<String, u16>,
     /// When the agent last finished, in the same minutes; none before it does here.
@@ -133,6 +135,7 @@ impl Session {
             openable: HashSet::new(),
             ticking: false,
             card: None,
+            activity: None,
             began: HashMap::new(),
             settled: None,
             groups: Vec::new(),
@@ -197,6 +200,35 @@ impl Session {
         };
         self.card
             .filter(|card| !self.composer.menu_open() && drawn(card))
+    }
+
+    /// The id of the helper whose activity shows.
+    pub fn activity(&self) -> Option<&str> {
+        let id = self.activity.as_deref()?;
+        self.transcript.activity(id).map(|_| id)
+    }
+
+    fn open_activity(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.activity = Some(id.into());
+        self.set_card(None, cx);
+        self.tick(cx);
+    }
+
+    /// The open activity, drawn.
+    fn activity_view(
+        &self,
+        at: Option<u64>,
+        reduce: bool,
+        c: &'static Colors,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let shown = self.transcript.activity(self.activity()?)?;
+        let back = cx.listener(|this, _, _, cx| {
+            this.activity = None;
+            this.set_card(Some(Card::Chip(Kind::Helpers)), cx)
+        });
+        let view = activity::view(&shown, self.now(), at, Box::new(back), reduce, c);
+        Some(view.into_any_element())
     }
 
     fn chip_row(&self) -> Vec<Chip> {
@@ -273,7 +305,12 @@ impl Session {
                     Box::new(cx.listener(move |this, _, _, cx| this.open_review(file.clone(), cx)))
                 })
             }
-            Kind::Helpers => chip_cards::helpers(&self.transcript.turn_helpers(), at, reduce, c),
+            Kind::Helpers => {
+                chip_cards::helpers(&self.transcript.turn_helpers(), at, reduce, c, |id| {
+                    let id = id.to_string();
+                    Box::new(cx.listener(move |this, _, _, cx| this.open_activity(&id, cx)))
+                })
+            }
             Kind::Tasks => return None,
         };
         Some((kind, view))
@@ -416,9 +453,15 @@ impl Session {
         cx.notify();
     }
 
-    /// While a command works its seconds run: redraw until none does.
+    /// The seconds of a working command, or of the helper whose activity shows, run.
+    fn seconds_run(&self) -> bool {
+        let helper = || self.transcript.activity(self.activity.as_deref()?);
+        self.transcript.commands_working() || helper().is_some_and(|a| a.ended.is_none())
+    }
+
+    /// Redraws until no seconds run.
     fn tick(&mut self, cx: &mut Context<Self>) {
-        if self.ticking || !self.transcript.commands_working() {
+        if self.ticking || !self.seconds_run() {
             return;
         }
         self.ticking = true;
@@ -426,7 +469,7 @@ impl Session {
             loop {
                 cx.background_executor().timer(TICK).await;
                 let go = this.update(cx, |s, cx| {
-                    s.ticking = s.transcript.commands_working();
+                    s.ticking = s.seconds_run();
                     cx.notify();
                     s.ticking
                 });
@@ -536,6 +579,11 @@ impl Session {
         if ks.key == "escape" && self.card().is_some() {
             return self.set_card(None, cx);
         }
+        // A menu of the box is over the panel, so Esc closes that first.
+        if ks.key == "escape" && self.activity().is_some() && !self.composer.menu_open() {
+            self.activity = None;
+            return cx.notify();
+        }
         if let Some(p) = &self.transcript.pending {
             let choice = match ks.key.as_str() {
                 "escape" => Some(Choice::Cancelled),
@@ -584,6 +632,7 @@ impl Render for Session {
         let at = row.iter().any(pulses).then(|| Clock::sample(cx)).flatten();
         let card = self.card_view(at, reduce, c, cx);
         let context = self.context_view(reduce, c, cx);
+        let activity = self.activity_view(at, reduce, c, cx);
         let state = input::State {
             running: self.busy(),
             locked: self.transcript.pending.is_some(),
@@ -618,81 +667,95 @@ impl Render for Session {
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| this.key(ev, cx)))
             .size_full()
             .flex()
-            .flex_col()
-            .items_center()
             .bg(c.panel)
             .text_color(c.fg)
-            .child(match (&self.resuming, blank) {
-                (Some(title), _) => {
-                    new_session::resuming(title, &self.agent, &self.folder, reduce, c)
-                        .into_any_element()
-                }
-                (None, true) => {
-                    new_session::view(&self.agent, &self.folder, reduce, c, |text| -> OnAnswer {
-                        Box::new(cx.listener(move |this, _, _, cx| this.suggest(&text, cx)))
-                    })
-                    .into_any_element()
-                }
-                (None, false) => div()
-                    .id("transcript")
+            .child(
+                div()
+                    .h_full()
                     .flex_1()
-                    .min_h_0()
-                    .w_full()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .items_center()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .py(px(16.))
-                    .child(transcript::view(
-                        &self.transcript,
-                        self.now(),
-                        |terminal| -> Option<OnAnswer> {
-                            let id = terminal.to_string();
-                            self.can_open(terminal).then(|| -> OnAnswer {
-                                Box::new(
-                                    cx.listener(move |this, _, _, cx| this.open_terminal(&id, cx)),
-                                )
-                            })
-                        },
-                        reduce,
-                        c,
-                    ))
-                    .into_any_element(),
-            })
-            .children(self.transcript.pending.as_ref().map(|p| {
-                permission::card(p, reduce, c, |choice| -> OnAnswer {
-                    Box::new(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
-                })
-            }))
-            .child(
-                div()
-                    .w(px(transcript::COLUMN))
-                    .my(px(16.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .children((!row.is_empty()).then(|| {
-                        session_chips::row(&row, card, at, reduce, c, |kind| match kind {
-                            Kind::Tasks => Some(Box::new(
-                                cx.listener(|_, _, _, cx| cx.emit(SessionEvent::OpenPlan)),
-                            )),
-                            Kind::Helpers | Kind::Processes | Kind::Changes => {
-                                Some(Box::new(cx.listener(move |this, _, _, cx| {
-                                    this.toggle_card(Card::Chip(kind), cx)
-                                })))
-                            }
+                    .child(match (&self.resuming, blank) {
+                        (Some(title), _) => {
+                            new_session::resuming(title, &self.agent, &self.folder, reduce, c)
+                                .into_any_element()
+                        }
+                        (None, true) => new_session::view(
+                            &self.agent,
+                            &self.folder,
+                            reduce,
+                            c,
+                            |text| -> OnAnswer {
+                                Box::new(cx.listener(move |this, _, _, cx| this.suggest(&text, cx)))
+                            },
+                        )
+                        .into_any_element(),
+                        (None, false) => div()
+                            .id("transcript")
+                            .flex_1()
+                            .min_h_0()
+                            .w_full()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .py(px(16.))
+                            .child(transcript::view(
+                                &self.transcript,
+                                self.now(),
+                                |terminal| -> Option<OnAnswer> {
+                                    let id = terminal.to_string();
+                                    self.can_open(terminal).then(|| -> OnAnswer {
+                                        Box::new(cx.listener(move |this, _, _, cx| {
+                                            this.open_terminal(&id, cx)
+                                        }))
+                                    })
+                                },
+                                reduce,
+                                c,
+                            ))
+                            .into_any_element(),
+                    })
+                    .children(self.transcript.pending.as_ref().map(|p| {
+                        permission::card(p, reduce, c, |choice| -> OnAnswer {
+                            Box::new(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
                         })
                     }))
                     .child(
                         div()
-                            .relative()
-                            .child(input::view(&self.composer, state, c, on))
-                            .children(context.map(|card| {
-                                let right = CONTEXT_RIGHT + context_card::WIDTH;
-                                div().absolute().top_0().right(px(right)).child(card)
-                            })),
+                            .w(px(transcript::COLUMN))
+                            .my(px(16.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .children((!row.is_empty()).then(|| {
+                                session_chips::row(&row, card, at, reduce, c, |kind| match kind {
+                                    Kind::Tasks => {
+                                        Some(Box::new(cx.listener(|_, _, _, cx| {
+                                            cx.emit(SessionEvent::OpenPlan)
+                                        })))
+                                    }
+                                    Kind::Helpers | Kind::Processes | Kind::Changes => {
+                                        Some(Box::new(cx.listener(move |this, _, _, cx| {
+                                            this.toggle_card(Card::Chip(kind), cx)
+                                        })))
+                                    }
+                                })
+                            }))
+                            .child(
+                                div()
+                                    .relative()
+                                    .child(input::view(&self.composer, state, c, on))
+                                    .children(context.map(|card| {
+                                        let right = CONTEXT_RIGHT + context_card::WIDTH;
+                                        div().absolute().top_0().right(px(right)).child(card)
+                                    })),
+                            ),
                     ),
             )
+            .children(activity)
     }
 }
