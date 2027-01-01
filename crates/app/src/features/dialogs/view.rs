@@ -311,7 +311,7 @@ fn footer(
         .items_center()
         .gap(px(8.))
         .pt(px(4.))
-        .child(hint(false, c))
+        .child(hint(t("dialogs.hint.cancel"), false, c))
         .children(
             request
                 .buttons
@@ -331,9 +331,9 @@ fn footer(
         )
 }
 
-/// The key that closes the dialog, at the left of the buttons: a filled key in the window
-/// dialog (Modals), an outlined one where something is lost (ModalsDestructive).
-pub(crate) fn hint(outlined: bool, c: &'static Colors) -> Div {
+/// The key that closes the dialog and what it does, at the left of the buttons: a filled key in
+/// the window dialog (Modals), an outlined one where something is lost (ModalsDestructive).
+pub(crate) fn hint(label: String, outlined: bool, c: &'static Colors) -> Div {
     div()
         .flex_1()
         .flex()
@@ -358,7 +358,7 @@ pub(crate) fn hint(outlined: bool, c: &'static Colors) -> Div {
                 .font_family(MONO)
                 .child(t("dialogs.hint.key")),
         )
-        .child(t("dialogs.hint.cancel"))
+        .child(label)
 }
 
 /// How a dialog button looks: outlined, solid, or solid red when it destroys.

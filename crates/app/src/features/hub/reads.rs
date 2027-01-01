@@ -20,7 +20,7 @@ use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::spawn::find_aval;
 use aval_desktop_protocol::types::{
     DoctorRun, GuardLevels, GuardWhy, HooksLs, RelayLog, RelayNoteSet, RelayStatus, SecretsLs,
-    TaskRm, UpdateCheck,
+    TaskRm, UpdateCheck, running_terminals,
 };
 
 type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
@@ -30,8 +30,8 @@ type Read<T> = Arc<dyn Fn() -> Result<T, String> + Send + Sync>;
 pub enum TaskRmError {
     /// The copy has changes nobody saved.
     Dirty,
-    /// Terminals of the copy are still running.
-    HasChildren,
+    /// These terminals of the copy are still running; never empty.
+    HasChildren(Vec<String>),
     Other(String),
 }
 
@@ -335,8 +335,8 @@ pub fn real(socket: Option<PathBuf>, cwd: Option<String>) -> Reads {
         match conn.call(&call) {
             Ok(done) => Ok(done.branch_kept),
             Err(ClientError::Core(e)) if e.code == ErrorCode::Dirty => Err(TaskRmError::Dirty),
-            Err(ClientError::Core(e)) if e.code == ErrorCode::HasChildren => {
-                Err(TaskRmError::HasChildren)
+            Err(ClientError::Core(e)) if !running_terminals(&e).is_empty() => {
+                Err(TaskRmError::HasChildren(running_terminals(&e)))
             }
             Err(e) => Err(other(&e)),
         }

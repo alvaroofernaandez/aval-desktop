@@ -1016,6 +1016,19 @@ pub struct TaskRmResult {
     pub branch_kept: bool,
 }
 
+/// The terminals a `task.rm` refused with `has_children` carries in `error.data`, as running in
+/// the worktree; empty for any other error.
+pub fn running_terminals(e: &CoreError) -> Vec<String> {
+    #[derive(Deserialize)]
+    struct Refused {
+        terminals: Vec<String>,
+    }
+    e.data
+        .clone()
+        .and_then(|d| serde_json::from_value::<Refused>(d).ok())
+        .map_or_else(Vec::new, |r| r.terminals)
+}
+
 // Review.
 
 #[derive(Clone, Debug, Serialize)]

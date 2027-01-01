@@ -2369,6 +2369,12 @@ asked_cases!(
     ask_remove_light => (true, ASK_REMOVE, 0.092),
     ask_uninstall_dark => (false, ASK_UNINSTALL, 0.112),
     ask_uninstall_light => (true, ASK_UNINSTALL, 0.114),
+    ask_task_dark => (false, ASK_TASK, 0.074),
+    ask_task_light => (true, ASK_TASK, 0.073),
+    ask_dirty_dark => (false, ASK_DIRTY, 0.076),
+    ask_dirty_light => (true, ASK_DIRTY, 0.078),
+    ask_running_dark => (false, ASK_RUNNING, 0.085),
+    ask_running_light => (true, ASK_RUNNING, 0.088),
 );
 
 /// Another dialog in the same place is not a pass.
@@ -2693,6 +2699,12 @@ const CASES: &[Case] = &[
     ("ask::remove_light", ask_remove_light),
     ("ask::uninstall_dark", ask_uninstall_dark),
     ("ask::uninstall_light", ask_uninstall_light),
+    ("ask::task_dark", ask_task_dark),
+    ("ask::task_light", ask_task_light),
+    ("ask::dirty_dark", ask_dirty_dark),
+    ("ask::dirty_light", ask_dirty_light),
+    ("ask::running_dark", ask_running_dark),
+    ("ask::running_light", ask_running_light),
     ("ask::wrong_dialog_fails", ask_wrong_dialog_fails),
     ("memory::all", memory_all),
     ("memory::decision", memory_decision),

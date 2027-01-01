@@ -527,8 +527,10 @@ and compares it with the board PNG.
   ModalsDestructive (#47) is compared dialog by dialog, each cropped from its
   place on the sheet: the secret 7.70 and 7.68% (limit 9.2%), the test
   environment's reset 7.97 and 8.08% (9.5% and 9.6%) and removal 7.55 and 7.71%
-  (9.1% and 9.2%), uninstall 9.71 and 9.87% (11.2% and 11.4%); what is left is
-  text edges. The secret dialog in the removal's place fails. Memoria: the `Memory` board draws a 260 px
+  (9.1% and 9.2%), uninstall 9.71 and 9.87% (11.2% and 11.4%), the copy of a task
+  5.85 and 5.81% (7.4% and 7.3%), its refusals for uncommitted changes 6.09 and
+  6.30% (7.6% and 7.8%) and for running terminals 7.04 and 7.33% (8.5% and 8.8%);
+  what is left is text edges. The secret dialog in the removal's place fails. Memoria: the `Memory` board draws a 260 px
   sidebar panel, not a hub sheet, so the app's memory column is drawn at the
   panel's 242 px width, where the board puts it, and the 242x620 crop from
   (1023, 119) is compared for each filter, dark only: all 11.60% (limit 13.1%),

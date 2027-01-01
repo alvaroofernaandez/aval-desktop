@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use aval_desktop::features::hub::overview::Overview;
-use aval_desktop::features::hub::reads::{Reads, Update};
+use aval_desktop::features::hub::reads::{Reads, TaskRmError, Update};
 use aval_desktop::features::hub::shell::HubView;
 use aval_desktop::theme::palette;
 use aval_desktop_core::hub::{Load, Page};
@@ -16,6 +16,7 @@ use aval_desktop_core::hub_memory::Chip;
 use aval_desktop_core::hub_run::Outcome;
 use aval_desktop_core::hub_secrets::{Entry, Secrets, State, Target};
 use aval_desktop_core::settings::Theme;
+use aval_desktop_protocol::types::TaskInfo;
 use gpui::{Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
 use image::{GenericImageView, RgbaImage};
 
@@ -388,6 +389,49 @@ pub const ASK_UNINSTALL: Asked = Asked {
     app: (272, 375),
     masks: &[],
 };
+
+/// The board says "(se queda)" and that the branch always stays; core deletes a merged one.
+pub const ASK_TASK: Asked = Asked {
+    fill: |v, cx| v.open_task_rm(fix_reconnect(), cx),
+    board: (584, 570, 520, 241),
+    app: (332, 251),
+    masks: &[(20, 100, 480, 22), (20, 156, 480, 20)],
+};
+pub const ASK_DIRTY: Asked = Asked {
+    fill: |v, cx| refuse(v, TaskRmError::Dirty, cx),
+    board: (32, 994, 520, 193),
+    app: (332, 275),
+    masks: &[],
+};
+pub const ASK_RUNNING: Asked = Asked {
+    fill: |v, cx| {
+        let running = vec!["t1".into(), "t2".into()];
+        refuse(v, TaskRmError::HasChildren(running), cx)
+    },
+    board: (584, 1010, 520, 193),
+    app: (332, 275),
+    masks: &[],
+};
+
+fn fix_reconnect() -> TaskInfo {
+    let home = std::env::var("HOME").unwrap_or_default();
+    TaskInfo {
+        name: "fix-reconnect".into(),
+        path: format!("{home}/code/aval-desktop/.worktrees/fix-reconnect"),
+        branch: "task/fix-reconnect".into(),
+        port: 4317,
+        workspace: "task-fix-reconnect".into(),
+    }
+}
+
+/// The dialog of the copy after core refused to remove it.
+fn refuse(view: &mut HubView, why: TaskRmError, cx: &mut Context<HubView>) {
+    view.open_task_rm(fix_reconnect(), cx);
+    if let Some(d) = &mut view.dialog {
+        d.phase = aval_desktop_core::hub_run::Phase::Running;
+    }
+    view.task_done(Err(why), cx);
+}
 
 fn try_reconnect(view: &mut HubView) {
     view.backups.sandboxes =

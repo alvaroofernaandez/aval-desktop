@@ -26,7 +26,8 @@ Part of #47. Core: aval#498 (`guard.why`, `secrets.ls dokploy.pushed`).
    on Guard's loosen and Backups' Restaurar; uninstall and restore say they can be undone.
 4. [x] PR 3b: secret, test environment and uninstall as ModalsDestructive draws them, with
    its visual check and the numbers in docs/build.md.
-5. [ ] PR 4: the task copy dialog with its dirty and has_children variants.
+5. [x] PR 4: the task copy dialog with its dirty and has_children variants (core: aval#508).
+   Nothing opens it yet: the list of copies is not part of #47.
 
 Rule when two boards draw the same dialog: the board of the page where it opens wins.
 
@@ -34,3 +35,5 @@ Rule when two boards draw the same dialog: the board of the page where it opens 
 
 - "Creado" of a test environment: core does not say when it was made; the folder is shown.
 - "Ver los 12 sitios que cambia" of uninstall: no source in core.
+- "(se queda)" and "Solo se borra esta carpeta" of a copy: core deletes a merged branch, so the
+  dialog says the branch goes only when it is already merged.
