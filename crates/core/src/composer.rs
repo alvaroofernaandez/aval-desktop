@@ -243,6 +243,19 @@ impl Composer {
         // Leading indentation stays: only the tail is trimmed.
         let text = std::mem::take(&mut self.text).trim_end().to_string();
         self.edited();
+        self.submit(text)
+    }
+
+    /// A message can go now, or wait in the queue.
+    pub fn accepts(&self) -> bool {
+        !self.locked && !self.offline
+    }
+
+    /// Sends `text` past the draft, which stays; queues while the agent works.
+    pub fn submit(&mut self, text: String) -> Action {
+        if !self.accepts() {
+            return Action::None;
+        }
         if self.running {
             self.queue.push(text);
             return Action::None;
