@@ -673,6 +673,9 @@ and compares it with the board PNG.
   The processes card (460x178 at (860, 528)) is shot with the pointer on its last row, as drawn.
   Measured 2.24% dark and 1.85% light, all text edges, so the limit is 3.8%. Shifted 8 px it
   differs on 8.54% and fails.
+  The changes card (440x289 at (948, 155)) is shot with the pointer on its first file. Measured
+  2.78% dark and 2.69% light: text edges, and the button, which says "Revisión" as the rest of the
+  app does where the board says "Review". The limit is 4.3%; shifted 8 px it differs on 10.61%.
 - **Toasts board** (2026-12-13, #10, the copy and the agent toasts, 360x132 at
   (900, 598), dark only: the board has one view; the app's stack is shot on its
   own with reduced motion, so the fade is not caught half way). Measured 7.05%,
