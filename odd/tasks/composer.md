@@ -40,7 +40,12 @@ eight scenes. The rules live in core as pure logic; the view only draws them.
 - [x] **T6** offline wiring: the session sets the composer offline when the core link drops.
 - [x] **T7** command descriptions in the `/` menu if `available_commands_update` carries them.
 - [x] **T8** visual cases for the slash, mention, model and offline scenes.
+- [x] **T9** the open menus and the chips drawn as the board does and compared with it; the `/` and `@` rows
+  scroll to the selected one (they were cut at 256 px while the arrows went on). RED first:
+  `conversation_session::the_menu_scrolls_to_the_selected_row`.
+- [ ] **T10** the 2.4 s orbit around Detener, a static ring with reduced motion.
 
 ## Out of scope
 
-- attachments (#43), the context ring card (#42).
+- attachments (#43), the context ring and its card (#42).
+- choosing a model and the effort chip: wait for aval#418.

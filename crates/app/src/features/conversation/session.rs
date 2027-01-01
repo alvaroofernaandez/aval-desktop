@@ -52,6 +52,8 @@ pub struct Session {
     refused: bool,
     focus: FocusHandle,
     scroll: ScrollHandle,
+    /// The rows of the `/` and `@` menus.
+    menu: ScrollHandle,
     theme: Theme,
     /// The agent's name, for the notice and the empty screen.
     agent: String,
@@ -77,6 +79,7 @@ impl Session {
             refused: false,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
+            menu: ScrollHandle::new(),
             theme,
             agent: picker::find(agent).map_or(agent, |a| a.name).into(),
             agent_id: agent.into(),
@@ -323,6 +326,11 @@ impl Session {
         }
     }
 
+    /// How far the open menu is scrolled, for the tests.
+    pub fn menu_scrolled(&self) -> f32 {
+        -f32::from(self.menu.offset().y)
+    }
+
     fn paste(&mut self, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
             let action = self.composer.insert(&text);
@@ -357,6 +365,7 @@ impl Session {
             return self.paste(cx);
         }
         if let Some(action) = composer::apply(&mut self.composer, ks) {
+            self.menu.scroll_to_item(self.composer.selected());
             self.run(action, cx);
         }
     }
@@ -379,6 +388,7 @@ impl Render for Session {
             locked: self.transcript.pending.is_some(),
             refused: self.refused,
             caret: self.focus.is_focused(window),
+            menu: self.menu.clone(),
             chips: self.chips(palette.is_light()),
         };
         let on = input::Handlers {
