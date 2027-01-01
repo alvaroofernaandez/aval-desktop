@@ -1,7 +1,10 @@
 mod conversation_chips {
-    use aval_desktop_core::conversation::chips::{Changed, Changes, Count, Kind, Level, ring};
+    use aval_desktop_core::conversation::chips::{
+        Changed, Changes, Count, Kind, Level, ring, tokens,
+    };
     use aval_desktop_core::conversation::command::Phase;
     use aval_desktop_core::conversation::*;
+    use aval_desktop_core::i18n::Locale;
 
     fn call(t: &mut Transcript, id: &str, parent: Option<&str>, state: StepState) {
         edit(t, id, parent, state, None);
@@ -329,6 +332,27 @@ mod conversation_chips {
         assert_eq!(at(119, true), Some((59, Level::Warn)));
         assert_eq!(at(120, true), Some((60, Level::Full)));
         assert_eq!(at(180, false), Some((90, Level::Normal)));
+    }
+
+    #[test]
+    fn tokens_read_in_thousands_and_millions() {
+        let read = |n| tokens(Locale::EsEs, n);
+        let all = [900, 76_900, 200_000, 1_000_000, 1_240_000].map(read);
+        assert_eq!(all, ["900", "76k", "200k", "1M", "1,2M"]);
+    }
+
+    /// The button is there only when the agent lists the command itself.
+    #[test]
+    fn room_is_made_with_the_command_the_agent_lists() {
+        let mut t = Transcript::default();
+        let named = |name: &str| SlashCommand {
+            name: name.into(),
+            description: String::new(),
+        };
+        t.apply(Update::Commands(vec![named("compact-logs")]), 0);
+        assert_eq!(t.compact(), None);
+        t.apply(Update::Commands(vec![named("review"), named("compact")]), 0);
+        assert_eq!(t.compact().as_deref(), Some("/compact"));
     }
 
     #[test]

@@ -4,7 +4,7 @@ use super::command::Phase;
 use super::edit::edits;
 use super::{Command, Item, Transcript};
 use crate::hub_relay::{RELAY_AT, WARN_AT, fill_pct};
-use crate::i18n::{t, t_with};
+use crate::i18n::{Locale, format_number, t, t_with};
 
 /// Done or active, over all of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,6 +208,12 @@ impl Transcript {
         commands.collect()
     }
 
+    /// What to send so the agent makes room; none if it does not list the command.
+    pub fn compact(&self) -> Option<String> {
+        let listed = self.commands.iter().any(|c| c.name == "compact");
+        listed.then(|| "/compact".into())
+    }
+
     /// The person saw the processes: those that failed stop painting the chip red.
     pub fn see_failed(&mut self) {
         for item in &mut self.items {
@@ -261,6 +267,19 @@ impl Transcript {
             })
             .collect();
         self.changes = changes;
+    }
+}
+
+/// Tokens as the board writes them: "76k".
+pub fn tokens(locale: Locale, n: u64) -> String {
+    match n {
+        0..1_000 => n.to_string(),
+        1_000..1_000_000 => format!("{}k", n / 1_000),
+        _ => {
+            let tenths = n / 100_000;
+            let decimals = usize::from(!tenths.is_multiple_of(10));
+            format!("{}M", format_number(locale, tenths as f64 / 10., decimals))
+        }
     }
 }
 

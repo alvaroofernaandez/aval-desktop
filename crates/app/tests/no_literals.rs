@@ -41,6 +41,8 @@ fn find_literals(root: &Path) -> Vec<String> {
 const CALLS: &[&str] = &["rgb(0x", "rgba(0x", "hsla(", "Rgba {", "Hsla {"];
 
 fn is_literal(line: &str) -> bool {
+    // A return type is not a literal: `fn ink() -> Rgba {`.
+    let line = &line.replace("-> Rgba {", "").replace("-> Hsla {", "");
     CALLS.iter().any(|c| line.contains(c)) || has_hex_string(line)
 }
 
@@ -96,6 +98,10 @@ fn theme_and_marked_files_are_allowed() {
             "// board-colours: Brands\nlet c = rgb(0x24292f);\n",
         ),
         ("features/plain.rs", "let issue = \"#34\";\nlet n = 0x1a;\n"),
+        (
+            "features/returns.rs",
+            "fn ink(c: &Colors) -> Rgba {\n    c.fg\n}\nfn dim() -> Hsla {\n",
+        ),
     ]);
     assert_eq!(find_literals(dir.path()), Vec::<String>::new());
 }

@@ -9,8 +9,8 @@ use aval_desktop_core::conversation::command::Phase;
 use aval_desktop_core::conversation::helpers::{Helper, HelperState, summary};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{
-    Animation, AnimationExt, AnyElement, Div, FontWeight, IntoElement, Role, SharedString, div,
-    prelude::*, px,
+    Animation, AnimationExt, AnyElement, Div, FontWeight, IntoElement, Role, SharedString,
+    Stateful, div, prelude::*, px,
 };
 
 use super::command_card::spinner;
@@ -171,7 +171,7 @@ fn helper(i: usize, h: &Helper, at: Option<u64>, c: &'static Colors) -> impl Int
         )
 }
 
-fn mono(size: f32, line: f32) -> Div {
+pub(super) fn mono(size: f32, line: f32) -> Div {
     div()
         .font_family(MONO)
         .text_size(px(size))
@@ -314,16 +314,21 @@ struct Parts {
     footer: Option<AnyElement>,
 }
 
-fn card(parts: Parts, reduce: bool, c: &'static Colors) -> AnyElement {
-    let title = SharedString::from(parts.title);
+/// The panel a card is drawn on.
+pub(super) fn shell(
+    title: impl Into<SharedString>,
+    width: f32,
+    pad: f32,
+    c: &'static Colors,
+) -> Stateful<Div> {
     div()
         .id("chip-card")
         .role(Role::Dialog)
-        .aria_label(title.clone())
+        .aria_label(title.into())
         .absolute()
         .occlude()
-        .w(px(parts.width))
-        .p(px(6.))
+        .w(px(width))
+        .p(px(pad))
         .flex()
         .flex_col()
         .rounded(px(12.))
@@ -335,6 +340,29 @@ fn card(parts: Parts, reduce: bool, c: &'static Colors) -> AnyElement {
         .text_size(px(12.))
         .line_height(px(16.))
         .font_weight(FontWeight::NORMAL)
+}
+
+/// Shows `card` with its bottom `lift` px over the bottom of its parent.
+pub(super) fn pop(card: Stateful<Div>, lift: f32, reduce: bool) -> AnyElement {
+    card.with_animation(
+        "chip-card-pop",
+        Animation::new(MOTION.pop.duration(false)),
+        move |card, t| {
+            let t = if reduce {
+                1.
+            } else {
+                MOTION.pop.easing.apply(t)
+            };
+            card.opacity(t.min(1.))
+                .bottom(px(lift - POP_RISE * (1. - t)))
+        },
+    )
+    .into_any_element()
+}
+
+fn card(parts: Parts, reduce: bool, c: &'static Colors) -> AnyElement {
+    let title = SharedString::from(parts.title);
+    let card = shell(title.clone(), parts.width, 6., c)
         .child(
             div()
                 .h(px(44.))
@@ -369,21 +397,8 @@ fn card(parts: Parts, reduce: bool, c: &'static Colors) -> AnyElement {
                 .overflow_y_scroll()
                 .children(parts.rows),
         )
-        .children(parts.footer)
-        .with_animation(
-            "chip-card-pop",
-            Animation::new(MOTION.pop.duration(false)),
-            move |card, t| {
-                let t = if reduce {
-                    1.
-                } else {
-                    MOTION.pop.easing.apply(t)
-                };
-                card.opacity(t.min(1.))
-                    .bottom(px(LIFT - POP_RISE * (1. - t)))
-            },
-        )
-        .into_any_element()
+        .children(parts.footer);
+    pop(card, LIFT, reduce)
 }
 
 fn process(i: usize, p: Process, reduce: bool, c: &'static Colors) -> impl IntoElement {

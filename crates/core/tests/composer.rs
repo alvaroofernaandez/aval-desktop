@@ -115,6 +115,19 @@ mod composer {
         assert_eq!(c.queue(), ["b"]);
     }
 
+    /// A card's command is not typed: the draft stays as it was, and it waits its turn.
+    #[test]
+    fn a_submitted_command_leaves_the_draft_alone() {
+        let mut c = typed("a medias");
+        assert_eq!(c.submit("/compact".into()), send("/compact"));
+        assert_eq!(c.text(), "a medias");
+        assert_eq!(c.submit("/compact".into()), Action::None);
+        assert_eq!(c.queue(), ["/compact"]);
+        c.set_offline(true);
+        assert_eq!(c.submit("/other".into()), Action::None);
+        assert_eq!(c.queue(), ["/compact"]);
+    }
+
     fn with_commands(text: &str) -> Composer {
         let mut c = Composer::default();
         c.set_commands(
