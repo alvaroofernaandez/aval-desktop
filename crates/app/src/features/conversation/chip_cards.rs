@@ -9,8 +9,8 @@ use aval_desktop_core::conversation::command::Phase;
 use aval_desktop_core::conversation::helpers::{Helper, HelperState, summary};
 use aval_desktop_core::i18n::{t, t_with};
 use gpui::{
-    Animation, AnimationExt, AnyElement, Div, FontWeight, IntoElement, Role, SharedString,
-    Stateful, div, prelude::*, px,
+    Animation, AnimationExt, AnyElement, Div, FontWeight, IntoElement, Role, ScrollHandle,
+    SharedString, Stateful, div, prelude::*, px,
 };
 
 use super::command_card::spinner;
@@ -41,6 +41,7 @@ pub fn processes(rows: Vec<Process>, reduce: bool, c: &'static Colors) -> AnyEle
         title: t("conversation.chips.processes.title"),
         total: None,
         subtitle: t("conversation.chips.processes.subtitle"),
+        list: None,
         rows: rows.collect(),
         footer: None,
     };
@@ -91,15 +92,18 @@ pub fn changes(
                 .into_any_element(),
         ),
         subtitle,
+        list: None,
         rows,
         footer: Some(footer(open(None), c).into_any_element()),
     };
     card(parts, reduce, c)
 }
 
-/// The helpers of this turn; `open` shows the activity of the one with that id.
+/// The helpers of this turn, with the row Enter opens and how far they are scrolled;
+/// `open` shows the activity of the one with that id.
 pub fn helpers(
     helpers: &[Helper],
+    (chosen, scroll): (Option<usize>, &ScrollHandle),
     at: Option<u64>,
     reduce: bool,
     c: &'static Colors,
@@ -108,12 +112,13 @@ pub fn helpers(
     let rows = helpers
         .iter()
         .enumerate()
-        .map(|(i, h)| helper(i, h, at, open(&h.id), c).into_any_element());
+        .map(|(i, h)| helper(i, h, chosen == Some(i), at, open(&h.id), c).into_any_element());
     let parts = Parts {
         width: 440.,
         title: t("conversation.chips.helpers"),
         total: None,
         subtitle: summary(helpers),
+        list: Some(scroll),
         rows: rows.collect(),
         footer: None,
     };
@@ -123,6 +128,7 @@ pub fn helpers(
 fn helper(
     i: usize,
     h: &Helper,
+    chosen: bool,
     at: Option<u64>,
     open: OnAnswer,
     c: &'static Colors,
@@ -137,14 +143,18 @@ fn helper(
     let says = h.line();
     div()
         .id(("chip-card-helper", i))
-        .role(Role::Button)
+        .role(Role::ListBoxOption)
+        .aria_selected(chosen)
         .aria_label(SharedString::from(format!("{}. {says}", h.name)))
         .h(px(48.))
         .flex_none()
         .px(px(8.))
         .rounded(px(8.))
         .cursor_pointer()
-        .hover(|d| d.bg(c.hover))
+        .map(|d| match chosen {
+            true => d.bg(c.sel),
+            false => d.hover(|d| d.bg(c.hover)),
+        })
         .on_click(open)
         .flex()
         .flex_col()
@@ -315,12 +325,14 @@ fn footer(open: OnAnswer, c: &'static Colors) -> impl IntoElement {
         )
 }
 
-struct Parts {
+struct Parts<'a> {
     width: f32,
     title: String,
     /// At the end of the title's line.
     total: Option<AnyElement>,
     subtitle: String,
+    /// The scroll of rows the arrows choose from.
+    list: Option<&'a ScrollHandle>,
     rows: Vec<AnyElement>,
     footer: Option<AnyElement>,
 }
@@ -406,6 +418,9 @@ fn card(parts: Parts, reduce: bool, c: &'static Colors) -> AnyElement {
                 .flex()
                 .flex_col()
                 .overflow_y_scroll()
+                .when_some(parts.list, |d, scroll| {
+                    d.role(Role::ListBox).track_scroll(scroll)
+                })
                 .children(parts.rows),
         )
         .children(parts.footer);

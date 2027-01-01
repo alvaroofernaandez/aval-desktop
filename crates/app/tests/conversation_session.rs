@@ -81,6 +81,34 @@ mod cases {
         Event::Ask(Permission::from_request(&json!(100), &params).unwrap())
     }
 
+    /// The middle of the chips, over the composer.
+    const CHIP: f32 = HEIGHT - 16. - 112. - 8. - 14.;
+
+    fn click(o: &mut Open, x: f32, y: f32) {
+        o.cx.simulate_click(
+            o.window.into(),
+            gpui::point(px(x), px(y)),
+            Default::default(),
+        );
+        o.cx.run_until_parked();
+    }
+
+    /// Helpers `h1` to `hn`, each at work on a step of its own.
+    fn start_helpers(o: &mut Open, n: usize) {
+        use aval_desktop_core::conversation::wire;
+        for i in 1..=n {
+            let helper = format!("h{i}");
+            for (id, parent) in [(&helper, None), (&format!("s{i}"), Some(&helper))] {
+                let call = json!({"update": {"sessionUpdate": "tool_call", "toolCallId": id,
+                    "title": id, "status": "in_progress", "rawInput": {"prompt": "Look"},
+                    "_meta": {"claudeCode": {"parentToolUseId": parent}}}});
+                let event = Event::Update(wire::update(&call).unwrap());
+                o.events.unbounded_send(event).unwrap();
+            }
+        }
+        o.cx.run_until_parked();
+    }
+
     /// Typing and Enter send the prompt and put the user's message in the transcript.
     pub fn typing_and_enter_send_a_prompt() {
         let mut o = open();
@@ -475,7 +503,6 @@ mod cases {
     /// A row of the helpers card opens that helper's activity beside the conversation.
     pub fn a_helper_row_opens_its_activity() {
         use aval_desktop_core::conversation::chips::Kind;
-        use aval_desktop_core::conversation::wire;
         let mut o = open();
         let closed = std::rc::Rc::new(std::cell::Cell::new(false));
         let seen = closed.clone();
@@ -486,47 +513,66 @@ mod cases {
                 }
             })
         });
-        for (id, parent) in [
-            ("h1", None),
-            ("s1", Some("h1")),
-            ("h2", None),
-            ("s2", Some("h2")),
-        ] {
-            let call = json!({"update": {"sessionUpdate": "tool_call", "toolCallId": id,
-                "title": id, "status": "in_progress", "rawInput": {"prompt": "Look"},
-                "_meta": {"claudeCode": {"parentToolUseId": parent}}}});
-            let event = Event::Update(wire::update(&call).unwrap());
-            o.events.unbounded_send(event).unwrap();
-        }
-        o.cx.run_until_parked();
-        let click = |o: &mut Open, x: f32, y: f32| {
-            o.cx.simulate_click(
-                o.window.into(),
-                gpui::point(px(x), px(y)),
-                Default::default(),
-            );
-            o.cx.run_until_parked();
-        };
+        start_helpers(&mut o, 2);
         let shown = |o: &Open| {
             o.view
                 .read_with(&o.cx, |s, _| (s.activity().map(str::to_string), s.card()))
         };
         // The chip, then the last row: 48 px high, over the card's edge and the 8 px gap.
-        let chip = HEIGHT - 16. - 112. - 8. - 14.;
-        let last = chip - 14. - 8. - 7. - 24.;
-        click(&mut o, 140., chip);
+        let last = CHIP - 14. - 8. - 7. - 24.;
+        click(&mut o, 140., CHIP);
         click(&mut o, 200., last);
         assert_eq!(shown(&o), (Some("h2".into()), None));
         o.cx.simulate_keystrokes(o.window.into(), "escape");
         o.cx.run_until_parked();
         assert_eq!(shown(&o), (None, None), "Esc closes the panel");
         assert!(!closed.get(), "and only the panel");
-        click(&mut o, 140., chip);
+        click(&mut o, 140., CHIP);
         click(&mut o, 200., last - 48.);
         assert_eq!(shown(&o).0.as_deref(), Some("h1"));
         // "Volver a los ayudantes": 28 px wide, 8 px into the 260 px panel.
         click(&mut o, 900. - 260. + 8. + 14., 18.);
         assert_eq!(shown(&o), (None, Some(Card::Chip(Kind::Helpers))));
+    }
+
+    /// ↑ ↓ choose in the helpers card and Enter opens, until something is typed.
+    pub fn the_arrows_and_enter_open_a_helper() {
+        let mut o = open();
+        start_helpers(&mut o, 2);
+        let keys = |o: &mut Open, keys: &str| {
+            o.cx.simulate_keystrokes(o.window.into(), keys);
+            o.cx.run_until_parked();
+            o.view
+                .read_with(&o.cx, |s, _| s.activity().map(str::to_string))
+        };
+        click(&mut o, 140., CHIP);
+        assert_eq!(keys(&mut o, "down enter").as_deref(), Some("h2"));
+        keys(&mut o, "escape");
+        click(&mut o, 140., CHIP);
+        assert_eq!(keys(&mut o, "enter").as_deref(), Some("h1"), "the first");
+        keys(&mut o, "escape");
+        click(&mut o, 140., CHIP);
+        assert_eq!(keys(&mut o, "up enter").as_deref(), Some("h2"), "it wraps");
+        keys(&mut o, "escape");
+        click(&mut o, 140., CHIP);
+        assert_eq!(keys(&mut o, "down h o l a enter"), None, "Enter sends");
+        assert!(matches!(o.commands.try_recv(), Ok(Command::Prompt(t, _)) if t == "hola"));
+    }
+
+    /// The card shows six helpers or so: the arrows bring the chosen one into view.
+    pub fn the_helpers_card_scrolls_to_the_chosen_row() {
+        let mut o = open();
+        start_helpers(&mut o, 9);
+        let scrolled = |o: &Open| o.view.read_with(&o.cx, |s, _| s.helpers_scrolled());
+        click(&mut o, 140., CHIP);
+        assert_eq!(scrolled(&o), 0.);
+        o.cx.simulate_keystrokes(o.window.into(), "up");
+        o.cx.run_until_parked();
+        assert!(scrolled(&o) > 100., "at {}", scrolled(&o));
+        // Opened again, it starts at the first.
+        click(&mut o, 140., CHIP);
+        click(&mut o, 140., CHIP);
+        assert_eq!(scrolled(&o), 0.);
     }
 
     /// The Cambios chip opens its card: a file, or all of them, asks for the review.
@@ -794,6 +840,14 @@ fn main() {
             (
                 "a_helper_row_opens_its_activity",
                 cases::a_helper_row_opens_its_activity,
+            ),
+            (
+                "the_arrows_and_enter_open_a_helper",
+                cases::the_arrows_and_enter_open_a_helper,
+            ),
+            (
+                "the_helpers_card_scrolls_to_the_chosen_row",
+                cases::the_helpers_card_scrolls_to_the_chosen_row,
             ),
             (
                 "the_changes_card_opens_the_review",
