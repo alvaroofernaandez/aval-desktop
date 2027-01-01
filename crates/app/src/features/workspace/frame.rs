@@ -417,6 +417,8 @@ pub struct FrameView {
     palette: Option<Entity<PaletteView>>,
     history: Option<Entity<crate::features::history::picker::PickerView>>,
     history_store: Option<crate::features::history::store::Held>,
+    /// The picker's search when a test fakes it; else core's.
+    history_search: Option<crate::features::history::read::Search>,
     /// The window's own focus: what a dialog returns to when nothing else opened it.
     focus: Option<FocusHandle>,
     /// The dialog over the scrim, if any (Settings today).
@@ -512,6 +514,7 @@ impl FrameView {
             palette: None,
             history: None,
             history_store: None,
+            history_search: None,
             focus: None,
             host: Host::default(),
             decisions: Queue::default(),
@@ -1454,11 +1457,27 @@ impl FrameView {
         self.history.is_some()
     }
 
+    /// Replaces the records and the search of the picker (tests fake them).
+    pub fn set_history(
+        &mut self,
+        store: crate::features::history::store::Held,
+        search: crate::features::history::read::Search,
+    ) {
+        self.history_store = Some(store);
+        self.history_search = Some(search);
+    }
+
+    /// The open picker, for the tests.
+    pub fn history_view(&self) -> Option<Entity<crate::features::history::picker::PickerView>> {
+        self.history.clone()
+    }
+
     /// Opens the past conversations picker over this workspace.
     fn open_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use crate::features::history::{
             self,
             picker::{PickerEvent, PickerView},
+            read,
             store::Held,
         };
         if self.history.is_some() {
@@ -1467,38 +1486,30 @@ impl FrameView {
         let held = self.history_store.get_or_insert_with(|| {
             Held::open(history::store::history_path(|k| std::env::var(k).ok()))
         });
-        let records = held.store.merged(Vec::new());
+        let store = held.store.clone();
         let workspace = self.shell.home.clone().unwrap_or_default();
+        let search = self
+            .history_search
+            .clone()
+            .unwrap_or_else(|| read::real(self.review_socket.clone(), &workspace));
         let (clock, theme) = (history::clock(), self.theme);
-        let view = cx.new(|cx| PickerView::new(records, &workspace, clock, theme, cx));
+        let view = cx.new(|cx| PickerView::new(store, search, &workspace, clock, theme, cx));
         window.focus(&view.read(cx).focus_handle(cx), cx);
         cx.subscribe_in(&view, window, |this, view, ev: &PickerEvent, _, cx| {
-            match ev {
-                PickerEvent::Rename { id, title } => {
-                    if let Some(held) = this.history_store.as_mut() {
-                        let found = held
-                            .store
-                            .merged(Vec::new())
-                            .into_iter()
-                            .find(|r| &r.id == id);
-                        if let Some(record) = found {
-                            held.edit(|s| s.rename(&record, title));
-                        }
-                        let records = held.store.merged(Vec::new());
-                        view.update(cx, |v, cx| v.set_records(records, cx));
-                    }
-                    return;
-                }
-                PickerEvent::Delete(id) => {
-                    if let Some(held) = this.history_store.as_mut() {
-                        held.edit(|s| s.delete(id));
-                        let records = held.store.merged(Vec::new());
-                        view.update(cx, |v, cx| v.set_records(records, cx));
-                    }
-                    return;
-                }
+            let changed = match ev {
+                PickerEvent::Rename { record, title } => this.history_store.as_mut().map(|held| {
+                    held.edit(|s| s.rename(record, title));
+                    held.store.clone()
+                }),
+                PickerEvent::Delete(id) => this.history_store.as_mut().map(|held| {
+                    held.edit(|s| s.delete(id));
+                    held.store.clone()
+                }),
                 // Resuming and a new conversation with the text come with the session wiring.
-                PickerEvent::Close | PickerEvent::Resume(_) | PickerEvent::NewWith(_) => {}
+                PickerEvent::Close | PickerEvent::Resume(_) | PickerEvent::NewWith(_) => None,
+            };
+            if let Some(store) = changed {
+                return view.update(cx, |v, cx| v.set_store(store, cx));
             }
             this.history = None;
             this.focus_pending = true;

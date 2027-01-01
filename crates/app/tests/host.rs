@@ -41,6 +41,7 @@ mod cases {
     pub mod conversation;
     pub mod diagram;
     pub mod git;
+    pub mod history;
     pub mod hub;
     pub mod hub_backups;
     pub mod hub_decks;
@@ -2614,6 +2615,10 @@ fn main() {
             (
                 "a_failed_probe_keeps_the_table_and_shows_a_warning",
                 cases::hub_skills::a_failed_probe_keeps_the_table_and_shows_a_warning,
+            ),
+            (
+                "a_found_session_can_be_renamed_and_deleted",
+                cases::history::a_found_session_can_be_renamed_and_deleted,
             ),
             (
                 "typing_searches_after_a_pause_and_a_chip_searches_with_its_type",
