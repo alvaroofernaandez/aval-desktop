@@ -21,5 +21,5 @@ Part of #47. Core: aval#498 (`guard.why`, `secrets.ls dokploy.pushed`).
 ## Tasks
 
 1. [x] PR 1: protocol `GuardWhy`, `DokployTarget.pushed`, fixtures, tests.
-2. [ ] PR 2: Ultimo envio line + Probar un comando section, i18n, visual.
+2. [x] PR 2: Ultimo envio line + Probar un comando section, i18n, visual.
 3. [ ] PR 3: ModalsDestructive visual check, numbers in docs/build.md.

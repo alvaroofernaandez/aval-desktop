@@ -6,6 +6,7 @@ pub mod maintenance;
 pub mod memory;
 pub mod notes;
 pub mod overview;
+pub mod probe;
 pub mod reads;
 pub mod relay;
 pub mod runner;
