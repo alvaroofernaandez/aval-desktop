@@ -1,0 +1,10 @@
+{"recv": {"id": "@h", "method": "hello", "params": {"version": 1}}}
+{"send": {"id": "@h", "result": {"version": 1, "methods": ["guard.why", "hello"]}}}
+{"recv": {"id": "@w", "method": "guard.why", "params": {"cwd": "/work/repo", "command": "git push --force"}}}
+{"send": {"id": "@w", "result": {"decision": "ask", "rule": "git-force-push", "level": "ask", "layer": "global"}}}
+{"recv": {"id": "@w4", "method": "guard.why", "params": {"command": "docker system prune -f"}}}
+{"send": {"id": "@w4", "result": {"decision": "allow", "rule": "docker-prune", "level": "ask", "layer": "built-in", "allowed": true}}}
+{"recv": {"id": "@w2", "method": "guard.why", "params": {"command": "ls"}}}
+{"send": {"id": "@w2", "result": {"decision": "allow"}}}
+{"recv": {"id": "@w3", "method": "guard.why", "params": {"command": ""}}}
+{"send": {"id": "@w3", "error": {"code": "bad_request", "message": "empty command"}}}

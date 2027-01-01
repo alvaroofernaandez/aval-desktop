@@ -4,9 +4,9 @@ use aval_desktop_protocol::client::{ClientError, Connection};
 use aval_desktop_protocol::errors::ErrorCode;
 use aval_desktop_protocol::fake::{FakeCore, Script};
 use aval_desktop_protocol::types::{
-    BackupsLs, DecksCheck, DecksGet, DecksLs, DevLs, DoctorRun, GuardLevels, HistorySearch,
-    HooksLs, LessonsLs, MemorySearch, MemoryStatus, NotesLs, PlanLs, RelayLog, RelayNoteSet,
-    RelayStatus, SecretsLs, UpdateCheck,
+    BackupsLs, DecksCheck, DecksGet, DecksLs, DevLs, DoctorRun, GuardLevels, GuardWhy,
+    HistorySearch, HooksLs, LessonsLs, MemorySearch, MemoryStatus, NotesLs, PlanLs, RelayLog,
+    RelayNoteSet, RelayStatus, SecretsLs, UpdateCheck,
 };
 
 fn fixture(name: &str) -> Script {
@@ -222,6 +222,47 @@ fn guard_levels_decodes_the_rules_and_every_optional_field() {
 }
 
 #[test]
+fn guard_why_decodes_a_verdict_and_the_bare_allow() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = FakeCore::serve(dir.path(), vec![fixture("hub-guard-why")]).unwrap();
+    let mut conn = Connection::open(core.socket()).unwrap();
+    let v = conn
+        .call(&GuardWhy {
+            cwd: Some("/work/repo".into()),
+            command: "git push --force".into(),
+        })
+        .unwrap();
+    assert_eq!(v.decision, "ask");
+    assert_eq!(v.rule.as_deref(), Some("git-force-push"));
+    assert_eq!(v.level.as_deref(), Some("ask"));
+    assert_eq!(v.layer.as_deref(), Some("global"));
+    assert!(!v.allowed);
+    let passed = conn
+        .call(&GuardWhy {
+            cwd: None,
+            command: "docker system prune -f".into(),
+        })
+        .unwrap();
+    assert_eq!(passed.decision, "allow");
+    assert!(passed.allowed && passed.rule.is_some());
+    let none = conn
+        .call(&GuardWhy {
+            cwd: None,
+            command: "ls".into(),
+        })
+        .unwrap();
+    assert_eq!(none.decision, "allow");
+    assert!(none.rule.is_none() && none.level.is_none() && !none.allowed);
+    match conn.call(&GuardWhy {
+        cwd: None,
+        command: String::new(),
+    }) {
+        Err(ClientError::Core(e)) => assert_eq!(e.code, ErrorCode::BadRequest),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
 fn secrets_ls_decodes_entries_and_names_without_a_manifest() {
     let dir = tempfile::tempdir().unwrap();
     let core = FakeCore::serve(dir.path(), vec![fixture("hub-secrets")]).unwrap();
@@ -243,6 +284,7 @@ fn secrets_ls_decodes_entries_and_names_without_a_manifest() {
         (target.url.as_str(), target.app.as_str()),
         ("https://dokploy.example.com", "app-1")
     );
+    assert_eq!(target.pushed.as_deref(), Some("2026-12-18T12:40:00Z"));
     let bare = conn.call(&SecretsLs::default()).unwrap();
     assert_eq!(
         (bare.names.as_slice(), bare.entries.len()),
