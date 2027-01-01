@@ -96,6 +96,11 @@ const COMPOSER_SLASH_LIGHT: f64 = 0.022;
 const COMPOSER_MENTION_LIGHT: f64 = 0.029;
 const COMPOSER_MODEL_LIGHT: f64 = 0.066;
 const COMPOSER_OFFLINE_LIGHT: f64 = 0.096;
+/// The open menus on the ComposerStates sheet (2027-01-01), measured + 1.5 points: 4.70, 4.95, 0.56 and 0.75%.
+const COMPOSER_MENU_SLASH: f64 = 0.062;
+const COMPOSER_MENU_SLASH_LIGHT: f64 = 0.065;
+const COMPOSER_MENU_MENTION: f64 = 0.021;
+const COMPOSER_MENU_MENTION_LIGHT: f64 = 0.023;
 /// History board (2027-01-01), measured + 1.5 points; the search ones stay under the 5.64% its
 /// second line gave when the matched words broke it into several; see docs/build.md.
 const HISTORY_LIST: f64 = 0.088;
@@ -743,6 +748,7 @@ mod capture {
                 locked: self.0 == "permission",
                 refused: false,
                 caret: focused,
+                menu: Default::default(),
                 chips: aval_desktop::features::composer::chips::Chips {
                     agent: "Claude Code".into(),
                     agent_id: "claude".into(),
@@ -757,6 +763,40 @@ mod capture {
                 .size_full()
                 .bg(colors.win)
                 .child(view(&c, state, colors, on))
+        }
+    }
+
+    /// An open menu of the ComposerStates board, alone: "Comandos" or "Archivos".
+    pub struct ComposerMenuScene(pub &'static str, pub bool);
+
+    impl Render for ComposerMenuScene {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use aval_desktop::features::composer::{mention_menu, slash_menu};
+            let colors: &'static Colors = if self.1 { &LIGHT } else { &DARK };
+            let scroll = Default::default();
+            let menu = match self.0 {
+                "slash" => {
+                    let rows = [
+                        ("review", "Revisar los cambios de esta conversación"),
+                        (
+                            "relay",
+                            "Seguir en una conversación nueva. Se lleva un resumen.",
+                        ),
+                        ("rename", "Cambiar el nombre de esta conversación"),
+                        ("resume", "Abrir una conversación anterior"),
+                    ];
+                    slash_menu::view(&rows, 0, &scroll, colors).into_any_element()
+                }
+                _ => {
+                    let paths = [
+                        "crates/protocol/src/link.rs",
+                        "crates/app/src/core_link.rs",
+                        "docs/adr/0008-process-boundary-core-memory-desktop.md",
+                    ];
+                    mention_menu::view(&paths, 0, &scroll, colors).into_any_element()
+                }
+            };
+            div().size_full().bg(colors.win).child(menu)
         }
     }
 
@@ -1182,14 +1222,14 @@ fn transcript_answer_shift_fails() -> Outcome {
 }
 
 /// One state of the Composer board, 680x112. The chips row (attach, model, effort,
-/// mode, ring, cost) is masked up to the send button.
+/// mode, ring) is masked up to the context's number.
 #[cfg(target_os = "macos")]
 fn composer_case(state: &'static str, light: bool, dx: u32, limit: f64) -> Outcome {
     let scene = capture::shoot_view(680, 112, capture::ComposerScene(state, light));
     let theme = if light { "light" } else { "dark" };
     let region = Region {
         crop: None,
-        masks: &[(0, 66, 636, 46)],
+        masks: &[(0, 66, 570, 46)],
     };
     // The Composer shot of "permission" dims the box over the page's white: the box is
     // taken from the ComposerStates sheet, at (28, 1018), where it dims over the window colour.
@@ -1212,6 +1252,48 @@ fn composer_case(state: &'static str, light: bool, dx: u32, limit: f64) -> Outco
         region,
         limit,
     )
+}
+
+/// An open menu, where the ComposerStates sheet draws it. The sheet's "modelo" menu covers
+/// part of "Archivos" (masked), and its own group headers are broken there, so the agent
+/// picker follows `design/canvas/Composer.dc.html` and has no case.
+#[cfg(target_os = "macos")]
+fn composer_menu_case(menu: &'static str, light: bool, limit: f64) -> Outcome {
+    let (x, y, w, h) = match menu {
+        "slash" => (28, 480, 680, 210),
+        _ => (732, 160, 520, 162),
+    };
+    let scene = capture::shoot_view(w, h, capture::ComposerMenuScene(menu, light));
+    let mut sheet = image::RgbaImage::from_pixel(1440, 1160, Rgba([0, 0, 0, 255]));
+    image::imageops::replace(&mut sheet, &scene, i64::from(x), i64::from(y));
+    let covered = [(40, 45, 380, 117)];
+    let region = Region {
+        crop: Some((x, y, w, h)),
+        masks: if menu == "slash" { &[] } else { &covered },
+    };
+    let theme = if light { "light" } else { "dark" };
+    assert_matches_board_in("ComposerStates", theme, &sheet, region, limit)
+}
+
+macro_rules! composer_menu_cases {
+    ($($name:ident: $menu:literal, $light:literal, $limit:expr;)*) => {$(
+        #[cfg(target_os = "macos")]
+        fn $name() -> Outcome {
+            composer_menu_case($menu, $light, $limit)
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        fn $name() -> Outcome {
+            macos_only()
+        }
+    )*};
+}
+
+composer_menu_cases! {
+    composer_menu_slash_dark: "slash", false, COMPOSER_MENU_SLASH;
+    composer_menu_slash_light: "slash", true, COMPOSER_MENU_SLASH_LIGHT;
+    composer_menu_mention_dark: "mention", false, COMPOSER_MENU_MENTION;
+    composer_menu_mention_light: "mention", true, COMPOSER_MENU_MENTION_LIGHT;
 }
 
 macro_rules! composer_cases {
@@ -2822,6 +2904,10 @@ const CASES: &[Case] = &[
         "transcript::answer_shift_fails",
         transcript_answer_shift_fails,
     ),
+    ("composer::menu_slash_dark", composer_menu_slash_dark),
+    ("composer::menu_slash_light", composer_menu_slash_light),
+    ("composer::menu_mention_dark", composer_menu_mention_dark),
+    ("composer::menu_mention_light", composer_menu_mention_light),
     ("composer::idle_dark", composer_idle_dark),
     ("composer::typing_dark", composer_typing_dark),
     ("composer::running_dark", composer_running_dark),

@@ -388,6 +388,32 @@ mod cases {
         assert_eq!(files, [std::path::PathBuf::from("~/code/aval/src/main.rs")]);
     }
 
+    /// The menus show five or so rows: the arrows bring the selected one into view.
+    pub fn the_menu_scrolls_to_the_selected_row() {
+        let mut o = open();
+        let scrolled = |o: &Open| o.view.read_with(&o.cx, |s, _| s.menu_scrolled());
+        let commands = (0..9).map(|i| SlashCommand {
+            name: format!("c{i}"),
+            description: String::new(),
+        });
+        o.events
+            .unbounded_send(Event::Update(Update::Commands(commands.collect())))
+            .unwrap();
+        o.cx.run_until_parked();
+        o.cx.simulate_keystrokes(o.window.into(), "/");
+        o.cx.run_until_parked();
+        assert_eq!(scrolled(&o), 0.);
+        for _ in 0..8 {
+            o.cx.simulate_keystrokes(o.window.into(), "down");
+            o.cx.run_until_parked();
+        }
+        assert!(scrolled(&o) > 100., "at {}", scrolled(&o));
+        // Typing filters and selects the first again.
+        o.cx.simulate_keystrokes(o.window.into(), "c");
+        o.cx.run_until_parked();
+        assert_eq!(scrolled(&o), 0.);
+    }
+
     /// Esc on a pending request answers `cancelled`.
     pub fn escape_cancels_a_pending_request() {
         let mut o = open();
@@ -425,6 +451,10 @@ fn main() {
             (
                 "a_command_card_opens_only_a_terminal_the_workspace_holds",
                 cases::a_command_card_opens_only_a_terminal_the_workspace_holds,
+            ),
+            (
+                "the_menu_scrolls_to_the_selected_row",
+                cases::the_menu_scrolls_to_the_selected_row,
             ),
             (
                 "escape_cancels_a_pending_request",

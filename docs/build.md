@@ -642,8 +642,8 @@ and compares it with the board PNG.
   typing, 8.52% running and 2.83% permission, so the limits are 6.9%, 6.8%, 10.0% and
   4.3% (measured + 1.5 points). All text edges (the app's text runs about 3% narrower than
   the board's Inter) plus, in running, the board's orbit ring around Detener, which is a
-  plain button here. Masked: the chips row up to the send button (attach, model, effort,
-  mode, ring and cost are not built). Permission is compared on the `ComposerStates` sheet
+  plain button here. Masked: the chips row up to the context's number (attach, effort and
+  ring are not built, and the agent chip names the agent, not the model). Permission is compared on the `ComposerStates` sheet
   at (28, 1018): the Composer shot of that state dims the box over the page's white, not
   over the window colour. The typing box shifted 8 px differs on 8.08% and fails.
   Slash, mention, model, offline and the light variants (2026-12-19, same crop and mask; the menus
@@ -652,9 +652,11 @@ and compares it with the board PNG.
   typing 5.13 / 6.7, running 6.97 / 8.5, permission 2.94 / 4.5 (on `ComposerStates`), slash
   0.64 / 2.2, mention 1.36 / 2.9, model 5.06 / 6.6, offline 8.10 / 9.6. The offline strip now
   draws as the board does (plain text, no pill), the box border is the fail colour and the send
-  button is disabled while offline. Gaps: the open menus (slash, mention, picker) and the
-  model chip's open highlight are not compared (outside the crop or in the masked chips row);
-  the right edge (hint and send button) was not re-measured.
+  button is disabled while offline. The open menus (2027-01-01) are
+  compared on the `ComposerStates` sheet: "Comandos" at (28, 480), 680x210, dark 4.70 / 6.2, light
+  4.95 / 6.5; "Archivos" at (732, 160), 520x162, dark 0.56 / 2.1, light 0.75 / 2.3, less the part
+  the sheet's "modelo" menu covers. Gap: the agent picker has no case, because the sheet draws its
+  group headers broken (a block inside a paragraph); it follows `design/canvas/Composer.dc.html`.
 - **History board** (2027-01-01, #41, the picker, 680x560 at (300, 120), five scenes, dark and
   light; the window behind is not drawn). Measured and limit, in %, dark list 7.23 / 8.8, search
   4.12 / 5.5, rename 7.37 / 8.9, delete 6.34 / 7.9; light list 7.43 / 9.0, search 4.25 / 5.5,

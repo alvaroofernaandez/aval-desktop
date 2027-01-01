@@ -1,9 +1,10 @@
 //! The box: the text, the queue strip, the `/` menu and Enviar or Detener.
-//! Chips (model, effort, mode, ring, cost) and the orbit are not drawn yet.
+//! The attach button (#43), the effort chip and the context ring (#42) are not drawn yet.
 
 use aval_desktop_core::composer::Composer;
+use aval_desktop_core::composer::picker::Kind;
 use aval_desktop_core::i18n::t;
-use gpui::{IntoElement, Role, SharedString, div, prelude::*, px};
+use gpui::{IntoElement, Role, ScrollHandle, SharedString, div, prelude::*, px};
 
 use super::chips::{self, Chips};
 use super::{mention_menu, offline_strip, picker_menu, queue_strip, slash_menu};
@@ -18,6 +19,8 @@ pub struct State {
     /// A paste was refused: say so instead of the hint.
     pub refused: bool,
     pub caret: bool,
+    /// The scroll of the `/` and `@` rows.
+    pub menu: ScrollHandle,
     pub chips: Chips,
 }
 
@@ -36,6 +39,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
     let files = composer.mention_menu();
     let marked = !text.is_empty();
     let light = s.chips.light;
+    let agents = composer.picker().is_some_and(|p| p.kind == Kind::Agent);
     let caret = || div().w(px(1.)).h(px(18.)).flex_none().bg(c.fg);
     let lines = text.split('\n').collect::<Vec<_>>();
     let last = lines.len() - 1;
@@ -51,7 +55,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                 .absolute()
                 .bottom_full()
                 .mb(px(8.))
-                .left(px(14.))
+                .left(px(40.))
                 .child(picker_menu::view(p, light, c))
         }))
         .when(!files.is_empty(), |d| {
@@ -61,8 +65,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                     .bottom_full()
                     .mb(px(8.))
                     .left_0()
-                    .w_full()
-                    .child(mention_menu::view(&files, composer.selected(), c)),
+                    .child(mention_menu::view(&files, composer.selected(), &s.menu, c)),
             )
         })
         .when(!menu.is_empty(), |d| {
@@ -73,7 +76,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                     .mb(px(8.))
                     .left_0()
                     .w_full()
-                    .child(slash_menu::view(&rows, composer.selected(), c)),
+                    .child(slash_menu::view(&rows, composer.selected(), &s.menu, c)),
             )
         })
         .child(
@@ -144,7 +147,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                         .justify_between()
                         .gap(px(10.))
                         .text_size(px(12.))
-                        .child(chips::view(s.chips, c, on.chips))
+                        .child(chips::view(&s.chips, agents, c, on.chips))
                         .child(
                             div()
                                 .flex()
@@ -158,6 +161,7 @@ pub fn view(composer: &Composer, s: State, c: &'static Colors, on: Handlers) -> 
                                         div().text_color(c.muted).child(t("composer.hint.stop")),
                                     )
                                 })
+                                .child(chips::usage(&s.chips, c))
                                 .child(match s.running {
                                     true => stop(c, on.stop).into_any_element(),
                                     false => send(sendable, c, on.send).into_any_element(),

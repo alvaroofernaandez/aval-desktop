@@ -1,8 +1,8 @@
-//! "Agente y modelo" and the mode list: a menu over the box, at most 256 px tall.
+//! "Agente y modelo" and the mode list: a menu over the box, as tall as its rows.
 
 use aval_desktop_core::composer::picker::{Kind, Picker};
 use aval_desktop_core::i18n::t;
-use gpui::{IntoElement, Role, SharedString, div, prelude::*, px};
+use gpui::{FontWeight, IntoElement, Role, SharedString, div, prelude::*, px};
 
 use crate::assets::Icon;
 use crate::brand::{Brand, Tone, mark};
@@ -19,7 +19,7 @@ pub fn brand_of(agent: &str) -> Option<Brand> {
     }
 }
 
-fn head(text: SharedString, c: &'static Colors) -> gpui::Div {
+fn head(c: &'static Colors) -> gpui::Div {
     div()
         .h(px(24.))
         .px(px(8.))
@@ -27,8 +27,8 @@ fn head(text: SharedString, c: &'static Colors) -> gpui::Div {
         .items_center()
         .gap(px(6.))
         .text_size(px(12.))
+        .font_weight(FontWeight::SEMIBOLD)
         .text_color(c.muted)
-        .child(text)
 }
 
 pub fn view(p: &Picker, light: bool, c: &'static Colors) -> impl IntoElement {
@@ -40,11 +40,16 @@ pub fn view(p: &Picker, light: bool, c: &'static Colors) -> impl IntoElement {
     let mut rows = Vec::new();
     for (i, row) in p.rows.iter().enumerate() {
         if row.group != last && !row.group.is_empty() {
-            let logo = brand_of(&row.value).map(|b| mark(b, Tone::Brand, light, 12.));
+            // The header is the vendor's, and Claude's vendor has a mark of its own.
+            let logo = brand_of(&row.value).map(|b| match b {
+                Brand::Claude => Brand::Anthropic,
+                b => b,
+            });
             rows.push(
-                head(SharedString::from(row.group.clone()), c)
-                    .mt(px(4.))
-                    .children(logo)
+                head(c)
+                    .when(i > 0, |d| d.mt(px(4.)))
+                    .children(logo.map(|b| mark(b, Tone::Brand, light, 12.)))
+                    .child(SharedString::from(row.group.clone()))
                     .into_any_element(),
             );
         }
@@ -56,6 +61,8 @@ pub fn view(p: &Picker, light: bool, c: &'static Colors) -> impl IntoElement {
                 .h(px(28.))
                 .flex_none()
                 .px(px(8.))
+                // Under a header with a mark, the label lines up with the vendor's name.
+                .when(!row.group.is_empty(), |d| d.pl(px(26.)))
                 .rounded(px(8.))
                 .flex()
                 .items_center()
@@ -71,7 +78,6 @@ pub fn view(p: &Picker, light: bool, c: &'static Colors) -> impl IntoElement {
         .id("picker-menu")
         .role(Role::Menu)
         .w(px(380.))
-        .max_h(px(256.))
         .p(px(6.))
         .flex()
         .flex_col()
@@ -83,10 +89,11 @@ pub fn view(p: &Picker, light: bool, c: &'static Colors) -> impl IntoElement {
         .shadow_lg()
         .text_color(c.fg)
         .child(
-            head(SharedString::from(title), c)
+            head(c)
                 .h(px(30.))
                 .text_size(px(13.))
-                .text_color(c.fg),
+                .text_color(c.fg)
+                .child(title),
         )
         .children(rows)
         .when(p.footer(), |d| {
@@ -94,11 +101,12 @@ pub fn view(p: &Picker, light: bool, c: &'static Colors) -> impl IntoElement {
                 div()
                     .id("picker-settings")
                     .role(Role::MenuItem)
-                    .mt(px(4.))
-                    .h(px(28.))
+                    .mt(px(6.))
+                    .h(px(30.))
                     .flex_none()
                     .px(px(8.))
-                    .rounded(px(8.))
+                    .border_t_1()
+                    .border_color(c.border)
                     .flex()
                     .items_center()
                     .text_size(px(12.))
