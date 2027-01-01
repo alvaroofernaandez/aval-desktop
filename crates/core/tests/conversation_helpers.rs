@@ -13,6 +13,8 @@ fn call(t: &mut Transcript, id: &str, parent: Option<&str>, state: StepState) {
             state,
             diff: None,
             parent: parent.map(str::to_string),
+            prompt: None,
+            result: None,
         }),
         0,
     );
@@ -42,6 +44,8 @@ fn a_helper_moves_through_the_six_states() {
             title: None,
             state: Some(StepState::Working),
             diff: None,
+            prompt: None,
+            result: None,
         }),
         1,
     );
@@ -55,6 +59,8 @@ fn a_helper_moves_through_the_six_states() {
             title: None,
             state: Some(StepState::Done),
             diff: None,
+            prompt: None,
+            result: None,
         }),
         2,
     );
@@ -65,6 +71,8 @@ fn a_helper_moves_through_the_six_states() {
             title: None,
             state: Some(StepState::Failed),
             diff: None,
+            prompt: None,
+            result: None,
         }),
         3,
     );
@@ -143,4 +151,71 @@ fn quit_counts_the_agent_and_its_running_helpers() {
     let mut s = Summary::default();
     t.add_to_quit(&mut s);
     assert_eq!((s.agents, s.helpers), (1, 1));
+}
+
+fn wire(t: &mut Transcript, update: serde_json::Value, now: u64) {
+    t.apply(wire::update(&json!({ "update": update })).unwrap(), now);
+}
+
+#[test]
+fn the_activity_has_what_it_was_asked_and_its_steps() {
+    let mut t = Transcript::default();
+    let nested = json!({"claudeCode": {"parentToolUseId": "h"}});
+    wire(
+        &mut t,
+        json!({"sessionUpdate": "tool_call", "toolCallId": "h", "title": "Explore",
+            "status": "in_progress", "rawInput": {"prompt": "Find the callers"}}),
+        1_000,
+    );
+    for id in ["c1", "c2"] {
+        wire(
+            &mut t,
+            json!({"sessionUpdate": "tool_call", "toolCallId": id, "title": id,
+                "status": "completed", "_meta": nested}),
+            2_000,
+        );
+    }
+    let a = t.activity("h").expect("a helper has an activity");
+    assert_eq!(a.prompt, Some("Find the callers"));
+    let steps: Vec<&str> = a.steps.iter().map(|s| s.call.id.as_str()).collect();
+    assert_eq!(steps, ["c1", "c2"]);
+    assert_eq!(a.result, None);
+    assert_eq!(a.meta(68_000), "Trabajando · 2 pasos · 1 min 7 s");
+
+    wire(
+        &mut t,
+        json!({"sessionUpdate": "tool_call_update", "toolCallId": "h", "status": "completed",
+            "content": [
+                {"type": "content", "content": {"type": "text", "text": "6 places"}},
+                {"type": "content", "content": {"type": "image", "data": "x"}},
+                {"type": "content", "content": {"type": "text", "text": "in 4 files"}}]}),
+        31_000,
+    );
+    let a = t.activity("h").unwrap();
+    assert_eq!(a.result, Some("6 places\nin 4 files"));
+    assert_eq!(a.meta(99_000), "Terminado · 2 pasos · 30 s");
+}
+
+/// The prompt may come after the call, and only a helper keeps what its call gave back.
+#[test]
+fn a_late_prompt_counts_and_a_plain_call_keeps_no_result() {
+    let mut t = Transcript::default();
+    call(&mut t, "h", None, StepState::Working);
+    call(&mut t, "c", Some("h"), StepState::Working);
+    wire(
+        &mut t,
+        json!({"sessionUpdate": "tool_call_update", "toolCallId": "h",
+            "rawInput": {"prompt": "Look"}}),
+        1,
+    );
+    assert_eq!(t.activity("h").and_then(|a| a.prompt), Some("Look"));
+    wire(
+        &mut t,
+        json!({"sessionUpdate": "tool_call_update", "toolCallId": "c", "status": "completed",
+            "content": [{"type": "content", "content": {"type": "text", "text": "a whole file"}}]}),
+        2,
+    );
+    let a = t.activity("h").unwrap();
+    assert_eq!(a.steps[0].call.result, None);
+    assert_eq!(t.activity("c"), None);
 }

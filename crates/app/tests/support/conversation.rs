@@ -42,6 +42,8 @@ pub fn edit_card() -> Transcript {
                 new: new.join("\n"),
             }),
             parent: None,
+            prompt: None,
+            result: None,
         }),
         0,
     );

@@ -35,7 +35,7 @@ Enter, and reads its activity without leaving the conversation.
 
 ## Tasks (one PR each, under 400 lines)
 
-- [ ] **T1** core: `ToolCall` keeps the prompt and the text result; `Transcript::activity(id)` gives
+- [x] **T1** core: `ToolCall` keeps the prompt and the text result; `Transcript::activity(id)` gives
   the helper, its prompt, its steps in order, its time and its result.
   RED first: `conversation_helpers::the_activity_has_what_it_was_asked_and_its_steps`.
 - [ ] **T2** view: the panel; a click on a helper opens it, "Volver a los ayudantes" goes back, Esc closes it.

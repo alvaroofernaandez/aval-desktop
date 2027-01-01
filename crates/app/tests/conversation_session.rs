@@ -454,6 +454,8 @@ mod cases {
                 state: StepState::Working,
                 diff: None,
                 parent: parent.map(str::to_string),
+                prompt: None,
+                result: None,
             };
             let event = Event::Update(Update::Call(call));
             o.events.unbounded_send(event).unwrap();
@@ -495,6 +497,8 @@ mod cases {
                 new: "b".into(),
             }),
             parent: None,
+            prompt: None,
+            result: None,
         };
         for event in [
             Event::Update(Update::Call(edit)),

@@ -88,6 +88,8 @@ fn an_edit_step_with_a_diff_is_drawn_as_a_card_and_leaves_the_group() {
             state: StepState::Done,
             diff,
             parent: None,
+            prompt: None,
+            result: None,
         })
     };
     let diff = Some(Diff {
@@ -119,6 +121,8 @@ fn edit_call(diff: Option<Diff>) -> ToolCall {
         state: StepState::Working,
         diff,
         parent: None,
+        prompt: None,
+        result: None,
     }
 }
 
@@ -148,6 +152,8 @@ fn the_card_is_built_when_the_diff_arrives_and_only_a_new_diff_rebuilds_it() {
             title: None,
             state: None,
             diff: Some(diff_of("a", "b\nc")),
+            prompt: None,
+            result: None,
         }),
         1,
     );
@@ -159,6 +165,8 @@ fn the_card_is_built_when_the_diff_arrives_and_only_a_new_diff_rebuilds_it() {
             title: None,
             state: Some(StepState::Done),
             diff: None,
+            prompt: None,
+            result: None,
         }),
         2,
     );
@@ -169,6 +177,8 @@ fn the_card_is_built_when_the_diff_arrives_and_only_a_new_diff_rebuilds_it() {
             title: None,
             state: None,
             diff: Some(diff_of("a", "a\nb")),
+            prompt: None,
+            result: None,
         }),
         3,
     );
